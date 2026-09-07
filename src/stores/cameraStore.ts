@@ -19,7 +19,7 @@ export interface CameraState {
 }
 
 const initialState = {
-  devices: [],
+  devices: [] as CameraDeviceInfo[],
   activeDeviceId: null,
   status: 'idle' as CameraStatus,
   facingMode: 'environment' as CameraFacingMode,

@@ -1,0 +1,55 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, act } from '@testing-library/react';
+import { CameraView } from './CameraView';
+
+describe('CameraView Component with WebGL2 / Canvas Pipeline', () => {
+  beforeEach(() => {
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      return setTimeout(cb, 16) as unknown as number;
+    });
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      clearTimeout(id as unknown as NodeJS.Timeout);
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('renders canvas element with unmirrored scale-x-100 for environment facing mode', () => {
+    render(<CameraView stream={null} facingMode="environment" />);
+
+    const canvas = screen.getByTestId('camera-canvas');
+    expect(canvas).toBeInTheDocument();
+    expect(canvas).toHaveClass('scale-x-100');
+    expect(canvas).not.toHaveClass('-scale-x-100');
+  });
+
+  it('renders canvas element with mirrored -scale-x-100 for user (front) facing mode', () => {
+    render(<CameraView stream={null} facingMode="user" />);
+
+    const canvas = screen.getByTestId('camera-canvas');
+    expect(canvas).toBeInTheDocument();
+    expect(canvas).toHaveClass('-scale-x-100');
+  });
+
+  it('contains hidden video source element feeding stream to texture pipeline', () => {
+    render(<CameraView stream={null} />);
+
+    const hiddenVideo = screen.getByTestId('camera-hidden-video');
+    expect(hiddenVideo).toBeInTheDocument();
+    expect(hiddenVideo).toHaveClass('hidden');
+  });
+
+  it('pauses rAF render loop when document visibility changes to hidden', () => {
+    const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame');
+    render(<CameraView stream={null} />);
+
+    act(() => {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    expect(cancelSpy).toHaveBeenCalled();
+  });
+});
