@@ -16,11 +16,15 @@ export class Canvas2DFallback {
     }
   }
 
-  public setToneParameters(params: Partial<ToneParameters>): void {
+  public setToneParameters(params: Partial<ToneParameters>, _durationMs = 150): void {
     this.toneParams = {
       ...this.toneParams,
       ...params,
     };
+  }
+
+  public getToneParameters(): ToneParameters {
+    return { ...this.toneParams };
   }
 
   public render(video: HTMLVideoElement): void {
@@ -46,36 +50,87 @@ export class Canvas2DFallback {
     try {
       const imgData = this.ctx.getImageData(0, 0, width, height);
       const data = imgData.data;
-      const { exposure, blackPoint, whitePoint, gamma, contrast } = this.toneParams;
+      const {
+        intensity,
+        exposure,
+        blackPoint,
+        whitePoint,
+        gamma,
+        contrast,
+        shadows,
+        highlights,
+        blacksTrim,
+        whitesTrim,
+        vignetteStrength,
+      } = this.toneParams;
+
       const expFactor = Math.pow(2.0, exposure);
       const denom = Math.max(whitePoint - blackPoint, 0.0001);
       const gammaInv = 1.0 / Math.max(gamma, 0.0001);
 
-      for (let i = 0; i < data.length; i += 4) {
-        const r = data[i] / 255.0;
-        const g = data[i + 1] / 255.0;
-        const b = data[i + 2] / 255.0;
+      const cx = width * 0.5;
+      const cy = height * 0.5;
+      const maxDim = Math.max(width, height);
 
-        // 1. Rec.709 Luminance
-        let L = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const i = (y * width + x) * 4;
+          const r = data[i] / 255.0;
+          const g = data[i + 1] / 255.0;
+          const b = data[i + 2] / 255.0;
 
-        // 2. Exposure
-        L *= expFactor;
+          // 1. Rec.709 Luminance
+          const baseL = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          let L = baseL;
 
-        // 3. Levels remap
-        L = Math.min(Math.max((L - blackPoint) / denom, 0.0), 1.0);
+          // 2. Exposure
+          L *= expFactor;
 
-        // 4. Gamma
-        L = Math.pow(L, gammaInv);
+          // 3. Levels remap
+          L = Math.min(Math.max((L - blackPoint) / denom, 0.0), 1.0);
 
-        // 5. Midpoint contrast
-        L = (L - 0.5) * contrast + 0.5;
-        L = Math.min(Math.max(L, 0.0), 1.0);
+          // 4. Gamma
+          L = Math.pow(L, gammaInv);
 
-        const outByte = Math.round(L * 255.0);
-        data[i] = outByte;
-        data[i + 1] = outByte;
-        data[i + 2] = outByte;
+          // 5. Midpoint contrast
+          L = (L - 0.5) * contrast + 0.5;
+          L = Math.min(Math.max(L, 0.0), 1.0);
+
+          // 6. Shadows / Highlights
+          if (shadows !== 0 || highlights !== 0) {
+            const shadowWeight = Math.max(1.0 - L * 2.0, 0.0);
+            const highlightWeight = Math.max((L - 0.5) * 2.0, 0.0);
+            L += shadows * shadowWeight * (1.0 - L) * 0.4;
+            L += highlights * highlightWeight * L * 0.4;
+            L = Math.min(Math.max(L, 0.0), 1.0);
+          }
+
+          // 7. Blacks / Whites Trim
+          if (blacksTrim !== 0 || whitesTrim !== 0) {
+            const blackWeight = Math.max(1.0 - L * 5.0, 0.0);
+            const whiteWeight = Math.max((L - 0.8) * 5.0, 0.0);
+            L += blacksTrim * blackWeight * 0.2;
+            L += whitesTrim * whiteWeight * 0.2;
+            L = Math.min(Math.max(L, 0.0), 1.0);
+          }
+
+          // 8. Vignette
+          if (vignetteStrength > 0.001) {
+            const dx = (x - cx) / maxDim;
+            const dy = (y - cy) / maxDim;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            const vig = Math.min(Math.max(1.0 - dist * vignetteStrength * 2.5, 0.0), 1.0);
+            L *= vig;
+          }
+
+          // 9. Intensity mix in-shader/CPU
+          L = baseL * (1.0 - intensity) + L * intensity;
+
+          const outByte = Math.round(L * 255.0);
+          data[i] = outByte;
+          data[i + 1] = outByte;
+          data[i + 2] = outByte;
+        }
       }
 
       this.ctx.putImageData(imgData, 0, 0);

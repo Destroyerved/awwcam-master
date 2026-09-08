@@ -5,33 +5,41 @@ export interface FilterDefinition {
   whitePoint: number;
   gamma: number;
   contrast: number;
-  grainAmount: number;
-  grainSize: number;
-  vignetteStrength: number;
+  exposure?: number;
+  grain?: number;
+  grainAmount?: number;
+  grainSize?: number;
+  vignette?: number;
+  vignetteStrength?: number;
+  shadows?: number;
+  highlights?: number;
+  blacksTrim?: number;
+  whitesTrim?: number;
+  sharpness?: number;
 }
 
 export interface AdjustmentValues {
-  intensity: number;
-  exposure: number;
-  contrast: number;
-  highlights: number;
-  shadows: number;
-  blacks: number;
-  whites: number;
-  grain: number;
-  vignette: number;
-  sharpness: number;
+  intensity: number; // 0 - 100%
+  exposure: number; // -1.0 to +1.0
+  contrast: number; // -50 to +50
+  highlights: number; // -50 to +50
+  shadows: number; // -50 to +50
+  blacks: number; // -50 to +50
+  whites: number; // -50 to +50
+  grain: number; // 0 - 100% (multiplier of base)
+  vignette: number; // 0 - 100% (multiplier of base)
+  sharpness: number; // 0 - 100%
 }
 
 export const DEFAULT_ADJUSTMENT_VALUES: AdjustmentValues = {
-  intensity: 1.0,
+  intensity: 100,
   exposure: 0.0,
-  contrast: 0.0,
-  highlights: 0.0,
-  shadows: 0.0,
-  blacks: 0.0,
-  whites: 0.0,
-  grain: 0.0,
-  vignette: 0.0,
-  sharpness: 0.0,
+  contrast: 0,
+  highlights: 0,
+  shadows: 0,
+  blacks: 0,
+  whites: 0,
+  grain: 100,
+  vignette: 100,
+  sharpness: 0,
 };

@@ -1,0 +1,279 @@
+import { useState, useRef, useCallback, useEffect, type FC, type PointerEvent } from 'react';
+import { useCaptureStore } from '../../stores/captureStore';
+import { useFilterStore } from '../../stores/filterStore';
+import { useUIStore } from '../../stores/uiStore';
+import { getFilterById } from '../../filters/registry';
+import { applyAdjustments } from '../../filters/applyAdjustments';
+import { captureFrame, CaptureError } from '../../capture/capturePipeline';
+import { triggerFlash } from '../camera/FlashOverlay';
+import { unlockAudio, playShutterSound, playCountdownPip } from '../../utils/shutterAudio';
+import type { CameraViewHandle } from '../camera/CameraView';
+
+interface ShutterButtonProps {
+  videoRef: React.RefObject<CameraViewHandle | null>;
+  className?: string;
+}
+
+export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = '' }) => {
+  const {
+    aspectRatio,
+    timerMode,
+    flowState,
+    setFlowState,
+    countdownRemaining,
+    setCountdownRemaining,
+    setLastCapturedResult,
+    resetFlow,
+  } = useCaptureStore();
+
+  const { activeFilterId, adjustmentOverrides } = useFilterStore();
+  const { soundEnabled } = useUIStore();
+
+  const [isPressed, setIsPressed] = useState(false);
+
+  // Synchronous lock to guarantee zero double-captures across microtasks or rapid clicks
+  const isCapturingRef = useRef(false);
+  const countdownIntervalRef = useRef<number | null>(null);
+
+  const clearTimer = useCallback(() => {
+    if (countdownIntervalRef.current !== null) {
+      window.clearInterval(countdownIntervalRef.current);
+      countdownIntervalRef.current = null;
+    }
+  }, []);
+
+  // Cleanup any active timer on unmount
+  useEffect(() => {
+    return () => {
+      clearTimer();
+    };
+  }, [clearTimer]);
+
+  const executeCapture = useCallback(async () => {
+    const video = videoRef.current?.getVideoElement();
+    if (!video) {
+      isCapturingRef.current = false;
+      resetFlow();
+      return;
+    }
+
+    setFlowState('capturing');
+
+    try {
+      // Compute tone parameters from active filter + overrides
+      const activeFilter = getFilterById(activeFilterId);
+      const toneParams = applyAdjustments(activeFilter, adjustmentOverrides);
+
+      setFlowState('processing');
+
+      // Capture frame with exact frame-grab synchronized flash & shutter sound
+      const result = await captureFrame(
+        video,
+        aspectRatio,
+        toneParams,
+        () => {
+          // Exact frame grab moment: fire flash pulse and optional shutter sound
+          triggerFlash();
+          if (soundEnabled) {
+            playShutterSound();
+          }
+        }
+      );
+
+      // Save to store and transition to reviewing
+      setLastCapturedResult(result);
+      setFlowState('reviewing');
+    } catch (err) {
+      resetFlow();
+
+      if (err instanceof CaptureError) {
+        console.error(`[Capture] ${err.code}: ${err.message}`);
+      } else {
+        console.error('[Capture] Unexpected error:', err);
+      }
+    } finally {
+      isCapturingRef.current = false;
+    }
+  }, [
+    videoRef,
+    aspectRatio,
+    activeFilterId,
+    adjustmentOverrides,
+    soundEnabled,
+    setFlowState,
+    setLastCapturedResult,
+    resetFlow,
+  ]);
+
+  const handlePointerDown = (e: PointerEvent<HTMLButtonElement>) => {
+    unlockAudio();
+    // Do not compress button if currently capturing or processing
+    if (flowState === 'capturing' || flowState === 'processing') return;
+    setIsPressed(true);
+
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      // Ignore
+    }
+  };
+
+  const handlePointerUp = (e: PointerEvent<HTMLButtonElement>) => {
+    setIsPressed(false);
+    try {
+      e.currentTarget.releasePointerCapture?.(e.pointerId);
+    } catch {
+      // Ignore
+    }
+  };
+
+  const handleClick = useCallback(() => {
+    // 1. If currently in reviewing state, tap resets to idle for next shot
+    if (flowState === 'reviewing') {
+      resetFlow();
+      return;
+    }
+
+    // 2. If currently counting down, tap cancels timer and returns to idle
+    if (flowState === 'counting_down') {
+      clearTimer();
+      resetFlow();
+      return;
+    }
+
+    // 3. Prevent double-capture on rapid presses
+    if (isCapturingRef.current || flowState === 'capturing' || flowState === 'processing') {
+      return;
+    }
+
+    // 4. Handle self-timer mode
+    if (timerMode > 0) {
+      setFlowState('counting_down');
+      setCountdownRemaining(timerMode);
+
+      if (soundEnabled) {
+        playCountdownPip(false);
+      }
+
+      let remaining = timerMode;
+      clearTimer();
+
+      countdownIntervalRef.current = window.setInterval(() => {
+        remaining -= 1;
+        if (remaining > 0) {
+          setCountdownRemaining(remaining);
+          if (soundEnabled) {
+            playCountdownPip(remaining === 1);
+          }
+        } else {
+          clearTimer();
+          setCountdownRemaining(0);
+          isCapturingRef.current = true;
+          executeCapture();
+        }
+      }, 1000);
+
+      return;
+    }
+
+    // 5. Immediate capture (timer OFF)
+    isCapturingRef.current = true;
+    executeCapture();
+  }, [
+    flowState,
+    timerMode,
+    soundEnabled,
+    clearTimer,
+    setFlowState,
+    setCountdownRemaining,
+    resetFlow,
+    executeCapture,
+  ]);
+
+  const isCapturingOrProcessing = flowState === 'capturing' || flowState === 'processing';
+  const isCountingDown = flowState === 'counting_down';
+  const isReviewing = flowState === 'reviewing';
+
+  // Compute label for screen readers
+  let ariaLabel = 'Take photo';
+  if (isCapturingOrProcessing) ariaLabel = 'Processing photo…';
+  else if (isCountingDown) ariaLabel = `Timer: ${countdownRemaining} seconds remaining. Tap to cancel.`;
+  else if (isReviewing) ariaLabel = 'Photo taken. Tap to return to camera.';
+
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      onPointerDown={handlePointerDown}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerUp}
+      disabled={isCapturingOrProcessing}
+      data-testid="shutter-button"
+      data-flow={flowState}
+      aria-label={ariaLabel}
+      className={`
+        relative w-20 h-20 rounded-full
+        flex items-center justify-center
+        p-1 select-none cursor-pointer
+        focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-200 focus-visible:ring-offset-4 focus-visible:ring-offset-background
+        ${isCapturingOrProcessing ? 'cursor-not-allowed opacity-90' : 'cursor-pointer'}
+        ${className}
+      `}
+      style={{
+        // Spring easing for button press (scale to ~0.94) and snap back (scale 1.0)
+        transform: isPressed ? 'scale(0.94)' : 'scale(1)',
+        transition: 'transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1)',
+      }}
+    >
+      {/* Outer concentric tactile ring */}
+      <span
+        data-testid="shutter-outer-ring"
+        className={`
+          absolute inset-0 rounded-full border-[3.5px]
+          transition-colors duration-150
+          ${
+            isCapturingOrProcessing || isCountingDown
+              ? 'border-accent'
+              : isReviewing
+              ? 'border-gray-400'
+              : 'border-gray-100 hover:border-white'
+          }
+        `}
+      />
+
+      {/* Inner tactile shutter core */}
+      <span
+        data-testid="shutter-inner-core"
+        className={`
+          w-full h-full rounded-full
+          transition-all duration-180
+          flex items-center justify-center
+          ${
+            isCapturingOrProcessing
+              ? 'bg-accent scale-75'
+              : isCountingDown
+              ? 'bg-accent/90 scale-90 animate-pulse'
+              : isReviewing
+              ? 'bg-gray-300 scale-90'
+              : 'bg-gray-100 hover:bg-white scale-100'
+          }
+        `}
+        style={{
+          transitionTimingFunction: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+        }}
+      >
+        {isCountingDown && (
+          <span className="font-tabular font-bold text-xs text-background tracking-wider">
+            {countdownRemaining}
+          </span>
+        )}
+
+        {isReviewing && (
+          <span className="text-background text-sm font-bold tracking-tight">
+            ✓
+          </span>
+        )}
+      </span>
+    </button>
+  );
+};

@@ -6,6 +6,7 @@ export interface UIState {
   activePanel: UIPanel;
   showGrid: boolean;
   showLevel: boolean;
+  soundEnabled: boolean;
 
   // Actions
   setHudVisible: (visible: boolean) => void;
@@ -16,6 +17,8 @@ export interface UIState {
   toggleGrid: () => void;
   setShowLevel: (show: boolean) => void;
   toggleLevel: () => void;
+  setSoundEnabled: (enabled: boolean) => void;
+  toggleSound: () => void;
   closeAllPanels: () => void;
   resetUI: () => void;
 }
@@ -25,6 +28,7 @@ const initialState = {
   activePanel: 'none' as UIPanel,
   showGrid: false,
   showLevel: false,
+  soundEnabled: false,
 };
 
 export const useUIStore = create<UIState>((set) => ({
@@ -41,6 +45,8 @@ export const useUIStore = create<UIState>((set) => ({
   toggleGrid: () => set((state) => ({ showGrid: !state.showGrid })),
   setShowLevel: (showLevel) => set({ showLevel }),
   toggleLevel: () => set((state) => ({ showLevel: !state.showLevel })),
+  setSoundEnabled: (soundEnabled) => set({ soundEnabled }),
+  toggleSound: () => set((state) => ({ soundEnabled: !state.soundEnabled })),
   closeAllPanels: () => set({ activePanel: 'none' }),
   resetUI: () => set(initialState),
 }));

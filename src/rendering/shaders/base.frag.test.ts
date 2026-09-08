@@ -1,0 +1,53 @@
+import { describe, it, expect } from 'vitest';
+import { baseFragmentShader } from './base.frag';
+
+describe('baseFragmentShader', () => {
+  it('contains Rec.709 luminance calculation', () => {
+    expect(baseFragmentShader).toContain('dot(color.rgb, vec3(0.2126, 0.7152, 0.0722))');
+  });
+
+  it('contains all required uniform declarations', () => {
+    expect(baseFragmentShader).toContain('uniform float u_exposure;');
+    expect(baseFragmentShader).toContain('uniform float u_blackPoint;');
+    expect(baseFragmentShader).toContain('uniform float u_whitePoint;');
+    expect(baseFragmentShader).toContain('uniform float u_gamma;');
+    expect(baseFragmentShader).toContain('uniform float u_contrast;');
+    expect(baseFragmentShader).toContain('uniform float u_shadows;');
+    expect(baseFragmentShader).toContain('uniform float u_highlights;');
+    expect(baseFragmentShader).toContain('uniform float u_blacksTrim;');
+    expect(baseFragmentShader).toContain('uniform float u_whitesTrim;');
+    expect(baseFragmentShader).toContain('uniform float u_vignetteStrength;');
+    expect(baseFragmentShader).toContain('uniform float u_grainAmount;');
+    expect(baseFragmentShader).toContain('uniform float u_grainSeed;');
+    expect(baseFragmentShader).toContain('uniform float u_grainSize;');
+    expect(baseFragmentShader).toContain('uniform float u_sharpness;');
+    expect(baseFragmentShader).toContain('uniform vec2 u_texelSize;');
+    expect(baseFragmentShader).toContain('uniform vec2 u_resolution;');
+  });
+
+  it('contains smoothstep shadows and highlights split adjustment', () => {
+    expect(baseFragmentShader).toContain('float shadowWeight = 1.0 - smoothstep(0.0, 0.5, L);');
+    expect(baseFragmentShader).toContain('float highlightWeight = smoothstep(0.5, 1.0, L);');
+  });
+
+  it('contains blacks and whites extreme trim weighting', () => {
+    expect(baseFragmentShader).toContain('float blackTrimWeight = 1.0 - smoothstep(0.0, 0.2, L);');
+    expect(baseFragmentShader).toContain('float whiteTrimWeight = smoothstep(0.8, 1.0, L);');
+  });
+
+  it('contains 4-tap unsharp mask sharpness stage', () => {
+    expect(baseFragmentShader).toContain('vec2(u_texelSize.x, 0.0)');
+    expect(baseFragmentShader).toContain('vec2(0.0, u_texelSize.y)');
+    expect(baseFragmentShader).toContain('float blurL = (l0 + l1 + l2 + l3) * 0.25;');
+  });
+
+  it('contains radial vignette calculation from center', () => {
+    expect(baseFragmentShader).toContain('vec2 uvFromCenter = v_texCoord - vec2(0.5);');
+    expect(baseFragmentShader).toContain('smoothstep(0.3, 0.85, dist) * u_vignetteStrength');
+  });
+
+  it('contains procedural per-pixel grain formula', () => {
+    expect(baseFragmentShader).toContain('vec2 grainCoord = (v_texCoord * u_resolution) / max(u_grainSize, 0.5);');
+    expect(baseFragmentShader).toContain('sin(dot(grainCoord + vec2(u_grainSeed');
+  });
+});

@@ -2,37 +2,110 @@ export const baseFragmentShader = `#version 300 es
 precision highp float;
 
 uniform sampler2D u_videoTexture;
+uniform vec2 u_texelSize;
+uniform vec2 u_resolution;
 
-// Tone processing uniforms
+// Intensity mix uniform (0.0 = raw neutral Rec.709 L, 1.0 = full filter effect)
+uniform float u_intensity;
+
+// Core tone processing uniforms
 uniform float u_exposure;
 uniform float u_blackPoint;
 uniform float u_whitePoint;
 uniform float u_gamma;
 uniform float u_contrast;
 
+// Advanced tonal split uniforms
+uniform float u_shadows;
+uniform float u_highlights;
+uniform float u_blacksTrim;
+uniform float u_whitesTrim;
+
+// Effects uniforms
+uniform float u_vignetteStrength;
+uniform float u_grainAmount;
+uniform float u_grainSeed;
+uniform float u_grainSize;
+uniform float u_sharpness;
+
 in vec2 v_texCoord;
 out vec4 fragColor;
 
 void main() {
+  // 1. Source Camera Sample
   vec4 color = texture(u_videoTexture, v_texCoord);
 
-  // 1. Rec.709 Luminance
-  float L = dot(color.rgb, vec3(0.2126, 0.7152, 0.0722));
+  // 2. Rec.709 Neutral Luminance
+  float baseL = dot(color.rgb, vec3(0.2126, 0.7152, 0.0722));
+  float L = baseL;
 
-  // 2. Exposure scaling: L *= pow(2, u_exposure)
+  // 3. Exposure scaling: L *= pow(2, u_exposure)
   L *= pow(2.0, u_exposure);
 
-  // 3. Levels remap using blackPoint and whitePoint
+  // 4. Levels remap using blackPoint and whitePoint
   L = clamp((L - u_blackPoint) / max(u_whitePoint - u_blackPoint, 0.0001), 0.0, 1.0);
 
-  // 4. Gamma correction curve
+  // 5. Gamma tone curve
   L = pow(L, 1.0 / max(u_gamma, 0.0001));
 
-  // 5. Contrast adjustment pivoted around midpoint (0.5)
+  // 6. Contrast adjustment pivoted around midpoint (0.5)
   L = (L - 0.5) * u_contrast + 0.5;
   L = clamp(L, 0.0, 1.0);
 
-  // Final balanced grayscale output
+  // 7. Smoothstep-weighted Shadows / Highlights split adjustment
+  if (abs(u_shadows) > 0.0001 || abs(u_highlights) > 0.0001) {
+    float shadowWeight = 1.0 - smoothstep(0.0, 0.5, L);
+    float highlightWeight = smoothstep(0.5, 1.0, L);
+    L += u_shadows * shadowWeight * (1.0 - L) * 0.4;
+    L += u_highlights * highlightWeight * L * 0.4;
+    L = clamp(L, 0.0, 1.0);
+  }
+
+  // 8. Separate Blacks / Whites extreme trim
+  if (abs(u_blacksTrim) > 0.0001 || abs(u_whitesTrim) > 0.0001) {
+    float blackTrimWeight = 1.0 - smoothstep(0.0, 0.2, L);
+    float whiteTrimWeight = smoothstep(0.8, 1.0, L);
+    L += u_blacksTrim * blackTrimWeight * 0.2;
+    L += u_whitesTrim * whiteTrimWeight * 0.2;
+    L = clamp(L, 0.0, 1.0);
+  }
+
+  // 9. 4-Tap Unsharp-Mask Sharpness stage
+  if (abs(u_sharpness) > 0.0001) {
+    vec4 s0 = texture(u_videoTexture, v_texCoord + vec2(u_texelSize.x, 0.0));
+    vec4 s1 = texture(u_videoTexture, v_texCoord - vec2(u_texelSize.x, 0.0));
+    vec4 s2 = texture(u_videoTexture, v_texCoord + vec2(0.0, u_texelSize.y));
+    vec4 s3 = texture(u_videoTexture, v_texCoord - vec2(0.0, u_texelSize.y));
+    float l0 = dot(s0.rgb, vec3(0.2126, 0.7152, 0.0722));
+    float l1 = dot(s1.rgb, vec3(0.2126, 0.7152, 0.0722));
+    float l2 = dot(s2.rgb, vec3(0.2126, 0.7152, 0.0722));
+    float l3 = dot(s3.rgb, vec3(0.2126, 0.7152, 0.0722));
+    float blurL = (l0 + l1 + l2 + l3) * 0.25;
+    float highFreq = baseL - blurL;
+    L += highFreq * u_sharpness * 1.5;
+    L = clamp(L, 0.0, 1.0);
+  }
+
+  // 10. Smooth Radial Vignette
+  if (u_vignetteStrength > 0.001) {
+    vec2 uvFromCenter = v_texCoord - vec2(0.5);
+    float dist = length(uvFromCenter);
+    float vig = 1.0 - smoothstep(0.3, 0.85, dist) * u_vignetteStrength * 1.8;
+    L *= clamp(vig, 0.0, 1.0);
+  }
+
+  // 11. Procedural Per-Pixel Film Grain
+  if (u_grainAmount > 0.0001) {
+    vec2 grainCoord = (v_texCoord * u_resolution) / max(u_grainSize, 0.5);
+    float noise = fract(sin(dot(grainCoord + vec2(u_grainSeed, u_grainSeed * 1.6180339887), vec2(12.9898, 78.233))) * 43758.5453) * 2.0 - 1.0;
+    L += noise * u_grainAmount;
+    L = clamp(L, 0.0, 1.0);
+  }
+
+  // 12. Mix neutral raw Rec.709 L vs full-filter L in-shader
+  L = mix(baseL, L, clamp(u_intensity, 0.0, 1.0));
+
+  // 13. Final Clamped Grayscale Output
   fragColor = vec4(vec3(L), color.a);
 }
 `;

@@ -2,20 +2,45 @@ import { baseFragmentShader } from './shaders/base.frag';
 import { baseVertexShader } from './shaders/base.vert';
 import { calculateCappedDimensions } from './resolution';
 
+export interface RendererOptions {
+  /** Set true for capture-mode renderers that need readback via toBlob/toDataURL */
+  preserveDrawingBuffer?: boolean;
+  /** Override the default 1280px longest-edge cap. Set to Infinity for full-res capture. */
+  maxEdge?: number;
+}
+
 export interface ToneParameters {
+  intensity: number;
   exposure: number;
   blackPoint: number;
   whitePoint: number;
   gamma: number;
   contrast: number;
+  shadows: number;
+  highlights: number;
+  blacksTrim: number;
+  whitesTrim: number;
+  vignetteStrength: number;
+  grainAmount: number;
+  grainSize: number;
+  sharpness: number;
 }
 
 export const CLASSIC_PRESET: ToneParameters = {
+  intensity: 1.0,
   blackPoint: 0.03,
   whitePoint: 0.97,
   gamma: 1.0,
   contrast: 1.05,
   exposure: 0.0,
+  shadows: 0.0,
+  highlights: 0.0,
+  blacksTrim: 0.0,
+  whitesTrim: 0.0,
+  vignetteStrength: 0.05,
+  grainAmount: 0.02,
+  grainSize: 1.0,
+  sharpness: 0.0,
 };
 
 export class WebGL2Renderer {
@@ -27,27 +52,58 @@ export class WebGL2Renderer {
   private vbo: WebGLBuffer | null = null;
   private vao: WebGLVertexArrayObject | null = null;
   private videoTexture: WebGLTexture | null = null;
-  private uVideoTextureLoc: WebGLUniformLocation | null = null;
 
-  // Uniform locations for tone parameters
+  // Uniform locations
+  private uVideoTextureLoc: WebGLUniformLocation | null = null;
+  private uTexelSizeLoc: WebGLUniformLocation | null = null;
+  private uResolutionLoc: WebGLUniformLocation | null = null;
+  private uIntensityLoc: WebGLUniformLocation | null = null;
   private uExposureLoc: WebGLUniformLocation | null = null;
   private uBlackPointLoc: WebGLUniformLocation | null = null;
   private uWhitePointLoc: WebGLUniformLocation | null = null;
   private uGammaLoc: WebGLUniformLocation | null = null;
   private uContrastLoc: WebGLUniformLocation | null = null;
+  private uShadowsLoc: WebGLUniformLocation | null = null;
+  private uHighlightsLoc: WebGLUniformLocation | null = null;
+  private uBlacksTrimLoc: WebGLUniformLocation | null = null;
+  private uWhitesTrimLoc: WebGLUniformLocation | null = null;
+  private uVignetteStrengthLoc: WebGLUniformLocation | null = null;
+  private uGrainAmountLoc: WebGLUniformLocation | null = null;
+  private uGrainSeedLoc: WebGLUniformLocation | null = null;
+  private uGrainSizeLoc: WebGLUniformLocation | null = null;
+  private uSharpnessLoc: WebGLUniformLocation | null = null;
 
-  // Active tone parameters (defaults to CLASSIC preset)
-  private toneParams: ToneParameters = { ...CLASSIC_PRESET };
+  // Tone parameter interpolation state
+  private currentToneParams: ToneParameters = { ...CLASSIC_PRESET };
+  private startToneParams: ToneParameters = { ...CLASSIC_PRESET };
+  private targetToneParams: ToneParameters = { ...CLASSIC_PRESET };
+  private isTransitioning = false;
+  private transitionStartTime = 0;
+  private transitionDurationMs = 150;
+
+  // Grain seed clock (updates at ~14 Hz = ~71ms interval)
+  private grainSeed = 1.0;
+  private lastGrainTime = 0;
+  private readonly grainIntervalMs = 1000 / 14;
+
   private isDestroyed = false;
+  private maxEdge: number;
 
-  constructor(canvas: HTMLCanvasElement, initialParams: ToneParameters = CLASSIC_PRESET) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    initialParams: ToneParameters = CLASSIC_PRESET,
+    options: RendererOptions = {}
+  ) {
     this.canvas = canvas;
-    this.toneParams = { ...initialParams };
+    this.maxEdge = options.maxEdge ?? 1280;
+    this.currentToneParams = { ...initialParams };
+    this.startToneParams = { ...initialParams };
+    this.targetToneParams = { ...initialParams };
 
     const gl = canvas.getContext('webgl2', {
       alpha: false,
-      desynchronized: true,
-      preserveDrawingBuffer: false,
+      desynchronized: !options.preserveDrawingBuffer,
+      preserveDrawingBuffer: options.preserveDrawingBuffer ?? false,
       powerPreference: 'high-performance',
     });
 
@@ -107,11 +163,23 @@ export class WebGL2Renderer {
 
     // Retrieve uniform locations
     this.uVideoTextureLoc = gl.getUniformLocation(program, 'u_videoTexture');
+    this.uTexelSizeLoc = gl.getUniformLocation(program, 'u_texelSize');
+    this.uResolutionLoc = gl.getUniformLocation(program, 'u_resolution');
+    this.uIntensityLoc = gl.getUniformLocation(program, 'u_intensity');
     this.uExposureLoc = gl.getUniformLocation(program, 'u_exposure');
     this.uBlackPointLoc = gl.getUniformLocation(program, 'u_blackPoint');
     this.uWhitePointLoc = gl.getUniformLocation(program, 'u_whitePoint');
     this.uGammaLoc = gl.getUniformLocation(program, 'u_gamma');
     this.uContrastLoc = gl.getUniformLocation(program, 'u_contrast');
+    this.uShadowsLoc = gl.getUniformLocation(program, 'u_shadows');
+    this.uHighlightsLoc = gl.getUniformLocation(program, 'u_highlights');
+    this.uBlacksTrimLoc = gl.getUniformLocation(program, 'u_blacksTrim');
+    this.uWhitesTrimLoc = gl.getUniformLocation(program, 'u_whitesTrim');
+    this.uVignetteStrengthLoc = gl.getUniformLocation(program, 'u_vignetteStrength');
+    this.uGrainAmountLoc = gl.getUniformLocation(program, 'u_grainAmount');
+    this.uGrainSeedLoc = gl.getUniformLocation(program, 'u_grainSeed');
+    this.uGrainSizeLoc = gl.getUniformLocation(program, 'u_grainSize');
+    this.uSharpnessLoc = gl.getUniformLocation(program, 'u_sharpness');
 
     // 3. Geometry Buffers & VAO
     const quadData = new Float32Array([
@@ -166,15 +234,35 @@ export class WebGL2Renderer {
     gl.bindTexture(gl.TEXTURE_2D, null);
   }
 
-  public setToneParameters(params: Partial<ToneParameters>): void {
-    this.toneParams = {
-      ...this.toneParams,
+  /**
+   * Sets target tone parameters with smooth transition (default 150ms).
+   */
+  public setToneParameters(params: Partial<ToneParameters>, durationMs = 150): void {
+    this.targetToneParams = {
+      ...this.targetToneParams,
       ...params,
     };
+
+    if (durationMs <= 0) {
+      this.currentToneParams = { ...this.targetToneParams };
+      this.startToneParams = { ...this.targetToneParams };
+      this.isTransitioning = false;
+      return;
+    }
+
+    // Rebase transition smoothly from the current interpolated state
+    this.startToneParams = { ...this.currentToneParams };
+    this.transitionStartTime = performance.now();
+    this.transitionDurationMs = durationMs;
+    this.isTransitioning = true;
   }
 
   public getToneParameters(): ToneParameters {
-    return { ...this.toneParams };
+    return { ...this.currentToneParams };
+  }
+
+  public getTargetToneParameters(): ToneParameters {
+    return { ...this.targetToneParams };
   }
 
   public render(video: HTMLVideoElement): void {
@@ -184,12 +272,52 @@ export class WebGL2Renderer {
     if (!video.videoWidth || !video.videoHeight) return;
 
     const gl = this.gl;
+    const now = performance.now();
 
-    // Cap working resolution to ~1280px on longest edge preserving aspect ratio
+    // 1. Interpolate uniforms over 150ms transition
+    if (this.isTransitioning) {
+      const elapsed = now - this.transitionStartTime;
+      const rawProgress = Math.min(Math.max(elapsed / this.transitionDurationMs, 0.0), 1.0);
+      // Smooth cubic ease-out
+      const t = 1.0 - Math.pow(1.0 - rawProgress, 3.0);
+
+      const s = this.startToneParams;
+      const target = this.targetToneParams;
+
+      this.currentToneParams = {
+        intensity: s.intensity + (target.intensity - s.intensity) * t,
+        exposure: s.exposure + (target.exposure - s.exposure) * t,
+        blackPoint: s.blackPoint + (target.blackPoint - s.blackPoint) * t,
+        whitePoint: s.whitePoint + (target.whitePoint - s.whitePoint) * t,
+        gamma: s.gamma + (target.gamma - s.gamma) * t,
+        contrast: s.contrast + (target.contrast - s.contrast) * t,
+        shadows: s.shadows + (target.shadows - s.shadows) * t,
+        highlights: s.highlights + (target.highlights - s.highlights) * t,
+        blacksTrim: s.blacksTrim + (target.blacksTrim - s.blacksTrim) * t,
+        whitesTrim: s.whitesTrim + (target.whitesTrim - s.whitesTrim) * t,
+        vignetteStrength: s.vignetteStrength + (target.vignetteStrength - s.vignetteStrength) * t,
+        grainAmount: s.grainAmount + (target.grainAmount - s.grainAmount) * t,
+        grainSize: s.grainSize + (target.grainSize - s.grainSize) * t,
+        sharpness: s.sharpness + (target.sharpness - s.sharpness) * t,
+      };
+
+      if (rawProgress >= 1.0) {
+        this.isTransitioning = false;
+        this.currentToneParams = { ...this.targetToneParams };
+      }
+    }
+
+    // 2. Update grain seed at approximately 12–15 Hz
+    if (now - this.lastGrainTime >= this.grainIntervalMs) {
+      this.lastGrainTime = now;
+      this.grainSeed = (this.grainSeed + 0.173 + Math.random() * 0.5) % 100.0;
+    }
+
+    // 3. Cap working resolution preserving aspect ratio
     const { width, height } = calculateCappedDimensions(
       video.videoWidth,
       video.videoHeight,
-      1280
+      this.maxEdge
     );
 
     if (this.canvas.width !== width || this.canvas.height !== height) {
@@ -200,20 +328,102 @@ export class WebGL2Renderer {
 
     gl.useProgram(this.program);
 
-    // Upload tone uniforms
-    if (this.uExposureLoc) gl.uniform1f(this.uExposureLoc, this.toneParams.exposure);
-    if (this.uBlackPointLoc) gl.uniform1f(this.uBlackPointLoc, this.toneParams.blackPoint);
-    if (this.uWhitePointLoc) gl.uniform1f(this.uWhitePointLoc, this.toneParams.whitePoint);
-    if (this.uGammaLoc) gl.uniform1f(this.uGammaLoc, this.toneParams.gamma);
-    if (this.uContrastLoc) gl.uniform1f(this.uContrastLoc, this.toneParams.contrast);
+    // 4. Upload Uniforms
+    const p = this.currentToneParams;
+    if (this.uTexelSizeLoc) gl.uniform2f(this.uTexelSizeLoc, 1.0 / width, 1.0 / height);
+    if (this.uResolutionLoc) gl.uniform2f(this.uResolutionLoc, width, height);
 
-    // Upload video frame to texture
+    if (this.uIntensityLoc) gl.uniform1f(this.uIntensityLoc, p.intensity);
+    if (this.uExposureLoc) gl.uniform1f(this.uExposureLoc, p.exposure);
+    if (this.uBlackPointLoc) gl.uniform1f(this.uBlackPointLoc, p.blackPoint);
+    if (this.uWhitePointLoc) gl.uniform1f(this.uWhitePointLoc, p.whitePoint);
+    if (this.uGammaLoc) gl.uniform1f(this.uGammaLoc, p.gamma);
+    if (this.uContrastLoc) gl.uniform1f(this.uContrastLoc, p.contrast);
+    if (this.uShadowsLoc) gl.uniform1f(this.uShadowsLoc, p.shadows);
+    if (this.uHighlightsLoc) gl.uniform1f(this.uHighlightsLoc, p.highlights);
+    if (this.uBlacksTrimLoc) gl.uniform1f(this.uBlacksTrimLoc, p.blacksTrim);
+    if (this.uWhitesTrimLoc) gl.uniform1f(this.uWhitesTrimLoc, p.whitesTrim);
+    if (this.uVignetteStrengthLoc) gl.uniform1f(this.uVignetteStrengthLoc, p.vignetteStrength);
+    if (this.uGrainAmountLoc) gl.uniform1f(this.uGrainAmountLoc, p.grainAmount);
+    if (this.uGrainSeedLoc) gl.uniform1f(this.uGrainSeedLoc, this.grainSeed);
+    if (this.uGrainSizeLoc) gl.uniform1f(this.uGrainSizeLoc, p.grainSize);
+    if (this.uSharpnessLoc) gl.uniform1f(this.uSharpnessLoc, p.sharpness);
+
+    // 5. Upload video frame to texture
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.videoTexture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
     if (this.uVideoTextureLoc) gl.uniform1i(this.uVideoTextureLoc, 0);
 
-    // Draw full-screen textured quad
+    // 6. Draw full-screen textured quad
+    gl.bindVertexArray(this.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.bindVertexArray(null);
+  }
+
+  /**
+   * Renders a single frame at a specific canvas resolution, bypassing the maxEdge cap.
+   * Used by the capture pipeline for full-resolution output.
+   */
+  public renderAtResolution(video: HTMLVideoElement, targetWidth: number, targetHeight: number): void {
+    if (this.isDestroyed || !this.program || !this.gl) return;
+    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+    if (!video.videoWidth || !video.videoHeight) return;
+
+    const gl = this.gl;
+    const now = performance.now();
+
+    // No interpolation for capture — use current params directly
+    if (this.isTransitioning) {
+      this.currentToneParams = { ...this.targetToneParams };
+      this.isTransitioning = false;
+    }
+
+    // Update grain seed
+    if (now - this.lastGrainTime >= this.grainIntervalMs) {
+      this.lastGrainTime = now;
+      this.grainSeed = (this.grainSeed + 0.173 + Math.random() * 0.5) % 100.0;
+    }
+
+    const width = targetWidth;
+    const height = targetHeight;
+
+    if (this.canvas.width !== width || this.canvas.height !== height) {
+      this.canvas.width = width;
+      this.canvas.height = height;
+    }
+    gl.viewport(0, 0, width, height);
+
+    gl.useProgram(this.program);
+
+    // Upload uniforms
+    const p = this.currentToneParams;
+    if (this.uTexelSizeLoc) gl.uniform2f(this.uTexelSizeLoc, 1.0 / width, 1.0 / height);
+    if (this.uResolutionLoc) gl.uniform2f(this.uResolutionLoc, width, height);
+
+    if (this.uIntensityLoc) gl.uniform1f(this.uIntensityLoc, p.intensity);
+    if (this.uExposureLoc) gl.uniform1f(this.uExposureLoc, p.exposure);
+    if (this.uBlackPointLoc) gl.uniform1f(this.uBlackPointLoc, p.blackPoint);
+    if (this.uWhitePointLoc) gl.uniform1f(this.uWhitePointLoc, p.whitePoint);
+    if (this.uGammaLoc) gl.uniform1f(this.uGammaLoc, p.gamma);
+    if (this.uContrastLoc) gl.uniform1f(this.uContrastLoc, p.contrast);
+    if (this.uShadowsLoc) gl.uniform1f(this.uShadowsLoc, p.shadows);
+    if (this.uHighlightsLoc) gl.uniform1f(this.uHighlightsLoc, p.highlights);
+    if (this.uBlacksTrimLoc) gl.uniform1f(this.uBlacksTrimLoc, p.blacksTrim);
+    if (this.uWhitesTrimLoc) gl.uniform1f(this.uWhitesTrimLoc, p.whitesTrim);
+    if (this.uVignetteStrengthLoc) gl.uniform1f(this.uVignetteStrengthLoc, p.vignetteStrength);
+    if (this.uGrainAmountLoc) gl.uniform1f(this.uGrainAmountLoc, p.grainAmount);
+    if (this.uGrainSeedLoc) gl.uniform1f(this.uGrainSeedLoc, this.grainSeed);
+    if (this.uGrainSizeLoc) gl.uniform1f(this.uGrainSizeLoc, p.grainSize);
+    if (this.uSharpnessLoc) gl.uniform1f(this.uSharpnessLoc, p.sharpness);
+
+    // Upload video frame
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.videoTexture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+    if (this.uVideoTextureLoc) gl.uniform1i(this.uVideoTextureLoc, 0);
+
+    // Draw
     gl.bindVertexArray(this.vao);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
     gl.bindVertexArray(null);
