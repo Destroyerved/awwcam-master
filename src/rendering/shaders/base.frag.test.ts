@@ -23,6 +23,10 @@ describe('baseFragmentShader', () => {
     expect(baseFragmentShader).toContain('uniform float u_sharpness;');
     expect(baseFragmentShader).toContain('uniform vec2 u_texelSize;');
     expect(baseFragmentShader).toContain('uniform vec2 u_resolution;');
+    // Darkroom Tone / Tint uniforms
+    expect(baseFragmentShader).toContain('uniform vec3 u_shadowColor;');
+    expect(baseFragmentShader).toContain('uniform vec3 u_highlightColor;');
+    expect(baseFragmentShader).toContain('uniform float u_tintIntensity;');
   });
 
   it('contains smoothstep shadows and highlights split adjustment', () => {
@@ -49,5 +53,11 @@ describe('baseFragmentShader', () => {
   it('contains procedural per-pixel grain formula', () => {
     expect(baseFragmentShader).toContain('vec2 grainCoord = (v_texCoord * u_resolution) / max(u_grainSize, 0.5);');
     expect(baseFragmentShader).toContain('sin(dot(grainCoord + vec2(u_grainSeed');
+  });
+
+  it('computes duotone tone mapping and blends with tint intensity at the final stage', () => {
+    expect(baseFragmentShader).toContain('vec3 duotoneColor = mix(u_shadowColor, u_highlightColor, L);');
+    expect(baseFragmentShader).toContain('vec3 finalRgb = mix(neutralColor, duotoneColor, clamp(u_tintIntensity, 0.0, 1.0));');
+    expect(baseFragmentShader).toContain('fragColor = vec4(finalRgb, color.a);');
   });
 });

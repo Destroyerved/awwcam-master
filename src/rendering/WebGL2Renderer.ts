@@ -24,6 +24,10 @@ export interface ToneParameters {
   grainAmount: number;
   grainSize: number;
   sharpness: number;
+  // Darkroom Duotone Tone / Tint parameters
+  shadowColor: [number, number, number];
+  highlightColor: [number, number, number];
+  tintIntensity: number;
 }
 
 export const CLASSIC_PRESET: ToneParameters = {
@@ -41,6 +45,9 @@ export const CLASSIC_PRESET: ToneParameters = {
   grainAmount: 0.02,
   grainSize: 1.0,
   sharpness: 0.0,
+  shadowColor: [0.0, 0.0, 0.0],
+  highlightColor: [1.0, 1.0, 1.0],
+  tintIntensity: 1.0,
 };
 
 export type RenderSource =
@@ -137,6 +144,9 @@ export class WebGL2Renderer {
   private uGrainSeedLoc: WebGLUniformLocation | null = null;
   private uGrainSizeLoc: WebGLUniformLocation | null = null;
   private uSharpnessLoc: WebGLUniformLocation | null = null;
+  private uShadowColorLoc: WebGLUniformLocation | null = null;
+  private uHighlightColorLoc: WebGLUniformLocation | null = null;
+  private uTintIntensityLoc: WebGLUniformLocation | null = null;
 
   // Tone parameter interpolation state
   private currentToneParams: ToneParameters = { ...CLASSIC_PRESET };
@@ -259,6 +269,9 @@ export class WebGL2Renderer {
     this.uGrainSeedLoc = gl.getUniformLocation(program, 'u_grainSeed');
     this.uGrainSizeLoc = gl.getUniformLocation(program, 'u_grainSize');
     this.uSharpnessLoc = gl.getUniformLocation(program, 'u_sharpness');
+    this.uShadowColorLoc = gl.getUniformLocation(program, 'u_shadowColor');
+    this.uHighlightColorLoc = gl.getUniformLocation(program, 'u_highlightColor');
+    this.uTintIntensityLoc = gl.getUniformLocation(program, 'u_tintIntensity');
 
     // 3. Geometry Buffers & VAO
     const quadData = new Float32Array([
@@ -380,6 +393,17 @@ export class WebGL2Renderer {
         grainAmount: s.grainAmount + (target.grainAmount - s.grainAmount) * t,
         grainSize: s.grainSize + (target.grainSize - s.grainSize) * t,
         sharpness: s.sharpness + (target.sharpness - s.sharpness) * t,
+        shadowColor: [
+          s.shadowColor[0] + (target.shadowColor[0] - s.shadowColor[0]) * t,
+          s.shadowColor[1] + (target.shadowColor[1] - s.shadowColor[1]) * t,
+          s.shadowColor[2] + (target.shadowColor[2] - s.shadowColor[2]) * t,
+        ],
+        highlightColor: [
+          s.highlightColor[0] + (target.highlightColor[0] - s.highlightColor[0]) * t,
+          s.highlightColor[1] + (target.highlightColor[1] - s.highlightColor[1]) * t,
+          s.highlightColor[2] + (target.highlightColor[2] - s.highlightColor[2]) * t,
+        ],
+        tintIntensity: s.tintIntensity + (target.tintIntensity - s.tintIntensity) * t,
       };
 
       // Transition always means uniforms changed
@@ -453,6 +477,10 @@ export class WebGL2Renderer {
       if (this.uGrainSeedLoc) gl.uniform1f(this.uGrainSeedLoc, this.grainSeed);
       if (this.uGrainSizeLoc) gl.uniform1f(this.uGrainSizeLoc, p.grainSize);
       if (this.uSharpnessLoc) gl.uniform1f(this.uSharpnessLoc, p.sharpness);
+
+      if (this.uShadowColorLoc) gl.uniform3f(this.uShadowColorLoc, p.shadowColor[0], p.shadowColor[1], p.shadowColor[2]);
+      if (this.uHighlightColorLoc) gl.uniform3f(this.uHighlightColorLoc, p.highlightColor[0], p.highlightColor[1], p.highlightColor[2]);
+      if (this.uTintIntensityLoc) gl.uniform1f(this.uTintIntensityLoc, p.tintIntensity);
 
       this.uniformsDirty = false;
     }
@@ -533,6 +561,10 @@ export class WebGL2Renderer {
     if (this.uGrainSeedLoc) gl.uniform1f(this.uGrainSeedLoc, this.grainSeed);
     if (this.uGrainSizeLoc) gl.uniform1f(this.uGrainSizeLoc, p.grainSize);
     if (this.uSharpnessLoc) gl.uniform1f(this.uSharpnessLoc, p.sharpness);
+
+    if (this.uShadowColorLoc) gl.uniform3f(this.uShadowColorLoc, p.shadowColor[0], p.shadowColor[1], p.shadowColor[2]);
+    if (this.uHighlightColorLoc) gl.uniform3f(this.uHighlightColorLoc, p.highlightColor[0], p.highlightColor[1], p.highlightColor[2]);
+    if (this.uTintIntensityLoc) gl.uniform1f(this.uTintIntensityLoc, p.tintIntensity);
 
     // Upload source frame
     gl.activeTexture(gl.TEXTURE0);

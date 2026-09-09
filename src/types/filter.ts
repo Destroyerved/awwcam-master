@@ -1,3 +1,13 @@
+export type RGBColor = [number, number, number];
+
+export interface TintDefinition {
+  id: string;
+  label: string;
+  shadowColor: RGBColor;
+  highlightColor: RGBColor;
+  description?: string;
+}
+
 export interface FilterDefinition {
   id: string;
   label: string;

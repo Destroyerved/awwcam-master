@@ -24,7 +24,10 @@ describe('PermissionGate Component', () => {
     );
 
     expect(screen.queryByTestId('camera-feed')).not.toBeInTheDocument();
-    expect(screen.getByText('CONNECTING TO SENSOR...')).toBeInTheDocument();
+    expect(screen.getByText('CAMERA ACCESS NEEDED')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Awwcam needs camera access to capture and preview monochrome photographs/i)
+    ).toBeInTheDocument();
   });
 
   it('renders denied UI with retry button on denied state', () => {

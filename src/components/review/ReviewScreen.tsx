@@ -3,6 +3,7 @@ import { useCaptureStore } from '../../stores/captureStore';
 import { useFilterStore } from '../../stores/filterStore';
 import { useGalleryStore } from '../../stores/galleryStore';
 import { getFilterById } from '../../filters/registry';
+import { getTintById } from '../../filters/tints';
 import { applyAdjustments } from '../../filters/applyAdjustments';
 import { reprocessFrame, type CaptureResult } from '../../capture/capturePipeline';
 import { photoRepository, isQuotaExceededError } from '../../storage';
@@ -33,7 +34,14 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
   className = '',
 }) => {
   const { lastCapturedResult, aspectRatio, resetFlow, setLastCapturedResult } = useCaptureStore();
-  const { activeFilterId, adjustmentOverrides, setAdjustmentOverrides } = useFilterStore();
+  const {
+    activeFilterId,
+    adjustmentOverrides,
+    activeTintId,
+    tintIntensity,
+    customTint,
+    setAdjustmentOverrides,
+  } = useFilterStore();
 
   const result = propResult ?? lastCapturedResult;
 
@@ -49,7 +57,17 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
   });
   const [isEncoding, setIsEncoding] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isSaveConfirmed, setIsSaveConfirmed] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
+  const [initialFeedback, setInitialFeedback] = useState<string | null>('PHOTO CAPTURED');
+
+  // Dismiss initial capture confirmation badge after 1.8s
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setInitialFeedback(null);
+    }, 1800);
+    return () => clearTimeout(timer);
+  }, []);
 
   const dialogRef = useRef<HTMLDivElement>(null);
   const editCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -148,12 +166,13 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     if (!renderer || !canvas) return;
 
     const activeFilter = getFilterById(activeFilterId);
-    const targetParams = applyAdjustments(activeFilter, editAdjustments);
+    const activeTint = getTintById(activeTintId, customTint);
+    const targetParams = applyAdjustments(activeFilter, editAdjustments, activeTint, tintIntensity);
     renderer.setToneParameters(targetParams, 0); // zero transition duration = immediate render
 
     const source = rawImage || canvas;
     renderer.render(source);
-  }, [rawImage, activeFilterId, editAdjustments]);
+  }, [rawImage, activeFilterId, activeTintId, tintIntensity, customTint, editAdjustments]);
 
   useEffect(() => {
     if (isEditing) {
@@ -209,6 +228,8 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
   // 3. SAVE: Persist photo to IndexedDB with thumbnail generation and galleryStore sync
   const handleSave = useCallback(async () => {
     if (propOnSave) {
+      setIsSaveConfirmed(true);
+      showFeedback('SAVED TO GALLERY');
       propOnSave(result || undefined);
       return;
     }
@@ -242,7 +263,14 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
         fullBlob: saved.blob,
       });
 
+      setIsSaveConfirmed(true);
       showFeedback('SAVED TO GALLERY');
+
+      // Seamless return to live camera after brief confirmation
+      setTimeout(() => {
+        setLastCapturedResult(null);
+        resetFlow();
+      }, 750);
     } catch (err) {
       if (isQuotaExceededError(err)) {
         console.error('[Review] Storage quota exceeded while saving photo:', err);
@@ -261,6 +289,8 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     adjustmentOverrides,
     aspectRatio,
     showFeedback,
+    setLastCapturedResult,
+    resetFlow,
   ]);
 
   // 4. EDIT/ADJUST: Open edit panel and setup initial edit state
@@ -299,7 +329,13 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
 
     try {
       const activeFilter = getFilterById(activeFilterId);
-      const toneParams = applyAdjustments(activeFilter, editAdjustments);
+      const activeTint = getTintById(activeTintId, customTint);
+      const toneParams = applyAdjustments(
+        activeFilter,
+        editAdjustments,
+        activeTint,
+        tintIntensity
+      );
 
       // Acquire full-res raw source
       let source: HTMLImageElement | ImageBitmap | HTMLCanvasElement | null = rawImage;
@@ -386,12 +422,12 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
         </button>
 
         <div className="pointer-events-auto flex items-center space-x-2">
-          {feedbackMessage && (
+          {(feedbackMessage || initialFeedback) && (
             <span
               data-testid="review-feedback"
               className="bg-accent/20 border border-accent text-accent px-2.5 py-1 min-h-[36px] flex items-center hud-label text-xs tracking-hud animate-in fade-in duration-150"
             >
-              {feedbackMessage}
+              {feedbackMessage || initialFeedback}
             </span>
           )}
 
@@ -550,12 +586,16 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
               <button
                 type="button"
                 onClick={handleSave}
-                disabled={isSaving}
+                disabled={isSaving || isSaveConfirmed}
                 data-testid="review-save-btn"
                 aria-label="Save photo"
-                className="px-3.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase text-gray-300 hover:text-white border border-transparent hover:border-gray-800 transition-fade-120 cursor-pointer rounded-none disabled:opacity-50"
+                className={`px-3.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase transition-fade-120 cursor-pointer rounded-none disabled:opacity-75 ${
+                  isSaveConfirmed
+                    ? 'bg-accent/20 text-accent border border-accent font-bold'
+                    : 'text-gray-300 hover:text-white border border-transparent hover:border-gray-800'
+                }`}
               >
-                {isSaving ? 'SAVING…' : 'SAVE'}
+                {isSaving ? 'SAVING…' : isSaveConfirmed ? '✓ SAVED' : 'SAVE'}
               </button>
 
               {/* DOWNLOAD */}

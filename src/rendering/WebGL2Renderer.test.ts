@@ -44,6 +44,7 @@ describe('WebGL2Renderer with Full Shader Pipeline', () => {
       uniform1i: vi.fn(),
       uniform1f: vi.fn(),
       uniform2f: vi.fn(),
+      uniform3f: vi.fn(),
       drawArrays: vi.fn(),
       viewport: vi.fn(),
     };
@@ -61,7 +62,7 @@ describe('WebGL2Renderer with Full Shader Pipeline', () => {
     expect(renderer.getToneParameters()).toEqual(CLASSIC_PRESET);
   });
 
-  it('uploads all advanced uniforms on render', () => {
+  it('uploads all advanced uniforms on render including darkroom tone colors and tint intensity', () => {
     const renderer = new WebGL2Renderer(mockCanvas);
 
     const mockVideo = {
@@ -80,22 +81,30 @@ describe('WebGL2Renderer with Full Shader Pipeline', () => {
     expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_grainAmount' }, 0.02);
     expect(mockGl.uniform2f).toHaveBeenCalledWith({ name: 'u_texelSize' }, 1.0 / 1280, 1.0 / 720);
     expect(mockGl.uniform2f).toHaveBeenCalledWith({ name: 'u_resolution' }, 1280, 720);
+    // Darkroom tone uniforms
+    expect(mockGl.uniform3f).toHaveBeenCalledWith({ name: 'u_shadowColor' }, 0.0, 0.0, 0.0);
+    expect(mockGl.uniform3f).toHaveBeenCalledWith({ name: 'u_highlightColor' }, 1.0, 1.0, 1.0);
+    expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_tintIntensity' }, 1.0);
   });
 
   it('smoothly interpolates tone parameters over 150ms transition', () => {
     const renderer = new WebGL2Renderer(mockCanvas);
 
-    // Trigger transition to Noir
+    // Trigger transition to Noir with Sepia tone
     renderer.setToneParameters(
       {
         contrast: 1.35,
         gamma: 1.15,
         vignetteStrength: 0.25,
+        shadowColor: [0.15, 0.08, 0.03],
+        highlightColor: [1.0, 0.92, 0.82],
+        tintIntensity: 0.8,
       },
       150
     );
 
     expect(renderer.getTargetToneParameters().contrast).toBe(1.35);
+    expect(renderer.getTargetToneParameters().shadowColor).toEqual([0.15, 0.08, 0.03]);
 
     const mockVideo = {
       readyState: 4,

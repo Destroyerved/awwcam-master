@@ -3,6 +3,7 @@ import { useCaptureStore } from '../../stores/captureStore';
 import { useFilterStore } from '../../stores/filterStore';
 import { useUIStore } from '../../stores/uiStore';
 import { getFilterById } from '../../filters/registry';
+import { getTintById } from '../../filters/tints';
 import { applyAdjustments } from '../../filters/applyAdjustments';
 import { captureFrame, CaptureError } from '../../capture/capturePipeline';
 import { triggerFlash } from '../camera/FlashOverlay';
@@ -26,7 +27,13 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
     resetFlow,
   } = useCaptureStore();
 
-  const { activeFilterId, adjustmentOverrides } = useFilterStore();
+  const {
+    activeFilterId,
+    adjustmentOverrides,
+    activeTintId,
+    tintIntensity,
+    customTint,
+  } = useFilterStore();
   const { soundEnabled } = useUIStore();
 
   const [isPressed, setIsPressed] = useState(false);
@@ -60,9 +67,15 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
     setFlowState('capturing');
 
     try {
-      // Compute tone parameters from active filter + overrides
+      // Compute tone parameters from active filter + overrides + darkroom tint
       const activeFilter = getFilterById(activeFilterId);
-      const toneParams = applyAdjustments(activeFilter, adjustmentOverrides);
+      const activeTint = getTintById(activeTintId, customTint);
+      const toneParams = applyAdjustments(
+        activeFilter,
+        adjustmentOverrides,
+        activeTint,
+        tintIntensity
+      );
 
       setFlowState('processing');
 

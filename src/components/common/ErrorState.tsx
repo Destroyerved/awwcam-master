@@ -23,16 +23,18 @@ const ERROR_CONFIGS: Record<ErrorStateVariant, StateConfig> = {
   denied: {
     title: 'CAMERA PERMISSION NEEDED',
     description:
-      'Awwcam needs permission to use your camera. Please click the lock or camera icon in your browser address bar and select "Allow", or use the Demo Sensor below.',
+      'Awwcam needs camera access to capture and preview monochrome photographs with real-time darkroom processing. Click the lock or camera icon in your address bar to allow access, or use the Demo Sensor below.',
     actionLabel: 'TRY AGAIN',
     iconText: '✕',
     showAction: true,
   },
   pending: {
-    title: 'CONNECTING TO SENSOR...',
-    description: 'Initializing your camera hardware and preparing the video stream.',
+    title: 'CAMERA ACCESS NEEDED',
+    description:
+      'Awwcam needs camera access to capture and preview monochrome photographs with real-time darkroom processing.',
+    actionLabel: 'ENABLE CAMERA',
     iconText: '●',
-    showAction: false,
+    showAction: true,
   },
   'no-camera': {
     title: 'NO CAMERA DETECTED',

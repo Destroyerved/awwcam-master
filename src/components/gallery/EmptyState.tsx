@@ -59,10 +59,10 @@ export const EmptyState: FC<EmptyStateProps> = ({ onCapture, className = '' }) =
           type="button"
           onClick={onCapture}
           data-testid="empty-capture-btn"
-          aria-label="Capture your first photo"
-          className="px-5 py-2.5 hud-label text-xs tracking-hud uppercase bg-gray-100 text-gray-950 font-bold hover:bg-white border border-gray-100 transition-fade-120 cursor-pointer shadow-scrim rounded-none"
+          aria-label="Take your first photo"
+          className="px-5 py-2.5 hud-label text-xs tracking-hud uppercase bg-gray-100 text-gray-950 font-bold hover:bg-white border border-gray-100 transition-fade-120 cursor-pointer shadow-scrim rounded-none flex items-center space-x-2"
         >
-          CAPTURE PHOTO
+          <span>TAKE YOUR FIRST PHOTO</span>
         </button>
       )}
     </div>

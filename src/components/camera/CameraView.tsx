@@ -8,6 +8,7 @@ import { useFilterStore } from '../../stores/filterStore';
 import { useCaptureStore } from '../../stores/captureStore';
 import { useCameraStore } from '../../stores/cameraStore';
 import { getFilterById } from '../../filters/registry';
+import { getTintById } from '../../filters/tints';
 import { applyAdjustments } from '../../filters/applyAdjustments';
 import { aspectRatioToNumeric } from '../../capture/captureUtils';
 
@@ -142,7 +143,13 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
     const containerSizeRef = useRef({ width: 0, height: 0 });
     const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
 
-    const { activeFilterId, adjustmentOverrides } = useFilterStore();
+    const {
+      activeFilterId,
+      adjustmentOverrides,
+      activeTintId,
+      tintIntensity,
+      customTint,
+    } = useFilterStore();
     const { aspectRatio } = useCaptureStore();
     const { mirrorSelfies } = useCameraStore();
     const isFrontFacing = facingMode === 'user';
@@ -230,15 +237,21 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       };
     }, [onRendererType]);
 
-    // 2. Drive Shader Tone Parameters from Active Filter & Adjustments via applyAdjustments
+    // 2. Drive Shader Tone Parameters from Active Filter, Adjustments, & Darkroom Tint
     useEffect(() => {
       if (!rendererRef.current) return;
 
       const activeFilter = getFilterById(activeFilterId);
-      const targetParams = applyAdjustments(activeFilter, adjustmentOverrides);
+      const activeTint = getTintById(activeTintId, customTint);
+      const targetParams = applyAdjustments(
+        activeFilter,
+        adjustmentOverrides,
+        activeTint,
+        tintIntensity
+      );
 
       rendererRef.current.setToneParameters(targetParams, 150);
-    }, [activeFilterId, adjustmentOverrides]);
+    }, [activeFilterId, adjustmentOverrides, activeTintId, tintIntensity, customTint]);
 
     // Helper functions to manage the requestAnimationFrame render loop
     const startRenderLoop = useCallback(() => {

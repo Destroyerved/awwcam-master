@@ -8,7 +8,7 @@ describe('ErrorState Component', () => {
 
   const testCases: { variant: ErrorStateVariant; expectedTitle: string; expectedButton?: string }[] = [
     { variant: 'denied', expectedTitle: 'CAMERA PERMISSION NEEDED', expectedButton: 'TRY AGAIN' },
-    { variant: 'pending', expectedTitle: 'CONNECTING TO SENSOR...' },
+    { variant: 'pending', expectedTitle: 'CAMERA ACCESS NEEDED', expectedButton: 'ENABLE CAMERA' },
     { variant: 'no-camera', expectedTitle: 'NO CAMERA DETECTED', expectedButton: 'RESCAN SENSORS' },
     { variant: 'unavailable', expectedTitle: 'CAMERA CURRENTLY IN USE', expectedButton: 'RECONNECT CAMERA' },
     { variant: 'unsupported', expectedTitle: 'CAMERA NOT SUPPORTED', expectedButton: 'RETRY CONNECTION' },

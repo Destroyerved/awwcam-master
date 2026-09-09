@@ -7,6 +7,8 @@ export interface UIState {
   showGrid: boolean;
   showLevel: boolean;
   soundEnabled: boolean;
+  advancedAdjustmentsExpanded: boolean;
+  hasSeenFirstTimeHint: boolean;
 
   // Actions
   setHudVisible: (visible: boolean) => void;
@@ -19,6 +21,9 @@ export interface UIState {
   toggleLevel: () => void;
   setSoundEnabled: (enabled: boolean) => void;
   toggleSound: () => void;
+  setAdvancedAdjustmentsExpanded: (expanded: boolean) => void;
+  toggleAdvancedAdjustmentsExpanded: () => void;
+  setHasSeenFirstTimeHint: (hasSeen: boolean) => void;
   closeAllPanels: () => void;
   resetUI: () => void;
 }
@@ -29,6 +34,8 @@ const initialState = {
   showGrid: false,
   showLevel: false,
   soundEnabled: false,
+  advancedAdjustmentsExpanded: false,
+  hasSeenFirstTimeHint: false,
 };
 
 export const useUIStore = create<UIState>((set) => ({
@@ -47,6 +54,13 @@ export const useUIStore = create<UIState>((set) => ({
   toggleLevel: () => set((state) => ({ showLevel: !state.showLevel })),
   setSoundEnabled: (soundEnabled) => set({ soundEnabled }),
   toggleSound: () => set((state) => ({ soundEnabled: !state.soundEnabled })),
+  setAdvancedAdjustmentsExpanded: (advancedAdjustmentsExpanded) =>
+    set({ advancedAdjustmentsExpanded }),
+  toggleAdvancedAdjustmentsExpanded: () =>
+    set((state) => ({
+      advancedAdjustmentsExpanded: !state.advancedAdjustmentsExpanded,
+    })),
+  setHasSeenFirstTimeHint: (hasSeenFirstTimeHint) => set({ hasSeenFirstTimeHint }),
   closeAllPanels: () => set({ activePanel: 'none' }),
   resetUI: () => set(initialState),
 }));

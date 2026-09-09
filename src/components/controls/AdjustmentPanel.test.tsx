@@ -2,13 +2,16 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { AdjustmentPanel } from './AdjustmentPanel';
 import { useFilterStore } from '../../stores/filterStore';
+import { useUIStore } from '../../stores/uiStore';
 import { DEFAULT_ADJUSTMENT_VALUES } from '../../types/filter';
+import { DEFAULT_CUSTOM_TINT } from '../../filters/tints';
 
 describe('AdjustmentPanel Component', () => {
   let rafCallback: FrameRequestCallback | null = null;
 
   beforeEach(() => {
     useFilterStore.getState().resetFilter();
+    useUIStore.getState().resetUI();
     rafCallback = null;
 
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
@@ -25,11 +28,35 @@ describe('AdjustmentPanel Component', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders all 10 adjustment sliders', () => {
+  it('renders Basic tier (Tone selector, Tint Intensity, Filter Intensity, Exposure) always visible', () => {
     render(<AdjustmentPanel />);
 
+    expect(screen.getByTestId('basic-adjustments-section')).toBeInTheDocument();
+    expect(screen.getByText('DARKROOM TONE')).toBeInTheDocument();
+    expect(screen.getByRole('slider', { name: /TINT INTENSITY/i })).toBeInTheDocument();
     expect(screen.getByRole('slider', { name: /FILTER INTENSITY/i })).toBeInTheDocument();
     expect(screen.getByRole('slider', { name: /EXPOSURE/i })).toBeInTheDocument();
+
+    // Advanced tier should be collapsed by default
+    expect(screen.queryByTestId('advanced-adjustments-section')).not.toBeInTheDocument();
+  });
+
+  it('expands Advanced tier when clicking the toggle button and persists in session state', () => {
+    render(<AdjustmentPanel />);
+
+    const toggleBtn = screen.getByTestId('toggle-advanced-btn');
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+
+    // Click to expand
+    act(() => {
+      fireEvent.click(toggleBtn);
+    });
+
+    expect(useUIStore.getState().advancedAdjustmentsExpanded).toBe(true);
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId('advanced-adjustments-section')).toBeInTheDocument();
+
+    // Verify advanced sliders are now available
     expect(screen.getByRole('slider', { name: /CONTRAST/i })).toBeInTheDocument();
     expect(screen.getByRole('slider', { name: /HIGHLIGHTS/i })).toBeInTheDocument();
     expect(screen.getByRole('slider', { name: /SHADOWS/i })).toBeInTheDocument();
@@ -40,7 +67,63 @@ describe('AdjustmentPanel Component', () => {
     expect(screen.getByRole('slider', { name: /SHARPNESS/i })).toBeInTheDocument();
   });
 
-  it('throttles updates to one per rAF when slider changes', () => {
+  it('renders Custom Tone sliders (Hue, Depth, Warmth) within Advanced tier when Custom tone is active', () => {
+    useUIStore.getState().setAdvancedAdjustmentsExpanded(true);
+    render(<AdjustmentPanel />);
+
+    const customChip = screen.getByTestId('tone-chip-custom');
+    act(() => {
+      fireEvent.click(customChip);
+    });
+
+    expect(screen.getByTestId('custom-tone-controls')).toBeInTheDocument();
+
+    const hueSlider = screen.getByRole('slider', { name: /HUE/i });
+    const depthSlider = screen.getByRole('slider', { name: /SHADOW DEPTH/i });
+    const warmthSlider = screen.getByRole('slider', { name: /WARMTH \/ SATURATION/i });
+
+    expect(hueSlider).toBeInTheDocument();
+    expect(depthSlider).toBeInTheDocument();
+    expect(warmthSlider).toBeInTheDocument();
+
+    act(() => {
+      fireEvent.change(hueSlider, { target: { value: '210' } });
+      fireEvent.change(depthSlider, { target: { value: '75' } });
+      fireEvent.change(warmthSlider, { target: { value: '80' } });
+    });
+
+    const currentCustom = useFilterStore.getState().customTint;
+    expect(currentCustom.hue).toBe(210);
+    expect(currentCustom.depth).toBe(75);
+    expect(currentCustom.warmth).toBe(80);
+  });
+
+  it('resets both Basic and Advanced tiers together when clicking RESET', () => {
+    useUIStore.getState().setAdvancedAdjustmentsExpanded(true);
+    render(<AdjustmentPanel />);
+
+    act(() => {
+      useFilterStore.getState().setAdjustmentOverrides({
+        intensity: 50,
+        exposure: 0.8,
+        contrast: 25,
+        grain: 20,
+      });
+      useFilterStore.getState().setTintIntensity(0.5);
+      useFilterStore.getState().setCustomTint({ hue: 200, depth: 80, warmth: 90 });
+    });
+
+    const resetBtn = screen.getByTestId('reset-adjustments-btn');
+    act(() => {
+      fireEvent.click(resetBtn);
+    });
+
+    expect(useFilterStore.getState().adjustmentOverrides).toEqual(DEFAULT_ADJUSTMENT_VALUES);
+    expect(useFilterStore.getState().tintIntensity).toBe(1.0);
+    expect(useFilterStore.getState().customTint).toEqual(DEFAULT_CUSTOM_TINT);
+  });
+
+  it('throttles updates to one per rAF when basic slider changes', () => {
     render(<AdjustmentPanel />);
 
     const exposureSlider = screen.getByRole('slider', { name: /EXPOSURE/i });
@@ -56,26 +139,6 @@ describe('AdjustmentPanel Component', () => {
     });
 
     expect(useFilterStore.getState().adjustmentOverrides.exposure).toBe(0.4);
-  });
-
-  it('resets all adjustments to filter defaults when clicking RESET', () => {
-    render(<AdjustmentPanel />);
-
-    act(() => {
-      useFilterStore.getState().setAdjustmentOverrides({
-        intensity: 50,
-        exposure: 0.8,
-        contrast: 25,
-        grain: 20,
-      });
-    });
-
-    const resetBtn = screen.getByTestId('reset-adjustments-btn');
-    act(() => {
-      fireEvent.click(resetBtn);
-    });
-
-    expect(useFilterStore.getState().adjustmentOverrides).toEqual(DEFAULT_ADJUSTMENT_VALUES);
   });
 
   it('calls onClose callback when clicking close button', () => {

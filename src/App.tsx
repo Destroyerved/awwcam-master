@@ -1,9 +1,10 @@
-import { useRef } from 'react';
-import { CameraView, PermissionGate, CountdownOverlay, FlashOverlay } from './components/camera';
+import { useRef, useState } from 'react';
+import { CameraView, PermissionGate, CountdownOverlay, FlashOverlay, FirstTimeHint } from './components/camera';
 import type { CameraViewHandle } from './components/camera';
 import {
   DeviceSwitcher,
   FilterStrip,
+  TintStrip,
   AdjustmentPanel,
   AspectRatioControl,
   TimerControl,
@@ -40,6 +41,8 @@ export default function App() {
   const isTimerOpen = activePanel === 'timer';
   const isGalleryOpen = activePanel === 'gallery';
 
+  const [stripMode, setStripMode] = useState<'look' | 'tone'>('look');
+
   const cameraViewRef = useRef<CameraViewHandle>(null);
 
   return (
@@ -75,17 +78,10 @@ export default function App() {
           {/* Countdown Numerals Overlay (Over live preview) */}
           <CountdownOverlay />
 
-          {/* Top HUD Controls Overlay */}
+          {/* Floating Top Control Bar */}
           <div className="absolute top-0 left-0 right-0 pt-[max(0.75rem,env(safe-area-inset-top))] px-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] flex items-center justify-between pointer-events-none z-10">
-            {/* Status indicator & Control Buttons */}
-            <div className="flex items-center space-x-1.5 sm:space-x-2 pointer-events-auto flex-wrap gap-y-1.5">
-              <div className="bg-gray-950/85 border border-gray-800 px-2.5 sm:px-3 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center backdrop-blur-sm shadow-scrim">
-                <span className="hud-label text-[11px] sm:text-xs tracking-hud text-gray-300">
-                  SENSOR: <span className="text-gray-100 uppercase">{facingMode}</span>
-                </span>
-              </div>
-
-              {/* Gallery Toggle Button */}
+            {/* Left Cluster: Gallery & Aspect Ratio */}
+            <div className="flex items-center space-x-2 pointer-events-auto">
               <button
                 type="button"
                 onClick={() => togglePanel('gallery')}
@@ -101,51 +97,48 @@ export default function App() {
                 GALLERY
               </button>
 
-              {/* Tonal Adjustment Panel Toggle */}
+              <button
+                type="button"
+                onClick={() => togglePanel('aspect_ratio')}
+                data-testid="toggle-ratio-btn"
+                aria-label="Change aspect ratio"
+                className={`px-2.5 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
+                  isRatioOpen
+                    ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
+                    : 'bg-gray-950/85 border-gray-800 text-gray-400 hover:text-gray-200 hover:bg-gray-900'
+                }`}
+              >
+                {useCaptureStore.getState().aspectRatio}
+              </button>
+            </div>
+
+            {/* Right Cluster: Adjustments, Timer, Sound */}
+            <div className="flex items-center space-x-2 pointer-events-auto">
+              {/* Adjustments Panel Toggle */}
               <button
                 type="button"
                 onClick={() => togglePanel('adjustments')}
                 data-testid="toggle-adjustments-btn"
-                aria-label="Toggle tonal adjustments panel"
-                aria-expanded={isAdjustmentsOpen}
-                className={`px-3 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
+                aria-label="Toggle tonal adjustments"
+                className={`px-2.5 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
                   isAdjustmentsOpen
                     ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
-                    : 'bg-gray-950/85 border-gray-800 text-gray-200 hover:bg-gray-900 hover:text-white'
+                    : 'bg-gray-950/85 border-gray-800 text-gray-400 hover:text-gray-200 hover:bg-gray-900'
                 }`}
               >
                 ADJUST
               </button>
 
-              {/* Aspect Ratio Panel Toggle */}
-              <button
-                type="button"
-                onClick={() => togglePanel('aspect_ratio')}
-                data-testid="toggle-ratio-btn"
-                aria-label="Toggle aspect ratio selector"
-                aria-expanded={isRatioOpen}
-                className={`px-3 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
-                  isRatioOpen
-                    ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
-                    : 'bg-gray-950/85 border-gray-800 text-gray-200 hover:bg-gray-900 hover:text-white'
-                }`}
-              >
-                RATIO
-              </button>
-
-              {/* Timer Mode Panel Toggle */}
+              {/* Timer Mode Toggle */}
               <button
                 type="button"
                 onClick={() => togglePanel('timer')}
                 data-testid="toggle-timer-btn"
-                aria-label="Toggle timer mode selector"
-                aria-expanded={isTimerOpen}
-                className={`px-3 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
-                  isTimerOpen
+                aria-label="Toggle capture timer mode"
+                className={`px-2.5 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
+                  isTimerOpen || timerMode > 0
                     ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
-                    : timerMode > 0
-                    ? 'bg-accent/20 border-accent text-accent font-bold'
-                    : 'bg-gray-950/85 border-gray-800 text-gray-200 hover:bg-gray-900 hover:text-white'
+                    : 'bg-gray-950/85 border-gray-800 text-gray-400 hover:text-gray-200 hover:bg-gray-900'
                 }`}
               >
                 {timerMode > 0 ? `TIMER: ${timerMode}S` : 'TIMER'}
@@ -229,13 +222,52 @@ export default function App() {
 
           {/* Bottom HUD / Controls Area */}
           <div className="absolute bottom-0 left-0 right-0 pb-[max(1.25rem,env(safe-area-inset-bottom))] px-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] flex flex-col items-center pointer-events-none z-10">
-            {/* Filter Strip */}
+            {/* First-time guidance discovery capsule */}
+            <FirstTimeHint className="mb-2 pointer-events-auto" />
+
+            {/* Mode Switcher: LOOK (Film Curve) vs TONE (Darkroom Tint) */}
+            <div className="pointer-events-auto flex items-center space-x-1 mb-1.5 bg-black/60 backdrop-blur-md p-0.5 border border-gray-800 shadow-scrim">
+              <button
+                type="button"
+                onClick={() => setStripMode('look')}
+                data-testid="mode-look-btn"
+                className={`px-3 py-1 text-[10px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
+                  stripMode === 'look'
+                    ? 'bg-gray-200 text-gray-950 font-bold shadow-sm'
+                    : 'text-gray-400 hover:text-gray-200'
+                }`}
+              >
+                LOOK
+              </button>
+              <button
+                type="button"
+                onClick={() => setStripMode('tone')}
+                data-testid="mode-tone-btn"
+                className={`px-3 py-1 text-[10px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
+                  stripMode === 'tone'
+                    ? 'bg-gray-200 text-gray-950 font-bold shadow-sm'
+                    : 'text-gray-400 hover:text-gray-200'
+                }`}
+              >
+                TONE
+              </button>
+            </div>
+
+            {/* Filter Strip / Tint Strip */}
             <div className="pointer-events-auto w-full mb-2 sm:mb-3">
-              <FilterStrip
-                rendererPush={(params, durationMs) => {
-                  cameraViewRef.current?.setToneParametersDirect(params, durationMs);
-                }}
-              />
+              {stripMode === 'look' ? (
+                <FilterStrip
+                  rendererPush={(params, durationMs) => {
+                    cameraViewRef.current?.setToneParametersDirect(params, durationMs);
+                  }}
+                />
+              ) : (
+                <TintStrip
+                  rendererPush={(params, durationMs) => {
+                    cameraViewRef.current?.setToneParametersDirect(params, durationMs);
+                  }}
+                />
+              )}
             </div>
 
             {/* Dominant Thumb-Reachable Shutter Button */}

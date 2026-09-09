@@ -127,10 +127,23 @@ export class Canvas2DFallback {
           // 9. Intensity mix in-shader/CPU
           L = baseL * (1.0 - intensity) + L * intensity;
 
-          const outByte = Math.round(L * 255.0);
-          data[i] = outByte;
-          data[i + 1] = outByte;
-          data[i + 2] = outByte;
+          // 10. Duotone Tone / Tint Output Stage
+          const sc = this.toneParams.shadowColor || [0.0, 0.0, 0.0];
+          const hc = this.toneParams.highlightColor || [1.0, 1.0, 1.0];
+          const tintInt =
+            this.toneParams.tintIntensity !== undefined ? this.toneParams.tintIntensity : 1.0;
+
+          const duoR = sc[0] + (hc[0] - sc[0]) * L;
+          const duoG = sc[1] + (hc[1] - sc[1]) * L;
+          const duoB = sc[2] + (hc[2] - sc[2]) * L;
+
+          const finalR = L + (duoR - L) * tintInt;
+          const finalG = L + (duoG - L) * tintInt;
+          const finalB = L + (duoB - L) * tintInt;
+
+          data[i] = Math.round(Math.min(Math.max(finalR, 0.0), 1.0) * 255.0);
+          data[i + 1] = Math.round(Math.min(Math.max(finalG, 0.0), 1.0) * 255.0);
+          data[i + 2] = Math.round(Math.min(Math.max(finalB, 0.0), 1.0) * 255.0);
         }
       }
 

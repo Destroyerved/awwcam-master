@@ -28,6 +28,11 @@ uniform float u_grainSeed;
 uniform float u_grainSize;
 uniform float u_sharpness;
 
+// Darkroom Duotone Tone / Tint uniforms
+uniform vec3 u_shadowColor;
+uniform vec3 u_highlightColor;
+uniform float u_tintIntensity;
+
 in vec2 v_texCoord;
 out vec4 fragColor;
 
@@ -105,7 +110,11 @@ void main() {
   // 12. Mix neutral raw Rec.709 L vs full-filter L in-shader
   L = mix(baseL, L, clamp(u_intensity, 0.0, 1.0));
 
-  // 13. Final Clamped Grayscale Output
-  fragColor = vec4(vec3(L), color.a);
+  // 13. Final Tone / Tint Duotone Output Stage
+  vec3 neutralColor = vec3(L);
+  vec3 duotoneColor = mix(u_shadowColor, u_highlightColor, L);
+  vec3 finalRgb = mix(neutralColor, duotoneColor, clamp(u_tintIntensity, 0.0, 1.0));
+
+  fragColor = vec4(finalRgb, color.a);
 }
 `;

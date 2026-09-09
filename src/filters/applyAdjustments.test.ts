@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { applyAdjustments, blendToneParameters } from './applyAdjustments';
 import { FILTER_REGISTRY } from './registry';
 import { DEFAULT_ADJUSTMENT_VALUES } from '../types/filter';
+import { getTintById } from './tints';
 
 describe('applyAdjustments pure function', () => {
   const classic = FILTER_REGISTRY[0]; // CLASSIC: blackPoint: 0.03, whitePoint: 0.97, gamma: 1.0, contrast: 1.05, grain: 0.02, vignette: 0.05
@@ -22,6 +23,10 @@ describe('applyAdjustments pure function', () => {
     expect(result.grainAmount).toBeCloseTo(0.02);
     expect(result.vignetteStrength).toBeCloseTo(0.05);
     expect(result.sharpness).toBe(0.0);
+    // Default neutral tone verification
+    expect(result.shadowColor).toEqual([0.0, 0.0, 0.0]);
+    expect(result.highlightColor).toEqual([1.0, 1.0, 1.0]);
+    expect(result.tintIntensity).toBe(1.0);
   });
 
   it('scales intensity from 0% to 100% for in-shader mixing', () => {
@@ -75,30 +80,51 @@ describe('applyAdjustments pure function', () => {
     expect(applyAdjustments(classic, { sharpness: 150 }).sharpness).toBe(1.0); // clamped
   });
 
+  it('populates shadowColor, highlightColor, and tintIntensity from TintDefinition', () => {
+    const sepia = getTintById('sepia');
+    const cyanotype = getTintById('cyanotype');
+
+    const sepiaResult = applyAdjustments(classic, {}, sepia, 0.75);
+    expect(sepiaResult.shadowColor).toEqual(sepia.shadowColor);
+    expect(sepiaResult.highlightColor).toEqual(sepia.highlightColor);
+    expect(sepiaResult.tintIntensity).toBe(0.75);
+
+    const cyanResult = applyAdjustments(classic, {}, cyanotype, 1.0);
+    expect(cyanResult.shadowColor).toEqual(cyanotype.shadowColor);
+    expect(cyanResult.highlightColor).toEqual(cyanotype.highlightColor);
+    expect(cyanResult.tintIntensity).toBe(1.0);
+  });
+
   describe('blendToneParameters helper', () => {
     it('returns first params when alpha is 0.0', () => {
-      const a = applyAdjustments(FILTER_REGISTRY[0]);
-      const b = applyAdjustments(FILTER_REGISTRY[1]);
+      const a = applyAdjustments(FILTER_REGISTRY[0], {}, getTintById('sepia'), 0.8);
+      const b = applyAdjustments(FILTER_REGISTRY[1], {}, getTintById('cyanotype'), 0.4);
       const blended = blendToneParameters(a, b, 0.0);
 
       expect(blended.exposure).toBeCloseTo(a.exposure);
       expect(blended.contrast).toBeCloseTo(a.contrast);
       expect(blended.gamma).toBeCloseTo(a.gamma);
+      expect(blended.shadowColor).toEqual(a.shadowColor);
+      expect(blended.highlightColor).toEqual(a.highlightColor);
+      expect(blended.tintIntensity).toBeCloseTo(0.8);
     });
 
     it('returns second params when alpha is 1.0', () => {
-      const a = applyAdjustments(FILTER_REGISTRY[0]);
-      const b = applyAdjustments(FILTER_REGISTRY[1]);
+      const a = applyAdjustments(FILTER_REGISTRY[0], {}, getTintById('sepia'), 0.8);
+      const b = applyAdjustments(FILTER_REGISTRY[1], {}, getTintById('cyanotype'), 0.4);
       const blended = blendToneParameters(a, b, 1.0);
 
       expect(blended.exposure).toBeCloseTo(b.exposure);
       expect(blended.contrast).toBeCloseTo(b.contrast);
       expect(blended.gamma).toBeCloseTo(b.gamma);
+      expect(blended.shadowColor).toEqual(b.shadowColor);
+      expect(blended.highlightColor).toEqual(b.highlightColor);
+      expect(blended.tintIntensity).toBeCloseTo(0.4);
     });
 
     it('interpolates linearly when alpha is 0.5', () => {
-      const a = applyAdjustments(FILTER_REGISTRY[0]);
-      const b = applyAdjustments(FILTER_REGISTRY[1]);
+      const a = applyAdjustments(FILTER_REGISTRY[0], {}, getTintById('sepia'), 1.0);
+      const b = applyAdjustments(FILTER_REGISTRY[1], {}, getTintById('neutral'), 0.0);
       const blended = blendToneParameters(a, b, 0.5);
 
       expect(blended.exposure).toBeCloseTo((a.exposure + b.exposure) / 2);
@@ -106,6 +132,8 @@ describe('applyAdjustments pure function', () => {
       expect(blended.gamma).toBeCloseTo((a.gamma + b.gamma) / 2);
       expect(blended.blackPoint).toBeCloseTo((a.blackPoint + b.blackPoint) / 2);
       expect(blended.whitePoint).toBeCloseTo((a.whitePoint + b.whitePoint) / 2);
+      expect(blended.tintIntensity).toBeCloseTo(0.5);
+      expect(blended.shadowColor[0]).toBeCloseTo((a.shadowColor[0] + b.shadowColor[0]) / 2);
     });
   });
 });
