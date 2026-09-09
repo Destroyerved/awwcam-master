@@ -6,6 +6,8 @@ export interface ErrorStateProps {
   customMessage?: string | null;
   onAction?: () => void;
   actionLabel?: string;
+  onSecondaryAction?: () => void;
+  secondaryActionLabel?: string;
   className?: string;
 }
 
@@ -21,7 +23,7 @@ const ERROR_CONFIGS: Record<ErrorStateVariant, StateConfig> = {
   denied: {
     title: 'CAMERA PERMISSION NEEDED',
     description:
-      'Awwcam needs permission to use your camera. Please check your browser address bar or device settings to allow camera access.',
+      'Awwcam needs permission to use your camera. Please click the lock or camera icon in your browser address bar and select "Allow", or use the Demo Sensor below.',
     actionLabel: 'TRY AGAIN',
     iconText: '✕',
     showAction: true,
@@ -79,6 +81,8 @@ export const ErrorState: FC<ErrorStateProps> = ({
   customMessage,
   onAction,
   actionLabel,
+  onSecondaryAction,
+  secondaryActionLabel,
   className = '',
 }) => {
   const config = ERROR_CONFIGS[variant] || ERROR_CONFIGS.error;
@@ -114,16 +118,30 @@ export const ErrorState: FC<ErrorStateProps> = ({
         </p>
       </div>
 
-      {/* Recovery Action Button */}
-      {config.showAction && onAction && (
-        <button
-          type="button"
-          onClick={onAction}
-          className="px-6 py-2.5 bg-gray-100 text-gray-950 font-hud text-sm tracking-hud uppercase font-semibold hover:bg-gray-50 active:bg-gray-200 transition-fade-120 cursor-pointer"
-        >
-          {actionLabel || config.actionLabel}
-        </button>
-      )}
+      {/* Action Buttons */}
+      <div className="flex flex-col sm:flex-row items-center gap-2.5">
+        {config.showAction && onAction && (
+          <button
+            type="button"
+            onClick={onAction}
+            data-testid="error-action-btn"
+            className="px-6 py-2.5 bg-gray-100 text-gray-950 font-hud text-sm tracking-hud uppercase font-semibold hover:bg-gray-50 active:bg-gray-200 transition-fade-120 cursor-pointer"
+          >
+            {actionLabel || config.actionLabel}
+          </button>
+        )}
+
+        {onSecondaryAction && (
+          <button
+            type="button"
+            onClick={onSecondaryAction}
+            data-testid="error-secondary-btn"
+            className="px-5 py-2.5 bg-gray-900 border border-gray-700 text-gray-200 font-hud text-xs tracking-hud uppercase hover:bg-gray-800 hover:text-white transition-fade-120 cursor-pointer"
+          >
+            {secondaryActionLabel || 'USE DEMO SENSOR'}
+          </button>
+        )}
+      </div>
     </div>
   );
 };

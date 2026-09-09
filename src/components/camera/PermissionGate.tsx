@@ -6,6 +6,7 @@ interface PermissionGateProps {
   status: CameraStatus;
   errorMessage: string | null;
   onRetry: () => void;
+  onUseDemoSensor?: () => void;
   children: ReactNode;
 }
 
@@ -34,6 +35,7 @@ export const PermissionGate: FC<PermissionGateProps> = ({
   status,
   errorMessage,
   onRetry,
+  onUseDemoSensor,
   children,
 }) => {
   if (status === 'ready') {
@@ -49,6 +51,8 @@ export const PermissionGate: FC<PermissionGateProps> = ({
           variant={variant}
           customMessage={errorMessage}
           onAction={onRetry}
+          onSecondaryAction={onUseDemoSensor}
+          secondaryActionLabel="USE DEMO SENSOR"
         />
       </div>
     </div>

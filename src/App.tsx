@@ -27,6 +27,7 @@ export default function App() {
     activeDeviceId,
     facingMode,
     retry,
+    useVirtualCamera,
     switchDevice,
     toggleFacing,
   } = useCameraStream();
@@ -46,7 +47,12 @@ export default function App() {
       {/* Full-Frame Flash Overlay */}
       <FlashOverlay />
 
-      <PermissionGate status={status} errorMessage={errorMessage} onRetry={retry}>
+      <PermissionGate
+        status={status}
+        errorMessage={errorMessage}
+        onRetry={retry}
+        onUseDemoSensor={useVirtualCamera}
+      >
         {/*
           Active Viewport Container:
           - Mobile / Tablet: Full-bleed camera view.

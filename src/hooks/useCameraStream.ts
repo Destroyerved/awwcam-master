@@ -256,6 +256,23 @@ export function useCameraStream() {
     await requestCamera(targetDeviceId, nextFacing);
   }, [facingMode, devices, setFacingMode, setActiveDeviceId, requestCamera]);
 
+  // Activate virtual test camera stream (for devices without webcams or restricted browser permissions)
+  const useVirtualCamera = useCallback(() => {
+    operationIdRef.current++;
+    if (streamRef.current) {
+      stopTracks(streamRef.current);
+    }
+    const virtualStream = createVirtualCameraStream();
+    streamRef.current = virtualStream;
+    setStream(virtualStream);
+    setStatus('ready');
+    setErrorMessage(null);
+    setDevices([
+      { deviceId: 'virtual-test-cam', label: 'Virtual Test Camera', facingMode: 'environment' },
+    ]);
+    setActiveDeviceId('virtual-test-cam');
+  }, [stopTracks, setStatus, setErrorMessage, setDevices, setActiveDeviceId]);
+
   // Listen to devicechange events
   useEffect(() => {
     const handleDeviceChange = () => {
@@ -298,6 +315,7 @@ export function useCameraStream() {
     activeDeviceId,
     facingMode,
     retry: () => requestCamera(null),
+    useVirtualCamera,
     switchDevice,
     toggleFacing,
     stopStream: () => {
@@ -310,4 +328,98 @@ export function useCameraStream() {
       }
     },
   };
+}
+
+/**
+ * Creates a synthetic high-resolution live video stream from a canvas.
+ * Useful as a reliable test sensor for desktop PCs without webcams or restricted browser environments.
+ */
+export function createVirtualCameraStream(): MediaStream {
+  if (typeof document === 'undefined') return {} as MediaStream;
+  
+  const canvas = document.createElement('canvas');
+  canvas.width = 1920;
+  canvas.height = 1080;
+  const ctx = canvas.getContext('2d');
+
+  let frame = 0;
+  let active = true;
+
+  const draw = () => {
+    if (!active || !ctx) return;
+    frame++;
+    const w = canvas.width;
+    const h = canvas.height;
+
+    // Rich retro scene gradient
+    const bgGrad = ctx.createLinearGradient(0, 0, w, h);
+    bgGrad.addColorStop(0, '#1E293B');
+    bgGrad.addColorStop(0.5, '#0F172A');
+    bgGrad.addColorStop(1, '#020617');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Animated sun / light source
+    const sunX = w * 0.5 + Math.sin(frame * 0.02) * 260;
+    const sunY = h * 0.45 + Math.cos(frame * 0.02) * 90;
+    const sunGrad = ctx.createRadialGradient(sunX, sunY, 20, sunX, sunY, 320);
+    sunGrad.addColorStop(0, 'rgba(255, 220, 160, 0.95)');
+    sunGrad.addColorStop(0.35, 'rgba(235, 120, 70, 0.6)');
+    sunGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = sunGrad;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 320, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Perspective horizon grid
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+    ctx.lineWidth = 1.5;
+    const horizon = h * 0.65;
+    ctx.beginPath();
+    ctx.moveTo(0, horizon);
+    ctx.lineTo(w, horizon);
+    for (let i = -10; i <= 10; i++) {
+      ctx.moveTo(w * 0.5, horizon);
+      ctx.lineTo(w * 0.5 + i * 220, h);
+    }
+    ctx.stroke();
+
+    // Center Focus Reticle
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(w * 0.5 - 70, h * 0.5 - 50, 140, 100);
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5 - 20, h * 0.5);
+    ctx.lineTo(w * 0.5 + 20, h * 0.5);
+    ctx.moveTo(w * 0.5, h * 0.5 - 20);
+    ctx.lineTo(w * 0.5, h * 0.5 + 20);
+    ctx.stroke();
+
+    // HUD Watermark
+    ctx.fillStyle = '#F5F5F0';
+    ctx.font = 'bold 24px monospace';
+    ctx.fillText('AWWCAM // VIRTUAL TEST SENSOR', 60, 80);
+    ctx.font = '18px monospace';
+    ctx.fillStyle = '#94A3B8';
+    ctx.fillText(new Date().toLocaleTimeString(), 60, 115);
+
+    requestAnimationFrame(draw);
+  };
+
+  draw();
+
+  if (typeof canvas.captureStream === 'function') {
+    const stream = canvas.captureStream(30);
+    const videoTrack = stream.getVideoTracks()[0];
+    if (videoTrack) {
+      const origStop = videoTrack.stop;
+      videoTrack.stop = function () {
+        active = false;
+        origStop?.call(this);
+      };
+    }
+    return stream;
+  }
+
+  return new MediaStream();
 }
