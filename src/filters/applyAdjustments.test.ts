@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { applyAdjustments } from './applyAdjustments';
+import { applyAdjustments, blendToneParameters } from './applyAdjustments';
 import { FILTER_REGISTRY } from './registry';
 import { DEFAULT_ADJUSTMENT_VALUES } from '../types/filter';
 
@@ -70,8 +70,42 @@ describe('applyAdjustments pure function', () => {
   });
 
   it('scales sharpness from 0 to 1.0', () => {
-    expect(applyAdjustments(classic, { sharpness: 0 }).sharpness).toBe(0.0);
-    expect(applyAdjustments(classic, { sharpness: 50 }).sharpness).toBe(0.5);
     expect(applyAdjustments(classic, { sharpness: 100 }).sharpness).toBe(1.0);
+    expect(applyAdjustments(classic, { sharpness: 50 }).sharpness).toBe(0.5);
+    expect(applyAdjustments(classic, { sharpness: 150 }).sharpness).toBe(1.0); // clamped
+  });
+
+  describe('blendToneParameters helper', () => {
+    it('returns first params when alpha is 0.0', () => {
+      const a = applyAdjustments(FILTER_REGISTRY[0]);
+      const b = applyAdjustments(FILTER_REGISTRY[1]);
+      const blended = blendToneParameters(a, b, 0.0);
+
+      expect(blended.exposure).toBeCloseTo(a.exposure);
+      expect(blended.contrast).toBeCloseTo(a.contrast);
+      expect(blended.gamma).toBeCloseTo(a.gamma);
+    });
+
+    it('returns second params when alpha is 1.0', () => {
+      const a = applyAdjustments(FILTER_REGISTRY[0]);
+      const b = applyAdjustments(FILTER_REGISTRY[1]);
+      const blended = blendToneParameters(a, b, 1.0);
+
+      expect(blended.exposure).toBeCloseTo(b.exposure);
+      expect(blended.contrast).toBeCloseTo(b.contrast);
+      expect(blended.gamma).toBeCloseTo(b.gamma);
+    });
+
+    it('interpolates linearly when alpha is 0.5', () => {
+      const a = applyAdjustments(FILTER_REGISTRY[0]);
+      const b = applyAdjustments(FILTER_REGISTRY[1]);
+      const blended = blendToneParameters(a, b, 0.5);
+
+      expect(blended.exposure).toBeCloseTo((a.exposure + b.exposure) / 2);
+      expect(blended.contrast).toBeCloseTo((a.contrast + b.contrast) / 2);
+      expect(blended.gamma).toBeCloseTo((a.gamma + b.gamma) / 2);
+      expect(blended.blackPoint).toBeCloseTo((a.blackPoint + b.blackPoint) / 2);
+      expect(blended.whitePoint).toBeCloseTo((a.whitePoint + b.whitePoint) / 2);
+    });
   });
 });

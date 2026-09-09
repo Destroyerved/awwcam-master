@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" fill="#0A0A0A" />
+  
+  <!-- Outer Housing Ring -->
+  <circle cx="256" cy="256" r="210" fill="none" stroke="#222220" stroke-width="8" />
+  <circle cx="256" cy="256" r="185" fill="#141414" stroke="#333330" stroke-width="4" />
+  
+  <!-- Subtle HUD Framing Marks -->
+  <line x1="256" y1="40" x2="256" y2="60" stroke="#F5F5F0" stroke-width="4" />
+  <line x1="256" y1="452" x2="256" y2="472" stroke="#F5F5F0" stroke-width="4" />
+  <line x1="40" y1="256" x2="60" y2="256" stroke="#F5F5F0" stroke-width="4" />
+  <line x1="452" y1="256" x2="472" y2="256" stroke="#F5F5F0" stroke-width="4" />
+  
+  <!-- Aperture Blades -->
+  <g fill="none" stroke="#F5F5F0" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M256 120 L350 200" />
+    <path d="M350 200 L370 310" />
+    <path d="M370 310 L290 380" />
+    <path d="M290 380 L180 360" />
+    <path d="M180 360 L140 260" />
+    <path d="M140 260 L200 160" />
+    <path d="M200 160 L256 120" />
+  </g>
+  
+  <!-- Center Sensor Element -->
+  <circle cx="256" cy="256" r="50" fill="#E8492A" />
+  <circle cx="256" cy="256" r="38" fill="#0A0A0A" />
+  <circle cx="256" cy="256" r="16" fill="#F5F5F0" />
+  
+  <!-- Lens Flare Specular Accent -->
+  <circle cx="225" cy="225" r="8" fill="#FFFFFF" opacity="0.8" />
+</svg>

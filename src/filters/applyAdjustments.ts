@@ -83,3 +83,35 @@ export function applyAdjustments(
     sharpness,
   };
 }
+
+/**
+ * Linearly interpolates (blends) between two ToneParameters objects
+ * given a blend factor alpha in [0.0, 1.0].
+ * alpha = 0.0 -> returns a
+ * alpha = 1.0 -> returns b
+ */
+export function blendToneParameters(
+  a: ToneParameters,
+  b: ToneParameters,
+  alpha: number
+): ToneParameters {
+  const t = Math.max(0, Math.min(1, alpha));
+  const invT = 1.0 - t;
+
+  return {
+    intensity: a.intensity * invT + b.intensity * t,
+    exposure: a.exposure * invT + b.exposure * t,
+    blackPoint: a.blackPoint * invT + b.blackPoint * t,
+    whitePoint: a.whitePoint * invT + b.whitePoint * t,
+    gamma: a.gamma * invT + b.gamma * t,
+    contrast: a.contrast * invT + b.contrast * t,
+    shadows: a.shadows * invT + b.shadows * t,
+    highlights: a.highlights * invT + b.highlights * t,
+    blacksTrim: a.blacksTrim * invT + b.blacksTrim * t,
+    whitesTrim: a.whitesTrim * invT + b.whitesTrim * t,
+    vignetteStrength: a.vignetteStrength * invT + b.vignetteStrength * t,
+    grainAmount: a.grainAmount * invT + b.grainAmount * t,
+    grainSize: a.grainSize * invT + b.grainSize * t,
+    sharpness: a.sharpness * invT + b.sharpness * t,
+  };
+}

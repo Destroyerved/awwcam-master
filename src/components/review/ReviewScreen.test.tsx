@@ -1,15 +1,23 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { ReviewScreen } from './ReviewScreen';
 import { useCaptureStore } from '../../stores/captureStore';
 import type { CaptureResult } from '../../capture/capturePipeline';
+
+import { photoRepository, StorageQuotaExceededError } from '../../storage';
+import { useGalleryStore } from '../../stores/galleryStore';
+import { getDB, closeDB } from '../../storage/db';
 
 describe('ReviewScreen Component', () => {
   let mockResult: CaptureResult;
   let createObjectURLSpy: ReturnType<typeof vi.spyOn>;
   let revokeObjectURLSpy: ReturnType<typeof vi.spyOn>;
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    const db = await getDB();
+    await db.clear('photos');
+    useGalleryStore.getState().clearGallery();
+
     mockResult = {
       blob: new Blob(['fake-processed-bytes'], { type: 'image/jpeg' }),
       rawBlob: new Blob(['fake-raw-bytes'], { type: 'image/jpeg' }),
@@ -32,8 +40,9 @@ describe('ReviewScreen Component', () => {
     });
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     vi.restoreAllMocks();
+    await closeDB();
   });
 
   it('renders nothing when no capture result is available', () => {
@@ -151,29 +160,177 @@ describe('ReviewScreen Component', () => {
     expect(onDownload).toHaveBeenCalledTimes(1);
   });
 
-  it('handles SAVE action with feedback or custom onSave', () => {
+  it('handles custom onSave prop when provided', () => {
     const onSave = vi.fn();
-    const { rerender } = render(<ReviewScreen onSave={onSave} />);
+    render(<ReviewScreen onSave={onSave} />);
 
     fireEvent.click(screen.getByTestId('review-save-btn'));
     expect(onSave).toHaveBeenCalledTimes(1);
-
-    // Default handler
-    rerender(<ReviewScreen />);
-    fireEvent.click(screen.getByTestId('review-save-btn'));
-    expect(screen.getByTestId('review-feedback')).toHaveTextContent('SAVED TO STORAGE (STUB)');
   });
 
-  it('handles EDIT action with feedback or custom onEdit', () => {
+  it('persists photo to photoRepository and updates galleryStore on default SAVE action', async () => {
+    render(<ReviewScreen />);
+
+    const saveBtn = screen.getByTestId('review-save-btn');
+    await act(async () => {
+      fireEvent.click(saveBtn);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('review-feedback')).toHaveTextContent('SAVED TO GALLERY');
+    });
+
+    // Verify stored in IndexedDB
+    const allPhotos = await photoRepository.getAllPhotos();
+    expect(allPhotos).toHaveLength(1);
+    expect(allPhotos[0].filename).toBe(mockResult.filename);
+    expect(allPhotos[0].width).toBe(1920);
+    expect(allPhotos[0].height).toBe(1440);
+
+    // Verify synchronized to galleryStore
+    const galleryItems = useGalleryStore.getState().photoMetadataList;
+    expect(galleryItems).toHaveLength(1);
+    expect(galleryItems[0].id).toBe(allPhotos[0].id);
+  });
+
+  it('displays STORAGE FULL feedback when quota is exceeded on SAVE', async () => {
+    vi.spyOn(photoRepository, 'savePhoto').mockRejectedValueOnce(
+      new StorageQuotaExceededError('Storage quota exceeded')
+    );
+
+    render(<ReviewScreen />);
+
+    const saveBtn = screen.getByTestId('review-save-btn');
+    await act(async () => {
+      fireEvent.click(saveBtn);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('review-feedback')).toHaveTextContent('STORAGE FULL');
+    });
+  });
+
+  it('handles custom onEdit prop when provided', () => {
     const onEdit = vi.fn();
-    const { rerender } = render(<ReviewScreen onEdit={onEdit} />);
+    render(<ReviewScreen onEdit={onEdit} />);
 
     fireEvent.click(screen.getByTestId('review-edit-btn'));
     expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('adjustment-panel')).not.toBeInTheDocument();
+  });
 
-    // Default handler
-    rerender(<ReviewScreen />);
+  it('enters EDIT mode on clicking EDIT button and displays AdjustmentPanel and edit canvas', () => {
+    render(<ReviewScreen />);
+
+    expect(screen.queryByTestId('adjustment-panel')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('review-edit-canvas')).not.toBeInTheDocument();
+
     fireEvent.click(screen.getByTestId('review-edit-btn'));
-    expect(screen.getByTestId('review-feedback')).toHaveTextContent('EDIT / ADJUST MODE (STUB)');
+
+    expect(screen.getByTestId('adjustment-panel')).toBeInTheDocument();
+    expect(screen.getByTestId('review-edit-canvas')).toBeInTheDocument();
+    expect(screen.getByTestId('review-edit-badge')).toHaveTextContent('EDIT MODE');
+    expect(screen.getByTestId('review-confirm-edit-btn')).toBeInTheDocument();
+    expect(screen.getByTestId('review-cancel-edit-btn')).toBeInTheDocument();
+  });
+
+  it('exits EDIT mode without changing photo when clicking CANCEL', () => {
+    render(<ReviewScreen />);
+
+    fireEvent.click(screen.getByTestId('review-edit-btn'));
+    expect(screen.getByTestId('adjustment-panel')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('review-cancel-edit-btn'));
+    expect(screen.queryByTestId('adjustment-panel')).not.toBeInTheDocument();
+    expect(screen.getByTestId('review-image')).toBeInTheDocument();
+    expect(useCaptureStore.getState().lastCapturedResult?.blob).toBe(mockResult.blob);
+  });
+
+  it('exits EDIT mode when clicking top cancel button', () => {
+    render(<ReviewScreen />);
+
+    fireEvent.click(screen.getByTestId('review-edit-btn'));
+    expect(screen.getByTestId('review-top-retake-btn')).toHaveTextContent('✕ CANCEL');
+
+    fireEvent.click(screen.getByTestId('review-top-retake-btn'));
+    expect(screen.queryByTestId('adjustment-panel')).not.toBeInTheDocument();
+    expect(screen.getByTestId('review-top-retake-btn')).toHaveTextContent('← RETAKE');
+  });
+
+  it('re-encodes via toBlob on CONFIRM, updates capture store with new blob, keeps raw frame, and updates reviewed image', async () => {
+    const originalBlob = mockResult.blob;
+    const originalRawBlob = mockResult.rawBlob;
+
+    render(<ReviewScreen />);
+
+    // Enter EDIT mode
+    fireEvent.click(screen.getByTestId('review-edit-btn'));
+    expect(screen.getByTestId('adjustment-panel')).toBeInTheDocument();
+
+    // Adjust exposure slider
+    const exposureSlider = screen.getByRole('slider', { name: /EXPOSURE/i });
+    fireEvent.change(exposureSlider, { target: { value: '0.6' } });
+
+    // Click CONFIRM
+    const confirmBtn = screen.getByTestId('review-confirm-edit-btn');
+    await act(async () => {
+      fireEvent.click(confirmBtn);
+    });
+
+    // Should display feedback and exit edit mode
+    expect(screen.getByTestId('review-feedback')).toHaveTextContent('ADJUSTMENTS APPLIED');
+    expect(screen.queryByTestId('adjustment-panel')).not.toBeInTheDocument();
+    expect(screen.getByTestId('review-image')).toBeInTheDocument();
+
+    // The captureStore lastCapturedResult must have a new blob while preserving rawBlob!
+    const storeResult = useCaptureStore.getState().lastCapturedResult;
+    expect(storeResult).not.toBeNull();
+    expect(storeResult!.blob).not.toBe(originalBlob);
+    expect(storeResult!.rawBlob).toBe(originalRawBlob);
+    expect(storeResult!.width).toBe(mockResult.width);
+    expect(storeResult!.height).toBe(mockResult.height);
+  });
+
+  it('reflects edited result in DOWNLOAD action', async () => {
+    render(<ReviewScreen />);
+
+    // Enter EDIT and confirm
+    fireEvent.click(screen.getByTestId('review-edit-btn'));
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('review-confirm-edit-btn'));
+    });
+
+    const updatedResult = useCaptureStore.getState().lastCapturedResult;
+
+    // Download action
+    const downloadBtn = screen.getByTestId('review-download-btn');
+    let downloadedBlob: Blob | null = null;
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob: Blob | MediaSource) => {
+      downloadedBlob = blob as Blob;
+      return 'blob:http://localhost/download-edited';
+    });
+
+    fireEvent.click(downloadBtn);
+
+    expect(downloadedBlob).toBe(updatedResult!.blob);
+    expect(screen.getByTestId('review-feedback')).toHaveTextContent('IMAGE DOWNLOADED');
+  });
+
+  it('reflects edited result in COMPARE BeforeAfterSlider', async () => {
+    render(<ReviewScreen />);
+
+    // Enter EDIT and confirm
+    fireEvent.click(screen.getByTestId('review-edit-btn'));
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('review-confirm-edit-btn'));
+    });
+
+    // Click COMPARE
+    const compareBtn = screen.getByTestId('review-compare-btn');
+    fireEvent.click(compareBtn);
+
+    expect(screen.getByTestId('before-after-slider')).toBeInTheDocument();
+    expect(screen.getByTestId('slider-raw-image')).toBeInTheDocument();
+    expect(screen.getByTestId('slider-processed-image')).toBeInTheDocument();
   });
 });

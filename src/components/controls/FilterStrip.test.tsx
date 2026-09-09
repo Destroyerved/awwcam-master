@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { FilterStrip } from './FilterStrip';
 import { useFilterStore } from '../../stores/filterStore';
 import { FILTER_REGISTRY } from '../../filters/registry';
@@ -7,6 +7,11 @@ import { FILTER_REGISTRY } from '../../filters/registry';
 describe('FilterStrip Component', () => {
   beforeEach(() => {
     useFilterStore.getState().resetFilter();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('renders all 8 filter presets in exact order', () => {
@@ -19,13 +24,12 @@ describe('FilterStrip Component', () => {
     });
   });
 
-  it('highlights CLASSIC as active default with underline and scale', () => {
+  it('highlights CLASSIC as active default with active indicator', () => {
     render(<FilterStrip />);
 
     const classicBtn = screen.getByTestId('filter-item-classic');
     expect(classicBtn).toHaveAttribute('data-active', 'true');
     expect(classicBtn).toHaveAttribute('aria-pressed', 'true');
-    expect(classicBtn).toHaveClass('scale-105');
 
     const indicator = screen.getByTestId('filter-active-indicator');
     expect(indicator).toBeInTheDocument();
@@ -45,7 +49,7 @@ describe('FilterStrip Component', () => {
     );
   });
 
-  it('navigates with ArrowRight and ArrowLeft keyboard keys', () => {
+  it('navigates with ArrowRight, ArrowLeft, Home, and End keyboard keys', () => {
     render(<FilterStrip />);
 
     const strip = screen.getByTestId('filter-strip');
@@ -71,14 +75,43 @@ describe('FilterStrip Component', () => {
     expect(useFilterStore.getState().activeFilterId).toBe('classic');
   });
 
-  it('handles pointer drag and release', () => {
-    render(<FilterStrip />);
+  it('pushes blended shader tone parameters directly during pointer drag', () => {
+    const rendererPushMock = vi.fn();
+    render(<FilterStrip rendererPush={rendererPushMock} />);
 
     const stripContainer = screen.getByTestId('filter-strip').firstElementChild!;
 
-    fireEvent.pointerDown(stripContainer, { clientX: 200, pointerId: 1 });
-    fireEvent.pointerMove(stripContainer, { clientX: 100, pointerId: 1 });
-    fireEvent.pointerUp(stripContainer, { clientX: 100, pointerId: 1 });
+    fireEvent.pointerDown(stripContainer, { clientX: 300, pointerId: 1 });
+    fireEvent.pointerMove(stripContainer, { clientX: 200, pointerId: 1 });
+
+    expect(rendererPushMock).toHaveBeenCalled();
+    expect(rendererPushMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        intensity: expect.any(Number),
+        exposure: expect.any(Number),
+        contrast: expect.any(Number),
+      }),
+      0
+    );
+
+    fireEvent.pointerUp(stripContainer, { clientX: 200, pointerId: 1 });
+  });
+
+  it('handles trackpad horizontal wheel events and snaps to filter', () => {
+    const rendererPushMock = vi.fn();
+    render(<FilterStrip rendererPush={rendererPushMock} />);
+
+    const stripContainer = screen.getByTestId('filter-strip').firstElementChild!;
+
+    // Trigger horizontal wheel scroll
+    fireEvent.wheel(stripContainer, { deltaX: 50, deltaY: 0 });
+
+    expect(rendererPushMock).toHaveBeenCalled();
+
+    // Fast-forward debounce timer
+    act(() => {
+      vi.advanceTimersByTime(150);
+    });
 
     expect(stripContainer).toBeInTheDocument();
   });

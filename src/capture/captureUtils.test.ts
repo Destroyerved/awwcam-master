@@ -93,3 +93,4 @@ describe('generateFilename', () => {
     expect(generateFilename().endsWith('.jpg')).toBe(true);
   });
 });
+

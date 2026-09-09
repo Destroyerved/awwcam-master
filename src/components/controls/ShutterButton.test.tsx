@@ -29,6 +29,8 @@ describe('ShutterButton Component', () => {
     videoRef = {
       current: {
         getVideoElement: () => mockVideo,
+        getRenderer: () => null,
+        setToneParametersDirect: () => {},
       },
     };
   });

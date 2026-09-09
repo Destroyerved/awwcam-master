@@ -13,6 +13,7 @@ describe('CameraView Component with WebGL2 / Canvas Pipeline', () => {
   });
 
   afterEach(() => {
+    Object.defineProperty(document, 'hidden', { value: false, configurable: true });
     vi.restoreAllMocks();
   });
 
@@ -48,6 +49,17 @@ describe('CameraView Component with WebGL2 / Canvas Pipeline', () => {
     act(() => {
       Object.defineProperty(document, 'hidden', { value: true, configurable: true });
       document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    expect(cancelSpy).toHaveBeenCalled();
+  });
+
+  it('pauses rAF render loop when paused prop is true and resumes when false', () => {
+    const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame');
+    const { rerender } = render(<CameraView stream={null} paused={false} />);
+
+    act(() => {
+      rerender(<CameraView stream={null} paused={true} />);
     });
 
     expect(cancelSpy).toHaveBeenCalled();

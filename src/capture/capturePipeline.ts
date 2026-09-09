@@ -1,5 +1,6 @@
 import { AspectRatio } from '../types/capture';
-import { ToneParameters, WebGL2Renderer } from '../rendering/WebGL2Renderer';
+import { ToneParameters, WebGL2Renderer, RenderSource } from '../rendering/WebGL2Renderer';
+import { Canvas2DFallback } from '../rendering/Canvas2DFallback';
 import { computeCropRect, generateFilename } from './captureUtils';
 
 export interface CaptureResult {
@@ -20,10 +21,96 @@ export class CaptureError extends Error {
   }
 }
 
+// ── Encode Worker Pool ──────────────────────────────────────────────────
+
+let encodeWorker: Worker | null = null;
+let workerSupported: boolean | null = null;
+let workerMessageId = 0;
+const pendingWorkerJobs = new Map<number, {
+  resolve: (blob: Blob) => void;
+  reject: (err: Error) => void;
+}>();
+
+function getEncodeWorker(): Worker | null {
+  // Only probe once
+  if (workerSupported === false) return null;
+
+  if (!encodeWorker) {
+    try {
+      // Vite handles `?worker` imports. Use inline worker as fallback.
+      if (typeof OffscreenCanvas === 'undefined') {
+        workerSupported = false;
+        return null;
+      }
+
+      encodeWorker = new Worker(
+        new URL('./encodeWorker.ts', import.meta.url),
+        { type: 'module' }
+      );
+
+      encodeWorker.onmessage = (e: MessageEvent) => {
+        const { id, blob, error } = e.data;
+        const job = pendingWorkerJobs.get(id);
+        if (job) {
+          pendingWorkerJobs.delete(id);
+          if (error) {
+            job.reject(new Error(error));
+          } else {
+            job.resolve(blob);
+          }
+        }
+      };
+
+      encodeWorker.onerror = () => {
+        // Worker failed to load — fall back permanently
+        workerSupported = false;
+        encodeWorker = null;
+        // Reject all pending jobs
+        for (const [, job] of pendingWorkerJobs) {
+          job.reject(new Error('Encode worker crashed'));
+        }
+        pendingWorkerJobs.clear();
+      };
+
+      workerSupported = true;
+    } catch {
+      workerSupported = false;
+      return null;
+    }
+  }
+
+  return encodeWorker;
+}
+
+/**
+ * Encode a canvas to JPEG via the worker (off main thread) when supported,
+ * or fall back to main-thread toBlob.
+ */
+async function encodeCanvasToBlob(canvas: HTMLCanvasElement, quality = 0.92): Promise<Blob> {
+  const worker = getEncodeWorker();
+
+  if (worker && typeof createImageBitmap !== 'undefined') {
+    try {
+      const bitmap = await createImageBitmap(canvas);
+      const id = ++workerMessageId;
+
+      return new Promise<Blob>((resolve, reject) => {
+        pendingWorkerJobs.set(id, { resolve, reject });
+        worker.postMessage({ id, bitmap, quality }, [bitmap]);
+      });
+    } catch {
+      // createImageBitmap failed, fall through to main-thread path
+    }
+  }
+
+  // Main-thread fallback
+  return canvasToBlob(canvas, quality);
+}
+
 /**
  * Helper to encode an HTMLCanvasElement into a JPEG Blob.
  */
-function canvasToBlob(canvas: HTMLCanvasElement, quality = 0.92): Promise<Blob> {
+export function canvasToBlob(canvas: HTMLCanvasElement, quality = 0.92): Promise<Blob> {
   return new Promise<Blob>((resolve, reject) => {
     try {
       canvas.toBlob(
@@ -63,6 +150,116 @@ function canvasToBlob(canvas: HTMLCanvasElement, quality = 0.92): Promise<Blob> 
 }
 
 /**
+ * Release a canvas backing store by zeroing its dimensions.
+ * This eagerly frees GPU/CPU memory that would otherwise linger.
+ */
+function releaseCanvas(canvas: HTMLCanvasElement): void {
+  canvas.width = 0;
+  canvas.height = 0;
+}
+
+// ── Offscreen WebGL Context Pool ────────────────────────────────────────
+
+let pooledCanvas: HTMLCanvasElement | null = null;
+let pooledRenderer: WebGL2Renderer | null = null;
+let poolInUse = false;
+
+function acquirePooledRenderer(
+  toneParams: ToneParameters,
+  width: number,
+  height: number
+): { canvas: HTMLCanvasElement; renderer: WebGL2Renderer } | null {
+  if (poolInUse) return null; // Already in use, caller must create a fresh one
+
+  try {
+    if (!pooledCanvas) {
+      pooledCanvas = document.createElement('canvas');
+    }
+
+    if (!pooledRenderer) {
+      pooledRenderer = new WebGL2Renderer(pooledCanvas, toneParams, {
+        preserveDrawingBuffer: true,
+        maxEdge: Infinity,
+      });
+    }
+
+    // Resize if needed
+    pooledCanvas.width = width;
+    pooledCanvas.height = height;
+
+    pooledRenderer.setToneParameters(toneParams, 0);
+    poolInUse = true;
+
+    return { canvas: pooledCanvas, renderer: pooledRenderer };
+  } catch {
+    // WebGL context creation failed
+    pooledRenderer?.destroy();
+    pooledRenderer = null;
+    pooledCanvas = null;
+    return null;
+  }
+}
+
+function releasePooledRenderer(): void {
+  poolInUse = false;
+}
+
+/**
+ * Reprocesses a full-res raw source (e.g. HTMLImageElement, HTMLCanvasElement, ImageBitmap)
+ * through the WebGL2 shader pipeline (with Canvas2D fallback) and encodes to a JPEG Blob.
+ * Uses a pooled WebGL context to avoid context thrashing on repeated calls.
+ */
+export async function reprocessFrame(
+  source: RenderSource,
+  width: number,
+  height: number,
+  toneParams: ToneParameters
+): Promise<Blob> {
+  // Try pooled renderer first
+  const pooled = acquirePooledRenderer(toneParams, width, height);
+
+  if (pooled) {
+    try {
+      pooled.renderer.renderAtResolution(source, width, height);
+      const blob = await encodeCanvasToBlob(pooled.canvas, 0.92);
+      return blob;
+    } finally {
+      releasePooledRenderer();
+    }
+  }
+
+  // Fallback: create a fresh context (pool was busy or failed)
+  const offscreenCanvas = document.createElement('canvas');
+  offscreenCanvas.width = width;
+  offscreenCanvas.height = height;
+
+  let renderer: WebGL2Renderer | Canvas2DFallback | null = null;
+  try {
+    try {
+      const glRenderer = new WebGL2Renderer(offscreenCanvas, toneParams, {
+        preserveDrawingBuffer: true,
+        maxEdge: Infinity,
+      });
+      glRenderer.setToneParameters(toneParams, 0);
+      glRenderer.renderAtResolution(source, width, height);
+      renderer = glRenderer;
+    } catch {
+      // Fallback to Canvas2D if WebGL2 is not available (e.g. headless / test / unsupported)
+      const fallback = new Canvas2DFallback(offscreenCanvas, toneParams);
+      fallback.setToneParameters(toneParams, 0);
+      fallback.render(source);
+      renderer = fallback;
+    }
+
+    const blob = await encodeCanvasToBlob(offscreenCanvas, 0.92);
+    return blob;
+  } finally {
+    renderer?.destroy();
+    releaseCanvas(offscreenCanvas);
+  }
+}
+
+/**
  * Captures the current frame at native resolution, processes it through the
  * identical WebGL2 shader pipeline, center-crops to the selected aspect ratio,
  * and encodes both raw and processed versions as JPEGs.
@@ -71,6 +268,8 @@ function canvasToBlob(canvas: HTMLCanvasElement, quality = 0.92): Promise<Blob> 
  *   Stage A: Render full video through shader on an offscreen WebGL2 canvas at native res.
  *   Stage B: Center-crop the rendered output onto a final 2D canvas, AND center-crop
  *            the raw video onto a raw 2D canvas, then encode both in parallel.
+ *
+ * Encoding is offloaded to a Web Worker (OffscreenCanvas) where supported.
  */
 export async function captureFrame(
   video: HTMLVideoElement,
@@ -95,21 +294,27 @@ export async function captureFrame(
   const nativeHeight = video.videoHeight;
 
   // 2. Stage A: Render full-frame through WebGL2 shader at native resolution
+  // Use pooled renderer when available to avoid context thrashing
   let offscreenGLCanvas: HTMLCanvasElement;
   let offscreenRenderer: WebGL2Renderer | null = null;
+  let usingPool = false;
 
   try {
-    offscreenGLCanvas = document.createElement('canvas');
-    offscreenGLCanvas.width = nativeWidth;
-    offscreenGLCanvas.height = nativeHeight;
-
-    offscreenRenderer = new WebGL2Renderer(offscreenGLCanvas, toneParams, {
-      preserveDrawingBuffer: true,
-      maxEdge: Infinity,
-    });
-
-    // Set params with zero transition (instant)
-    offscreenRenderer.setToneParameters(toneParams, 0);
+    const pooled = acquirePooledRenderer(toneParams, nativeWidth, nativeHeight);
+    if (pooled) {
+      offscreenGLCanvas = pooled.canvas;
+      offscreenRenderer = pooled.renderer;
+      usingPool = true;
+    } else {
+      offscreenGLCanvas = document.createElement('canvas');
+      offscreenGLCanvas.width = nativeWidth;
+      offscreenGLCanvas.height = nativeHeight;
+      offscreenRenderer = new WebGL2Renderer(offscreenGLCanvas, toneParams, {
+        preserveDrawingBuffer: true,
+        maxEdge: Infinity,
+      });
+      offscreenRenderer.setToneParameters(toneParams, 0);
+    }
 
     // Render one frame at native resolution (Exact frame grab)
     offscreenRenderer.renderAtResolution(video, nativeWidth, nativeHeight);
@@ -117,7 +322,11 @@ export async function captureFrame(
     // Synchronously notify frame grab moment
     onFrameGrab?.();
   } catch (err) {
-    offscreenRenderer?.destroy();
+    if (usingPool) {
+      releasePooledRenderer();
+    } else {
+      offscreenRenderer?.destroy();
+    }
 
     if (err instanceof Error && err.message.includes('WebGL2')) {
       throw new CaptureError(
@@ -174,7 +383,11 @@ export async function captureFrame(
       0, 0, finalWidth, finalHeight          // dest rect
     );
   } catch (err) {
-    offscreenRenderer.destroy();
+    if (usingPool) {
+      releasePooledRenderer();
+    } else {
+      offscreenRenderer!.destroy();
+    }
 
     if (err instanceof DOMException && err.name === 'SecurityError') {
       throw new CaptureError(
@@ -189,14 +402,23 @@ export async function captureFrame(
     );
   }
 
-  // 4. Cleanup offscreen WebGL renderer
-  offscreenRenderer.destroy();
+  // 4. Release offscreen WebGL resources
+  if (usingPool) {
+    releasePooledRenderer();
+  } else {
+    offscreenRenderer!.destroy();
+    releaseCanvas(offscreenGLCanvas!);
+  }
 
-  // 5. Encode both processed and raw frames to JPEG blobs in parallel
+  // 5. Encode both processed and raw frames to JPEG blobs in parallel (off main thread when possible)
   const [blob, rawBlob] = await Promise.all([
-    canvasToBlob(cropCanvas, 0.92),
-    canvasToBlob(rawCropCanvas, 0.92),
+    encodeCanvasToBlob(cropCanvas!, 0.92),
+    encodeCanvasToBlob(rawCropCanvas!, 0.92),
   ]);
+
+  // 6. Release crop canvas backing stores
+  releaseCanvas(cropCanvas!);
+  releaseCanvas(rawCropCanvas!);
 
   const filename = generateFilename();
 

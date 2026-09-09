@@ -1,13 +1,23 @@
-import { useState, useEffect, useCallback, type FC } from 'react';
+import { useState, useEffect, useCallback, useRef, type FC } from 'react';
 import { useCaptureStore } from '../../stores/captureStore';
-import type { CaptureResult } from '../../capture/capturePipeline';
+import { useFilterStore } from '../../stores/filterStore';
+import { useGalleryStore } from '../../stores/galleryStore';
+import { getFilterById } from '../../filters/registry';
+import { applyAdjustments } from '../../filters/applyAdjustments';
+import { reprocessFrame, type CaptureResult } from '../../capture/capturePipeline';
+import { photoRepository, isQuotaExceededError } from '../../storage';
+import { WebGL2Renderer } from '../../rendering/WebGL2Renderer';
+import { Canvas2DFallback } from '../../rendering/Canvas2DFallback';
+import { AdjustmentPanel } from '../controls/AdjustmentPanel';
 import { BeforeAfterSlider } from './BeforeAfterSlider';
+import { AdjustmentValues, DEFAULT_ADJUSTMENT_VALUES } from '../../types/filter';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
 export interface ReviewScreenProps {
   captureResult?: CaptureResult | null;
   onRetake?: () => void;
-  onSave?: () => void;
-  onDownload?: () => void;
+  onSave?: (result?: CaptureResult) => void;
+  onDownload?: (result?: CaptureResult) => void;
   onEdit?: () => void;
   initialComparing?: boolean;
   className?: string;
@@ -23,12 +33,27 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
   className = '',
 }) => {
   const { lastCapturedResult, aspectRatio, resetFlow, setLastCapturedResult } = useCaptureStore();
+  const { activeFilterId, adjustmentOverrides, setAdjustmentOverrides } = useFilterStore();
+
   const result = propResult ?? lastCapturedResult;
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [rawUrl, setRawUrl] = useState<string | null>(null);
+  const [rawImage, setRawImage] = useState<HTMLImageElement | null>(null);
+
   const [isComparing, setIsComparing] = useState(initialComparing);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editAdjustments, setEditAdjustments] = useState<AdjustmentValues>({
+    ...DEFAULT_ADJUSTMENT_VALUES,
+    ...adjustmentOverrides,
+  });
+  const [isEncoding, setIsEncoding] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
+
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const editCanvasRef = useRef<HTMLCanvasElement>(null);
+  const editRendererRef = useRef<WebGL2Renderer | Canvas2DFallback | null>(null);
 
   // Manage object URL lifecycle strictly for both processed and raw frames
   useEffect(() => {
@@ -57,6 +82,85 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     };
   }, [result?.blob, result?.rawBlob]);
 
+  // Load retained raw frame into an Image element for real-time shader re-rendering
+  useEffect(() => {
+    if (!rawUrl) {
+      setRawImage(null);
+      return;
+    }
+
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      setRawImage(img);
+    };
+    img.src = rawUrl;
+
+    // If already complete (e.g. synchronous in some environments)
+    if (img.complete && img.naturalWidth > 0) {
+      setRawImage(img);
+    }
+
+    return () => {
+      img.onload = null;
+    };
+  }, [rawUrl]);
+
+  // Initialize editing renderer on edit canvas
+  useEffect(() => {
+    if (!isEditing) {
+      if (editRendererRef.current) {
+        editRendererRef.current.destroy();
+        editRendererRef.current = null;
+      }
+      return;
+    }
+
+    const canvas = editCanvasRef.current;
+    if (!canvas) return;
+
+    try {
+      const glRenderer = new WebGL2Renderer(canvas, undefined, {
+        preserveDrawingBuffer: true,
+      });
+      editRendererRef.current = glRenderer;
+    } catch {
+      try {
+        const fallback = new Canvas2DFallback(canvas);
+        editRendererRef.current = fallback;
+      } catch {
+        editRendererRef.current = null;
+      }
+    }
+
+    return () => {
+      if (editRendererRef.current) {
+        editRendererRef.current.destroy();
+        editRendererRef.current = null;
+      }
+    };
+  }, [isEditing]);
+
+  // Re-render the shader on each adjustment change in edit mode
+  const renderEditPreview = useCallback(() => {
+    const renderer = editRendererRef.current;
+    const canvas = editCanvasRef.current;
+    if (!renderer || !canvas) return;
+
+    const activeFilter = getFilterById(activeFilterId);
+    const targetParams = applyAdjustments(activeFilter, editAdjustments);
+    renderer.setToneParameters(targetParams, 0); // zero transition duration = immediate render
+
+    const source = rawImage || canvas;
+    renderer.render(source);
+  }, [rawImage, activeFilterId, editAdjustments]);
+
+  useEffect(() => {
+    if (isEditing) {
+      renderEditPreview();
+    }
+  }, [isEditing, renderEditPreview]);
+
   const showFeedback = useCallback((msg: string) => {
     setFeedbackMessage(msg);
     const timer = setTimeout(() => {
@@ -78,7 +182,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
   // 2. DOWNLOAD: Object URL + temporary anchor tag + generated filename, then revoke
   const handleDownload = useCallback(() => {
     if (propOnDownload) {
-      propOnDownload();
+      propOnDownload(result || undefined);
       return;
     }
 
@@ -102,25 +206,158 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     showFeedback('IMAGE DOWNLOADED');
   }, [propOnDownload, result, showFeedback]);
 
-  // 3. SAVE: Placeholder call for future storage/IndexedDB
-  const handleSave = useCallback(() => {
+  // 3. SAVE: Persist photo to IndexedDB with thumbnail generation and galleryStore sync
+  const handleSave = useCallback(async () => {
     if (propOnSave) {
-      propOnSave();
-    } else {
-      console.log(`[Review] SAVE: Photo ${result?.filename} saved to queue`);
-      showFeedback('SAVED TO STORAGE (STUB)');
+      propOnSave(result || undefined);
+      return;
     }
-  }, [propOnSave, result, showFeedback]);
 
-  // 4. EDIT/ADJUST: Placeholder navigation
+    if (!result?.blob) return;
+
+    setIsSaving(true);
+    try {
+      const saved = await photoRepository.savePhoto({
+        blob: result.blob,
+        filterId: activeFilterId,
+        adjustments: adjustmentOverrides,
+        aspectRatio,
+        width: result.width,
+        height: result.height,
+        filename: result.filename,
+      });
+
+      // Synchronize metadata with galleryStore
+      useGalleryStore.getState().addPhoto({
+        id: saved.id,
+        timestamp: saved.timestamp,
+        width: saved.width,
+        height: saved.height,
+        aspectRatio: saved.aspectRatio,
+        filterId: saved.filterId,
+        adjustmentOverrides: saved.adjustments,
+        mimeType: saved.blob.type || 'image/jpeg',
+        fileSize: saved.blob.size,
+        thumbnailBlob: saved.thumbnailBlob,
+        fullBlob: saved.blob,
+      });
+
+      showFeedback('SAVED TO GALLERY');
+    } catch (err) {
+      if (isQuotaExceededError(err)) {
+        console.error('[Review] Storage quota exceeded while saving photo:', err);
+        showFeedback('STORAGE FULL');
+      } else {
+        console.error('[Review] Save to IndexedDB failed:', err);
+        showFeedback('SAVE FAILED');
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  }, [
+    propOnSave,
+    result,
+    activeFilterId,
+    adjustmentOverrides,
+    aspectRatio,
+    showFeedback,
+  ]);
+
+  // 4. EDIT/ADJUST: Open edit panel and setup initial edit state
   const handleEdit = useCallback(() => {
     if (propOnEdit) {
       propOnEdit();
     } else {
-      console.log(`[Review] EDIT: Navigating to adjustments for ${result?.filename}`);
-      showFeedback('EDIT / ADJUST MODE (STUB)');
+      setEditAdjustments({
+        ...DEFAULT_ADJUSTMENT_VALUES,
+        ...adjustmentOverrides,
+      });
+      setIsComparing(false);
+      setIsEditing(true);
     }
-  }, [propOnEdit, result, showFeedback]);
+  }, [propOnEdit, adjustmentOverrides]);
+
+  const handleAdjustmentChange = useCallback((key: keyof AdjustmentValues, value: number) => {
+    setEditAdjustments((prev) => ({
+      ...prev,
+      [key]: value,
+    }));
+  }, []);
+
+  const handleResetAdjustments = useCallback(() => {
+    setEditAdjustments({ ...DEFAULT_ADJUSTMENT_VALUES });
+  }, []);
+
+  const handleCancelEdit = useCallback(() => {
+    setIsEditing(false);
+  }, []);
+
+  // 5. CONFIRM EDIT: Re-encode via toBlob and replace reviewed image in store while keeping raw frame
+  const handleConfirmEdit = useCallback(async () => {
+    if (!result) return;
+    setIsEncoding(true);
+
+    try {
+      const activeFilter = getFilterById(activeFilterId);
+      const toneParams = applyAdjustments(activeFilter, editAdjustments);
+
+      // Acquire full-res raw source
+      let source: HTMLImageElement | ImageBitmap | HTMLCanvasElement | null = rawImage;
+      if (!source && result.rawBlob) {
+        try {
+          source = await createImageBitmap(result.rawBlob);
+        } catch {
+          source = null;
+        }
+      }
+      if (!source && editCanvasRef.current) {
+        source = editCanvasRef.current;
+      }
+
+      if (!source) {
+        throw new Error('Retained raw source frame is not available.');
+      }
+
+      const newBlob = await reprocessFrame(
+        source,
+        result.width,
+        result.height,
+        toneParams
+      );
+
+      const updatedResult: CaptureResult = {
+        ...result,
+        blob: newBlob,
+        rawBlob: result.rawBlob, // Keep original raw frame intact for before/after comparison
+      };
+
+      // Update both capture store and filter store
+      setLastCapturedResult(updatedResult);
+      setAdjustmentOverrides(editAdjustments);
+
+      setIsEditing(false);
+      showFeedback('ADJUSTMENTS APPLIED');
+    } catch (err) {
+      console.error('[Review] Re-encoding adjustments failed:', err);
+      showFeedback('EDIT FAILED');
+    } finally {
+      setIsEncoding(false);
+    }
+  }, [
+    result,
+    activeFilterId,
+    editAdjustments,
+    rawImage,
+    setLastCapturedResult,
+    setAdjustmentOverrides,
+    showFeedback,
+  ]);
+
+  // Trap focus inside modal dialog and handle Escape
+  useFocusTrap(dialogRef, {
+    isActive: Boolean(result && previewUrl),
+    onEscape: isEditing ? handleCancelEdit : handleRetake,
+  });
 
   if (!result || !previewUrl) {
     return null;
@@ -128,36 +365,48 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
 
   return (
     <div
+      ref={dialogRef}
       data-testid="review-screen"
       role="dialog"
+      aria-modal="true"
       aria-label="Photo review"
-      className={`fixed inset-0 z-40 bg-black flex flex-col justify-between select-none overflow-hidden ${className}`}
+      tabIndex={-1}
+      className={`fixed inset-0 z-40 bg-black flex flex-col justify-between select-none overflow-hidden h-dvh-screen min-h-dvh-screen ${className}`}
     >
       {/* Top Minimal Chrome: Retake button + Metadata */}
-      <header className="absolute top-0 left-0 right-0 p-safe pt-4 px-4 flex items-center justify-between pointer-events-none z-10">
+      <header className="absolute top-0 left-0 right-0 p-safe pt-3 sm:pt-4 px-3 sm:px-4 flex items-center justify-between pointer-events-none z-10">
         <button
           type="button"
-          onClick={handleRetake}
+          onClick={isEditing ? handleCancelEdit : handleRetake}
           data-testid="review-top-retake-btn"
-          aria-label="Discard photo and return to camera"
-          className="pointer-events-auto bg-gray-950/85 border border-gray-800 px-3 py-1.5 backdrop-blur-sm shadow-scrim hud-label text-xs tracking-hud text-gray-200 hover:text-white transition-fade-120 cursor-pointer rounded-none"
+          aria-label={isEditing ? 'Cancel adjustments' : 'Discard photo and return to camera'}
+          className="pointer-events-auto bg-gray-950/85 border border-gray-800 px-3 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center backdrop-blur-sm shadow-scrim hud-label text-xs tracking-hud text-gray-200 hover:text-white transition-fade-120 cursor-pointer rounded-none"
         >
-          ← RETAKE
+          {isEditing ? '✕ CANCEL' : '← RETAKE'}
         </button>
 
         <div className="pointer-events-auto flex items-center space-x-2">
           {feedbackMessage && (
             <span
               data-testid="review-feedback"
-              className="bg-accent/20 border border-accent text-accent px-2.5 py-1 hud-label text-xs tracking-hud animate-in fade-in duration-150"
+              className="bg-accent/20 border border-accent text-accent px-2.5 py-1 min-h-[36px] flex items-center hud-label text-xs tracking-hud animate-in fade-in duration-150"
             >
               {feedbackMessage}
             </span>
           )}
 
+          {isEditing && (
+            <span
+              data-testid="review-edit-badge"
+              className="bg-gray-900 border border-gray-700 text-gray-200 px-2.5 py-1 min-h-[36px] flex items-center hud-label text-xs tracking-hud uppercase"
+            >
+              EDIT MODE
+            </span>
+          )}
+
           <div
             data-testid="review-metadata"
-            className="bg-gray-950/85 border border-gray-800 px-3 py-1.5 backdrop-blur-sm shadow-scrim font-tabular text-xs text-gray-300 hud-label tracking-hud"
+            className="bg-gray-950/85 border border-gray-800 px-3 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center backdrop-blur-sm shadow-scrim font-tabular text-xs text-gray-300 hud-label tracking-hud"
           >
             <span className="text-gray-100">{result.width}×{result.height}</span>
             <span className="text-gray-500 mx-1.5">|</span>
@@ -168,9 +417,15 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
         </div>
       </header>
 
-      {/* Center Viewport: Full-Bleed Image or Interactive BeforeAfterSlider */}
+      {/* Center Viewport: Full-Bleed Image, Real-Time Edit Canvas, or BeforeAfterSlider */}
       <main className="relative w-full h-full flex items-center justify-center overflow-hidden bg-[#0A0A0A]">
-        {isComparing && rawUrl ? (
+        {isEditing ? (
+          <canvas
+            ref={editCanvasRef}
+            data-testid="review-edit-canvas"
+            className="w-full h-full object-contain select-none pointer-events-none"
+          />
+        ) : isComparing && rawUrl ? (
           <BeforeAfterSlider
             rawSrc={rawUrl}
             processedSrc={previewUrl}
@@ -186,73 +441,135 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
         )}
       </main>
 
+      {/* Tonal Adjustment Panel Overlay in Edit Mode */}
+      {isEditing && (
+        <div
+          className="absolute top-16 right-3 sm:right-4 z-30 pointer-events-auto animate-in fade-in zoom-in-95 duration-150"
+          data-testid="review-adjustments-container"
+        >
+          <AdjustmentPanel
+            values={editAdjustments}
+            onChange={handleAdjustmentChange}
+            onReset={handleResetAdjustments}
+            onClose={handleCancelEdit}
+            onConfirm={handleConfirmEdit}
+            onCancel={handleCancelEdit}
+            title="EDIT PHOTO"
+            isApplying={isEncoding}
+          />
+        </div>
+      )}
+
       {/* Bottom Minimal Action Bar */}
-      <footer className="absolute bottom-0 left-0 right-0 pb-safe mb-6 flex items-center justify-center pointer-events-none z-10">
+      <footer className="absolute bottom-0 left-0 right-0 pb-safe mb-4 sm:mb-6 px-2 flex items-center justify-center pointer-events-none z-10">
         <nav
           aria-label="Review Actions"
-          className="pointer-events-auto flex items-center space-x-2 bg-gray-950/90 border border-gray-800 p-1.5 backdrop-blur-md shadow-scrim rounded-none"
+          className="pointer-events-auto flex items-center flex-wrap justify-center gap-1.5 sm:gap-2 bg-gray-950/90 border border-gray-800 p-1.5 backdrop-blur-md shadow-scrim rounded-none"
         >
-          {/* RETAKE */}
-          <button
-            type="button"
-            onClick={handleRetake}
-            data-testid="review-retake-btn"
-            aria-label="Retake photo"
-            className="px-3.5 py-2 hud-label text-xs tracking-hud uppercase text-gray-300 hover:text-white border border-transparent hover:border-gray-800 transition-fade-120 cursor-pointer rounded-none"
-          >
-            RETAKE
-          </button>
+          {isEditing ? (
+            <>
+              {/* CANCEL EDIT */}
+              <button
+                type="button"
+                onClick={handleCancelEdit}
+                disabled={isEncoding}
+                data-testid="review-cancel-edit-btn"
+                aria-label="Cancel editing"
+                className="px-3.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase text-gray-300 hover:text-white border border-transparent hover:border-gray-800 transition-fade-120 cursor-pointer rounded-none disabled:opacity-50"
+              >
+                CANCEL
+              </button>
 
-          {/* COMPARE (Before/After slider toggle) */}
-          {rawUrl && (
-            <button
-              type="button"
-              onClick={() => setIsComparing((prev) => !prev)}
-              data-testid="review-compare-btn"
-              aria-label="Toggle raw vs processed comparison slider"
-              aria-pressed={isComparing}
-              className={`px-3.5 py-2 hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer rounded-none ${
-                isComparing
-                  ? 'bg-gray-100 text-gray-950 font-bold border-gray-100'
-                  : 'text-gray-300 hover:text-white border-transparent hover:border-gray-800'
-              }`}
-            >
-              {isComparing ? 'SPLIT: ON' : 'COMPARE'}
-            </button>
+              {/* RESET ADJUSTMENTS */}
+              <button
+                type="button"
+                onClick={handleResetAdjustments}
+                disabled={isEncoding}
+                data-testid="review-reset-edit-btn"
+                aria-label="Reset adjustments to defaults"
+                className="px-3.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase text-gray-300 hover:text-white border border-transparent hover:border-gray-800 transition-fade-120 cursor-pointer rounded-none disabled:opacity-50"
+              >
+                RESET
+              </button>
+
+              {/* CONFIRM EDIT */}
+              <button
+                type="button"
+                onClick={handleConfirmEdit}
+                disabled={isEncoding}
+                data-testid="review-confirm-edit-btn"
+                aria-label="Confirm adjustments and re-encode photo"
+                className="px-4 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase bg-gray-100 text-gray-950 font-bold hover:bg-white border border-gray-100 transition-fade-120 cursor-pointer rounded-none disabled:opacity-50"
+              >
+                {isEncoding ? 'APPLYING…' : 'CONFIRM'}
+              </button>
+            </>
+          ) : (
+            <>
+              {/* RETAKE */}
+              <button
+                type="button"
+                onClick={handleRetake}
+                data-testid="review-retake-btn"
+                aria-label="Retake photo"
+                className="px-3.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase text-gray-300 hover:text-white border border-transparent hover:border-gray-800 transition-fade-120 cursor-pointer rounded-none"
+              >
+                RETAKE
+              </button>
+
+              {/* COMPARE (Before/After slider toggle) */}
+              {rawUrl && (
+                <button
+                  type="button"
+                  onClick={() => setIsComparing((prev) => !prev)}
+                  data-testid="review-compare-btn"
+                  aria-label="Toggle raw vs processed comparison slider"
+                  aria-pressed={isComparing}
+                  className={`px-3.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer rounded-none ${
+                    isComparing
+                      ? 'bg-gray-100 text-gray-950 font-bold border-gray-100'
+                      : 'text-gray-300 hover:text-white border-transparent hover:border-gray-800'
+                  }`}
+                >
+                  {isComparing ? 'SPLIT: ON' : 'COMPARE'}
+                </button>
+              )}
+
+              {/* EDIT/ADJUST */}
+              <button
+                type="button"
+                onClick={handleEdit}
+                data-testid="review-edit-btn"
+                aria-label="Edit or adjust photo"
+                className="px-3.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase text-gray-300 hover:text-white border border-transparent hover:border-gray-800 transition-fade-120 cursor-pointer rounded-none"
+              >
+                EDIT
+              </button>
+
+              {/* SAVE */}
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={isSaving}
+                data-testid="review-save-btn"
+                aria-label="Save photo"
+                className="px-3.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase text-gray-300 hover:text-white border border-transparent hover:border-gray-800 transition-fade-120 cursor-pointer rounded-none disabled:opacity-50"
+              >
+                {isSaving ? 'SAVING…' : 'SAVE'}
+              </button>
+
+              {/* DOWNLOAD */}
+              <button
+                type="button"
+                onClick={handleDownload}
+                data-testid="review-download-btn"
+                aria-label="Download full resolution photo"
+                className="px-4 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase bg-gray-100 text-gray-950 font-bold hover:bg-white border border-gray-100 transition-fade-120 cursor-pointer rounded-none"
+              >
+                DOWNLOAD
+              </button>
+            </>
           )}
-
-          {/* EDIT/ADJUST */}
-          <button
-            type="button"
-            onClick={handleEdit}
-            data-testid="review-edit-btn"
-            aria-label="Edit or adjust photo"
-            className="px-3.5 py-2 hud-label text-xs tracking-hud uppercase text-gray-300 hover:text-white border border-transparent hover:border-gray-800 transition-fade-120 cursor-pointer rounded-none"
-          >
-            EDIT
-          </button>
-
-          {/* SAVE */}
-          <button
-            type="button"
-            onClick={handleSave}
-            data-testid="review-save-btn"
-            aria-label="Save photo"
-            className="px-3.5 py-2 hud-label text-xs tracking-hud uppercase text-gray-300 hover:text-white border border-transparent hover:border-gray-800 transition-fade-120 cursor-pointer rounded-none"
-          >
-            SAVE
-          </button>
-
-          {/* DOWNLOAD */}
-          <button
-            type="button"
-            onClick={handleDownload}
-            data-testid="review-download-btn"
-            aria-label="Download full resolution photo"
-            className="px-4 py-2 hud-label text-xs tracking-hud uppercase bg-gray-100 text-gray-950 font-bold hover:bg-white border border-gray-100 transition-fade-120 cursor-pointer rounded-none"
-          >
-            DOWNLOAD
-          </button>
         </nav>
       </footer>
     </div>

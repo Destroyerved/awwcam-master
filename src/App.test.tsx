@@ -1,0 +1,110 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import App from './App';
+import { useUIStore } from './stores/uiStore';
+import { useGalleryStore } from './stores/galleryStore';
+import { useCameraStore } from './stores/cameraStore';
+import { photoRepository } from './storage/photoRepository';
+
+describe('App Component', () => {
+  beforeEach(() => {
+    useUIStore.getState().resetUI();
+    useGalleryStore.getState().clearGallery();
+    useCameraStore.getState().reset();
+
+    const mockTrack = {
+      stop: vi.fn(),
+      readyState: 'live',
+      getSettings: () => ({ deviceId: 'cam-1', facingMode: 'user' }),
+    } as unknown as MediaStreamTrack;
+
+    const mockStream = {
+      getTracks: () => [mockTrack],
+      getVideoTracks: () => [mockTrack],
+    } as unknown as MediaStream;
+
+    Object.defineProperty(navigator, 'mediaDevices', {
+      writable: true,
+      configurable: true,
+      value: {
+        getUserMedia: vi.fn().mockResolvedValue(mockStream),
+        enumerateDevices: vi.fn().mockResolvedValue([]),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      },
+    });
+
+    vi.spyOn(photoRepository, 'getAllPhotos').mockResolvedValue([]);
+    vi.spyOn(photoRepository, 'getAllPhotoMetadata').mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('renders top HUD controls and camera view once connected', async () => {
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('toggle-gallery-btn')).toBeInTheDocument();
+    });
+
+    expect(screen.getByTestId('toggle-adjustments-btn')).toBeInTheDocument();
+    expect(screen.getByTestId('toggle-ratio-btn')).toBeInTheDocument();
+    expect(screen.getByTestId('toggle-timer-btn')).toBeInTheDocument();
+    expect(screen.getByTestId('toggle-sound-btn')).toBeInTheDocument();
+  });
+
+  it('toggles GalleryView when GALLERY button is clicked and returns on CAMERA click', async () => {
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('toggle-gallery-btn')).toBeInTheDocument();
+    });
+
+    // Click GALLERY button in top HUD
+    const galleryBtn = screen.getByTestId('toggle-gallery-btn');
+    fireEvent.click(galleryBtn);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('gallery-view')).toBeInTheDocument();
+    });
+
+    // In gallery view, empty state is displayed with on-device disclosure
+    await waitFor(() => {
+      expect(screen.getByTestId('gallery-empty-state')).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('storage-disclosure-badge')).toHaveTextContent(
+      'ON-DEVICE STORAGE • ZERO CLOUD SYNC'
+    );
+
+    // Click ← CAMERA in header to return
+    const backBtn = screen.getByTestId('gallery-camera-btn');
+    fireEvent.click(backBtn);
+
+    expect(screen.queryByTestId('gallery-view')).not.toBeInTheDocument();
+  });
+
+  it('handles rapid toggle interactions between camera and gallery without getting stuck', async () => {
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('toggle-gallery-btn')).toBeInTheDocument();
+    });
+
+    const galleryBtn = screen.getByTestId('toggle-gallery-btn');
+
+    // Rapid double-click
+    fireEvent.click(galleryBtn);
+    fireEvent.click(galleryBtn);
+
+    // Should cleanly toggle back to camera without stuck intermediate state
+    expect(screen.queryByTestId('gallery-view')).not.toBeInTheDocument();
+
+    // Click again to open
+    fireEvent.click(galleryBtn);
+    await waitFor(() => {
+      expect(screen.getByTestId('gallery-view')).toBeInTheDocument();
+    });
+  });
+});

@@ -6,6 +6,7 @@ export interface CameraState {
   activeDeviceId: string | null;
   status: CameraStatus;
   facingMode: CameraFacingMode;
+  mirrorSelfies: boolean;
   errorMessage: string | null;
 
   // Actions
@@ -14,6 +15,8 @@ export interface CameraState {
   setStatus: (status: CameraStatus) => void;
   setFacingMode: (facingMode: CameraFacingMode) => void;
   toggleFacingMode: () => void;
+  setMirrorSelfies: (mirror: boolean) => void;
+  toggleMirrorSelfies: () => void;
   setErrorMessage: (message: string | null) => void;
   reset: () => void;
 }
@@ -23,6 +26,7 @@ const initialState = {
   activeDeviceId: null,
   status: 'idle' as CameraStatus,
   facingMode: 'environment' as CameraFacingMode,
+  mirrorSelfies: true,
   errorMessage: null,
 };
 
@@ -36,6 +40,11 @@ export const useCameraStore = create<CameraState>((set) => ({
   toggleFacingMode: () =>
     set((state) => ({
       facingMode: state.facingMode === 'user' ? 'environment' : 'user',
+    })),
+  setMirrorSelfies: (mirrorSelfies) => set({ mirrorSelfies }),
+  toggleMirrorSelfies: () =>
+    set((state) => ({
+      mirrorSelfies: !state.mirrorSelfies,
     })),
   setErrorMessage: (errorMessage) => set({ errorMessage }),
   reset: () => set(initialState),

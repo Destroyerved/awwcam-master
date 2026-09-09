@@ -1,10 +1,12 @@
 import { useEffect, useRef, useCallback, useState, forwardRef, useImperativeHandle, type FC } from 'react';
+import type { ToneParameters } from '../../rendering/WebGL2Renderer';
 import { CameraFacingMode } from '../../types/camera';
 import { AspectRatio } from '../../types/capture';
 import { WebGL2Renderer } from '../../rendering/WebGL2Renderer';
 import { Canvas2DFallback } from '../../rendering/Canvas2DFallback';
 import { useFilterStore } from '../../stores/filterStore';
 import { useCaptureStore } from '../../stores/captureStore';
+import { useCameraStore } from '../../stores/cameraStore';
 import { getFilterById } from '../../filters/registry';
 import { applyAdjustments } from '../../filters/applyAdjustments';
 import { aspectRatioToNumeric } from '../../capture/captureUtils';
@@ -13,12 +15,15 @@ interface CameraViewProps {
   stream: MediaStream | null;
   facingMode?: CameraFacingMode;
   className?: string;
+  paused?: boolean;
   onVideoReady?: (video: HTMLVideoElement) => void;
   onRendererType?: (type: 'webgl2' | 'canvas2d') => void;
 }
 
 export interface CameraViewHandle {
   getVideoElement: () => HTMLVideoElement | null;
+  getRenderer: () => WebGL2Renderer | Canvas2DFallback | null;
+  setToneParametersDirect: (params: Partial<ToneParameters>, durationMs?: number) => void;
 }
 
 // ── Crop Overlay ─────────────────────────────────────────────────────────
@@ -120,6 +125,7 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       stream,
       facingMode = 'environment',
       className = '',
+      paused = false,
       onVideoReady,
       onRendererType,
     },
@@ -130,19 +136,29 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
     const containerRef = useRef<HTMLDivElement>(null);
     const rendererRef = useRef<WebGL2Renderer | Canvas2DFallback | null>(null);
     const animationFrameIdRef = useRef<number | null>(null);
-    const isPausedRef = useRef<boolean>(false);
+    const isPausedRef = useRef<boolean>(paused);
 
+    // Use ref for container size to avoid full React re-renders on resize
+    const containerSizeRef = useRef({ width: 0, height: 0 });
     const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
 
     const { activeFilterId, adjustmentOverrides } = useFilterStore();
     const { aspectRatio } = useCaptureStore();
+    const { mirrorSelfies } = useCameraStore();
     const isFrontFacing = facingMode === 'user';
+    const shouldMirror = isFrontFacing && mirrorSelfies;
 
-    // Expose the video element to parent via imperative handle
+    // Expose the video element and renderer to parent via imperative handle
     useImperativeHandle(
       ref,
       () => ({
         getVideoElement: () => videoRef.current,
+        getRenderer: () => rendererRef.current,
+        setToneParametersDirect: (params: Partial<ToneParameters>, durationMs = 0) => {
+          if (rendererRef.current) {
+            rendererRef.current.setToneParameters(params, durationMs);
+          }
+        },
       }),
       []
     );
@@ -151,26 +167,39 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
     const updateContainerSize = useCallback(() => {
       if (containerRef.current) {
         const rect = containerRef.current.getBoundingClientRect();
-        setContainerSize({ width: rect.width, height: rect.height });
+        const newSize = { width: rect.width, height: rect.height };
+        // Only trigger React re-render if size actually changed (avoids no-op renders)
+        if (newSize.width !== containerSizeRef.current.width || newSize.height !== containerSizeRef.current.height) {
+          containerSizeRef.current = newSize;
+          setContainerSize(newSize);
+        }
       }
     }, []);
 
     useEffect(() => {
       updateContainerSize();
 
+      window.addEventListener('resize', updateContainerSize);
+      window.addEventListener('orientationchange', updateContainerSize);
+
+      let observer: ResizeObserver | null = null;
       if (typeof ResizeObserver !== 'undefined') {
-        const observer = new ResizeObserver(() => {
+        observer = new ResizeObserver(() => {
           updateContainerSize();
         });
 
         if (containerRef.current) {
           observer.observe(containerRef.current);
         }
-
-        return () => {
-          observer.disconnect();
-        };
       }
+
+      return () => {
+        window.removeEventListener('resize', updateContainerSize);
+        window.removeEventListener('orientationchange', updateContainerSize);
+        if (observer) {
+          observer.disconnect();
+        }
+      };
     }, [updateContainerSize]);
 
     // 1. Initialize WebGL2 Renderer with Canvas 2D Fallback
@@ -211,7 +240,33 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       rendererRef.current.setToneParameters(targetParams, 150);
     }, [activeFilterId, adjustmentOverrides]);
 
-    // 3. Manage MediaStream Attachment & Render Loop with Visibility Handling
+    // Helper functions to manage the requestAnimationFrame render loop
+    const startRenderLoop = useCallback(() => {
+      if (animationFrameIdRef.current !== null) return;
+      if (isPausedRef.current || document.hidden) return;
+
+      const renderFrame = () => {
+        if (isPausedRef.current || document.hidden) {
+          return;
+        }
+        const video = videoRef.current;
+        if (rendererRef.current && video) {
+          rendererRef.current.render(video);
+        }
+        animationFrameIdRef.current = window.requestAnimationFrame(renderFrame);
+      };
+
+      animationFrameIdRef.current = window.requestAnimationFrame(renderFrame);
+    }, []);
+
+    const stopRenderLoop = useCallback(() => {
+      if (animationFrameIdRef.current !== null) {
+        window.cancelAnimationFrame(animationFrameIdRef.current);
+        animationFrameIdRef.current = null;
+      }
+    }, []);
+
+    // 3. Manage MediaStream Attachment & Render Loop
     useEffect(() => {
       const video = videoRef.current;
       if (!video) return;
@@ -230,61 +285,63 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
         video.srcObject = null;
       }
 
-      // Render loop powered by requestAnimationFrame
-      const renderFrame = () => {
-        if (!isPausedRef.current && rendererRef.current && video) {
-          rendererRef.current.render(video);
-        }
-        animationFrameIdRef.current = requestAnimationFrame(renderFrame);
-      };
-
-      // Start render loop
-      animationFrameIdRef.current = requestAnimationFrame(renderFrame);
-
-      // Pause rendering when tab is hidden or backgrounded
-      const handleVisibilityChange = () => {
-        if (document.hidden) {
-          isPausedRef.current = true;
-          if (animationFrameIdRef.current !== null) {
-            cancelAnimationFrame(animationFrameIdRef.current);
-            animationFrameIdRef.current = null;
-          }
-        } else {
-          isPausedRef.current = false;
-          if (animationFrameIdRef.current === null) {
-            animationFrameIdRef.current = requestAnimationFrame(renderFrame);
-          }
-        }
-      };
-
-      document.addEventListener('visibilitychange', handleVisibilityChange);
+      if (!isPausedRef.current && !document.hidden) {
+        startRenderLoop();
+      }
 
       return () => {
-        document.removeEventListener('visibilitychange', handleVisibilityChange);
-        if (animationFrameIdRef.current !== null) {
-          cancelAnimationFrame(animationFrameIdRef.current);
-          animationFrameIdRef.current = null;
-        }
+        stopRenderLoop();
         if (video) {
           video.srcObject = null;
         }
       };
-    }, [stream, onVideoReady]);
+    }, [stream, onVideoReady, startRenderLoop, stopRenderLoop]);
+
+    // 4. Manage Render Loop pause/resume on paused prop changes
+    useEffect(() => {
+      isPausedRef.current = paused;
+      if (paused) {
+        stopRenderLoop();
+      } else {
+        startRenderLoop();
+      }
+    }, [paused, startRenderLoop, stopRenderLoop]);
+
+    // 5. Manage Render Loop pause/resume on visibility changes
+    useEffect(() => {
+      const handleVisibilityChange = () => {
+        if (document.hidden) {
+          stopRenderLoop();
+        } else if (!isPausedRef.current) {
+          startRenderLoop();
+        }
+      };
+
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+      return () => {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      };
+    }, [startRenderLoop, stopRenderLoop]);
 
     return (
       <div
         ref={containerRef}
-        className={`relative w-full h-full overflow-hidden bg-background ${className}`}
+        className={`relative w-full h-full overflow-hidden bg-[#0A0A0A] flex items-center justify-center ${className}`}
         data-testid="camera-view-container"
       >
         {/*
           Offscreen video source feeding frames directly into WebGL2 textures.
+          Configured with iOS webkit-playsinline and disablePictureInPicture.
         */}
         <video
           ref={videoRef}
           playsInline
           muted
           autoPlay
+          disablePictureInPicture
+          webkit-playsinline="true"
+          x5-playsinline="true"
+          crossOrigin="anonymous"
           className="hidden"
           aria-hidden="true"
           data-testid="camera-hidden-video"
@@ -292,13 +349,13 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
 
         {/*
           Active WebGL2 / 2D Canvas Viewport.
-          Mirrored with scaleX(-1) for front-facing camera preview only.
+          Letterboxed cleanly with object-contain and mirrored on front-facing camera.
         */}
         <canvas
           ref={canvasRef}
           data-testid="camera-canvas"
-          className={`w-full h-full object-cover select-none pointer-events-none transition-transform duration-150 ${
-            isFrontFacing ? '-scale-x-100' : 'scale-x-100'
+          className={`w-full h-full object-contain select-none pointer-events-none transition-transform duration-150 ${
+            shouldMirror ? '-scale-x-100' : 'scale-x-100'
           }`}
         />
 

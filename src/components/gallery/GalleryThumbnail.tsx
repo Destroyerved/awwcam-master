@@ -1,0 +1,141 @@
+import { useState, useEffect, useRef, type FC } from 'react';
+import { PhotoMetadata } from '../../types/gallery';
+
+export interface GalleryThumbnailProps {
+  photo: PhotoMetadata;
+  onClick: (
+    photoId: string,
+    rect?: { top: number; left: number; width: number; height: number }
+  ) => void;
+  className?: string;
+}
+
+export const GalleryThumbnail: FC<GalleryThumbnailProps> = ({
+  photo,
+  onClick,
+  className = '',
+}) => {
+  const containerRef = useRef<HTMLButtonElement>(null);
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [isIntersecting, setIsIntersecting] = useState<boolean>(false);
+  const activeUrlRef = useRef<string | null>(null);
+
+  // Manage IntersectionObserver for viewport-based lazy loading
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) {
+          setIsIntersecting(entry.isIntersecting);
+        }
+      },
+      {
+        root: null,
+        rootMargin: '100px', // Pre-fetch slightly before appearing
+        threshold: 0.01,
+      }
+    );
+
+    observer.observe(el);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+
+  // Manage Object URL creation & immediate revocation when leaving viewport
+  useEffect(() => {
+    const blobToDisplay = photo.thumbnailBlob || photo.fullBlob;
+
+    if (isIntersecting && blobToDisplay) {
+      if (!activeUrlRef.current) {
+        const url = URL.createObjectURL(blobToDisplay);
+        activeUrlRef.current = url;
+        setImageUrl(url);
+      }
+    } else {
+      if (activeUrlRef.current) {
+        URL.revokeObjectURL(activeUrlRef.current);
+        activeUrlRef.current = null;
+        setImageUrl(null);
+      }
+    }
+
+    return () => {
+      if (activeUrlRef.current) {
+        URL.revokeObjectURL(activeUrlRef.current);
+        activeUrlRef.current = null;
+        setImageUrl(null);
+      }
+    };
+  }, [isIntersecting, photo.thumbnailBlob, photo.fullBlob]);
+
+  const formattedDate = new Date(photo.timestamp).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+  });
+
+  const handleClick = () => {
+    const rect = containerRef.current?.getBoundingClientRect();
+    const sourceRect = rect
+      ? { top: rect.top, left: rect.left, width: rect.width, height: rect.height }
+      : undefined;
+    onClick(photo.id, sourceRect);
+  };
+
+  return (
+    <button
+      ref={containerRef}
+      type="button"
+      onClick={handleClick}
+      data-testid={`gallery-thumbnail-${photo.id}`}
+      aria-label={`View photo from ${formattedDate} (${photo.width}x${photo.height}, ${photo.filterId || 'NORMAL'})`}
+      className={`relative group aspect-square w-full bg-gray-950/80 border border-gray-850 hover:border-gray-500 overflow-hidden transition-fade-120 cursor-pointer text-left focus:outline-none focus:ring-1 focus:ring-gray-300 ${className}`}
+    >
+      {/* Thumbnail Image */}
+      {imageUrl ? (
+        <img
+          src={imageUrl}
+          alt={`Thumbnail ${photo.id}`}
+          className="w-full h-full object-cover select-none transition-transform duration-200 group-hover:scale-105"
+          loading="lazy"
+        />
+      ) : (
+        /* Darkroom HUD Placeholder while off-screen or loading */
+        <div className="w-full h-full flex flex-col items-center justify-center bg-gray-950 p-2 text-gray-700">
+          <span className="hud-label text-[10px] tracking-hud uppercase font-mono">
+            {photo.aspectRatio || '4:3'}
+          </span>
+        </div>
+      )}
+
+      {/* Top HUD Tag: Filter Name */}
+      {photo.filterId && photo.filterId !== 'normal' && (
+        <div className="absolute top-1.5 left-1.5 bg-gray-950/90 border border-gray-800 px-1.5 py-0.5 pointer-events-none shadow-scrim">
+          <span className="hud-label text-[9px] tracking-hud uppercase text-gray-300 font-mono">
+            {photo.filterId.replace(/_/g, ' ')}
+          </span>
+        </div>
+      )}
+
+      {/* Bottom HUD Tag: Date / Aspect Ratio */}
+      <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-gray-950/90 via-gray-950/60 to-transparent p-1.5 pt-4 flex items-end justify-between pointer-events-none opacity-80 group-hover:opacity-100 transition-opacity">
+        <span className="hud-label text-[9px] tracking-hud font-tabular text-gray-300">
+          {formattedDate}
+        </span>
+        <span className="hud-label text-[9px] tracking-hud uppercase text-gray-400 font-mono">
+          {photo.aspectRatio}
+        </span>
+      </div>
+
+      {/* Corner HUD Framing Marks */}
+      <span className="absolute top-0 left-0 w-1.5 h-1.5 border-t border-l border-gray-600 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity" />
+      <span className="absolute top-0 right-0 w-1.5 h-1.5 border-t border-r border-gray-600 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity" />
+      <span className="absolute bottom-0 left-0 w-1.5 h-1.5 border-b border-l border-gray-600 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity" />
+      <span className="absolute bottom-0 right-0 w-1.5 h-1.5 border-b border-r border-gray-600 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity" />
+    </button>
+  );
+};

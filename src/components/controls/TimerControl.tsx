@@ -64,7 +64,7 @@ export const TimerControl: FC<TimerControlProps> = ({ onClose, className = '' })
                 onClose?.();
               }}
               className={`
-                px-2.5 py-1.5
+                px-3 py-2 sm:px-2.5 sm:py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center justify-center
                 hud-label text-xs tracking-hud uppercase
                 border transition-fade-120
                 cursor-pointer rounded-none

@@ -37,7 +37,7 @@ export const DeviceSwitcher: FC<DeviceSwitcherProps> = ({
         data-testid="flip-lens-button"
         title="Flip camera lens"
         aria-label="Flip camera lens"
-        className="flex items-center space-x-1.5 px-3 py-1.5 bg-gray-900 border border-gray-700 text-gray-200 hud-label text-xs tracking-hud uppercase hover:bg-gray-800 hover:text-white active:bg-gray-700 transition-fade-120 cursor-pointer"
+        className="flex items-center space-x-1.5 px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-[36px] bg-gray-900 border border-gray-700 text-gray-200 hud-label text-xs tracking-hud uppercase hover:bg-gray-800 hover:text-white active:bg-gray-700 transition-fade-120 cursor-pointer"
       >
         <span className="text-sm font-hud">⟳</span>
         <span>{isFront ? 'REAR LENS' : 'FRONT LENS'}</span>
@@ -50,7 +50,7 @@ export const DeviceSwitcher: FC<DeviceSwitcherProps> = ({
           onChange={(e) => onSwitchDevice(e.target.value)}
           data-testid="device-select"
           aria-label="Select camera hardware"
-          className="bg-gray-900 border border-gray-700 px-2 py-1.5 text-xs hud-label text-gray-200 outline-none hover:border-gray-600 focus:border-gray-500 transition-fade-120 cursor-pointer"
+          className="bg-gray-900 border border-gray-700 px-2 py-2 sm:py-1.5 min-h-[44px] sm:min-h-[36px] text-xs hud-label text-gray-200 outline-none hover:border-gray-600 focus:border-gray-500 transition-fade-120 cursor-pointer"
         >
           {devices.map((device, idx) => (
             <option key={device.deviceId || idx} value={device.deviceId}>

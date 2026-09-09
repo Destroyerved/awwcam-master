@@ -1,0 +1,19 @@
+{
+  "name": "Awwcam • Darkroom Camera",
+  "short_name": "Awwcam",
+  "description": "Professional WebGL darkroom camera with real-time tone curves and on-device storage",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0A0A0A",
+  "theme_color": "#0A0A0A",
+  "categories": ["photo", "utilities"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

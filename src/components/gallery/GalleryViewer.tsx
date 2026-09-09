@@ -1,0 +1,577 @@
+import { useState, useEffect, useCallback, useMemo, useRef, type FC, type PointerEvent as ReactPointerEvent } from 'react';
+import { PhotoMetadata } from '../../types/gallery';
+import { photoRepository } from '../../storage/photoRepository';
+import { useGalleryStore } from '../../stores/galleryStore';
+import { StoredPhotoRecord } from '../../storage/db';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
+
+export interface GalleryViewerProps {
+  photoId: string;
+  photos: PhotoMetadata[];
+  sourceRect?: { top: number; left: number; width: number; height: number } | null;
+  onClose: () => void;
+  onSelectPhoto: (id: string) => void;
+  className?: string;
+}
+
+export const GalleryViewer: FC<GalleryViewerProps> = ({
+  photoId,
+  photos,
+  sourceRect,
+  onClose,
+  onSelectPhoto,
+  className = '',
+}) => {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const [activeRecord, setActiveRecord] = useState<StoredPhotoRecord | null>(null);
+  const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
+
+  // ── 1. Focus Trap ────────────────────────────────────────────────────────
+  useFocusTrap(dialogRef, {
+    isActive: true,
+    onEscape: () => handleClose(),
+  });
+
+  const currentIndex = useMemo(() => {
+    return photos.findIndex((p) => p.id === photoId);
+  }, [photos, photoId]);
+
+  const currentPhotoMeta = useMemo(() => {
+    return photos.find((p) => p.id === photoId) || null;
+  }, [photos, photoId]);
+
+  // ── 2. Sliding 3-Photo Preloading Window (Zero-Flash Swipes) ──────────────
+  const urlCacheRef = useRef<Map<string, string>>(new Map());
+  const [, setCacheTick] = useState(0);
+
+  useEffect(() => {
+    let isCancelled = false;
+    if (currentIndex < 0) return;
+
+    // Window of at most 3 photos: [prev, current, next]
+    const indicesToLoad = [currentIndex - 1, currentIndex, currentIndex + 1].filter(
+      (idx) => idx >= 0 && idx < photos.length
+    );
+    const idsToKeep = new Set(indicesToLoad.map((i) => photos[i].id));
+
+    // 1. Evict and revoke URLs outside the 3-photo sliding window
+    for (const [cachedId, url] of urlCacheRef.current.entries()) {
+      if (!idsToKeep.has(cachedId)) {
+        URL.revokeObjectURL(url);
+        urlCacheRef.current.delete(cachedId);
+      }
+    }
+
+    // 2. Fetch missing full-res photos concurrently in the background
+    indicesToLoad.forEach(async (idx) => {
+      const p = photos[idx];
+      if (!p || urlCacheRef.current.has(p.id)) return;
+
+      try {
+        const record = await photoRepository.getPhoto(p.id);
+        if (isCancelled) return;
+
+        const blob = record?.blob || p.fullBlob || p.thumbnailBlob;
+        if (blob && !urlCacheRef.current.has(p.id)) {
+          const url = URL.createObjectURL(blob);
+          urlCacheRef.current.set(p.id, url);
+          if (p.id === photoId && record) {
+            setActiveRecord(record);
+          }
+          setCacheTick((t) => t + 1);
+        }
+      } catch (err) {
+        console.error('[GalleryViewer] Preload failed for photo:', p.id, err);
+      }
+    });
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [currentIndex, photos, photoId]);
+
+  // Cleanup all cached URLs on unmount
+  useEffect(() => {
+    return () => {
+      for (const [, url] of urlCacheRef.current.entries()) {
+        URL.revokeObjectURL(url);
+      }
+      urlCacheRef.current.clear();
+    };
+  }, []);
+
+  const currentUrl = urlCacheRef.current.get(photoId) || null;
+  const prevPhoto = currentIndex > 0 ? photos[currentIndex - 1] : null;
+  const nextPhoto = currentIndex < photos.length - 1 ? photos[currentIndex + 1] : null;
+  const prevUrl = prevPhoto ? urlCacheRef.current.get(prevPhoto.id) || null : null;
+  const nextUrl = nextPhoto ? urlCacheRef.current.get(nextPhoto.id) || null : null;
+
+  // ── 3. Shared-Element Expand & Collapse Animation ────────────────────────
+  const [isExpanding, setIsExpanding] = useState(Boolean(sourceRect));
+  const [isClosing, setIsClosing] = useState(false);
+  const [collapseStyle, setCollapseStyle] = useState<React.CSSProperties>({});
+
+  useEffect(() => {
+    if (sourceRect) {
+      // Trigger expand transition on next frame
+      const frame = requestAnimationFrame(() => {
+        setIsExpanding(false);
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [sourceRect]);
+
+  const handleClose = useCallback(() => {
+    if (isClosing) return;
+
+    // Check reduced motion safely
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReducedMotion) {
+      onClose();
+      return;
+    }
+
+    // Find thumbnail of the currently active photo in DOM
+    const thumbEl = document.querySelector(
+      `[data-testid="gallery-thumbnail-${photoId}"]`
+    ) as HTMLElement | null;
+
+    if (thumbEl) {
+      const targetRect = thumbEl.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+
+      // Compute transform back into the grid thumbnail rect
+      const scaleX = targetRect.width / vw;
+      const scaleY = targetRect.height / vh;
+      const translateX = targetRect.left - (vw - targetRect.width) / 2;
+      const translateY = targetRect.top - (vh - targetRect.height) / 2;
+
+      setIsClosing(true);
+      setCollapseStyle({
+        transform: `translate3d(${translateX}px, ${translateY}px, 0) scale(${scaleX}, ${scaleY})`,
+        opacity: 0,
+        transition: 'transform 200ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms cubic-bezier(0.16, 1, 0.3, 1)',
+      });
+
+      setTimeout(() => {
+        onClose();
+      }, 200);
+    } else {
+      setIsClosing(true);
+      setCollapseStyle({
+        opacity: 0,
+        transition: 'opacity 150ms linear',
+      });
+      setTimeout(() => {
+        onClose();
+      }, 150);
+    }
+  }, [isClosing, photoId, onClose]);
+
+  // ── 4. Full-Screen Swipe Carousel with Momentum ──────────────────────────
+  const [dragOffset, setDragOffset] = useState(0);
+  const isDraggingRef = useRef(false);
+  const startXRef = useRef(0);
+  const pointerSamplesRef = useRef<{ x: number; time: number }[]>([]);
+  const [isTransitioning, setIsTransitioning] = useState(false);
+
+  const handlePointerDown = (e: ReactPointerEvent) => {
+    if (isClosing) return;
+    isDraggingRef.current = true;
+    setIsTransitioning(false);
+    startXRef.current = e.clientX;
+    pointerSamplesRef.current = [{ x: e.clientX, time: performance.now() }];
+
+    try {
+      (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+    } catch {
+      // Non-critical fallback
+    }
+  };
+
+  const handlePointerMove = (e: ReactPointerEvent) => {
+    if (!isDraggingRef.current) return;
+
+    const deltaX = e.clientX - startXRef.current;
+    setDragOffset(deltaX);
+
+    const now = performance.now();
+    pointerSamplesRef.current.push({ x: e.clientX, time: now });
+    if (pointerSamplesRef.current.length > 5) {
+      pointerSamplesRef.current.shift();
+    }
+  };
+
+  const handlePointerUp = (e: ReactPointerEvent) => {
+    if (!isDraggingRef.current) return;
+    isDraggingRef.current = false;
+
+    try {
+      (e.target as HTMLElement).releasePointerCapture?.(e.pointerId);
+    } catch {
+      // Non-critical fallback
+    }
+
+    const samples = pointerSamplesRef.current;
+    let velocity = 0;
+    if (samples.length >= 2) {
+      const first = samples[0];
+      const last = samples[samples.length - 1];
+      const dt = last.time - first.time;
+      if (dt > 8) {
+        velocity = (last.x - first.x) / dt; // px/ms
+      }
+    }
+
+    const vw = window.innerWidth || 390;
+    const threshold = vw * 0.2;
+
+    setIsTransitioning(true);
+
+    // Swipe Left -> Next Photo
+    if ((dragOffset < -threshold || velocity < -0.3) && currentIndex < photos.length - 1) {
+      setDragOffset(-vw);
+      setTimeout(() => {
+        onSelectPhoto(photos[currentIndex + 1].id);
+        setDragOffset(0);
+        setIsTransitioning(false);
+      }, 200);
+      return;
+    }
+
+    // Swipe Right -> Prev Photo
+    if ((dragOffset > threshold || velocity > 0.3) && currentIndex > 0) {
+      setDragOffset(vw);
+      setTimeout(() => {
+        onSelectPhoto(photos[currentIndex - 1].id);
+        setDragOffset(0);
+        setIsTransitioning(false);
+      }, 200);
+      return;
+    }
+
+    // Settle back to center
+    setDragOffset(0);
+  };
+
+  // Keyboard Navigation
+  const handlePrev = useCallback(() => {
+    if (currentIndex > 0) {
+      setIsTransitioning(true);
+      setDragOffset(window.innerWidth || 390);
+      setTimeout(() => {
+        onSelectPhoto(photos[currentIndex - 1].id);
+        setDragOffset(0);
+        setIsTransitioning(false);
+      }, 200);
+    }
+  }, [currentIndex, photos, onSelectPhoto]);
+
+  const handleNext = useCallback(() => {
+    if (currentIndex < photos.length - 1) {
+      setIsTransitioning(true);
+      setDragOffset(-(window.innerWidth || 390));
+      setTimeout(() => {
+        onSelectPhoto(photos[currentIndex + 1].id);
+        setDragOffset(0);
+        setIsTransitioning(false);
+      }, 200);
+    }
+  }, [currentIndex, photos, onSelectPhoto]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') {
+        handlePrev();
+      } else if (e.key === 'ArrowRight') {
+        handleNext();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [handlePrev, handleNext]);
+
+  // ── 5. Feedback & Actions ────────────────────────────────────────────────
+  const showFeedback = useCallback((msg: string) => {
+    setFeedbackMessage(msg);
+    const timer = setTimeout(() => {
+      setFeedbackMessage(null);
+    }, 2400);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const handleDownload = useCallback(() => {
+    const blobToDownload =
+      activeRecord?.blob || currentPhotoMeta?.fullBlob || currentPhotoMeta?.thumbnailBlob;
+    if (!blobToDownload) return;
+
+    const filename = activeRecord?.filename || `awwcam_${photoId}.jpg`;
+    const downloadUrl = URL.createObjectURL(blobToDownload);
+    const a = document.createElement('a');
+    a.href = downloadUrl;
+    a.download = filename;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+
+    requestAnimationFrame(() => {
+      if (document.body.contains(a)) {
+        document.body.removeChild(a);
+      }
+      URL.revokeObjectURL(downloadUrl);
+    });
+
+    showFeedback('IMAGE DOWNLOADED');
+  }, [activeRecord, currentPhotoMeta, photoId, showFeedback]);
+
+  // ── 6. Animated Deletion ─────────────────────────────────────────────────
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const handleDelete = useCallback(async () => {
+    if (isDeleting) return;
+    const idToDelete = photoId;
+    const targetIndex = currentIndex;
+
+    // 1. Animate current photo out
+    setIsDeleting(true);
+
+    setTimeout(async () => {
+      // 2. Remove from store
+      useGalleryStore.getState().removePhoto(idToDelete);
+
+      const remainingPhotos = photos.filter((p) => p.id !== idToDelete);
+      if (remainingPhotos.length === 0) {
+        onClose();
+      } else {
+        const nextIndex = Math.min(targetIndex, remainingPhotos.length - 1);
+        onSelectPhoto(remainingPhotos[nextIndex].id);
+        setIsDeleting(false);
+      }
+
+      // 3. IDB deletion in background
+      try {
+        await photoRepository.deletePhoto(idToDelete);
+      } catch (err) {
+        console.error('[GalleryViewer] Failed to delete photo from IndexedDB:', err);
+      }
+    }, 180);
+  }, [isDeleting, photoId, currentIndex, photos, onSelectPhoto, onClose]);
+
+  const displayWidth = activeRecord?.width || currentPhotoMeta?.width || 0;
+  const displayHeight = activeRecord?.height || currentPhotoMeta?.height || 0;
+  const displayRatio = activeRecord?.aspectRatio || currentPhotoMeta?.aspectRatio || '4:3';
+  const displayFilter = activeRecord?.filterId || currentPhotoMeta?.filterId || 'NORMAL';
+  const displayTimestamp = activeRecord?.timestamp || currentPhotoMeta?.timestamp || Date.now();
+  const formattedDate = new Date(displayTimestamp).toLocaleString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  return (
+    <div
+      ref={dialogRef}
+      data-testid="gallery-viewer"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Full-size Photo Viewer"
+      tabIndex={-1}
+      className={`fixed inset-0 z-50 bg-black/95 flex flex-col justify-between select-none overflow-hidden viewer-cover-enter h-dvh-screen min-h-dvh-screen ${className}`}
+      style={isClosing ? collapseStyle : undefined}
+    >
+      {/* Top Header HUD Bar */}
+      <header className="absolute top-0 left-0 right-0 p-safe pt-3 sm:pt-4 px-3 sm:px-4 flex items-center justify-between pointer-events-none z-30">
+        <button
+          type="button"
+          onClick={handleClose}
+          data-testid="viewer-back-btn"
+          aria-label="Back to Gallery Grid"
+          className="pointer-events-auto bg-gray-950/85 border border-gray-800 px-3 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center backdrop-blur-sm shadow-scrim hud-label text-xs tracking-hud text-gray-200 hover:text-white transition-fade-120 cursor-pointer rounded-none"
+        >
+          ← BACK
+        </button>
+
+        <div className="pointer-events-auto flex items-center space-x-2">
+          {feedbackMessage && (
+            <span
+              data-testid="viewer-feedback"
+              className="bg-accent/20 border border-accent text-accent px-2.5 py-1 hud-label text-xs tracking-hud animate-in fade-in duration-150"
+            >
+              {feedbackMessage}
+            </span>
+          )}
+
+          {/* Photo Index Counter */}
+          <div
+            data-testid="viewer-index-counter"
+            className="bg-gray-950/85 border border-gray-800 px-2.5 py-1.5 backdrop-blur-sm shadow-scrim font-tabular text-xs text-gray-300 hud-label tracking-hud"
+          >
+            <span className="text-gray-100 font-bold">{currentIndex >= 0 ? currentIndex + 1 : 1}</span>
+            <span className="text-gray-500 mx-1">/</span>
+            <span className="text-gray-400">{photos.length}</span>
+          </div>
+
+          {/* Metadata HUD Tag */}
+          <div
+            data-testid="viewer-metadata"
+            className="bg-gray-950/85 border border-gray-800 px-3 py-1.5 backdrop-blur-sm shadow-scrim font-tabular text-xs text-gray-300 hud-label tracking-hud hidden sm:flex items-center"
+          >
+            <span className="text-gray-100">{displayWidth}×{displayHeight}</span>
+            <span className="text-gray-500 mx-1.5">|</span>
+            <span className="text-gray-200 uppercase">{displayRatio}</span>
+            <span className="text-gray-500 mx-1.5">|</span>
+            <span className="text-gray-400 uppercase">{displayFilter.replace(/_/g, ' ').toUpperCase()}</span>
+            <span className="text-gray-500 mx-1.5">|</span>
+            <span className="text-gray-400">{formattedDate}</span>
+          </div>
+        </div>
+      </header>
+
+      {/* Center Image Swipe Track */}
+      <main
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        className="relative w-full h-full flex items-center justify-center overflow-hidden bg-[#0A0A0A] touch-none cursor-grab active:cursor-grabbing"
+      >
+        {/* Previous Arrow Button */}
+        <button
+          type="button"
+          onClick={handlePrev}
+          disabled={currentIndex <= 0}
+          data-testid="viewer-prev-btn"
+          aria-label="Previous photo"
+          className={`absolute left-4 z-20 p-3 bg-gray-950/80 border border-gray-800 text-gray-200 backdrop-blur-sm transition-fade-120 cursor-pointer shadow-scrim ${
+            currentIndex <= 0 ? 'opacity-20 cursor-not-allowed pointer-events-none' : 'hover:bg-gray-900 hover:text-white'
+          }`}
+        >
+          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+        </button>
+
+        {/* Carousel Slide Track */}
+        <div
+          className="relative w-full h-full flex items-center justify-center will-change-transform"
+          style={{
+            transform: `translate3d(${dragOffset}px, 0, 0)`,
+            transition: isTransitioning
+              ? 'transform 200ms cubic-bezier(0.16, 1, 0.3, 1)'
+              : 'none',
+          }}
+        >
+          {/* Previous Frame (preloaded) */}
+          {prevPhoto && (
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 flex items-center justify-center pointer-events-none"
+              style={{ transform: 'translate3d(-100%, 0, 0)' }}
+            >
+              {prevUrl && (
+                <img
+                  src={prevUrl}
+                  alt=""
+                  className="w-full h-full object-contain select-none"
+                />
+              )}
+            </div>
+          )}
+
+          {/* Current Frame with Expand/Delete Animations */}
+          <div
+            className={`w-full h-full flex items-center justify-center transition-all duration-180 ease-out ${
+              isDeleting ? 'scale-90 opacity-0' : isExpanding ? 'scale-95 opacity-90' : 'scale-100 opacity-100'
+            }`}
+          >
+            {currentUrl ? (
+              <img
+                src={currentUrl}
+                alt={`Photo ${photoId}`}
+                data-testid="viewer-main-image"
+                className="w-full h-full object-contain select-none"
+              />
+            ) : (
+              <div className="flex flex-col items-center justify-center p-4">
+                <div className="w-8 h-8 border-2 border-gray-600 border-t-gray-100 rounded-full animate-spin mb-3" />
+                <span className="hud-label text-xs tracking-hud text-gray-400">DEVELOPING PHOTO…</span>
+              </div>
+            )}
+          </div>
+
+          {/* Next Frame (preloaded) */}
+          {nextPhoto && (
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 flex items-center justify-center pointer-events-none"
+              style={{ transform: 'translate3d(100%, 0, 0)' }}
+            >
+              {nextUrl && (
+                <img
+                  src={nextUrl}
+                  alt=""
+                  className="w-full h-full object-contain select-none"
+                />
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Next Arrow Button */}
+        <button
+          type="button"
+          onClick={handleNext}
+          disabled={currentIndex >= photos.length - 1}
+          data-testid="viewer-next-btn"
+          aria-label="Next photo"
+          className={`absolute right-4 z-20 p-3 bg-gray-950/80 border border-gray-800 text-gray-200 backdrop-blur-sm transition-fade-120 cursor-pointer shadow-scrim ${
+            currentIndex >= photos.length - 1 ? 'opacity-20 cursor-not-allowed pointer-events-none' : 'hover:bg-gray-900 hover:text-white'
+          }`}
+        >
+          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+      </main>
+
+      {/* Bottom Actions Bar */}
+      <footer className="absolute bottom-0 left-0 right-0 pb-safe mb-4 sm:mb-6 px-2 flex items-center justify-center pointer-events-none z-30">
+        <div
+          role="toolbar"
+          aria-label="Photo Actions"
+          className="pointer-events-auto flex items-center space-x-2 bg-gray-950/90 border border-gray-800 p-1.5 backdrop-blur-md shadow-scrim"
+        >
+          {/* Delete Photo */}
+          <button
+            type="button"
+            onClick={handleDelete}
+            data-testid="viewer-delete-btn"
+            aria-label="Delete photo"
+            className="px-3.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase text-red-400 hover:text-red-300 hover:bg-red-950/30 border border-transparent hover:border-red-900/50 transition-fade-120 cursor-pointer rounded-none"
+          >
+            DELETE
+          </button>
+
+          {/* Download Photo */}
+          <button
+            type="button"
+            onClick={handleDownload}
+            data-testid="viewer-download-btn"
+            aria-label="Download full resolution photo"
+            className="px-4 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase bg-gray-100 text-gray-950 font-bold hover:bg-white border border-gray-100 transition-fade-120 cursor-pointer rounded-none"
+          >
+            DOWNLOAD
+          </button>
+        </div>
+      </footer>
+    </div>
+  );
+};

@@ -46,7 +46,7 @@ export const AspectRatioControl: FC<AspectRatioControlProps> = ({ onClose }) => 
               onClick={() => handleSelect(value)}
               data-testid={`ratio-${value.replace(':', '-')}`}
               className={`
-                px-4 py-2 hud-label text-xs tracking-hud uppercase text-left
+                px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-[36px] flex items-center hud-label text-xs tracking-hud uppercase text-left
                 border-b border-gray-800/50 last:border-b-0
                 transition-fade-120 cursor-pointer
                 ${

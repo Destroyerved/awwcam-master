@@ -43,6 +43,71 @@ export const CLASSIC_PRESET: ToneParameters = {
   sharpness: 0.0,
 };
 
+export type RenderSource =
+  | HTMLVideoElement
+  | HTMLImageElement
+  | HTMLCanvasElement
+  | ImageBitmap
+  | OffscreenCanvas;
+
+export function getRenderSourceDimensions(source: RenderSource): {
+  width: number;
+  height: number;
+  ready: boolean;
+} {
+  if (!source) return { width: 0, height: 0, ready: false };
+
+  // 1. Video element or mock video object
+  if (
+    (typeof HTMLVideoElement !== 'undefined' && source instanceof HTMLVideoElement) ||
+    ('videoWidth' in source && 'videoHeight' in source)
+  ) {
+    const video = source as HTMLVideoElement;
+    const readyState =
+      typeof video.readyState === 'number'
+        ? video.readyState
+        : typeof HTMLMediaElement !== 'undefined'
+        ? HTMLMediaElement.HAVE_CURRENT_DATA
+        : 2;
+    const minReady = typeof HTMLMediaElement !== 'undefined' ? HTMLMediaElement.HAVE_CURRENT_DATA : 2;
+    return {
+      width: video.videoWidth || 0,
+      height: video.videoHeight || 0,
+      ready:
+        readyState >= minReady &&
+        (video.videoWidth || 0) > 0 &&
+        (video.videoHeight || 0) > 0,
+    };
+  }
+
+  // 2. Image element or mock image
+  if (
+    (typeof HTMLImageElement !== 'undefined' && source instanceof HTMLImageElement) ||
+    ('naturalWidth' in source || 'naturalHeight' in source)
+  ) {
+    const img = source as HTMLImageElement;
+    const w = img.naturalWidth || img.width || 0;
+    const h = img.naturalHeight || img.height || 0;
+    const complete = typeof img.complete === 'boolean' ? img.complete : true;
+    return {
+      width: w,
+      height: h,
+      ready: complete && w > 0 && h > 0,
+    };
+  }
+
+  // 3. Canvas / ImageBitmap / OffscreenCanvas or mock canvas
+  if ('width' in source && 'height' in source) {
+    return {
+      width: source.width || 0,
+      height: source.height || 0,
+      ready: (source.width || 0) > 0 && (source.height || 0) > 0,
+    };
+  }
+
+  return { width: 0, height: 0, ready: false };
+}
+
 export class WebGL2Renderer {
   private canvas: HTMLCanvasElement;
   private gl: WebGL2RenderingContext;
@@ -85,6 +150,20 @@ export class WebGL2Renderer {
   private grainSeed = 1.0;
   private lastGrainTime = 0;
   private readonly grainIntervalMs = 1000 / 14;
+
+  // Performance: dirty-flag uniform uploads
+  private uniformsDirty = true;
+  private programBound = false;
+
+  // Performance: cached source dimensions to avoid per-frame recalculation
+  private cachedSrcWidth = 0;
+  private cachedSrcHeight = 0;
+  private cachedOutWidth = 0;
+  private cachedOutHeight = 0;
+
+  // Performance: track texture dimensions for texSubImage2D optimization
+  private lastTexWidth = 0;
+  private lastTexHeight = 0;
 
   private isDestroyed = false;
   private maxEdge: number;
@@ -247,6 +326,7 @@ export class WebGL2Renderer {
       this.currentToneParams = { ...this.targetToneParams };
       this.startToneParams = { ...this.targetToneParams };
       this.isTransitioning = false;
+      this.uniformsDirty = true;
       return;
     }
 
@@ -255,6 +335,7 @@ export class WebGL2Renderer {
     this.transitionStartTime = performance.now();
     this.transitionDurationMs = durationMs;
     this.isTransitioning = true;
+    this.uniformsDirty = true;
   }
 
   public getToneParameters(): ToneParameters {
@@ -265,16 +346,16 @@ export class WebGL2Renderer {
     return { ...this.targetToneParams };
   }
 
-  public render(video: HTMLVideoElement): void {
+  public render(source: RenderSource): void {
     if (this.isDestroyed || !this.program || !this.gl) return;
 
-    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
-    if (!video.videoWidth || !video.videoHeight) return;
+    const { width: srcWidth, height: srcHeight, ready } = getRenderSourceDimensions(source);
+    if (!ready) return;
 
     const gl = this.gl;
     const now = performance.now();
 
-    // 1. Interpolate uniforms over 150ms transition
+    // 1. Interpolate uniforms over transition period
     if (this.isTransitioning) {
       const elapsed = now - this.transitionStartTime;
       const rawProgress = Math.min(Math.max(elapsed / this.transitionDurationMs, 0.0), 1.0);
@@ -301,6 +382,9 @@ export class WebGL2Renderer {
         sharpness: s.sharpness + (target.sharpness - s.sharpness) * t,
       };
 
+      // Transition always means uniforms changed
+      this.uniformsDirty = true;
+
       if (rawProgress >= 1.0) {
         this.isTransitioning = false;
         this.currentToneParams = { ...this.targetToneParams };
@@ -311,51 +395,84 @@ export class WebGL2Renderer {
     if (now - this.lastGrainTime >= this.grainIntervalMs) {
       this.lastGrainTime = now;
       this.grainSeed = (this.grainSeed + 0.173 + Math.random() * 0.5) % 100.0;
+      this.uniformsDirty = true;
     }
 
-    // 3. Cap working resolution preserving aspect ratio
-    const { width, height } = calculateCappedDimensions(
-      video.videoWidth,
-      video.videoHeight,
-      this.maxEdge
-    );
+    // 3. Cap working resolution preserving aspect ratio (cached)
+    let width: number;
+    let height: number;
+    let dimensionsChanged = false;
+
+    if (srcWidth !== this.cachedSrcWidth || srcHeight !== this.cachedSrcHeight) {
+      const capped = calculateCappedDimensions(srcWidth, srcHeight, this.maxEdge);
+      this.cachedSrcWidth = srcWidth;
+      this.cachedSrcHeight = srcHeight;
+      this.cachedOutWidth = capped.width;
+      this.cachedOutHeight = capped.height;
+      width = capped.width;
+      height = capped.height;
+      dimensionsChanged = true;
+    } else {
+      width = this.cachedOutWidth;
+      height = this.cachedOutHeight;
+    }
 
     if (this.canvas.width !== width || this.canvas.height !== height) {
       this.canvas.width = width;
       this.canvas.height = height;
       gl.viewport(0, 0, width, height);
+      dimensionsChanged = true;
+      this.uniformsDirty = true;
     }
 
-    gl.useProgram(this.program);
+    // 4. Bind program only if not already bound
+    if (!this.programBound) {
+      gl.useProgram(this.program);
+      this.programBound = true;
+      this.uniformsDirty = true; // Force uniform upload after program bind
+    }
 
-    // 4. Upload Uniforms
-    const p = this.currentToneParams;
-    if (this.uTexelSizeLoc) gl.uniform2f(this.uTexelSizeLoc, 1.0 / width, 1.0 / height);
-    if (this.uResolutionLoc) gl.uniform2f(this.uResolutionLoc, width, height);
+    // 5. Upload Uniforms only when dirty
+    if (this.uniformsDirty) {
+      const p = this.currentToneParams;
+      if (this.uTexelSizeLoc) gl.uniform2f(this.uTexelSizeLoc, 1.0 / width, 1.0 / height);
+      if (this.uResolutionLoc) gl.uniform2f(this.uResolutionLoc, width, height);
 
-    if (this.uIntensityLoc) gl.uniform1f(this.uIntensityLoc, p.intensity);
-    if (this.uExposureLoc) gl.uniform1f(this.uExposureLoc, p.exposure);
-    if (this.uBlackPointLoc) gl.uniform1f(this.uBlackPointLoc, p.blackPoint);
-    if (this.uWhitePointLoc) gl.uniform1f(this.uWhitePointLoc, p.whitePoint);
-    if (this.uGammaLoc) gl.uniform1f(this.uGammaLoc, p.gamma);
-    if (this.uContrastLoc) gl.uniform1f(this.uContrastLoc, p.contrast);
-    if (this.uShadowsLoc) gl.uniform1f(this.uShadowsLoc, p.shadows);
-    if (this.uHighlightsLoc) gl.uniform1f(this.uHighlightsLoc, p.highlights);
-    if (this.uBlacksTrimLoc) gl.uniform1f(this.uBlacksTrimLoc, p.blacksTrim);
-    if (this.uWhitesTrimLoc) gl.uniform1f(this.uWhitesTrimLoc, p.whitesTrim);
-    if (this.uVignetteStrengthLoc) gl.uniform1f(this.uVignetteStrengthLoc, p.vignetteStrength);
-    if (this.uGrainAmountLoc) gl.uniform1f(this.uGrainAmountLoc, p.grainAmount);
-    if (this.uGrainSeedLoc) gl.uniform1f(this.uGrainSeedLoc, this.grainSeed);
-    if (this.uGrainSizeLoc) gl.uniform1f(this.uGrainSizeLoc, p.grainSize);
-    if (this.uSharpnessLoc) gl.uniform1f(this.uSharpnessLoc, p.sharpness);
+      if (this.uIntensityLoc) gl.uniform1f(this.uIntensityLoc, p.intensity);
+      if (this.uExposureLoc) gl.uniform1f(this.uExposureLoc, p.exposure);
+      if (this.uBlackPointLoc) gl.uniform1f(this.uBlackPointLoc, p.blackPoint);
+      if (this.uWhitePointLoc) gl.uniform1f(this.uWhitePointLoc, p.whitePoint);
+      if (this.uGammaLoc) gl.uniform1f(this.uGammaLoc, p.gamma);
+      if (this.uContrastLoc) gl.uniform1f(this.uContrastLoc, p.contrast);
+      if (this.uShadowsLoc) gl.uniform1f(this.uShadowsLoc, p.shadows);
+      if (this.uHighlightsLoc) gl.uniform1f(this.uHighlightsLoc, p.highlights);
+      if (this.uBlacksTrimLoc) gl.uniform1f(this.uBlacksTrimLoc, p.blacksTrim);
+      if (this.uWhitesTrimLoc) gl.uniform1f(this.uWhitesTrimLoc, p.whitesTrim);
+      if (this.uVignetteStrengthLoc) gl.uniform1f(this.uVignetteStrengthLoc, p.vignetteStrength);
+      if (this.uGrainAmountLoc) gl.uniform1f(this.uGrainAmountLoc, p.grainAmount);
+      if (this.uGrainSeedLoc) gl.uniform1f(this.uGrainSeedLoc, this.grainSeed);
+      if (this.uGrainSizeLoc) gl.uniform1f(this.uGrainSizeLoc, p.grainSize);
+      if (this.uSharpnessLoc) gl.uniform1f(this.uSharpnessLoc, p.sharpness);
 
-    // 5. Upload video frame to texture
+      this.uniformsDirty = false;
+    }
+
+    // 6. Upload source frame to texture (use texSubImage2D when dimensions match)
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.videoTexture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+
+    if (srcWidth === this.lastTexWidth && srcHeight === this.lastTexHeight && !dimensionsChanged) {
+      // Same-size frame: sub-upload avoids GPU-side texture reallocation
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, source);
+    } else {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      this.lastTexWidth = srcWidth;
+      this.lastTexHeight = srcHeight;
+    }
+
     if (this.uVideoTextureLoc) gl.uniform1i(this.uVideoTextureLoc, 0);
 
-    // 6. Draw full-screen textured quad
+    // 7. Draw full-screen textured quad
     gl.bindVertexArray(this.vao);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
     gl.bindVertexArray(null);
@@ -363,12 +480,12 @@ export class WebGL2Renderer {
 
   /**
    * Renders a single frame at a specific canvas resolution, bypassing the maxEdge cap.
-   * Used by the capture pipeline for full-resolution output.
+   * Used by the capture and editing pipelines for full-resolution output.
    */
-  public renderAtResolution(video: HTMLVideoElement, targetWidth: number, targetHeight: number): void {
+  public renderAtResolution(source: RenderSource, targetWidth: number, targetHeight: number): void {
     if (this.isDestroyed || !this.program || !this.gl) return;
-    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
-    if (!video.videoWidth || !video.videoHeight) return;
+    const { ready } = getRenderSourceDimensions(source);
+    if (!ready) return;
 
     const gl = this.gl;
     const now = performance.now();
@@ -417,10 +534,10 @@ export class WebGL2Renderer {
     if (this.uGrainSizeLoc) gl.uniform1f(this.uGrainSizeLoc, p.grainSize);
     if (this.uSharpnessLoc) gl.uniform1f(this.uSharpnessLoc, p.sharpness);
 
-    // Upload video frame
+    // Upload source frame
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.videoTexture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
     if (this.uVideoTextureLoc) gl.uniform1i(this.uVideoTextureLoc, 0);
 
     // Draw
@@ -432,6 +549,7 @@ export class WebGL2Renderer {
   public destroy(): void {
     if (this.isDestroyed) return;
     this.isDestroyed = true;
+    this.programBound = false;
 
     const gl = this.gl;
     if (gl) {

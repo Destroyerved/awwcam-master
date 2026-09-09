@@ -87,4 +87,51 @@ describe('AdjustmentPanel Component', () => {
 
     expect(onCloseMock).toHaveBeenCalledTimes(1);
   });
+
+  it('supports controlled values and custom onChange / onReset / onConfirm / onCancel callbacks', () => {
+    const onChange = vi.fn();
+    const onReset = vi.fn();
+    const onConfirm = vi.fn();
+    const onCancel = vi.fn();
+
+    const customValues = {
+      ...DEFAULT_ADJUSTMENT_VALUES,
+      exposure: 0.5,
+      contrast: 20,
+    };
+
+    render(
+      <AdjustmentPanel
+        values={customValues}
+        onChange={onChange}
+        onReset={onReset}
+        onConfirm={onConfirm}
+        onCancel={onCancel}
+        title="CUSTOM EDIT TITLE"
+      />
+    );
+
+    expect(screen.getByText('CUSTOM EDIT TITLE')).toBeInTheDocument();
+
+    const exposureSlider = screen.getByRole('slider', { name: /EXPOSURE/i });
+    expect(exposureSlider).toHaveValue('0.5');
+
+    fireEvent.change(exposureSlider, { target: { value: '0.8' } });
+    act(() => {
+      if (rafCallback) rafCallback(performance.now());
+    });
+    expect(onChange).toHaveBeenCalledWith('exposure', 0.8);
+
+    // Reset button
+    fireEvent.click(screen.getByTestId('reset-adjustments-btn'));
+    expect(onReset).toHaveBeenCalledTimes(1);
+
+    // Cancel button
+    fireEvent.click(screen.getByTestId('cancel-adjustments-btn'));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+
+    // Confirm button
+    fireEvent.click(screen.getByTestId('confirm-adjustments-btn'));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
 });

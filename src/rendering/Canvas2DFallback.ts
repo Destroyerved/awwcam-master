@@ -1,5 +1,5 @@
 import { calculateCappedDimensions } from './resolution';
-import { ToneParameters, CLASSIC_PRESET } from './WebGL2Renderer';
+import { ToneParameters, CLASSIC_PRESET, RenderSource, getRenderSourceDimensions } from './WebGL2Renderer';
 
 export class Canvas2DFallback {
   private canvas: HTMLCanvasElement;
@@ -27,14 +27,15 @@ export class Canvas2DFallback {
     return { ...this.toneParams };
   }
 
-  public render(video: HTMLVideoElement): void {
+  public render(source: RenderSource): void {
     if (this.isDestroyed || !this.ctx) return;
-    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
-    if (!video.videoWidth || !video.videoHeight) return;
+
+    const { width: srcWidth, height: srcHeight, ready } = getRenderSourceDimensions(source);
+    if (!ready) return;
 
     const { width, height } = calculateCappedDimensions(
-      video.videoWidth,
-      video.videoHeight,
+      srcWidth,
+      srcHeight,
       1280
     );
 
@@ -44,7 +45,7 @@ export class Canvas2DFallback {
     }
 
     // Draw source frame to 2D canvas
-    this.ctx.drawImage(video, 0, 0, width, height);
+    this.ctx.drawImage(source as CanvasImageSource, 0, 0, width, height);
 
     // Apply exact Rec.709 luminance and tone mapping in CPU fallback without CSS grayscale
     try {
