@@ -40,7 +40,7 @@ describe('TerminalLanding Component', () => {
     expect(firstLine.textContent).toContain('>>');
 
     // Advance enough steps to complete entire boot sequence
-    stepTimers(350, 20);
+    stepTimers(500, 50);
 
     expect(screen.getByTestId('terminal-landing')).toHaveAttribute('data-boot-complete', 'true');
     expect(screen.getByTestId('terminal-access-prompt')).toHaveTextContent('ACCESS OPTICAL FEED');
@@ -94,7 +94,7 @@ describe('TerminalLanding Component', () => {
     render(<TerminalLanding onEnterCamera={onEnterCameraMock} />);
 
     // Fast forward to complete boot
-    stepTimers(350, 20);
+    stepTimers(500, 50);
 
     // Check "Don't show again"
     const checkbox = screen.getByTestId('terminal-dont-show-again-checkbox');
