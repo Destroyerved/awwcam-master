@@ -12,6 +12,7 @@ import {
 } from './components/controls';
 import { ReviewScreen } from './components/review';
 import { GalleryView } from './components/gallery';
+import { TerminalLanding } from './components/landing';
 import { useCameraStream } from './hooks/useCameraStream';
 import { usePreferencesSync } from './hooks/usePreferencesSync';
 import { useUIStore } from './stores/uiStore';
@@ -33,7 +34,18 @@ export default function App() {
     toggleFacing,
   } = useCameraStream();
 
-  const { activePanel, togglePanel, closeAllPanels, soundEnabled, toggleSound } = useUIStore();
+  const {
+    activePanel,
+    togglePanel,
+    closeAllPanels,
+    soundEnabled,
+    toggleSound,
+    currentScreen,
+    setCurrentScreen,
+    setSkipLanding,
+    terminalTheme,
+    setTerminalTheme,
+  } = useUIStore();
   const { timerMode, flowState, lastCapturedResult } = useCaptureStore();
 
   const isAdjustmentsOpen = activePanel === 'adjustments';
@@ -44,6 +56,24 @@ export default function App() {
   const [stripMode, setStripMode] = useState<'look' | 'tone'>('look');
 
   const cameraViewRef = useRef<CameraViewHandle>(null);
+
+  // 1. Top-Level Entry Screen: Watch_Dogs Hacker Terminal Landing
+  if (currentScreen === 'landing') {
+    return (
+      <main className="relative w-screen h-dvh-screen min-h-dvh-screen overflow-hidden bg-black select-none">
+        <TerminalLanding
+          initialTheme={terminalTheme}
+          onThemeChange={setTerminalTheme}
+          onEnterCamera={({ dontShowAgain } = {}) => {
+            if (dontShowAgain) {
+              setSkipLanding(true);
+            }
+            setCurrentScreen('camera');
+          }}
+        />
+      </main>
+    );
+  }
 
   return (
     <main className="relative w-screen h-dvh-screen min-h-dvh-screen overflow-hidden bg-background text-foreground select-none flex items-center justify-center">

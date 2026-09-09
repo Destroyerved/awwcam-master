@@ -31,6 +31,7 @@ const createMockStream = () => {
 describe('Responsive Layout & Breakpoints System', () => {
   beforeEach(() => {
     useUIStore.getState().resetUI();
+    useUIStore.setState({ currentScreen: 'camera' });
     useGalleryStore.getState().clearGallery();
     useCameraStore.getState().reset();
 

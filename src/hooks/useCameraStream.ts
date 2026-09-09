@@ -72,11 +72,13 @@ export function useCameraStream() {
     status,
     errorMessage,
     devices,
+    trackResolution,
     setStatus,
     setDevices,
     setActiveDeviceId,
     setFacingMode,
     setErrorMessage,
+    setTrackResolution,
   } = useCameraStore();
 
   // Safely stop all tracks on a MediaStream
@@ -179,7 +181,7 @@ export function useCameraStream() {
         setStatus('ready');
         setErrorMessage(null);
 
-        // Inspect active video track settings for deviceId and facingMode
+        // Inspect active video track settings for deviceId, facingMode, and native resolution
         const videoTrack = newStream.getVideoTracks()[0];
         if (videoTrack) {
           const trackSettings = videoTrack.getSettings?.() || {};
@@ -195,6 +197,9 @@ export function useCameraStream() {
               trackSettings.facingMode === 'environment')
           ) {
             setFacingMode(trackSettings.facingMode as CameraFacingMode);
+          }
+          if (typeof trackSettings.width === 'number' && typeof trackSettings.height === 'number') {
+            setTrackResolution({ width: trackSettings.width, height: trackSettings.height });
           }
         }
 
@@ -228,6 +233,7 @@ export function useCameraStream() {
       setErrorMessage,
       setActiveDeviceId,
       setFacingMode,
+      setTrackResolution,
       enumerateVideoDevices,
     ]
   );
@@ -257,21 +263,25 @@ export function useCameraStream() {
   }, [facingMode, devices, setFacingMode, setActiveDeviceId, requestCamera]);
 
   // Activate virtual test camera stream (for devices without webcams or restricted browser permissions)
-  const useVirtualCamera = useCallback(() => {
-    operationIdRef.current++;
-    if (streamRef.current) {
-      stopTracks(streamRef.current);
-    }
-    const virtualStream = createVirtualCameraStream();
-    streamRef.current = virtualStream;
-    setStream(virtualStream);
-    setStatus('ready');
-    setErrorMessage(null);
-    setDevices([
-      { deviceId: 'virtual-test-cam', label: 'Virtual Test Camera', facingMode: 'environment' },
-    ]);
-    setActiveDeviceId('virtual-test-cam');
-  }, [stopTracks, setStatus, setErrorMessage, setDevices, setActiveDeviceId]);
+  const useVirtualCamera = useCallback(
+    (customWidth = 1920, customHeight = 1080) => {
+      operationIdRef.current++;
+      if (streamRef.current) {
+        stopTracks(streamRef.current);
+      }
+      const virtualStream = createVirtualCameraStream(customWidth, customHeight);
+      streamRef.current = virtualStream;
+      setStream(virtualStream);
+      setStatus('ready');
+      setErrorMessage(null);
+      setDevices([
+        { deviceId: 'virtual-test-cam', label: 'Virtual Test Camera', facingMode: 'environment' },
+      ]);
+      setActiveDeviceId('virtual-test-cam');
+      setTrackResolution({ width: customWidth, height: customHeight });
+    },
+    [stopTracks, setStatus, setErrorMessage, setDevices, setActiveDeviceId, setTrackResolution]
+  );
 
   // Listen to devicechange events
   useEffect(() => {
@@ -314,6 +324,7 @@ export function useCameraStream() {
     devices,
     activeDeviceId,
     facingMode,
+    trackResolution,
     retry: () => requestCamera(null),
     useVirtualCamera,
     switchDevice,
@@ -334,12 +345,15 @@ export function useCameraStream() {
  * Creates a synthetic high-resolution live video stream from a canvas.
  * Useful as a reliable test sensor for desktop PCs without webcams or restricted browser environments.
  */
-export function createVirtualCameraStream(): MediaStream {
+export function createVirtualCameraStream(
+  customWidth = 1920,
+  customHeight = 1080
+): MediaStream {
   if (typeof document === 'undefined') return {} as MediaStream;
   
   const canvas = document.createElement('canvas');
-  canvas.width = 1920;
-  canvas.height = 1080;
+  canvas.width = customWidth;
+  canvas.height = customHeight;
   const ctx = canvas.getContext('2d');
 
   let frame = 0;
@@ -412,6 +426,19 @@ export function createVirtualCameraStream(): MediaStream {
     const stream = canvas.captureStream(30);
     const videoTrack = stream.getVideoTracks()[0];
     if (videoTrack) {
+      const origGetSettings = videoTrack.getSettings?.bind(videoTrack);
+      videoTrack.getSettings = function () {
+        const base = origGetSettings ? origGetSettings() : {};
+        return {
+          ...base,
+          width: customWidth,
+          height: customHeight,
+          aspectRatio: customWidth / customHeight,
+          frameRate: 30,
+          deviceId: 'virtual-test-cam',
+          facingMode: 'environment',
+        };
+      };
       const origStop = videoTrack.stop;
       videoTrack.stop = function () {
         active = false;

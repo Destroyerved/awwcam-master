@@ -10,9 +10,14 @@ import {
 } from 'react';
 import {
   TINT_REGISTRY,
+  PALETTE_REGISTRY,
   TintDefinition,
+  PaletteDefinition,
   createCustomTintDefinition,
-} from '../../filters/tints/registry';
+  createCustomPaletteDefinition,
+  CUSTOM_TINT_ID,
+  CUSTOM_PALETTE_ID,
+} from '../../filters/tints';
 import { useFilterStore } from '../../stores/filterStore';
 import { useUIStore } from '../../stores/uiStore';
 import { getFilterById } from '../../filters/registry';
@@ -21,7 +26,7 @@ import type { ToneParameters } from '../../rendering/WebGL2Renderer';
 
 export interface TintStripProps {
   className?: string;
-  onTintChange?: (tint: TintDefinition) => void;
+  onTintChange?: (tint: TintDefinition | PaletteDefinition) => void;
   /**
    * Direct renderer push function for real-time shader crossfade interpolation
    * during active carousel dragging, momentum coasting, and trackpad scrolling.
@@ -36,10 +41,15 @@ export const TintStrip: FC<TintStripProps> = ({
 }) => {
   const {
     activeFilterId,
+    toneMode,
+    setToneMode,
     activeTintId,
     setActiveTintId,
+    activePaletteId,
+    setActivePaletteId,
     tintIntensity,
     customTint,
+    customPalette,
     adjustmentOverrides,
   } = useFilterStore();
 
@@ -55,10 +65,15 @@ export const TintStrip: FC<TintStripProps> = ({
   const momentumRafIdRef = useRef<number | null>(null);
   const wheelTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Generate dynamic custom tint definition and full list of tiles
+  // Generate dynamic definitions for custom items
   const customTintDefinition = useMemo(
     () => createCustomTintDefinition(customTint),
     [customTint]
+  );
+
+  const customPaletteDefinition = useMemo(
+    () => createCustomPaletteDefinition(customPalette),
+    [customPalette]
   );
 
   const allTints = useMemo(
@@ -66,17 +81,22 @@ export const TintStrip: FC<TintStripProps> = ({
     [customTintDefinition]
   );
 
+  const allPalettes = useMemo(
+    () => [...PALETTE_REGISTRY, customPaletteDefinition],
+    [customPaletteDefinition]
+  );
+
+  const isPaletteMode = toneMode === 'palette';
+  const currentItems = isPaletteMode ? allPalettes : allTints;
+  const activeId = isPaletteMode ? activePaletteId : activeTintId;
+
   const activeIndex = Math.max(
     0,
-    allTints.findIndex((t) => t.id === activeTintId)
+    currentItems.findIndex((t) => t.id === activeId)
   );
 
   // ── 1. Continuous Fractional Index & Shader Crossfade ─────────────────────
 
-  /**
-   * Calculates the continuous fractional tint index [0, N - 1] corresponding
-   * to the current scroll position relative to the container center.
-   */
   const computeFractionalIndex = useCallback(
     (scrollLeft: number): number => {
       const container = containerRef.current;
@@ -84,9 +104,8 @@ export const TintStrip: FC<TintStripProps> = ({
 
       const containerCenter = scrollLeft + container.clientWidth / 2;
       const items = itemsRef.current;
-      const numItems = allTints.length;
+      const numItems = currentItems.length;
 
-      // Build centers
       const centers: number[] = [];
       for (let i = 0; i < numItems; i++) {
         const el = items[i];
@@ -113,54 +132,45 @@ export const TintStrip: FC<TintStripProps> = ({
 
       return numItems - 1;
     },
-    [activeIndex, allTints.length]
+    [activeIndex, currentItems.length]
   );
 
-  /**
-   * Interpolates tone parameters between adjacent tints and pushes directly
-   * to the WebGL preview shader for zero-latency 60fps preview updates.
-   */
   const updateShaderCrossfade = useCallback(
     (scrollLeft: number) => {
       if (!rendererPush) return;
 
       const fracIndex = computeFractionalIndex(scrollLeft);
-      const numItems = allTints.length;
+      const numItems = currentItems.length;
 
       const indexA = Math.floor(fracIndex);
       const indexB = Math.min(indexA + 1, numItems - 1);
       const alpha = fracIndex - indexA;
 
       const activeFilter = getFilterById(activeFilterId);
-      const tintA = allTints[indexA];
-      const tintB = allTints[indexB];
+      const itemA = currentItems[indexA];
+      const itemB = currentItems[indexB];
 
       const paramsA = applyAdjustments(
         activeFilter,
         adjustmentOverrides,
-        tintA,
+        itemA,
         tintIntensity
       );
       const paramsB = applyAdjustments(
         activeFilter,
         adjustmentOverrides,
-        tintB,
+        itemB,
         tintIntensity
       );
 
       const blended = blendToneParameters(paramsA, paramsB, alpha);
       rendererPush(blended, 0);
     },
-    [rendererPush, computeFractionalIndex, allTints, activeFilterId, adjustmentOverrides, tintIntensity]
+    [rendererPush, computeFractionalIndex, currentItems, activeFilterId, adjustmentOverrides, tintIntensity]
   );
 
   // ── 2. Optical Depth Falloff (Scale & Opacity) ───────────────────────────
 
-  /**
-   * Dynamically updates the scale and opacity of all tint label buttons
-   * based on their distance from the viewport center. Runs directly on element refs
-   * for smooth 60fps animation without React re-rendering.
-   */
   const updateVisuals = useCallback((scrollLeft: number) => {
     const container = containerRef.current;
     if (!container) return;
@@ -175,9 +185,7 @@ export const TintStrip: FC<TintStripProps> = ({
       const dist = Math.abs(containerCenter - itemCenter);
       const normDist = Math.min(dist / maxDistance, 1.0);
 
-      // Depth curve: active item 1.08 scale, falling off to 0.86 at edges
       const scale = 1.08 - 0.22 * (normDist * normDist);
-      // Opacity curve: 1.0 at center, falling off to 0.38 at edges
       const opacity = 1.0 - 0.62 * normDist;
 
       el.style.transform = `scale(${scale.toFixed(3)})`;
@@ -194,23 +202,23 @@ export const TintStrip: FC<TintStripProps> = ({
     }
   }, []);
 
-  const selectTint = useCallback(
-    (tint: TintDefinition) => {
-      setActiveTintId(tint.id);
-      onTintChange?.(tint);
+  const selectItem = useCallback(
+    (item: TintDefinition | PaletteDefinition) => {
+      if (isPaletteMode) {
+        setActivePaletteId(item.id);
+      } else {
+        setActiveTintId(item.id);
+      }
+      onTintChange?.(item);
 
-      // Revealing the adjustment panel when custom is selected
-      if (tint.id === 'custom') {
+      // Revealing the adjustment panel when custom tone or custom palette is selected
+      if (item.id === CUSTOM_TINT_ID || item.id === CUSTOM_PALETTE_ID) {
         useUIStore.getState().setActivePanel('adjustments');
       }
     },
-    [setActiveTintId, onTintChange]
+    [isPaletteMode, setActivePaletteId, setActiveTintId, onTintChange]
   );
 
-  /**
-   * Smoothly animates the container scroll position from start to target
-   * using a physical deceleration cubic-ease curve, updating visuals & shader on each tick.
-   */
   const animateScrollTo = useCallback(
     (targetScrollLeft: number, durationMs = 240, onComplete?: () => void) => {
       const container = containerRef.current;
@@ -235,7 +243,6 @@ export const TintStrip: FC<TintStripProps> = ({
         const elapsed = now - startTime;
         const progress = Math.min(elapsed / durationMs, 1.0);
 
-        // Cubic deceleration: fast initial coast, gentle settling
         const easeProgress = 1.0 - Math.pow(1.0 - progress, 3.0);
         const currentScroll = startScroll + distance * easeProgress;
 
@@ -259,9 +266,6 @@ export const TintStrip: FC<TintStripProps> = ({
     [cancelMomentum, updateVisuals, updateShaderCrossfade]
   );
 
-  /**
-   * Centers a specific tint item by index.
-   */
   const centerItem = useCallback(
     (index: number, animate = true) => {
       const container = containerRef.current;
@@ -283,14 +287,13 @@ export const TintStrip: FC<TintStripProps> = ({
     [animateScrollTo, cancelMomentum, updateVisuals]
   );
 
-  // Center active tint on mount and activeTintId change (if not dragging/animating)
+  // Center active item on mount, mode change, or activeId change
   useEffect(() => {
     if (!isDraggingRef.current && momentumRafIdRef.current === null) {
       centerItem(activeIndex, true);
     }
-  }, [activeIndex, centerItem]);
+  }, [activeIndex, toneMode, centerItem]);
 
-  // Clean up on unmount
   useEffect(() => {
     return () => {
       cancelMomentum();
@@ -300,9 +303,6 @@ export const TintStrip: FC<TintStripProps> = ({
     };
   }, [cancelMomentum]);
 
-  /**
-   * Snaps to the nearest tint after momentum / gesture ends.
-   */
   const snapToNearest = useCallback(
     (velocity = 0) => {
       const container = containerRef.current;
@@ -310,20 +310,18 @@ export const TintStrip: FC<TintStripProps> = ({
 
       const fracIndex = computeFractionalIndex(container.scrollLeft);
 
-      // Carry momentum velocity into final target determination
       let targetIndex = Math.round(fracIndex + velocity * 0.18);
-      targetIndex = Math.max(0, Math.min(targetIndex, allTints.length - 1));
+      targetIndex = Math.max(0, Math.min(targetIndex, currentItems.length - 1));
 
-      selectTint(allTints[targetIndex]);
+      selectItem(currentItems[targetIndex]);
       centerItem(targetIndex, true);
     },
-    [computeFractionalIndex, selectTint, centerItem, allTints]
+    [computeFractionalIndex, selectItem, centerItem, currentItems]
   );
 
   // ── 4. Pointer Drag & Touch Physics ──────────────────────────────────────
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    // Only handle primary button
     if (e.button !== 0) return;
 
     cancelMomentum();
@@ -357,11 +355,9 @@ export const TintStrip: FC<TintStripProps> = ({
     updateVisuals(newScroll);
     updateShaderCrossfade(newScroll);
 
-    // Track rolling velocity
     const now = performance.now();
     const samples = pointerSamplesRef.current;
     samples.push({ x: e.clientX, time: now });
-    // Keep only recent samples within last 100ms
     while (samples.length > 0 && now - samples[0].time > 100) {
       samples.shift();
     }
@@ -381,11 +377,9 @@ export const TintStrip: FC<TintStripProps> = ({
     }
 
     if (!hasMovedRef.current) {
-      // Clean tap/click handled by button onClick
       return;
     }
 
-    // Calculate release velocity in px/ms
     const samples = pointerSamplesRef.current;
     let velocity = 0;
     if (samples.length >= 2) {
@@ -393,7 +387,7 @@ export const TintStrip: FC<TintStripProps> = ({
       const last = samples[samples.length - 1];
       const dt = last.time - first.time;
       if (dt > 10) {
-        velocity = -(last.x - first.x) / dt; // positive = scrolling right
+        velocity = -(last.x - first.x) / dt;
       }
     }
 
@@ -414,8 +408,6 @@ export const TintStrip: FC<TintStripProps> = ({
     snapToNearest(0);
   };
 
-  // ── 5. Trackpad & Wheel Handling ─────────────────────────────────────────
-
   const handleWheel = (e: ReactWheelEvent<HTMLDivElement>) => {
     const container = containerRef.current;
     if (!container) return;
@@ -428,7 +420,6 @@ export const TintStrip: FC<TintStripProps> = ({
     updateVisuals(container.scrollLeft);
     updateShaderCrossfade(container.scrollLeft);
 
-    // Debounce snap after wheel scrolling settles
     if (wheelTimeoutRef.current) {
       clearTimeout(wheelTimeoutRef.current);
     }
@@ -436,8 +427,6 @@ export const TintStrip: FC<TintStripProps> = ({
       snapToNearest(0);
     }, 140);
   };
-
-  // ── 6. Keyboard Accessibility ────────────────────────────────────────────
 
   const handleKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     let nextIndex = activeIndex;
@@ -447,97 +436,130 @@ export const TintStrip: FC<TintStripProps> = ({
         nextIndex = Math.max(0, activeIndex - 1);
         break;
       case 'ArrowRight':
-        nextIndex = Math.min(allTints.length - 1, activeIndex + 1);
+        nextIndex = Math.min(currentItems.length - 1, activeIndex + 1);
         break;
       case 'Home':
         nextIndex = 0;
         break;
       case 'End':
-        nextIndex = allTints.length - 1;
+        nextIndex = currentItems.length - 1;
         break;
       default:
         return;
     }
 
     e.preventDefault();
-    selectTint(allTints[nextIndex]);
+    selectItem(currentItems[nextIndex]);
     centerItem(nextIndex, true);
   };
 
   return (
     <nav
-      aria-label="Darkroom Tone Selector"
-      className={`relative w-full max-w-lg mx-auto select-none ${className}`}
+      aria-label="Darkroom Tone and Palette Selector"
+      className={`relative w-full max-w-lg mx-auto select-none flex flex-col items-center ${className}`}
       data-testid="tint-strip-container"
     >
-      {/* Edge gradient fade masks */}
-      <div className="absolute left-0 top-0 bottom-0 w-10 bg-gradient-to-r from-background via-background/60 to-transparent z-[2] pointer-events-none" />
-      <div className="absolute right-0 top-0 bottom-0 w-10 bg-gradient-to-l from-background via-background/60 to-transparent z-[2] pointer-events-none" />
+      {/* Sub-Switch: TONES (Duotone) vs PALETTES (3-Way Color Balance) */}
+      <div className="flex items-center space-x-1 mb-1.5 bg-black/70 backdrop-blur-md p-0.5 border border-gray-800 shadow-scrim">
+        <button
+          type="button"
+          onClick={() => setToneMode('tint')}
+          data-testid="submode-tones-btn"
+          className={`px-2.5 py-0.5 text-[9px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
+            !isPaletteMode
+              ? 'bg-gray-200 text-gray-950 font-bold shadow-sm'
+              : 'text-gray-400 hover:text-gray-200'
+          }`}
+        >
+          TONES (DUOTONE)
+        </button>
+        <button
+          type="button"
+          onClick={() => setToneMode('palette')}
+          data-testid="submode-palettes-btn"
+          className={`px-2.5 py-0.5 text-[9px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
+            isPaletteMode
+              ? 'bg-gray-200 text-gray-950 font-bold shadow-sm'
+              : 'text-gray-400 hover:text-gray-200'
+          }`}
+        >
+          PALETTES (3-WAY)
+        </button>
+      </div>
 
-      {/* Center Reticle Indicator */}
-      <div
-        className="absolute left-1/2 bottom-0.5 -translate-x-1/2 w-1.5 h-1.5 bg-gray-200 z-[3] pointer-events-none"
-        aria-hidden="true"
-      />
+      <div className="relative w-full overflow-hidden">
+        {/* Edge gradient fade masks */}
+        <div className="absolute left-0 top-0 bottom-0 w-10 bg-gradient-to-r from-background via-background/60 to-transparent z-[2] pointer-events-none" />
+        <div className="absolute right-0 top-0 bottom-0 w-10 bg-gradient-to-l from-background via-background/60 to-transparent z-[2] pointer-events-none" />
 
-      {/* Horizontal Carousel */}
-      <div
-        ref={containerRef}
-        role="radiogroup"
-        aria-label="Darkroom Tones"
-        tabIndex={0}
-        onKeyDown={handleKeyDown}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerCancel}
-        onWheel={handleWheel}
-        className="flex items-center space-x-6 px-[50vw] sm:px-44 py-3 overflow-x-hidden cursor-grab active:cursor-grabbing touch-pan-x focus:outline-none focus-visible:ring-1 focus-visible:ring-gray-400 no-scrollbar"
-        style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-      >
-        {allTints.map((tint, index) => {
-          const isSelected = tint.id === activeTintId;
-          const isCustom = tint.id === 'custom';
+        {/* Center Reticle Indicator */}
+        <div
+          className="absolute left-1/2 bottom-0.5 -translate-x-1/2 w-1.5 h-1.5 bg-gray-200 z-[3] pointer-events-none"
+          aria-hidden="true"
+        />
 
-          return (
-            <button
-              key={tint.id}
-              ref={(el) => {
-                itemsRef.current[index] = el;
-              }}
-              type="button"
-              role="radio"
-              aria-checked={isSelected}
-              tabIndex={isSelected ? 0 : -1}
-              data-testid={`tint-btn-${tint.id}`}
-              onClick={() => {
-                selectTint(tint);
-                centerItem(index, true);
-              }}
-              className={`flex-shrink-0 flex items-center gap-2 py-1.5 px-3 hud-label text-xs tracking-hud uppercase transition-fade-120 transform-gpu cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-gray-300 border ${
-                isSelected
-                  ? 'text-gray-100 font-bold border-gray-500 bg-gray-900/80 shadow-scrim'
-                  : 'text-gray-400 font-medium border-transparent hover:text-gray-200 hover:border-gray-800'
-              }`}
-              style={{
-                transformOrigin: 'center center',
-                willChange: 'transform, opacity',
-              }}
-            >
-              {/* Duotone Swatch Dot */}
-              <span
-                className={`w-2.5 h-2.5 rounded-full border border-gray-500/50 flex-shrink-0 inline-block ${
-                  isCustom ? 'ring-1 ring-accent/60' : ''
+        {/* Horizontal Carousel */}
+        <div
+          ref={containerRef}
+          role="radiogroup"
+          aria-label={isPaletteMode ? 'Color Palettes' : 'Darkroom Tones'}
+          tabIndex={0}
+          onKeyDown={handleKeyDown}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
+          onWheel={handleWheel}
+          className="flex items-center space-x-6 px-[50vw] sm:px-44 py-2 overflow-x-hidden cursor-grab active:cursor-grabbing touch-pan-x focus:outline-none focus-visible:ring-1 focus-visible:ring-gray-400 no-scrollbar"
+          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+        >
+          {currentItems.map((item, index) => {
+            const isSelected = item.id === activeId;
+            const isCustom = item.id === CUSTOM_TINT_ID || item.id === CUSTOM_PALETTE_ID;
+            const isPaletteItem = 'midtoneHex' in item && item.midtoneHex;
+
+            return (
+              <button
+                key={item.id}
+                ref={(el) => {
+                  itemsRef.current[index] = el;
+                }}
+                type="button"
+                role="radio"
+                aria-checked={isSelected}
+                tabIndex={isSelected ? 0 : -1}
+                data-testid={`tint-btn-${item.id}`}
+                onClick={() => {
+                  selectItem(item);
+                  centerItem(index, true);
+                }}
+                className={`flex-shrink-0 flex items-center gap-2 py-1.5 px-3 hud-label text-xs tracking-hud uppercase transition-fade-120 transform-gpu cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-gray-300 border ${
+                  isSelected
+                    ? 'text-gray-100 font-bold border-gray-500 bg-gray-900/80 shadow-scrim'
+                    : 'text-gray-400 font-medium border-transparent hover:text-gray-200 hover:border-gray-800'
                 }`}
                 style={{
-                  background: `linear-gradient(135deg, ${tint.shadowHex} 0%, ${tint.highlightHex} 100%)`,
+                  transformOrigin: 'center center',
+                  willChange: 'transform, opacity',
                 }}
-                aria-hidden="true"
-              />
-              <span>{tint.label}</span>
-            </button>
-          );
-        })}
+              >
+                {/* 2-Color or 3-Color Swatch Dot */}
+                <span
+                  className={`w-3 h-3 rounded-full border border-gray-500/50 flex-shrink-0 inline-block ${
+                    isCustom ? 'ring-1 ring-accent/60' : ''
+                  }`}
+                  style={{
+                    background: isPaletteItem
+                      ? `linear-gradient(135deg, ${item.shadowHex} 0%, ${item.midtoneHex} 50%, ${item.highlightHex} 100%)`
+                      : `linear-gradient(135deg, ${item.shadowHex} 0%, ${item.highlightHex} 100%)`,
+                  }}
+                  aria-hidden="true"
+                />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
     </nav>
   );

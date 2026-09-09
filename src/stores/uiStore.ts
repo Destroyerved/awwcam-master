@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { UIPanel } from '../types/ui';
+import { UIPanel, AppScreen, TerminalTheme } from '../types/ui';
 
 export interface UIState {
   hudVisible: boolean;
@@ -9,6 +9,9 @@ export interface UIState {
   soundEnabled: boolean;
   advancedAdjustmentsExpanded: boolean;
   hasSeenFirstTimeHint: boolean;
+  currentScreen: AppScreen;
+  skipLanding: boolean;
+  terminalTheme: TerminalTheme;
 
   // Actions
   setHudVisible: (visible: boolean) => void;
@@ -24,6 +27,9 @@ export interface UIState {
   setAdvancedAdjustmentsExpanded: (expanded: boolean) => void;
   toggleAdvancedAdjustmentsExpanded: () => void;
   setHasSeenFirstTimeHint: (hasSeen: boolean) => void;
+  setCurrentScreen: (screen: AppScreen) => void;
+  setSkipLanding: (skip: boolean) => void;
+  setTerminalTheme: (theme: TerminalTheme) => void;
   closeAllPanels: () => void;
   resetUI: () => void;
 }
@@ -36,6 +42,9 @@ const initialState = {
   soundEnabled: false,
   advancedAdjustmentsExpanded: false,
   hasSeenFirstTimeHint: false,
+  currentScreen: 'landing' as AppScreen,
+  skipLanding: false,
+  terminalTheme: 'orange' as TerminalTheme,
 };
 
 export const useUIStore = create<UIState>((set) => ({
@@ -61,6 +70,9 @@ export const useUIStore = create<UIState>((set) => ({
       advancedAdjustmentsExpanded: !state.advancedAdjustmentsExpanded,
     })),
   setHasSeenFirstTimeHint: (hasSeenFirstTimeHint) => set({ hasSeenFirstTimeHint }),
+  setCurrentScreen: (currentScreen) => set({ currentScreen }),
+  setSkipLanding: (skipLanding) => set({ skipLanding }),
+  setTerminalTheme: (terminalTheme) => set({ terminalTheme }),
   closeAllPanels: () => set({ activePanel: 'none' }),
   resetUI: () => set(initialState),
 }));

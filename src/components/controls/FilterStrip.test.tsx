@@ -14,7 +14,7 @@ describe('FilterStrip Component', () => {
     vi.useRealTimers();
   });
 
-  it('renders all 8 filter presets in exact order', () => {
+  it('renders all 9 filter presets in exact order', () => {
     render(<FilterStrip />);
 
     FILTER_REGISTRY.forEach((filter) => {
@@ -24,12 +24,12 @@ describe('FilterStrip Component', () => {
     });
   });
 
-  it('highlights CLASSIC as active default with active indicator', () => {
+  it('highlights ORIGINAL as active default with active indicator', () => {
     render(<FilterStrip />);
 
-    const classicBtn = screen.getByTestId('filter-item-classic');
-    expect(classicBtn).toHaveAttribute('data-active', 'true');
-    expect(classicBtn).toHaveAttribute('aria-pressed', 'true');
+    const originalBtn = screen.getByTestId('filter-item-none');
+    expect(originalBtn).toHaveAttribute('data-active', 'true');
+    expect(originalBtn).toHaveAttribute('aria-pressed', 'true');
 
     const indicator = screen.getByTestId('filter-active-indicator');
     expect(indicator).toBeInTheDocument();
@@ -54,25 +54,25 @@ describe('FilterStrip Component', () => {
 
     const strip = screen.getByTestId('filter-strip');
 
+    // ArrowRight -> CLASSIC
+    fireEvent.keyDown(strip, { key: 'ArrowRight' });
+    expect(useFilterStore.getState().activeFilterId).toBe('classic');
+
     // ArrowRight -> SOFT MONO
     fireEvent.keyDown(strip, { key: 'ArrowRight' });
     expect(useFilterStore.getState().activeFilterId).toBe('soft-mono');
 
-    // ArrowRight -> NOIR
-    fireEvent.keyDown(strip, { key: 'ArrowRight' });
-    expect(useFilterStore.getState().activeFilterId).toBe('noir');
-
-    // ArrowLeft -> SOFT MONO
+    // ArrowLeft -> CLASSIC
     fireEvent.keyDown(strip, { key: 'ArrowLeft' });
-    expect(useFilterStore.getState().activeFilterId).toBe('soft-mono');
+    expect(useFilterStore.getState().activeFilterId).toBe('classic');
 
     // End -> DEEP BLACK
     fireEvent.keyDown(strip, { key: 'End' });
     expect(useFilterStore.getState().activeFilterId).toBe('deep-black');
 
-    // Home -> CLASSIC
+    // Home -> ORIGINAL
     fireEvent.keyDown(strip, { key: 'Home' });
-    expect(useFilterStore.getState().activeFilterId).toBe('classic');
+    expect(useFilterStore.getState().activeFilterId).toBe('none');
   });
 
   it('pushes blended shader tone parameters directly during pointer drag', () => {

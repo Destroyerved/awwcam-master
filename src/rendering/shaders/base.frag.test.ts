@@ -23,10 +23,12 @@ describe('baseFragmentShader', () => {
     expect(baseFragmentShader).toContain('uniform float u_sharpness;');
     expect(baseFragmentShader).toContain('uniform vec2 u_texelSize;');
     expect(baseFragmentShader).toContain('uniform vec2 u_resolution;');
-    // Darkroom Tone / Tint uniforms
+    // Darkroom Tone & Palette uniforms
     expect(baseFragmentShader).toContain('uniform vec3 u_shadowColor;');
+    expect(baseFragmentShader).toContain('uniform vec3 u_midtoneColor;');
     expect(baseFragmentShader).toContain('uniform vec3 u_highlightColor;');
     expect(baseFragmentShader).toContain('uniform float u_tintIntensity;');
+    expect(baseFragmentShader).toContain('uniform float u_monochrome;');
   });
 
   it('contains smoothstep shadows and highlights split adjustment', () => {
@@ -55,9 +57,12 @@ describe('baseFragmentShader', () => {
     expect(baseFragmentShader).toContain('sin(dot(grainCoord + vec2(u_grainSeed');
   });
 
-  it('computes duotone tone mapping and blends with tint intensity at the final stage', () => {
-    expect(baseFragmentShader).toContain('vec3 duotoneColor = mix(u_shadowColor, u_highlightColor, L);');
-    expect(baseFragmentShader).toContain('vec3 finalRgb = mix(neutralColor, duotoneColor, clamp(u_tintIntensity, 0.0, 1.0));');
+  it('computes 3-way color balance tone mapping, blends with tint intensity, and mixes with raw color via u_monochrome', () => {
+    expect(baseFragmentShader).toContain('if (L < 0.5) {');
+    expect(baseFragmentShader).toContain('gradedColor = mix(u_shadowColor, u_midtoneColor, L * 2.0);');
+    expect(baseFragmentShader).toContain('gradedColor = mix(u_midtoneColor, u_highlightColor, (L - 0.5) * 2.0);');
+    expect(baseFragmentShader).toContain('vec3 monoColor = mix(neutralColor, gradedColor, clamp(u_tintIntensity, 0.0, 1.0));');
+    expect(baseFragmentShader).toContain('vec3 finalRgb = mix(color.rgb, monoColor, clamp(u_monochrome, 0.0, 1.0));');
     expect(baseFragmentShader).toContain('fragColor = vec4(finalRgb, color.a);');
   });
 });

@@ -1,27 +1,49 @@
 import { create } from 'zustand';
-import { AdjustmentValues, DEFAULT_ADJUSTMENT_VALUES } from '../types/filter';
+import {
+  AdjustmentValues,
+  DEFAULT_ADJUSTMENT_VALUES,
+  CustomPaletteValues,
+  HslColor,
+} from '../types/filter';
 import { DEFAULT_FILTER_ID } from '../filters/registry';
 import {
   DEFAULT_TINT_ID,
   CustomTintValues,
   DEFAULT_CUSTOM_TINT,
+  DEFAULT_PALETTE_ID,
+  DEFAULT_CUSTOM_PALETTE,
+  hexToHsl,
 } from '../filters/tints';
 
 export interface FilterState {
   activeFilterId: string;
   adjustmentOverrides: AdjustmentValues;
+  toneMode: 'tint' | 'palette';
   activeTintId: string;
+  activePaletteId: string;
   tintIntensity: number; // 0.0 to 1.0
   customTint: CustomTintValues;
+  customPalette: CustomPaletteValues;
 
   // Actions
   setActiveFilterId: (id: string) => void;
+  setToneMode: (mode: 'tint' | 'palette') => void;
   setActiveTintId: (id: string) => void;
+  setActivePaletteId: (id: string) => void;
   setTintIntensity: (intensity: number) => void;
   setCustomTint: (custom: Partial<CustomTintValues>) => void;
   setCustomHue: (hue: number) => void;
   setCustomDepth: (depth: number) => void;
   setCustomWarmth: (warmth: number) => void;
+  setCustomPalette: (custom: Partial<CustomPaletteValues>) => void;
+  setCustomPaletteChannel: (
+    channel: 'shadow' | 'midtone' | 'highlight',
+    values: Partial<HslColor>
+  ) => void;
+  setCustomPaletteChannelHex: (
+    channel: 'shadow' | 'midtone' | 'highlight',
+    hex: string
+  ) => void;
   setAdjustmentOverride: <K extends keyof AdjustmentValues>(
     key: K,
     value: AdjustmentValues[K]
@@ -29,30 +51,46 @@ export interface FilterState {
   setAdjustmentOverrides: (overrides: Partial<AdjustmentValues>) => void;
   resetAdjustments: () => void;
   resetTint: () => void;
+  resetPalette: () => void;
   resetFilter: () => void;
 }
 
 const initialState = {
   activeFilterId: DEFAULT_FILTER_ID,
   adjustmentOverrides: { ...DEFAULT_ADJUSTMENT_VALUES },
+  toneMode: 'tint' as 'tint' | 'palette',
   activeTintId: DEFAULT_TINT_ID,
+  activePaletteId: DEFAULT_PALETTE_ID,
   tintIntensity: 1.0,
   customTint: { ...DEFAULT_CUSTOM_TINT },
+  customPalette: { ...DEFAULT_CUSTOM_PALETTE },
 };
 
 export const useFilterStore = create<FilterState>((set) => ({
   ...initialState,
 
-  // Switching filters resets adjustments to defaults while preserving independent tint
+  // Switching filters resets adjustments to defaults while preserving independent tint/palette
   setActiveFilterId: (activeFilterId) =>
     set({
       activeFilterId,
       adjustmentOverrides: { ...DEFAULT_ADJUSTMENT_VALUES },
     }),
 
+  setToneMode: (toneMode) =>
+    set({
+      toneMode,
+    }),
+
   setActiveTintId: (activeTintId) =>
     set({
       activeTintId,
+      toneMode: 'tint',
+    }),
+
+  setActivePaletteId: (activePaletteId) =>
+    set({
+      activePaletteId,
+      toneMode: 'palette',
     }),
 
   setTintIntensity: (tintIntensity) =>
@@ -92,6 +130,47 @@ export const useFilterStore = create<FilterState>((set) => ({
       },
     })),
 
+  setCustomPalette: (custom) =>
+    set((state) => ({
+      customPalette: {
+        ...state.customPalette,
+        ...custom,
+      },
+    })),
+
+  setCustomPaletteChannel: (channel, values) =>
+    set((state) => ({
+      customPalette: {
+        ...state.customPalette,
+        [channel]: {
+          ...state.customPalette[channel],
+          ...values,
+          hue:
+            values.hue !== undefined
+              ? ((values.hue % 360) + 360) % 360
+              : state.customPalette[channel].hue,
+          saturation:
+            values.saturation !== undefined
+              ? Math.min(100, Math.max(0, values.saturation))
+              : state.customPalette[channel].saturation,
+          lightness:
+            values.lightness !== undefined
+              ? Math.min(100, Math.max(0, values.lightness))
+              : state.customPalette[channel].lightness,
+        },
+      },
+    })),
+
+  setCustomPaletteChannelHex: (channel, hex) => {
+    const hsl = hexToHsl(hex);
+    set((state) => ({
+      customPalette: {
+        ...state.customPalette,
+        [channel]: hsl,
+      },
+    }));
+  },
+
   setAdjustmentOverride: (key, value) =>
     set((state) => ({
       adjustmentOverrides: {
@@ -108,18 +187,27 @@ export const useFilterStore = create<FilterState>((set) => ({
       },
     })),
 
-  // Reset adjustments to current filter defaults (resets both tiers together)
+  // Reset adjustments to current filter defaults (resets all tiers together)
   resetAdjustments: () =>
     set({
       adjustmentOverrides: { ...DEFAULT_ADJUSTMENT_VALUES },
       tintIntensity: 1.0,
       customTint: { ...DEFAULT_CUSTOM_TINT },
+      customPalette: { ...DEFAULT_CUSTOM_PALETTE },
     }),
 
   resetTint: () =>
     set({
       activeTintId: DEFAULT_TINT_ID,
       tintIntensity: 1.0,
+      customTint: { ...DEFAULT_CUSTOM_TINT },
+    }),
+
+  resetPalette: () =>
+    set({
+      activePaletteId: DEFAULT_PALETTE_ID,
+      tintIntensity: 1.0,
+      customPalette: { ...DEFAULT_CUSTOM_PALETTE },
     }),
 
   resetFilter: () => set(initialState),

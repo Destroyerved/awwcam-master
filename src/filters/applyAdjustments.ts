@@ -1,9 +1,15 @@
-import { AdjustmentValues, DEFAULT_ADJUSTMENT_VALUES, FilterDefinition, TintDefinition } from '../types/filter';
+import {
+  AdjustmentValues,
+  DEFAULT_ADJUSTMENT_VALUES,
+  FilterDefinition,
+  TintDefinition,
+  PaletteDefinition,
+} from '../types/filter';
 import { ToneParameters } from '../rendering/WebGL2Renderer';
 
 /**
  * Pure function merging an active FilterDefinition with user AdjustmentValues
- * and optional Darkroom TintDefinition into final numerical shader uniforms.
+ * and optional Darkroom TintDefinition or 3-Way PaletteDefinition into final numerical shader uniforms.
  *
  * Ranges:
  * - intensity: 0–100% (mixes neutral Rec.709 L vs full-filter L in shader)
@@ -16,13 +22,13 @@ import { ToneParameters } from '../rendering/WebGL2Renderer';
  * - grain: 0–100% (multiplies filter base grain)
  * - vignette: 0–100% (multiplies filter base vignette)
  * - sharpness: 0–100%
- * - tint: TintDefinition (duotone shadow and highlight RGB colors)
- * - tintIntensity: 0–1.0 (blends between neutral monochrome and duotone output)
+ * - tint: TintDefinition | PaletteDefinition (shadow, midtone, and highlight RGB colors)
+ * - tintIntensity: 0–1.0 (blends between neutral monochrome and color graded output)
  */
 export function applyAdjustments(
   filter: FilterDefinition,
   adjustments: Partial<AdjustmentValues> = {},
-  tint?: TintDefinition | null,
+  tint?: TintDefinition | PaletteDefinition | null,
   tintIntensity = 1.0
 ): ToneParameters {
   const merged: AdjustmentValues = {
@@ -70,13 +76,23 @@ export function applyAdjustments(
   const sharpnessDelta = Math.max(Math.min(merged.sharpness, 100), 0) / 100.0;
   const sharpness = (filter.sharpness ?? 0.0) + sharpnessDelta;
 
-  // 9. Darkroom Duotone Tone / Tint Colors & Intensity
+  // 9. Color vs Monochrome: false = 0.0 (full color pass-through), true/undefined = 1.0 (monochrome)
+  const monochrome = filter.monochrome === false ? 0.0 : 1.0;
+
+  // 10. Darkroom 3-Way Tone / Palette Colors & Intensity
   const shadowColor: [number, number, number] = tint
     ? [tint.shadowColor[0], tint.shadowColor[1], tint.shadowColor[2]]
     : [0.0, 0.0, 0.0];
   const highlightColor: [number, number, number] = tint
     ? [tint.highlightColor[0], tint.highlightColor[1], tint.highlightColor[2]]
     : [1.0, 1.0, 1.0];
+  const midtoneColor: [number, number, number] = tint?.midtoneColor
+    ? [tint.midtoneColor[0], tint.midtoneColor[1], tint.midtoneColor[2]]
+    : [
+        (shadowColor[0] + highlightColor[0]) * 0.5,
+        (shadowColor[1] + highlightColor[1]) * 0.5,
+        (shadowColor[2] + highlightColor[2]) * 0.5,
+      ];
   const clampedTintIntensity = Math.min(Math.max(tintIntensity, 0.0), 1.0);
 
   return {
@@ -94,7 +110,9 @@ export function applyAdjustments(
     grainAmount,
     grainSize: filter.grainSize ?? 1.0,
     sharpness,
+    monochrome,
     shadowColor,
+    midtoneColor,
     highlightColor,
     tintIntensity: clampedTintIntensity,
   };
@@ -129,10 +147,16 @@ export function blendToneParameters(
     grainAmount: a.grainAmount * invT + b.grainAmount * t,
     grainSize: a.grainSize * invT + b.grainSize * t,
     sharpness: a.sharpness * invT + b.sharpness * t,
+    monochrome: a.monochrome * invT + b.monochrome * t,
     shadowColor: [
       a.shadowColor[0] * invT + b.shadowColor[0] * t,
       a.shadowColor[1] * invT + b.shadowColor[1] * t,
       a.shadowColor[2] * invT + b.shadowColor[2] * t,
+    ],
+    midtoneColor: [
+      a.midtoneColor[0] * invT + b.midtoneColor[0] * t,
+      a.midtoneColor[1] * invT + b.midtoneColor[1] * t,
+      a.midtoneColor[2] * invT + b.midtoneColor[2] * t,
     ],
     highlightColor: [
       a.highlightColor[0] * invT + b.highlightColor[0] * t,

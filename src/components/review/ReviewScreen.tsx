@@ -3,7 +3,7 @@ import { useCaptureStore } from '../../stores/captureStore';
 import { useFilterStore } from '../../stores/filterStore';
 import { useGalleryStore } from '../../stores/galleryStore';
 import { getFilterById } from '../../filters/registry';
-import { getTintById } from '../../filters/tints';
+import { getTintById, DEFAULT_CUSTOM_TINT, getPaletteById, DEFAULT_CUSTOM_PALETTE } from '../../filters/tints';
 import { applyAdjustments } from '../../filters/applyAdjustments';
 import { reprocessFrame, type CaptureResult } from '../../capture/capturePipeline';
 import { photoRepository, isQuotaExceededError } from '../../storage';
@@ -37,9 +37,12 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
   const {
     activeFilterId,
     adjustmentOverrides,
+    toneMode,
     activeTintId,
+    activePaletteId,
     tintIntensity,
     customTint,
+    customPalette,
     setAdjustmentOverrides,
   } = useFilterStore();
 
@@ -72,6 +75,15 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
   const dialogRef = useRef<HTMLDivElement>(null);
   const editCanvasRef = useRef<HTMLCanvasElement>(null);
   const editRendererRef = useRef<WebGL2Renderer | Canvas2DFallback | null>(null);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+    };
+  }, []);
 
   // Manage object URL lifecycle strictly for both processed and raw frames
   useEffect(() => {
@@ -166,13 +178,26 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     if (!renderer || !canvas) return;
 
     const activeFilter = getFilterById(activeFilterId);
-    const activeTint = getTintById(activeTintId, customTint);
-    const targetParams = applyAdjustments(activeFilter, editAdjustments, activeTint, tintIntensity);
+    const activeTone =
+      toneMode === 'palette'
+        ? getPaletteById(activePaletteId, customPalette)
+        : getTintById(activeTintId, customTint);
+    const targetParams = applyAdjustments(activeFilter, editAdjustments, activeTone, tintIntensity);
     renderer.setToneParameters(targetParams, 0); // zero transition duration = immediate render
 
     const source = rawImage || canvas;
     renderer.render(source);
-  }, [rawImage, activeFilterId, activeTintId, tintIntensity, customTint, editAdjustments]);
+  }, [
+    rawImage,
+    activeFilterId,
+    toneMode,
+    activeTintId,
+    activePaletteId,
+    tintIntensity,
+    customTint,
+    customPalette,
+    editAdjustments,
+  ]);
 
   useEffect(() => {
     if (isEditing) {
@@ -181,11 +206,11 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
   }, [isEditing, renderEditPreview]);
 
   const showFeedback = useCallback((msg: string) => {
+    if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
     setFeedbackMessage(msg);
-    const timer = setTimeout(() => {
+    feedbackTimerRef.current = setTimeout(() => {
       setFeedbackMessage(null);
     }, 2400);
-    return () => clearTimeout(timer);
   }, []);
 
   // 1. RETAKE: Discard photo, clear capture store, return to live camera
@@ -267,7 +292,8 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
       showFeedback('SAVED TO GALLERY');
 
       // Seamless return to live camera after brief confirmation
-      setTimeout(() => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = setTimeout(() => {
         setLastCapturedResult(null);
         resetFlow();
       }, 750);
@@ -316,6 +342,9 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
 
   const handleResetAdjustments = useCallback(() => {
     setEditAdjustments({ ...DEFAULT_ADJUSTMENT_VALUES });
+    useFilterStore.getState().setTintIntensity(1.0);
+    useFilterStore.getState().setCustomTint({ ...DEFAULT_CUSTOM_TINT });
+    useFilterStore.getState().setCustomPalette({ ...DEFAULT_CUSTOM_PALETTE });
   }, []);
 
   const handleCancelEdit = useCallback(() => {
@@ -329,11 +358,14 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
 
     try {
       const activeFilter = getFilterById(activeFilterId);
-      const activeTint = getTintById(activeTintId, customTint);
+      const activeTone =
+        toneMode === 'palette'
+          ? getPaletteById(activePaletteId, customPalette)
+          : getTintById(activeTintId, customTint);
       const toneParams = applyAdjustments(
         activeFilter,
         editAdjustments,
-        activeTint,
+        activeTone,
         tintIntensity
       );
 
@@ -382,6 +414,12 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
   }, [
     result,
     activeFilterId,
+    toneMode,
+    activeTintId,
+    activePaletteId,
+    tintIntensity,
+    customTint,
+    customPalette,
     editAdjustments,
     rawImage,
     setLastCapturedResult,

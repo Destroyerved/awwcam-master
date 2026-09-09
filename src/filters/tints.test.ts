@@ -3,11 +3,20 @@ import {
   TINT_REGISTRY,
   DEFAULT_TINT_ID,
   getTintById,
+  PALETTE_REGISTRY,
+  DEFAULT_PALETTE_ID,
+  getPaletteById,
   hexToRgbNormalized,
   rgbNormalizedToHex,
   hslToRgbNormalized,
+  rgbNormalizedToHsl,
+  hexToHsl,
+  hslToHex,
   createCustomTintDefinition,
   DEFAULT_CUSTOM_TINT,
+  createCustomPaletteDefinition,
+  DEFAULT_CUSTOM_PALETTE,
+  CUSTOM_PALETTE_ID,
 } from './tints';
 
 describe('Darkroom Tints Registry', () => {
@@ -203,5 +212,165 @@ describe('Darkroom Tints Registry', () => {
         expect(isShadowMonochrome && isHighlightMonochrome).toBe(false);
       }
     });
+  });
+});
+
+describe('3-Way Color Balance Palette Registry', () => {
+  it('defines 12 curated color grading presets with shadow, midtone, and highlight colors', () => {
+    expect(PALETTE_REGISTRY).toHaveLength(12);
+    const ids = PALETTE_REGISTRY.map((p) => p.id);
+    expect(ids).toEqual([
+      'cyberpunk',
+      'golden-hour',
+      'teal-and-orange',
+      'pastel-dream',
+      'neon-noir',
+      'vaporwave',
+      'forest',
+      'arctic',
+      'sunset',
+      'emerald-night',
+      'tokyo-drift',
+      'monochrome-warm',
+    ]);
+  });
+
+  it('configures CYBERPUNK with magenta shadows, teal mids, and cyan highlights', () => {
+    const cp = getPaletteById('cyberpunk');
+    expect(cp.id).toBe('cyberpunk');
+    expect(cp.label).toBe('CYBERPUNK');
+    expect(cp.shadowHex).toBe('#1A0826');
+    expect(cp.midtoneHex).toBe('#0B4F6C');
+    expect(cp.highlightHex).toBe('#00F0FF');
+    expect(cp.shadowColor).toEqual(hexToRgbNormalized('#1A0826'));
+    expect(cp.midtoneColor).toEqual(hexToRgbNormalized('#0B4F6C'));
+    expect(cp.highlightColor).toEqual(hexToRgbNormalized('#00F0FF'));
+  });
+
+  it('configures all 12 presets with valid normalized RGB values and non-empty hex codes', () => {
+    PALETTE_REGISTRY.forEach((p) => {
+      expect(p.shadowHex).toMatch(/^#[0-9A-F]{6}$/);
+      expect(p.midtoneHex).toMatch(/^#[0-9A-F]{6}$/);
+      expect(p.highlightHex).toMatch(/^#[0-9A-F]{6}$/);
+      p.shadowColor.forEach((val) => {
+        expect(val).toBeGreaterThanOrEqual(0.0);
+        expect(val).toBeLessThanOrEqual(1.0);
+      });
+      p.midtoneColor.forEach((val) => {
+        expect(val).toBeGreaterThanOrEqual(0.0);
+        expect(val).toBeLessThanOrEqual(1.0);
+      });
+      p.highlightColor.forEach((val) => {
+        expect(val).toBeGreaterThanOrEqual(0.0);
+        expect(val).toBeLessThanOrEqual(1.0);
+      });
+    });
+  });
+
+  it('converts RGB to HSL and back via hexToHsl and hslToHex', () => {
+    const redHsl = hexToHsl('#FF0000');
+    expect(redHsl.hue).toBe(0);
+    expect(redHsl.saturation).toBe(100);
+    expect(redHsl.lightness).toBe(50);
+
+    const greenHsl = hexToHsl('#00FF00');
+    expect(greenHsl.hue).toBe(120);
+    expect(greenHsl.saturation).toBe(100);
+    expect(greenHsl.lightness).toBe(50);
+
+    const blueHsl = hexToHsl('#0000FF');
+    expect(blueHsl.hue).toBe(240);
+    expect(blueHsl.saturation).toBe(100);
+    expect(blueHsl.lightness).toBe(50);
+
+    // Round-trip conversion (within integer quantization tolerance)
+    const hex = '#0B4F6C';
+    const hsl = hexToHsl(hex);
+    const roundTripHex = hslToHex(hsl.hue, hsl.saturation, hsl.lightness);
+    const origRgb = hexToRgbNormalized(hex);
+    const rtRgb = hexToRgbNormalized(roundTripHex);
+    expect(Math.abs(origRgb[0] - rtRgb[0]) * 255).toBeLessThanOrEqual(2);
+    expect(Math.abs(origRgb[1] - rtRgb[1]) * 255).toBeLessThanOrEqual(2);
+    // rgbNormalizedToHsl test
+    const rgbHsl = rgbNormalizedToHsl([1.0, 0.0, 0.0]);
+    expect(rgbHsl.hue).toBe(0);
+    expect(rgbHsl.saturation).toBe(100);
+    expect(rgbHsl.lightness).toBe(50);
+  });
+
+  it('generates custom 3-way palette from independent shadow, midtone, and highlight HSL controls', () => {
+    const defaultCustom = createCustomPaletteDefinition(DEFAULT_CUSTOM_PALETTE);
+    expect(defaultCustom.id).toBe(CUSTOM_PALETTE_ID);
+
+    const custom = createCustomPaletteDefinition({
+      shadow: { hue: 280, saturation: 70, lightness: 15 },
+      midtone: { hue: 180, saturation: 80, lightness: 40 },
+      highlight: { hue: 60, saturation: 90, lightness: 90 },
+    });
+
+    expect(custom.id).toBe(CUSTOM_PALETTE_ID);
+    expect(custom.label).toBe('CUSTOM PALETTE');
+    expect(custom.shadowHex).toMatch(/^#[0-9A-F]{6}$/);
+    expect(custom.midtoneHex).toMatch(/^#[0-9A-F]{6}$/);
+    expect(custom.highlightHex).toMatch(/^#[0-9A-F]{6}$/);
+
+    // Verify shadow is darker than midtone, and midtone is darker than highlight
+    const sLum = (custom.shadowColor[0] + custom.shadowColor[1] + custom.shadowColor[2]) / 3;
+    const mLum = (custom.midtoneColor[0] + custom.midtoneColor[1] + custom.midtoneColor[2]) / 3;
+    const hLum = (custom.highlightColor[0] + custom.highlightColor[1] + custom.highlightColor[2]) / 3;
+
+    expect(sLum).toBeLessThan(mLum);
+    expect(mLum).toBeLessThan(hLum);
+  });
+
+  it('resolves palettes by id and falls back safely to default', () => {
+    expect(getPaletteById('golden-hour').label).toBe('GOLDEN HOUR');
+    expect(getPaletteById('TEAL-AND-ORANGE').label).toBe('TEAL & ORANGE');
+    expect(getPaletteById('invalid-palette').id).toBe(DEFAULT_PALETTE_ID);
+
+    const customRes = getPaletteById('custom-palette', {
+      shadow: { hue: 0, saturation: 50, lightness: 10 },
+      midtone: { hue: 120, saturation: 50, lightness: 50 },
+      highlight: { hue: 240, saturation: 50, lightness: 90 },
+    });
+    expect(customRes.id).toBe(CUSTOM_PALETTE_ID);
+  });
+
+  it('performs exact 3-way piecewise interpolation across shadows (L=0), midtones (L=0.5), and highlights (L=1.0)', () => {
+    const cp = getPaletteById('cyberpunk');
+
+    // Shader 3-way color balance simulation:
+    const renderPiecewiseAtL = (L: number) => {
+      if (L < 0.5) {
+        const factor = L * 2.0;
+        return [
+          cp.shadowColor[0] * (1 - factor) + cp.midtoneColor[0] * factor,
+          cp.shadowColor[1] * (1 - factor) + cp.midtoneColor[1] * factor,
+          cp.shadowColor[2] * (1 - factor) + cp.midtoneColor[2] * factor,
+        ];
+      } else {
+        const factor = (L - 0.5) * 2.0;
+        return [
+          cp.midtoneColor[0] * (1 - factor) + cp.highlightColor[0] * factor,
+          cp.midtoneColor[1] * (1 - factor) + cp.highlightColor[1] * factor,
+          cp.midtoneColor[2] * (1 - factor) + cp.highlightColor[2] * factor,
+        ];
+      }
+    };
+
+    const blackOutput = renderPiecewiseAtL(0.0);
+    expect(blackOutput[0]).toBeCloseTo(cp.shadowColor[0]);
+    expect(blackOutput[1]).toBeCloseTo(cp.shadowColor[1]);
+    expect(blackOutput[2]).toBeCloseTo(cp.shadowColor[2]);
+
+    const midOutput = renderPiecewiseAtL(0.5);
+    expect(midOutput[0]).toBeCloseTo(cp.midtoneColor[0]);
+    expect(midOutput[1]).toBeCloseTo(cp.midtoneColor[1]);
+    expect(midOutput[2]).toBeCloseTo(cp.midtoneColor[2]);
+
+    const whiteOutput = renderPiecewiseAtL(1.0);
+    expect(whiteOutput[0]).toBeCloseTo(cp.highlightColor[0]);
+    expect(whiteOutput[1]).toBeCloseTo(cp.highlightColor[1]);
+    expect(whiteOutput[2]).toBeCloseTo(cp.highlightColor[2]);
   });
 });

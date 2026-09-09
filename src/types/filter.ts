@@ -1,9 +1,37 @@
 export type RGBColor = [number, number, number];
 
+export interface HslColor {
+  hue: number; // 0–360°
+  saturation: number; // 0–100%
+  lightness: number; // 0–100%
+}
+
+export interface CustomPaletteValues {
+  shadow: HslColor;
+  midtone: HslColor;
+  highlight: HslColor;
+}
+
 export interface TintDefinition {
   id: string;
   label: string;
   shadowColor: RGBColor;
+  highlightColor: RGBColor;
+  midtoneColor?: RGBColor;
+  shadowHex?: string;
+  highlightHex?: string;
+  midtoneHex?: string;
+  description?: string;
+}
+
+export interface PaletteDefinition {
+  id: string;
+  label: string;
+  shadowHex: string;
+  midtoneHex: string;
+  highlightHex: string;
+  shadowColor: RGBColor;
+  midtoneColor: RGBColor;
   highlightColor: RGBColor;
   description?: string;
 }
@@ -11,6 +39,7 @@ export interface TintDefinition {
 export interface FilterDefinition {
   id: string;
   label: string;
+  monochrome?: boolean; // false = full color pass-through, true = monochrome/toned (default)
   blackPoint: number;
   whitePoint: number;
   gamma: number;

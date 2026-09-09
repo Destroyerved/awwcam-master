@@ -6,6 +6,7 @@ import type { CaptureResult } from '../../capture/capturePipeline';
 
 import { photoRepository, StorageQuotaExceededError } from '../../storage';
 import { useGalleryStore } from '../../stores/galleryStore';
+import { useFilterStore } from '../../stores/filterStore';
 import { getDB, closeDB } from '../../storage/db';
 
 describe('ReviewScreen Component', () => {
@@ -17,6 +18,7 @@ describe('ReviewScreen Component', () => {
     const db = await getDB();
     await db.clear('photos');
     useGalleryStore.getState().clearGallery();
+    useFilterStore.getState().resetFilter();
 
     mockResult = {
       blob: new Blob(['fake-processed-bytes'], { type: 'image/jpeg' }),
@@ -278,7 +280,9 @@ describe('ReviewScreen Component', () => {
     });
 
     // Should display feedback and exit edit mode
-    expect(screen.getByTestId('review-feedback')).toHaveTextContent('ADJUSTMENTS APPLIED');
+    await waitFor(() => {
+      expect(screen.getByTestId('review-feedback')).toHaveTextContent('ADJUSTMENTS APPLIED');
+    });
     expect(screen.queryByTestId('adjustment-panel')).not.toBeInTheDocument();
     expect(screen.getByTestId('review-image')).toBeInTheDocument();
 
@@ -298,6 +302,10 @@ describe('ReviewScreen Component', () => {
     fireEvent.click(screen.getByTestId('review-edit-btn'));
     await act(async () => {
       fireEvent.click(screen.getByTestId('review-confirm-edit-btn'));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('review-download-btn')).toBeInTheDocument();
     });
 
     const updatedResult = useCaptureStore.getState().lastCapturedResult;
@@ -326,6 +334,9 @@ describe('ReviewScreen Component', () => {
     });
 
     // Click COMPARE
+    await waitFor(() => {
+      expect(screen.getByTestId('review-compare-btn')).toBeInTheDocument();
+    });
     const compareBtn = screen.getByTestId('review-compare-btn');
     fireEvent.click(compareBtn);
 

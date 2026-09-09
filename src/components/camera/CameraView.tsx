@@ -8,7 +8,7 @@ import { useFilterStore } from '../../stores/filterStore';
 import { useCaptureStore } from '../../stores/captureStore';
 import { useCameraStore } from '../../stores/cameraStore';
 import { getFilterById } from '../../filters/registry';
-import { getTintById } from '../../filters/tints';
+import { getTintById, getPaletteById } from '../../filters/tints';
 import { applyAdjustments } from '../../filters/applyAdjustments';
 import { aspectRatioToNumeric } from '../../capture/captureUtils';
 
@@ -146,9 +146,12 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
     const {
       activeFilterId,
       adjustmentOverrides,
+      toneMode,
       activeTintId,
+      activePaletteId,
       tintIntensity,
       customTint,
+      customPalette,
     } = useFilterStore();
     const { aspectRatio } = useCaptureStore();
     const { mirrorSelfies } = useCameraStore();
@@ -170,7 +173,7 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       []
     );
 
-    // Track container size for crop overlay positioning
+    // Track container size for crop overlay positioning & trigger renderer dimension re-measurement
     const updateContainerSize = useCallback(() => {
       if (containerRef.current) {
         const rect = containerRef.current.getBoundingClientRect();
@@ -181,6 +184,7 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
           setContainerSize(newSize);
         }
       }
+      rendererRef.current?.invalidateDimensions();
     }, []);
 
     useEffect(() => {
@@ -237,21 +241,33 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       };
     }, [onRendererType]);
 
-    // 2. Drive Shader Tone Parameters from Active Filter, Adjustments, & Darkroom Tint
+    // 2. Drive Shader Tone Parameters from Active Filter, Adjustments, Darkroom Tint & Palette
     useEffect(() => {
       if (!rendererRef.current) return;
 
       const activeFilter = getFilterById(activeFilterId);
-      const activeTint = getTintById(activeTintId, customTint);
+      const activeTone =
+        toneMode === 'palette'
+          ? getPaletteById(activePaletteId, customPalette)
+          : getTintById(activeTintId, customTint);
       const targetParams = applyAdjustments(
         activeFilter,
         adjustmentOverrides,
-        activeTint,
+        activeTone,
         tintIntensity
       );
 
       rendererRef.current.setToneParameters(targetParams, 150);
-    }, [activeFilterId, adjustmentOverrides, activeTintId, tintIntensity, customTint]);
+    }, [
+      activeFilterId,
+      adjustmentOverrides,
+      toneMode,
+      activeTintId,
+      activePaletteId,
+      tintIntensity,
+      customTint,
+      customPalette,
+    ]);
 
     // Helper functions to manage the requestAnimationFrame render loop
     const startRenderLoop = useCallback(() => {

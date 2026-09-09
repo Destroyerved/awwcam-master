@@ -2,12 +2,33 @@ import { FilterDefinition } from '../types/filter';
 export type { FilterDefinition };
 
 /**
- * Single source of truth for the 8 ordered monochrome filter presets.
+ * Single source of truth for ordered filter presets (Original raw feed + 8 monochrome looks).
  */
 export const FILTER_REGISTRY: readonly FilterDefinition[] = [
   {
+    id: 'none',
+    label: 'ORIGINAL',
+    monochrome: false,
+    blackPoint: 0.0,
+    whitePoint: 1.0,
+    gamma: 1.0,
+    contrast: 1.0,
+    exposure: 0.0,
+    grain: 0.0,
+    grainAmount: 0.0,
+    grainSize: 1.0,
+    vignette: 0.0,
+    vignetteStrength: 0.0,
+    shadows: 0.0,
+    highlights: 0.0,
+    blacksTrim: 0.0,
+    whitesTrim: 0.0,
+    sharpness: 0.0,
+  },
+  {
     id: 'classic',
     label: 'CLASSIC',
+    monochrome: true,
     blackPoint: 0.03,
     whitePoint: 0.97,
     gamma: 1.0,
@@ -27,6 +48,7 @@ export const FILTER_REGISTRY: readonly FilterDefinition[] = [
   {
     id: 'soft-mono',
     label: 'SOFT MONO',
+    monochrome: true,
     blackPoint: 0.08,
     whitePoint: 0.92,
     gamma: 0.92,
@@ -46,6 +68,7 @@ export const FILTER_REGISTRY: readonly FilterDefinition[] = [
   {
     id: 'noir',
     label: 'NOIR',
+    monochrome: true,
     blackPoint: 0.0,
     whitePoint: 1.0,
     gamma: 1.15,
@@ -65,6 +88,7 @@ export const FILTER_REGISTRY: readonly FilterDefinition[] = [
   {
     id: 'silver',
     label: 'SILVER',
+    monochrome: true,
     blackPoint: 0.05,
     whitePoint: 1.0,
     gamma: 1.0,
@@ -84,6 +108,7 @@ export const FILTER_REGISTRY: readonly FilterDefinition[] = [
   {
     id: 'high-contrast',
     label: 'HIGH CONTRAST',
+    monochrome: true,
     blackPoint: 0.0,
     whitePoint: 1.0,
     gamma: 1.0,
@@ -103,6 +128,7 @@ export const FILTER_REGISTRY: readonly FilterDefinition[] = [
   {
     id: 'grain',
     label: 'GRAIN',
+    monochrome: true,
     blackPoint: 0.03,
     whitePoint: 0.97,
     gamma: 1.0,
@@ -122,6 +148,7 @@ export const FILTER_REGISTRY: readonly FilterDefinition[] = [
   {
     id: 'faded',
     label: 'FADED',
+    monochrome: true,
     blackPoint: 0.15,
     whitePoint: 0.85,
     gamma: 0.9,
@@ -141,6 +168,7 @@ export const FILTER_REGISTRY: readonly FilterDefinition[] = [
   {
     id: 'deep-black',
     label: 'DEEP BLACK',
+    monochrome: true,
     blackPoint: 0.0,
     whitePoint: 0.95,
     gamma: 1.1,
@@ -159,16 +187,16 @@ export const FILTER_REGISTRY: readonly FilterDefinition[] = [
   },
 ] as const;
 
-export const DEFAULT_FILTER_ID = 'classic';
+export const DEFAULT_FILTER_ID = 'none';
 
 /**
  * Resolves a filter definition by its unique identifier.
- * Safely falls back to CLASSIC if the ID is missing or invalid.
+ * Safely falls back to the default filter (ORIGINAL / none) if the ID is missing or invalid.
  */
 export function getFilterById(id: string): FilterDefinition {
   const normalizedId = id.toLowerCase().trim();
   const filter = FILTER_REGISTRY.find(
     (f) => f.id === normalizedId || f.label.toLowerCase() === normalizedId
   );
-  return filter || FILTER_REGISTRY[0]; // fallback to CLASSIC
+  return filter || FILTER_REGISTRY[0]; // fallback to ORIGINAL
 }

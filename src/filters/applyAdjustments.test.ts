@@ -5,11 +5,27 @@ import { DEFAULT_ADJUSTMENT_VALUES } from '../types/filter';
 import { getTintById } from './tints';
 
 describe('applyAdjustments pure function', () => {
-  const classic = FILTER_REGISTRY[0]; // CLASSIC: blackPoint: 0.03, whitePoint: 0.97, gamma: 1.0, contrast: 1.05, grain: 0.02, vignette: 0.05
+  const original = FILTER_REGISTRY[0]; // ORIGINAL (none): monochrome: false, blackPoint: 0, whitePoint: 1, gamma: 1, contrast: 1
+  const classic = FILTER_REGISTRY[1]; // CLASSIC: monochrome: true, blackPoint: 0.03, whitePoint: 0.97, gamma: 1.0, contrast: 1.05, grain: 0.02, vignette: 0.05
 
-  it('produces matching base parameters when adjustments are at default values', () => {
+  it('produces pass-through parameters with monochrome = 0.0 for ORIGINAL filter', () => {
+    const result = applyAdjustments(original, DEFAULT_ADJUSTMENT_VALUES);
+
+    expect(result.monochrome).toBe(0.0);
+    expect(result.intensity).toBe(1.0);
+    expect(result.exposure).toBe(0.0);
+    expect(result.blackPoint).toBe(0.0);
+    expect(result.whitePoint).toBe(1.0);
+    expect(result.gamma).toBe(1.0);
+    expect(result.contrast).toBe(1.0);
+    expect(result.grainAmount).toBe(0.0);
+    expect(result.vignetteStrength).toBe(0.0);
+  });
+
+  it('produces matching base parameters with monochrome = 1.0 when adjustments are at default values for CLASSIC', () => {
     const result = applyAdjustments(classic, DEFAULT_ADJUSTMENT_VALUES);
 
+    expect(result.monochrome).toBe(1.0);
     expect(result.intensity).toBe(1.0);
     expect(result.exposure).toBe(0.0);
     expect(result.blackPoint).toBe(0.03);

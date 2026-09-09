@@ -8,6 +8,7 @@ export interface CameraState {
   facingMode: CameraFacingMode;
   mirrorSelfies: boolean;
   errorMessage: string | null;
+  trackResolution: { width: number; height: number } | null;
 
   // Actions
   setDevices: (devices: CameraDeviceInfo[]) => void;
@@ -18,6 +19,7 @@ export interface CameraState {
   setMirrorSelfies: (mirror: boolean) => void;
   toggleMirrorSelfies: () => void;
   setErrorMessage: (message: string | null) => void;
+  setTrackResolution: (res: { width: number; height: number } | null) => void;
   reset: () => void;
 }
 
@@ -28,6 +30,7 @@ const initialState = {
   facingMode: 'environment' as CameraFacingMode,
   mirrorSelfies: true,
   errorMessage: null,
+  trackResolution: null as { width: number; height: number } | null,
 };
 
 export const useCameraStore = create<CameraState>((set) => ({
@@ -47,5 +50,6 @@ export const useCameraStore = create<CameraState>((set) => ({
       mirrorSelfies: !state.mirrorSelfies,
     })),
   setErrorMessage: (errorMessage) => set({ errorMessage }),
+  setTrackResolution: (trackResolution) => set({ trackResolution }),
   reset: () => set(initialState),
 }));

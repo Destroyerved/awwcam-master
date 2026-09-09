@@ -1,30 +1,43 @@
 import { getDB } from './db';
 import { AspectRatio } from '../types/capture';
+import { CustomPaletteValues } from '../types/filter';
 import { DEFAULT_FILTER_ID } from '../filters/registry';
 import {
   DEFAULT_TINT_ID,
   CustomTintValues,
   DEFAULT_CUSTOM_TINT,
+  DEFAULT_PALETTE_ID,
+  DEFAULT_CUSTOM_PALETTE,
 } from '../filters/tints';
 
 export interface UserPreferences {
   filter: string;
   tint: string;
+  palette: string;
+  toneMode: 'tint' | 'palette';
   customTint: CustomTintValues;
+  customPalette: CustomPaletteValues;
   aspectRatio: AspectRatio;
   sound: boolean;
   mirrorSelfies: boolean;
   hasSeenFirstTimeHint: boolean;
+  skipLanding: boolean;
+  terminalTheme: 'cyan' | 'orange';
 }
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
   filter: DEFAULT_FILTER_ID,
   tint: DEFAULT_TINT_ID,
+  palette: DEFAULT_PALETTE_ID,
+  toneMode: 'tint',
   customTint: { ...DEFAULT_CUSTOM_TINT },
+  customPalette: { ...DEFAULT_CUSTOM_PALETTE },
   aspectRatio: '4:3',
   sound: false,
   mirrorSelfies: true,
   hasSeenFirstTimeHint: false,
+  skipLanding: false,
+  terminalTheme: 'orange',
 };
 
 export const preferencesRepository = {
@@ -39,6 +52,7 @@ export const preferencesRepository = {
       const result: UserPreferences = {
         ...DEFAULT_PREFERENCES,
         customTint: { ...DEFAULT_CUSTOM_TINT },
+        customPalette: { ...DEFAULT_CUSTOM_PALETTE },
       };
 
       for (const rec of records) {
@@ -46,6 +60,13 @@ export const preferencesRepository = {
           result.filter = rec.value;
         } else if (rec.key === 'tint' && typeof rec.value === 'string') {
           result.tint = rec.value;
+        } else if (rec.key === 'palette' && typeof rec.value === 'string') {
+          result.palette = rec.value;
+        } else if (
+          rec.key === 'toneMode' &&
+          (rec.value === 'tint' || rec.value === 'palette')
+        ) {
+          result.toneMode = rec.value;
         } else if (
           rec.key === 'customTint' &&
           rec.value &&
@@ -58,6 +79,29 @@ export const preferencesRepository = {
             warmth: typeof val.warmth === 'number' ? val.warmth : DEFAULT_CUSTOM_TINT.warmth,
           };
         } else if (
+          rec.key === 'customPalette' &&
+          rec.value &&
+          typeof rec.value === 'object'
+        ) {
+          const val = rec.value as Partial<CustomPaletteValues>;
+          result.customPalette = {
+            shadow: {
+              hue: typeof val.shadow?.hue === 'number' ? val.shadow.hue : DEFAULT_CUSTOM_PALETTE.shadow.hue,
+              saturation: typeof val.shadow?.saturation === 'number' ? val.shadow.saturation : DEFAULT_CUSTOM_PALETTE.shadow.saturation,
+              lightness: typeof val.shadow?.lightness === 'number' ? val.shadow.lightness : DEFAULT_CUSTOM_PALETTE.shadow.lightness,
+            },
+            midtone: {
+              hue: typeof val.midtone?.hue === 'number' ? val.midtone.hue : DEFAULT_CUSTOM_PALETTE.midtone.hue,
+              saturation: typeof val.midtone?.saturation === 'number' ? val.midtone.saturation : DEFAULT_CUSTOM_PALETTE.midtone.saturation,
+              lightness: typeof val.midtone?.lightness === 'number' ? val.midtone.lightness : DEFAULT_CUSTOM_PALETTE.midtone.lightness,
+            },
+            highlight: {
+              hue: typeof val.highlight?.hue === 'number' ? val.highlight.hue : DEFAULT_CUSTOM_PALETTE.highlight.hue,
+              saturation: typeof val.highlight?.saturation === 'number' ? val.highlight.saturation : DEFAULT_CUSTOM_PALETTE.highlight.saturation,
+              lightness: typeof val.highlight?.lightness === 'number' ? val.highlight.lightness : DEFAULT_CUSTOM_PALETTE.highlight.lightness,
+            },
+          };
+        } else if (
           rec.key === 'aspectRatio' &&
           (rec.value === '1:1' || rec.value === '4:3' || rec.value === '3:2' || rec.value === '16:9')
         ) {
@@ -68,13 +112,21 @@ export const preferencesRepository = {
           result.mirrorSelfies = rec.value;
         } else if (rec.key === 'hasSeenFirstTimeHint' && typeof rec.value === 'boolean') {
           result.hasSeenFirstTimeHint = rec.value;
+        } else if (rec.key === 'skipLanding' && typeof rec.value === 'boolean') {
+          result.skipLanding = rec.value;
+        } else if (rec.key === 'terminalTheme' && (rec.value === 'cyan' || rec.value === 'orange')) {
+          result.terminalTheme = rec.value;
         }
       }
 
       return result;
     } catch (err) {
       console.warn('[preferencesRepository] Failed to read preferences from IDB, using defaults:', err);
-      return { ...DEFAULT_PREFERENCES, customTint: { ...DEFAULT_CUSTOM_TINT } };
+      return {
+        ...DEFAULT_PREFERENCES,
+        customTint: { ...DEFAULT_CUSTOM_TINT },
+        customPalette: { ...DEFAULT_CUSTOM_PALETTE },
+      };
     }
   },
 

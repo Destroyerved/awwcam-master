@@ -10,10 +10,15 @@ export function usePreferencesSync() {
 
   const activeFilterId = useFilterStore((state) => state.activeFilterId);
   const activeTintId = useFilterStore((state) => state.activeTintId);
+  const activePaletteId = useFilterStore((state) => state.activePaletteId);
+  const toneMode = useFilterStore((state) => state.toneMode);
   const customTint = useFilterStore((state) => state.customTint);
+  const customPalette = useFilterStore((state) => state.customPalette);
   const aspectRatio = useCaptureStore((state) => state.aspectRatio);
   const soundEnabled = useUIStore((state) => state.soundEnabled);
   const hasSeenFirstTimeHint = useUIStore((state) => state.hasSeenFirstTimeHint);
+  const skipLanding = useUIStore((state) => state.skipLanding);
+  const terminalTheme = useUIStore((state) => state.terminalTheme);
   const mirrorSelfies = useCameraStore((state) => state.mirrorSelfies);
 
   // 1. Load preferences on start and hydrate Zustand stores
@@ -29,12 +34,28 @@ export function usePreferencesSync() {
         if (prefs.tint) {
           useFilterStore.getState().setActiveTintId(prefs.tint);
         }
+        if (prefs.palette) {
+          useFilterStore.getState().setActivePaletteId(prefs.palette);
+        }
+        if (prefs.toneMode) {
+          useFilterStore.getState().setToneMode(prefs.toneMode);
+        }
         if (prefs.customTint) {
           useFilterStore.getState().setCustomTint(prefs.customTint);
+        }
+        if (prefs.customPalette) {
+          useFilterStore.getState().setCustomPalette(prefs.customPalette);
         }
         useCaptureStore.getState().setAspectRatio(prefs.aspectRatio);
         useUIStore.getState().setSoundEnabled(prefs.sound);
         useUIStore.getState().setHasSeenFirstTimeHint(prefs.hasSeenFirstTimeHint ?? false);
+        useUIStore.getState().setSkipLanding(prefs.skipLanding ?? false);
+        if (prefs.terminalTheme) {
+          useUIStore.getState().setTerminalTheme(prefs.terminalTheme);
+        }
+        if (prefs.skipLanding) {
+          useUIStore.getState().setCurrentScreen('camera');
+        }
         useCameraStore.getState().setMirrorSelfies(prefs.mirrorSelfies);
       } catch (err) {
         console.warn('[usePreferencesSync] Failed to load preferences:', err);
@@ -58,7 +79,7 @@ export function usePreferencesSync() {
     preferencesRepository.savePreference('filter', activeFilterId);
   }, [activeFilterId]);
 
-  // 3. Save on change: Tint & Custom Tint
+  // 3. Save on change: Tint & Palette & Custom values
   useEffect(() => {
     if (!isInitializedRef.current) return;
     preferencesRepository.savePreference('tint', activeTintId);
@@ -66,8 +87,23 @@ export function usePreferencesSync() {
 
   useEffect(() => {
     if (!isInitializedRef.current) return;
+    preferencesRepository.savePreference('palette', activePaletteId);
+  }, [activePaletteId]);
+
+  useEffect(() => {
+    if (!isInitializedRef.current) return;
+    preferencesRepository.savePreference('toneMode', toneMode);
+  }, [toneMode]);
+
+  useEffect(() => {
+    if (!isInitializedRef.current) return;
     preferencesRepository.savePreference('customTint', customTint);
   }, [customTint]);
+
+  useEffect(() => {
+    if (!isInitializedRef.current) return;
+    preferencesRepository.savePreference('customPalette', customPalette);
+  }, [customPalette]);
 
   // 4. Save on change: Aspect Ratio
   useEffect(() => {
@@ -92,4 +128,16 @@ export function usePreferencesSync() {
     if (!isInitializedRef.current) return;
     preferencesRepository.savePreference('mirrorSelfies', mirrorSelfies);
   }, [mirrorSelfies]);
+
+  // 8. Save on change: Skip Landing
+  useEffect(() => {
+    if (!isInitializedRef.current) return;
+    preferencesRepository.savePreference('skipLanding', skipLanding);
+  }, [skipLanding]);
+
+  // 9. Save on change: Terminal Theme
+  useEffect(() => {
+    if (!isInitializedRef.current) return;
+    preferencesRepository.savePreference('terminalTheme', terminalTheme);
+  }, [terminalTheme]);
 }

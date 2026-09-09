@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { WebGL2Renderer, CLASSIC_PRESET } from './WebGL2Renderer';
+import { WebGL2Renderer, CLASSIC_PRESET, NONE_PRESET } from './WebGL2Renderer';
 
 describe('WebGL2Renderer with Full Shader Pipeline', () => {
   let mockGl: Record<string, ReturnType<typeof vi.fn>>;
@@ -56,14 +56,14 @@ describe('WebGL2Renderer with Full Shader Pipeline', () => {
     });
   });
 
-  it('initializes WebGL2 pipeline and binds CLASSIC default parameters', () => {
+  it('initializes WebGL2 pipeline and binds NONE default parameters', () => {
     const renderer = new WebGL2Renderer(mockCanvas);
     expect(renderer).toBeDefined();
-    expect(renderer.getToneParameters()).toEqual(CLASSIC_PRESET);
+    expect(renderer.getToneParameters()).toEqual(NONE_PRESET);
   });
 
-  it('uploads all advanced uniforms on render including darkroom tone colors and tint intensity', () => {
-    const renderer = new WebGL2Renderer(mockCanvas);
+  it('uploads all advanced uniforms on render including darkroom tone colors, tint intensity, and monochrome', () => {
+    const renderer = new WebGL2Renderer(mockCanvas, CLASSIC_PRESET);
 
     const mockVideo = {
       readyState: 4,
@@ -79,12 +79,37 @@ describe('WebGL2Renderer with Full Shader Pipeline', () => {
     expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_contrast' }, 1.05);
     expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_vignetteStrength' }, 0.05);
     expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_grainAmount' }, 0.02);
-    expect(mockGl.uniform2f).toHaveBeenCalledWith({ name: 'u_texelSize' }, 1.0 / 1280, 1.0 / 720);
-    expect(mockGl.uniform2f).toHaveBeenCalledWith({ name: 'u_resolution' }, 1280, 720);
+    expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_monochrome' }, 1.0);
+    expect(mockGl.uniform2f).toHaveBeenCalledWith({ name: 'u_texelSize' }, 1.0 / 1920, 1.0 / 1080);
+    expect(mockGl.uniform2f).toHaveBeenCalledWith({ name: 'u_resolution' }, 1920, 1080);
     // Darkroom tone uniforms
     expect(mockGl.uniform3f).toHaveBeenCalledWith({ name: 'u_shadowColor' }, 0.0, 0.0, 0.0);
     expect(mockGl.uniform3f).toHaveBeenCalledWith({ name: 'u_highlightColor' }, 1.0, 1.0, 1.0);
     expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_tintIntensity' }, 1.0);
+  });
+
+  it('scales physical buffer dimensions with devicePixelRatio on High-DPI retina screens', () => {
+    const originalDpr = window.devicePixelRatio;
+    Object.defineProperty(window, 'devicePixelRatio', { value: 2.0, configurable: true });
+
+    try {
+      const renderer = new WebGL2Renderer(mockCanvas);
+      const mockVideo = {
+        readyState: 4,
+        videoWidth: 1280,
+        videoHeight: 720,
+      } as unknown as HTMLVideoElement;
+
+      renderer.render(mockVideo);
+
+      // Buffer dimensions at 2x DPR
+      expect(mockCanvas.width).toBe(2560);
+      expect(mockCanvas.height).toBe(1440);
+      expect(mockGl.viewport).toHaveBeenCalledWith(0, 0, 2560, 1440);
+      expect(mockGl.uniform2f).toHaveBeenCalledWith({ name: 'u_resolution' }, 2560, 1440);
+    } finally {
+      Object.defineProperty(window, 'devicePixelRatio', { value: originalDpr, configurable: true });
+    }
   });
 
   it('smoothly interpolates tone parameters over 150ms transition', () => {

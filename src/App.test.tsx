@@ -42,7 +42,27 @@ describe('App Component', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders top HUD controls and camera view once connected', async () => {
+  it('renders Watch_Dogs TerminalLanding first when currentScreen is landing and transitions to camera', async () => {
+    render(<App />);
+
+    expect(screen.getByTestId('terminal-landing')).toBeInTheDocument();
+
+    // Skip boot sequence
+    const skipBtn = screen.getByTestId('terminal-skip-btn');
+    fireEvent.click(skipBtn);
+
+    // Proceed to camera
+    const terminal = screen.getByTestId('terminal-landing');
+    fireEvent.keyDown(terminal, { key: 'Enter' });
+
+    // Transitions to camera
+    await waitFor(() => {
+      expect(screen.getByTestId('toggle-gallery-btn')).toBeInTheDocument();
+    });
+  });
+
+  it('renders top HUD controls and camera view once connected when on camera screen', async () => {
+    useUIStore.setState({ currentScreen: 'camera' });
     render(<App />);
 
     await waitFor(() => {
@@ -56,6 +76,7 @@ describe('App Component', () => {
   });
 
   it('toggles GalleryView when GALLERY button is clicked and returns on CAMERA click', async () => {
+    useUIStore.setState({ currentScreen: 'camera' });
     render(<App />);
 
     await waitFor(() => {
@@ -86,6 +107,7 @@ describe('App Component', () => {
   });
 
   it('handles rapid toggle interactions between camera and gallery without getting stuck', async () => {
+    useUIStore.setState({ currentScreen: 'camera' });
     render(<App />);
 
     await waitFor(() => {

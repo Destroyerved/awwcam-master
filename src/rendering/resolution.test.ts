@@ -1,39 +1,129 @@
-import { describe, it, expect } from 'vitest';
-import { calculateCappedDimensions } from './resolution';
+import { describe, it, expect, afterEach } from 'vitest';
+import {
+  calculateCappedDimensions,
+  calculateScaledDimensions,
+  getClampedDevicePixelRatio,
+  getTrackDimensions,
+  DEFAULT_MAX_EDGE,
+} from './resolution';
 
 describe('calculateCappedDimensions', () => {
   it('returns 0x0 for non-positive dimensions', () => {
     expect(calculateCappedDimensions(0, 0)).toEqual({ width: 0, height: 0 });
     expect(calculateCappedDimensions(-100, 100)).toEqual({ width: 0, height: 0 });
+    expect(calculateCappedDimensions(1920, 0)).toEqual({ width: 0, height: 0 });
   });
 
-  it('keeps dimensions unchanged when within maxEdge cap (1280px)', () => {
-    expect(calculateCappedDimensions(800, 600, 1280)).toEqual({ width: 800, height: 600 });
-    expect(calculateCappedDimensions(1280, 720, 1280)).toEqual({ width: 1280, height: 720 });
-    expect(calculateCappedDimensions(1080, 1080, 1280)).toEqual({ width: 1080, height: 1080 });
+  it('keeps 1080p and 1440p dimensions unscaled under the new 2560px default cap', () => {
+    // 1080p landscape
+    expect(calculateCappedDimensions(1920, 1080)).toEqual({ width: 1920, height: 1080 });
+    // 1080p portrait
+    expect(calculateCappedDimensions(1080, 1920)).toEqual({ width: 1080, height: 1920 });
+    // 1440p (QHD)
+    expect(calculateCappedDimensions(2560, 1440)).toEqual({ width: 2560, height: 1440 });
   });
 
-  it('caps landscape 1080p (1920x1080) to 1280x720', () => {
-    const result = calculateCappedDimensions(1920, 1080, 1280);
-    expect(result.width).toBe(1280);
-    expect(result.height).toBe(720);
+  it('caps 4K (3840x2160) to 2560x1440 with 2560px default maxEdge', () => {
+    const result = calculateCappedDimensions(3840, 2160);
+    expect(result.width).toBe(2560);
+    expect(result.height).toBe(1440);
   });
 
-  it('caps portrait 1080p (1080x1920) to 720x1280', () => {
-    const result = calculateCappedDimensions(1080, 1920, 1280);
-    expect(result.width).toBe(720);
-    expect(result.height).toBe(1280);
+  it('supports explicit custom maxEdge overrides', () => {
+    // Custom 1280px cap
+    expect(calculateCappedDimensions(1920, 1080, 1280)).toEqual({ width: 1280, height: 720 });
+    // Custom 4096px cap
+    expect(calculateCappedDimensions(3840, 2160, 4096)).toEqual({ width: 3840, height: 2160 });
   });
 
-  it('caps 4K (3840x2160) preserving 16:9 ratio', () => {
-    const result = calculateCappedDimensions(3840, 2160, 1280);
-    expect(result.width).toBe(1280);
-    expect(result.height).toBe(720);
+  it('caps square 3000x3000 to 2560x2560 with default maxEdge', () => {
+    const result = calculateCappedDimensions(3000, 3000);
+    expect(result.width).toBe(DEFAULT_MAX_EDGE);
+    expect(result.height).toBe(DEFAULT_MAX_EDGE);
+  });
+});
+
+describe('getClampedDevicePixelRatio', () => {
+  const originalDpr = window.devicePixelRatio;
+
+  afterEach(() => {
+    Object.defineProperty(window, 'devicePixelRatio', {
+      value: originalDpr,
+      configurable: true,
+      writable: true,
+    });
   });
 
-  it('caps square 2048x2048 to 1280x1280', () => {
-    const result = calculateCappedDimensions(2048, 2048, 1280);
-    expect(result.width).toBe(1280);
-    expect(result.height).toBe(1280);
+  it('returns 1.0 for 1x standard display', () => {
+    Object.defineProperty(window, 'devicePixelRatio', { value: 1.0, configurable: true });
+    expect(getClampedDevicePixelRatio()).toBe(1.0);
+  });
+
+  it('returns 2.0 for 2x Retina display', () => {
+    Object.defineProperty(window, 'devicePixelRatio', { value: 2.0, configurable: true });
+    expect(getClampedDevicePixelRatio()).toBe(2.0);
+  });
+
+  it('clamps 3x and 4x super-dense mobile screens to max 2.0 to prevent fillrate exhaustion', () => {
+    Object.defineProperty(window, 'devicePixelRatio', { value: 3.0, configurable: true });
+    expect(getClampedDevicePixelRatio()).toBe(2.0);
+
+    Object.defineProperty(window, 'devicePixelRatio', { value: 4.0, configurable: true });
+    expect(getClampedDevicePixelRatio()).toBe(2.0);
+  });
+
+  it('handles invalid or fractional DPRs safely (minimum 1.0)', () => {
+    Object.defineProperty(window, 'devicePixelRatio', { value: 0, configurable: true });
+    expect(getClampedDevicePixelRatio()).toBe(1.0);
+
+    Object.defineProperty(window, 'devicePixelRatio', { value: 1.5, configurable: true });
+    expect(getClampedDevicePixelRatio()).toBe(1.5);
+  });
+});
+
+describe('calculateScaledDimensions', () => {
+  it('returns zeros for non-positive inputs', () => {
+    expect(calculateScaledDimensions(0, 0)).toEqual({
+      logicalWidth: 0,
+      logicalHeight: 0,
+      physicalWidth: 0,
+      physicalHeight: 0,
+      dpr: 1.0,
+    });
+  });
+
+  it('calculates physical pixel buffer dimensions with 2x DPR scaling', () => {
+    // 1280x720 at 2x DPR -> logical 1280x720, physical 2560x1440
+    const scaled = calculateScaledDimensions(1280, 720, 2.0);
+    expect(scaled.logicalWidth).toBe(1280);
+    expect(scaled.logicalHeight).toBe(720);
+    expect(scaled.physicalWidth).toBe(2560);
+    expect(scaled.physicalHeight).toBe(1440);
+    expect(scaled.dpr).toBe(2.0);
+  });
+
+  it('clamps DPR to 2.0 max even if 3.0 is provided', () => {
+    const scaled = calculateScaledDimensions(1000, 500, 3.0);
+    expect(scaled.dpr).toBe(2.0);
+    expect(scaled.logicalWidth).toBe(1000);
+    expect(scaled.logicalHeight).toBe(500);
+    expect(scaled.physicalWidth).toBe(2000);
+    expect(scaled.physicalHeight).toBe(1000);
+  });
+});
+
+describe('getTrackDimensions', () => {
+  it('extracts width and height from valid MediaTrackSettings', () => {
+    const trackSettings: MediaTrackSettings = {
+      width: 1920,
+      height: 1080,
+      frameRate: 60,
+    };
+    expect(getTrackDimensions(trackSettings)).toEqual({ width: 1920, height: 1080 });
+  });
+
+  it('falls back to default dimensions when settings are missing or invalid', () => {
+    expect(getTrackDimensions(null, 1280, 720)).toEqual({ width: 1280, height: 720 });
+    expect(getTrackDimensions({}, 1920, 1080)).toEqual({ width: 1920, height: 1080 });
   });
 });

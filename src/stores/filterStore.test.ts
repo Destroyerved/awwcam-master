@@ -8,8 +8,8 @@ describe('filterStore, adjustment, and tone lifecycle', () => {
     useFilterStore.getState().resetFilter();
   });
 
-  it('initializes with classic default filter, default adjustments, and neutral tint', () => {
-    expect(useFilterStore.getState().activeFilterId).toBe('classic');
+  it('initializes with none (ORIGINAL) default filter, default adjustments, and neutral tint', () => {
+    expect(useFilterStore.getState().activeFilterId).toBe('none');
     expect(useFilterStore.getState().adjustmentOverrides).toEqual(DEFAULT_ADJUSTMENT_VALUES);
     expect(useFilterStore.getState().activeTintId).toBe(DEFAULT_TINT_ID);
     expect(useFilterStore.getState().tintIntensity).toBe(1.0);
@@ -72,5 +72,34 @@ describe('filterStore, adjustment, and tone lifecycle', () => {
 
     expect(useFilterStore.getState().activeTintId).toBe(DEFAULT_TINT_ID);
     expect(useFilterStore.getState().tintIntensity).toBe(1.0);
+  });
+
+  it('manages toneMode and palette lifecycle with full custom palette channel updates', () => {
+    expect(useFilterStore.getState().toneMode).toBe('tint');
+    expect(useFilterStore.getState().activePaletteId).toBe('cyberpunk');
+
+    // Switch toneMode to palette
+    useFilterStore.getState().setToneMode('palette');
+    expect(useFilterStore.getState().toneMode).toBe('palette');
+
+    // Set active palette
+    useFilterStore.getState().setActivePaletteId('golden-hour');
+    expect(useFilterStore.getState().activePaletteId).toBe('golden-hour');
+
+    // Update custom palette channel directly
+    useFilterStore.getState().setCustomPaletteChannel('shadow', {
+      hue: 240,
+      saturation: 80,
+      lightness: 20,
+    });
+    expect(useFilterStore.getState().customPalette.shadow.hue).toBe(240);
+
+    // Update channel via hex
+    useFilterStore.getState().setCustomPaletteChannelHex('highlight', '#00FFCC');
+    expect(useFilterStore.getState().customPalette.highlight.lightness).toBeGreaterThan(0);
+
+    // Reset palette
+    useFilterStore.getState().resetPalette();
+    expect(useFilterStore.getState().activePaletteId).toBe('cyberpunk');
   });
 });

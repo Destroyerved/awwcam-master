@@ -1,14 +1,30 @@
-import { calculateCappedDimensions } from './resolution';
-import { ToneParameters, CLASSIC_PRESET, RenderSource, getRenderSourceDimensions } from './WebGL2Renderer';
+import {
+  calculateScaledDimensions,
+  getClampedDevicePixelRatio,
+  DEFAULT_MAX_EDGE,
+} from './resolution';
+import {
+  ToneParameters,
+  NONE_PRESET,
+  RenderSource,
+  RendererOptions,
+  getRenderSourceDimensions,
+} from './WebGL2Renderer';
 
 export class Canvas2DFallback {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D | null;
-  private toneParams: ToneParameters = { ...CLASSIC_PRESET };
+  private toneParams: ToneParameters = { ...NONE_PRESET };
+  private maxEdge: number;
   private isDestroyed = false;
 
-  constructor(canvas: HTMLCanvasElement, initialParams: ToneParameters = CLASSIC_PRESET) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    initialParams: ToneParameters = NONE_PRESET,
+    options: RendererOptions = {}
+  ) {
     this.canvas = canvas;
+    this.maxEdge = options.maxEdge ?? DEFAULT_MAX_EDGE;
     this.toneParams = { ...initialParams };
     this.ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!this.ctx) {
@@ -27,16 +43,22 @@ export class Canvas2DFallback {
     return { ...this.toneParams };
   }
 
+  public invalidateDimensions(): void {
+    // No-op for immediate CPU render, provided for interface parity with WebGL2Renderer
+  }
+
   public render(source: RenderSource): void {
     if (this.isDestroyed || !this.ctx) return;
 
     const { width: srcWidth, height: srcHeight, ready } = getRenderSourceDimensions(source);
     if (!ready) return;
 
-    const { width, height } = calculateCappedDimensions(
+    const dpr = getClampedDevicePixelRatio();
+    const { physicalWidth: width, physicalHeight: height } = calculateScaledDimensions(
       srcWidth,
       srcHeight,
-      1280
+      dpr,
+      this.maxEdge
     );
 
     if (this.canvas.width !== width || this.canvas.height !== height) {
@@ -127,19 +149,36 @@ export class Canvas2DFallback {
           // 9. Intensity mix in-shader/CPU
           L = baseL * (1.0 - intensity) + L * intensity;
 
-          // 10. Duotone Tone / Tint Output Stage
+          // 10. 3-Way Color Balance Tone & Palette Output Stage
           const sc = this.toneParams.shadowColor || [0.0, 0.0, 0.0];
+          const mc = this.toneParams.midtoneColor || [0.5, 0.5, 0.5];
           const hc = this.toneParams.highlightColor || [1.0, 1.0, 1.0];
           const tintInt =
             this.toneParams.tintIntensity !== undefined ? this.toneParams.tintIntensity : 1.0;
 
-          const duoR = sc[0] + (hc[0] - sc[0]) * L;
-          const duoG = sc[1] + (hc[1] - sc[1]) * L;
-          const duoB = sc[2] + (hc[2] - sc[2]) * L;
+          let gradedR: number, gradedG: number, gradedB: number;
+          if (L < 0.5) {
+            const t = L * 2.0;
+            gradedR = sc[0] + (mc[0] - sc[0]) * t;
+            gradedG = sc[1] + (mc[1] - sc[1]) * t;
+            gradedB = sc[2] + (mc[2] - sc[2]) * t;
+          } else {
+            const t = (L - 0.5) * 2.0;
+            gradedR = mc[0] + (hc[0] - mc[0]) * t;
+            gradedG = mc[1] + (hc[1] - mc[1]) * t;
+            gradedB = mc[2] + (hc[2] - mc[2]) * t;
+          }
 
-          const finalR = L + (duoR - L) * tintInt;
-          const finalG = L + (duoG - L) * tintInt;
-          const finalB = L + (duoB - L) * tintInt;
+          const mono =
+            this.toneParams.monochrome !== undefined ? this.toneParams.monochrome : 1.0;
+
+          const monoR = L + (gradedR - L) * tintInt;
+          const monoG = L + (gradedG - L) * tintInt;
+          const monoB = L + (gradedB - L) * tintInt;
+
+          const finalR = r + (monoR - r) * mono;
+          const finalG = g + (monoG - g) * mono;
+          const finalB = b + (monoB - b) * mono;
 
           data[i] = Math.round(Math.min(Math.max(finalR, 0.0), 1.0) * 255.0);
           data[i + 1] = Math.round(Math.min(Math.max(finalG, 0.0), 1.0) * 255.0);

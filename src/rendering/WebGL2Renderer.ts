@@ -1,11 +1,15 @@
 import { baseFragmentShader } from './shaders/base.frag';
 import { baseVertexShader } from './shaders/base.vert';
-import { calculateCappedDimensions } from './resolution';
+import {
+  calculateScaledDimensions,
+  getClampedDevicePixelRatio,
+  DEFAULT_MAX_EDGE,
+} from './resolution';
 
 export interface RendererOptions {
   /** Set true for capture-mode renderers that need readback via toBlob/toDataURL */
   preserveDrawingBuffer?: boolean;
-  /** Override the default 1280px longest-edge cap. Set to Infinity for full-res capture. */
+  /** Override the default 2560px longest-edge cap. Set to Infinity for full-res capture. */
   maxEdge?: number;
 }
 
@@ -24,11 +28,35 @@ export interface ToneParameters {
   grainAmount: number;
   grainSize: number;
   sharpness: number;
-  // Darkroom Duotone Tone / Tint parameters
+  monochrome: number; // 0.0 for full color pass-through (ORIGINAL), 1.0 for monochrome/toned
+  // Darkroom 3-Way Color Balance Tone & Palette parameters
   shadowColor: [number, number, number];
+  midtoneColor: [number, number, number];
   highlightColor: [number, number, number];
   tintIntensity: number;
 }
+
+export const NONE_PRESET: ToneParameters = {
+  intensity: 1.0,
+  blackPoint: 0.0,
+  whitePoint: 1.0,
+  gamma: 1.0,
+  contrast: 1.0,
+  exposure: 0.0,
+  shadows: 0.0,
+  highlights: 0.0,
+  blacksTrim: 0.0,
+  whitesTrim: 0.0,
+  vignetteStrength: 0.0,
+  grainAmount: 0.0,
+  grainSize: 1.0,
+  sharpness: 0.0,
+  monochrome: 0.0,
+  shadowColor: [0.0, 0.0, 0.0],
+  midtoneColor: [0.5, 0.5, 0.5],
+  highlightColor: [1.0, 1.0, 1.0],
+  tintIntensity: 1.0,
+};
 
 export const CLASSIC_PRESET: ToneParameters = {
   intensity: 1.0,
@@ -45,7 +73,9 @@ export const CLASSIC_PRESET: ToneParameters = {
   grainAmount: 0.02,
   grainSize: 1.0,
   sharpness: 0.0,
+  monochrome: 1.0,
   shadowColor: [0.0, 0.0, 0.0],
+  midtoneColor: [0.5, 0.5, 0.5],
   highlightColor: [1.0, 1.0, 1.0],
   tintIntensity: 1.0,
 };
@@ -145,13 +175,15 @@ export class WebGL2Renderer {
   private uGrainSizeLoc: WebGLUniformLocation | null = null;
   private uSharpnessLoc: WebGLUniformLocation | null = null;
   private uShadowColorLoc: WebGLUniformLocation | null = null;
+  private uMidtoneColorLoc: WebGLUniformLocation | null = null;
   private uHighlightColorLoc: WebGLUniformLocation | null = null;
   private uTintIntensityLoc: WebGLUniformLocation | null = null;
+  private uMonochromeLoc: WebGLUniformLocation | null = null;
 
   // Tone parameter interpolation state
-  private currentToneParams: ToneParameters = { ...CLASSIC_PRESET };
-  private startToneParams: ToneParameters = { ...CLASSIC_PRESET };
-  private targetToneParams: ToneParameters = { ...CLASSIC_PRESET };
+  private currentToneParams: ToneParameters = { ...NONE_PRESET };
+  private startToneParams: ToneParameters = { ...NONE_PRESET };
+  private targetToneParams: ToneParameters = { ...NONE_PRESET };
   private isTransitioning = false;
   private transitionStartTime = 0;
   private transitionDurationMs = 150;
@@ -168,6 +200,7 @@ export class WebGL2Renderer {
   // Performance: cached source dimensions to avoid per-frame recalculation
   private cachedSrcWidth = 0;
   private cachedSrcHeight = 0;
+  private cachedDpr = 0;
   private cachedOutWidth = 0;
   private cachedOutHeight = 0;
 
@@ -180,11 +213,11 @@ export class WebGL2Renderer {
 
   constructor(
     canvas: HTMLCanvasElement,
-    initialParams: ToneParameters = CLASSIC_PRESET,
+    initialParams: ToneParameters = NONE_PRESET,
     options: RendererOptions = {}
   ) {
     this.canvas = canvas;
-    this.maxEdge = options.maxEdge ?? 1280;
+    this.maxEdge = options.maxEdge ?? DEFAULT_MAX_EDGE;
     this.currentToneParams = { ...initialParams };
     this.startToneParams = { ...initialParams };
     this.targetToneParams = { ...initialParams };
@@ -270,8 +303,10 @@ export class WebGL2Renderer {
     this.uGrainSizeLoc = gl.getUniformLocation(program, 'u_grainSize');
     this.uSharpnessLoc = gl.getUniformLocation(program, 'u_sharpness');
     this.uShadowColorLoc = gl.getUniformLocation(program, 'u_shadowColor');
+    this.uMidtoneColorLoc = gl.getUniformLocation(program, 'u_midtoneColor');
     this.uHighlightColorLoc = gl.getUniformLocation(program, 'u_highlightColor');
     this.uTintIntensityLoc = gl.getUniformLocation(program, 'u_tintIntensity');
+    this.uMonochromeLoc = gl.getUniformLocation(program, 'u_monochrome');
 
     // 3. Geometry Buffers & VAO
     const quadData = new Float32Array([
@@ -393,10 +428,16 @@ export class WebGL2Renderer {
         grainAmount: s.grainAmount + (target.grainAmount - s.grainAmount) * t,
         grainSize: s.grainSize + (target.grainSize - s.grainSize) * t,
         sharpness: s.sharpness + (target.sharpness - s.sharpness) * t,
+        monochrome: s.monochrome + (target.monochrome - s.monochrome) * t,
         shadowColor: [
           s.shadowColor[0] + (target.shadowColor[0] - s.shadowColor[0]) * t,
           s.shadowColor[1] + (target.shadowColor[1] - s.shadowColor[1]) * t,
           s.shadowColor[2] + (target.shadowColor[2] - s.shadowColor[2]) * t,
+        ],
+        midtoneColor: [
+          s.midtoneColor[0] + (target.midtoneColor[0] - s.midtoneColor[0]) * t,
+          s.midtoneColor[1] + (target.midtoneColor[1] - s.midtoneColor[1]) * t,
+          s.midtoneColor[2] + (target.midtoneColor[2] - s.midtoneColor[2]) * t,
         ],
         highlightColor: [
           s.highlightColor[0] + (target.highlightColor[0] - s.highlightColor[0]) * t,
@@ -422,19 +463,26 @@ export class WebGL2Renderer {
       this.uniformsDirty = true;
     }
 
-    // 3. Cap working resolution preserving aspect ratio (cached)
+    // 3. Cap working resolution preserving aspect ratio and scale for High-DPI (cached)
     let width: number;
     let height: number;
     let dimensionsChanged = false;
+    const currentDpr = getClampedDevicePixelRatio();
 
-    if (srcWidth !== this.cachedSrcWidth || srcHeight !== this.cachedSrcHeight) {
-      const capped = calculateCappedDimensions(srcWidth, srcHeight, this.maxEdge);
+    if (
+      srcWidth !== this.cachedSrcWidth ||
+      srcHeight !== this.cachedSrcHeight ||
+      currentDpr !== this.cachedDpr
+    ) {
+      const scaled = calculateScaledDimensions(srcWidth, srcHeight, currentDpr, this.maxEdge);
+      width = scaled.physicalWidth;
+      height = scaled.physicalHeight;
+
       this.cachedSrcWidth = srcWidth;
       this.cachedSrcHeight = srcHeight;
-      this.cachedOutWidth = capped.width;
-      this.cachedOutHeight = capped.height;
-      width = capped.width;
-      height = capped.height;
+      this.cachedDpr = currentDpr;
+      this.cachedOutWidth = width;
+      this.cachedOutHeight = height;
       dimensionsChanged = true;
     } else {
       width = this.cachedOutWidth;
@@ -444,12 +492,13 @@ export class WebGL2Renderer {
     if (this.canvas.width !== width || this.canvas.height !== height) {
       this.canvas.width = width;
       this.canvas.height = height;
-      gl.viewport(0, 0, width, height);
-      dimensionsChanged = true;
       this.uniformsDirty = true;
     }
 
-    // 4. Bind program only if not already bound
+    // Always update GL viewport to physical pixel buffer
+    gl.viewport(0, 0, width, height);
+
+    // 4. Bind Shader Program if needed
     if (!this.programBound) {
       gl.useProgram(this.program);
       this.programBound = true;
@@ -477,8 +526,10 @@ export class WebGL2Renderer {
       if (this.uGrainSeedLoc) gl.uniform1f(this.uGrainSeedLoc, this.grainSeed);
       if (this.uGrainSizeLoc) gl.uniform1f(this.uGrainSizeLoc, p.grainSize);
       if (this.uSharpnessLoc) gl.uniform1f(this.uSharpnessLoc, p.sharpness);
+      if (this.uMonochromeLoc) gl.uniform1f(this.uMonochromeLoc, p.monochrome);
 
       if (this.uShadowColorLoc) gl.uniform3f(this.uShadowColorLoc, p.shadowColor[0], p.shadowColor[1], p.shadowColor[2]);
+      if (this.uMidtoneColorLoc) gl.uniform3f(this.uMidtoneColorLoc, p.midtoneColor[0], p.midtoneColor[1], p.midtoneColor[2]);
       if (this.uHighlightColorLoc) gl.uniform3f(this.uHighlightColorLoc, p.highlightColor[0], p.highlightColor[1], p.highlightColor[2]);
       if (this.uTintIntensityLoc) gl.uniform1f(this.uTintIntensityLoc, p.tintIntensity);
 
@@ -561,8 +612,10 @@ export class WebGL2Renderer {
     if (this.uGrainSeedLoc) gl.uniform1f(this.uGrainSeedLoc, this.grainSeed);
     if (this.uGrainSizeLoc) gl.uniform1f(this.uGrainSizeLoc, p.grainSize);
     if (this.uSharpnessLoc) gl.uniform1f(this.uSharpnessLoc, p.sharpness);
+    if (this.uMonochromeLoc) gl.uniform1f(this.uMonochromeLoc, p.monochrome);
 
     if (this.uShadowColorLoc) gl.uniform3f(this.uShadowColorLoc, p.shadowColor[0], p.shadowColor[1], p.shadowColor[2]);
+    if (this.uMidtoneColorLoc) gl.uniform3f(this.uMidtoneColorLoc, p.midtoneColor[0], p.midtoneColor[1], p.midtoneColor[2]);
     if (this.uHighlightColorLoc) gl.uniform3f(this.uHighlightColorLoc, p.highlightColor[0], p.highlightColor[1], p.highlightColor[2]);
     if (this.uTintIntensityLoc) gl.uniform1f(this.uTintIntensityLoc, p.tintIntensity);
 
@@ -576,6 +629,18 @@ export class WebGL2Renderer {
     gl.bindVertexArray(this.vao);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
     gl.bindVertexArray(null);
+  }
+
+  /**
+   * Forces invalidation of cached dimensions and DPR, triggering re-measurement on the next render.
+   */
+  public invalidateDimensions(): void {
+    this.cachedSrcWidth = 0;
+    this.cachedSrcHeight = 0;
+    this.cachedDpr = 0;
+    this.cachedOutWidth = 0;
+    this.cachedOutHeight = 0;
+    this.uniformsDirty = true;
   }
 
   public destroy(): void {

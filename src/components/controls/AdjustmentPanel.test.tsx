@@ -32,13 +32,34 @@ describe('AdjustmentPanel Component', () => {
     render(<AdjustmentPanel />);
 
     expect(screen.getByTestId('basic-adjustments-section')).toBeInTheDocument();
-    expect(screen.getByText('DARKROOM TONE')).toBeInTheDocument();
+    expect(screen.getByText(/DARKROOM TONE/i)).toBeInTheDocument();
     expect(screen.getByRole('slider', { name: /TINT INTENSITY/i })).toBeInTheDocument();
     expect(screen.getByRole('slider', { name: /FILTER INTENSITY/i })).toBeInTheDocument();
     expect(screen.getByRole('slider', { name: /EXPOSURE/i })).toBeInTheDocument();
 
     // Advanced tier should be collapsed by default
     expect(screen.queryByTestId('advanced-adjustments-section')).not.toBeInTheDocument();
+  });
+
+  it('switches between Tone and Palette modes in Basic tier', () => {
+    render(<AdjustmentPanel />);
+
+    const paletteModeBtn = screen.getByTestId('panel-mode-palette-btn');
+    fireEvent.click(paletteModeBtn);
+
+    expect(useFilterStore.getState().toneMode).toBe('palette');
+    expect(screen.getByText(/COLOR PALETTE \(3-WAY\)/i)).toBeInTheDocument();
+    expect(screen.getByTestId('tone-chip-golden-hour')).toBeInTheDocument();
+
+    // Select Golden Hour palette
+    fireEvent.click(screen.getByTestId('tone-chip-golden-hour'));
+    expect(useFilterStore.getState().activePaletteId).toBe('golden-hour');
+
+    // Switch back to Tone
+    const toneModeBtn = screen.getByTestId('panel-mode-tint-btn');
+    fireEvent.click(toneModeBtn);
+    expect(useFilterStore.getState().toneMode).toBe('tint');
+    expect(screen.getByText(/DARKROOM TONE \(DUOTONE\)/i)).toBeInTheDocument();
   });
 
   it('expands Advanced tier when clicking the toggle button and persists in session state', () => {
@@ -96,6 +117,38 @@ describe('AdjustmentPanel Component', () => {
     expect(currentCustom.hue).toBe(210);
     expect(currentCustom.depth).toBe(75);
     expect(currentCustom.warmth).toBe(80);
+  });
+
+  it('renders Custom Palette 3-way color controls (Lift, Gamma, Gain) in Advanced tier when Custom palette is active', () => {
+    useUIStore.getState().setAdvancedAdjustmentsExpanded(true);
+    useFilterStore.getState().setToneMode('palette');
+    render(<AdjustmentPanel />);
+
+    const customChip = screen.getByTestId('tone-chip-custom-palette');
+    act(() => {
+      fireEvent.click(customChip);
+    });
+
+    expect(screen.getByTestId('custom-palette-controls')).toBeInTheDocument();
+
+    // Midtones gamma hue slider
+    const midHueSlider = screen.getByRole('slider', { name: /MIDTONE HUE/i });
+    expect(midHueSlider).toBeInTheDocument();
+
+    act(() => {
+      fireEvent.change(midHueSlider, { target: { value: '220' } });
+    });
+
+    expect(useFilterStore.getState().customPalette.midtone.hue).toBe(220);
+
+    // Midtone hex input
+    const midHexInput = screen.getByTestId('midtone-hex-input');
+    act(() => {
+      fireEvent.change(midHexInput, { target: { value: '#123456' } });
+    });
+
+    // Should update store with converted HSL
+    expect(useFilterStore.getState().customPalette.midtone.lightness).toBeGreaterThan(0);
   });
 
   it('resets both Basic and Advanced tiers together when clicking RESET', () => {

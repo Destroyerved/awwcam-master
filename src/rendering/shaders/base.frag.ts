@@ -28,10 +28,14 @@ uniform float u_grainSeed;
 uniform float u_grainSize;
 uniform float u_sharpness;
 
-// Darkroom Duotone Tone / Tint uniforms
+// Darkroom 3-Way Color Balance Tone & Palette uniforms
 uniform vec3 u_shadowColor;
+uniform vec3 u_midtoneColor;
 uniform vec3 u_highlightColor;
 uniform float u_tintIntensity;
+
+// Color vs Monochrome conversion uniform (0.0 = full color feed pass-through, 1.0 = monochrome / tone graded)
+uniform float u_monochrome;
 
 in vec2 v_texCoord;
 out vec4 fragColor;
@@ -110,10 +114,18 @@ void main() {
   // 12. Mix neutral raw Rec.709 L vs full-filter L in-shader
   L = mix(baseL, L, clamp(u_intensity, 0.0, 1.0));
 
-  // 13. Final Tone / Tint Duotone Output Stage
+  // 13. 3-Way Color Balance (Shadows / Midtones / Highlights) Output Stage
   vec3 neutralColor = vec3(L);
-  vec3 duotoneColor = mix(u_shadowColor, u_highlightColor, L);
-  vec3 finalRgb = mix(neutralColor, duotoneColor, clamp(u_tintIntensity, 0.0, 1.0));
+  vec3 gradedColor;
+  if (L < 0.5) {
+    gradedColor = mix(u_shadowColor, u_midtoneColor, L * 2.0);
+  } else {
+    gradedColor = mix(u_midtoneColor, u_highlightColor, (L - 0.5) * 2.0);
+  }
+  vec3 monoColor = mix(neutralColor, gradedColor, clamp(u_tintIntensity, 0.0, 1.0));
+
+  // 14. Color vs Monochrome Output Stage
+  vec3 finalRgb = mix(color.rgb, monoColor, clamp(u_monochrome, 0.0, 1.0));
 
   fragColor = vec4(finalRgb, color.a);
 }
