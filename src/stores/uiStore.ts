@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { UIPanel, AppScreen, TerminalTheme } from '../types/ui';
+import { UIPanel, AppScreen, TerminalTheme, TerminalAccent } from '../types/ui';
 
 export interface UIState {
   hudVisible: boolean;
@@ -12,6 +12,8 @@ export interface UIState {
   currentScreen: AppScreen;
   skipLanding: boolean;
   terminalTheme: TerminalTheme;
+  terminalAccent: TerminalAccent;
+  hasBooted: boolean;
 
   // Actions
   setHudVisible: (visible: boolean) => void;
@@ -30,6 +32,8 @@ export interface UIState {
   setCurrentScreen: (screen: AppScreen) => void;
   setSkipLanding: (skip: boolean) => void;
   setTerminalTheme: (theme: TerminalTheme) => void;
+  setTerminalAccent: (accent: TerminalAccent) => void;
+  setHasBooted: (hasBooted: boolean) => void;
   closeAllPanels: () => void;
   resetUI: () => void;
 }
@@ -44,7 +48,9 @@ const initialState = {
   hasSeenFirstTimeHint: false,
   currentScreen: 'landing' as AppScreen,
   skipLanding: false,
-  terminalTheme: 'orange' as TerminalTheme,
+  terminalTheme: 'cyan' as TerminalTheme,
+  terminalAccent: 'cyan' as TerminalAccent,
+  hasBooted: false,
 };
 
 export const useUIStore = create<UIState>((set) => ({
@@ -72,7 +78,12 @@ export const useUIStore = create<UIState>((set) => ({
   setHasSeenFirstTimeHint: (hasSeenFirstTimeHint) => set({ hasSeenFirstTimeHint }),
   setCurrentScreen: (currentScreen) => set({ currentScreen }),
   setSkipLanding: (skipLanding) => set({ skipLanding }),
-  setTerminalTheme: (terminalTheme) => set({ terminalTheme }),
+  setTerminalTheme: (terminalTheme) => {
+    const accent: TerminalAccent = terminalTheme === 'orange' ? 'amber' : terminalTheme;
+    set({ terminalTheme, terminalAccent: accent });
+  },
+  setTerminalAccent: (terminalAccent) => set({ terminalAccent, terminalTheme: terminalAccent }),
+  setHasBooted: (hasBooted) => set({ hasBooted }),
   closeAllPanels: () => set({ activePanel: 'none' }),
   resetUI: () => set(initialState),
 }));

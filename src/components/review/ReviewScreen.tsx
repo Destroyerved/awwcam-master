@@ -37,10 +37,10 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
   const {
     activeFilterId,
     adjustmentOverrides,
-    toneMode,
     activeTintId,
     activePaletteId,
     tintIntensity,
+    paletteStrength,
     customTint,
     customPalette,
     setAdjustmentOverrides,
@@ -100,8 +100,12 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     if (result.rawBlob) {
       rawBlobUrl = URL.createObjectURL(result.rawBlob);
       setRawUrl(rawBlobUrl);
-    } else {
-      setRawUrl(null);
+
+      const img = new Image();
+      img.onload = () => {
+        setRawImage(img);
+      };
+      img.src = rawBlobUrl;
     }
 
     return () => {
@@ -110,41 +114,11 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
         URL.revokeObjectURL(rawBlobUrl);
       }
     };
-  }, [result?.blob, result?.rawBlob]);
+  }, [result]);
 
-  // Load retained raw frame into an Image element for real-time shader re-rendering
+  // Initialize renderer for dynamic in-review adjustments
   useEffect(() => {
-    if (!rawUrl) {
-      setRawImage(null);
-      return;
-    }
-
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      setRawImage(img);
-    };
-    img.src = rawUrl;
-
-    // If already complete (e.g. synchronous in some environments)
-    if (img.complete && img.naturalWidth > 0) {
-      setRawImage(img);
-    }
-
-    return () => {
-      img.onload = null;
-    };
-  }, [rawUrl]);
-
-  // Initialize editing renderer on edit canvas
-  useEffect(() => {
-    if (!isEditing) {
-      if (editRendererRef.current) {
-        editRendererRef.current.destroy();
-        editRendererRef.current = null;
-      }
-      return;
-    }
+    if (!isEditing) return;
 
     const canvas = editCanvasRef.current;
     if (!canvas) return;
@@ -178,11 +152,16 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     if (!renderer || !canvas) return;
 
     const activeFilter = getFilterById(activeFilterId);
-    const activeTone =
-      toneMode === 'palette'
-        ? getPaletteById(activePaletteId, customPalette)
-        : getTintById(activeTintId, customTint);
-    const targetParams = applyAdjustments(activeFilter, editAdjustments, activeTone, tintIntensity);
+    const activeTone = getTintById(activeTintId, customTint);
+    const activePalette = getPaletteById(activePaletteId, customPalette);
+    const targetParams = applyAdjustments(
+      activeFilter,
+      editAdjustments,
+      activeTone,
+      tintIntensity,
+      activePalette,
+      paletteStrength
+    );
     renderer.setToneParameters(targetParams, 0); // zero transition duration = immediate render
 
     const source = rawImage || canvas;
@@ -190,10 +169,10 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
   }, [
     rawImage,
     activeFilterId,
-    toneMode,
     activeTintId,
     activePaletteId,
     tintIntensity,
+    paletteStrength,
     customTint,
     customPalette,
     editAdjustments,
@@ -358,15 +337,15 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
 
     try {
       const activeFilter = getFilterById(activeFilterId);
-      const activeTone =
-        toneMode === 'palette'
-          ? getPaletteById(activePaletteId, customPalette)
-          : getTintById(activeTintId, customTint);
+      const activeTone = getTintById(activeTintId, customTint);
+      const activePalette = getPaletteById(activePaletteId, customPalette);
       const toneParams = applyAdjustments(
         activeFilter,
         editAdjustments,
         activeTone,
-        tintIntensity
+        tintIntensity,
+        activePalette,
+        paletteStrength
       );
 
       // Acquire full-res raw source
@@ -414,10 +393,10 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
   }, [
     result,
     activeFilterId,
-    toneMode,
     activeTintId,
     activePaletteId,
     tintIntensity,
+    paletteStrength,
     customTint,
     customPalette,
     editAdjustments,

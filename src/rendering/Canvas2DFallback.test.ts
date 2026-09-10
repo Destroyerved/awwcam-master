@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Canvas2DFallback } from './Canvas2DFallback';
+import { NONE_PRESET } from './WebGL2Renderer';
 
 describe('Canvas2DFallback', () => {
   let mockCtx: Record<string, ReturnType<typeof vi.fn>>;
@@ -74,5 +75,50 @@ describe('Canvas2DFallback', () => {
 
     fallback.render(mockVideo);
     expect(mockCtx.drawImage).not.toHaveBeenCalled();
+  });
+
+  it('preserves color values when monochrome is 0.0 and converts to grayscale when monochrome is 1.0', () => {
+    // Setup mock getImageData and putImageData
+    // A red pixel: [255, 0, 0, 255]
+    const pixelData = new Uint8ClampedArray([255, 0, 0, 255]);
+    const mockImageData = {
+      data: pixelData,
+      width: 1,
+      height: 1,
+    };
+    mockCtx.getImageData = vi.fn().mockReturnValue(mockImageData);
+    mockCtx.putImageData = vi.fn();
+
+    const fallback = new Canvas2DFallback(mockCanvas, {
+      ...NONE_PRESET,
+      monochrome: 0.0,
+      tintIntensity: 0.0,
+    });
+
+    const mockImg = {
+      width: 1,
+      height: 1,
+    } as unknown as HTMLImageElement;
+
+    // Render with monochrome = 0.0
+    fallback.render(mockImg);
+
+    // Pixel should remain predominantly red (r=255, g=0, b=0)
+    expect(pixelData[0]).toBe(255);
+    expect(pixelData[1]).toBe(0);
+    expect(pixelData[2]).toBe(0);
+
+    // Now switch to monochrome = 1.0
+    pixelData[0] = 255;
+    pixelData[1] = 0;
+    pixelData[2] = 0;
+    fallback.setToneParameters({ monochrome: 1.0 });
+    fallback.render(mockImg);
+
+    // Red's Rec.709 luminance is 0.2126 * 255 = ~54
+    // So R = G = B = ~54
+    expect(pixelData[0]).toBe(54);
+    expect(pixelData[1]).toBe(54);
+    expect(pixelData[2]).toBe(54);
   });
 });

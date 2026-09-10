@@ -24,12 +24,16 @@ import { ToneParameters } from '../rendering/WebGL2Renderer';
  * - sharpness: 0–100%
  * - tint: TintDefinition | PaletteDefinition (shadow, midtone, and highlight RGB colors)
  * - tintIntensity: 0–1.0 (blends between neutral monochrome and color graded output)
+ * - palette: PaletteDefinition (shadow, midtone, and highlight RGB colors for 3-way balance)
+ * - paletteStrength: 0–1.0 (strength of 3-way color balance grading)
  */
 export function applyAdjustments(
   filter: FilterDefinition,
   adjustments: Partial<AdjustmentValues> = {},
   tint?: TintDefinition | PaletteDefinition | null,
-  tintIntensity = 1.0
+  tintIntensity = 1.0,
+  palette?: PaletteDefinition | null,
+  paletteStrength = 1.0
 ): ToneParameters {
   const merged: AdjustmentValues = {
     ...DEFAULT_ADJUSTMENT_VALUES,
@@ -79,7 +83,8 @@ export function applyAdjustments(
   // 9. Color vs Monochrome: false = 0.0 (full color pass-through), true/undefined = 1.0 (monochrome)
   const monochrome = filter.monochrome === false ? 0.0 : 1.0;
 
-  // 10. Darkroom 3-Way Tone / Palette Colors & Intensity
+  // 10. Darkroom Duotone Tone Colors & Intensity (Used when monochrome = 1.0)
+  const isNeutralTint = !tint || tint.id === 'neutral' || tint.id === 'none';
   const shadowColor: [number, number, number] = tint
     ? [tint.shadowColor[0], tint.shadowColor[1], tint.shadowColor[2]]
     : [0.0, 0.0, 0.0];
@@ -93,7 +98,25 @@ export function applyAdjustments(
         (shadowColor[1] + highlightColor[1]) * 0.5,
         (shadowColor[2] + highlightColor[2]) * 0.5,
       ];
-  const clampedTintIntensity = Math.min(Math.max(tintIntensity, 0.0), 1.0);
+  const clampedTintIntensity = isNeutralTint
+    ? 0.0
+    : Math.min(Math.max(tintIntensity, 0.0), 1.0);
+
+  // 11. 3-Way Color Balance Palette Colors & Strength (Applied to color images)
+  const effectivePalette = palette || (tint && 'midtoneHex' in tint && tint.id !== 'neutral' ? (tint as PaletteDefinition) : null);
+  const isNonePalette = !effectivePalette || effectivePalette.id === 'none';
+  const shadowTintColor: [number, number, number] = effectivePalette
+    ? [effectivePalette.shadowColor[0], effectivePalette.shadowColor[1], effectivePalette.shadowColor[2]]
+    : [0.0, 0.0, 0.0];
+  const midtoneTintColor: [number, number, number] = effectivePalette
+    ? [effectivePalette.midtoneColor[0], effectivePalette.midtoneColor[1], effectivePalette.midtoneColor[2]]
+    : [0.5, 0.5, 0.5];
+  const highlightTintColor: [number, number, number] = effectivePalette
+    ? [effectivePalette.highlightColor[0], effectivePalette.highlightColor[1], effectivePalette.highlightColor[2]]
+    : [1.0, 1.0, 1.0];
+  const clampedPaletteStrength = isNonePalette
+    ? 0.0
+    : Math.min(Math.max(palette ? paletteStrength : tintIntensity, 0.0), 1.0);
 
   return {
     intensity,
@@ -115,6 +138,10 @@ export function applyAdjustments(
     midtoneColor,
     highlightColor,
     tintIntensity: clampedTintIntensity,
+    shadowTintColor,
+    midtoneTintColor,
+    highlightTintColor,
+    paletteStrength: clampedPaletteStrength,
   };
 }
 
@@ -164,5 +191,21 @@ export function blendToneParameters(
       a.highlightColor[2] * invT + b.highlightColor[2] * t,
     ],
     tintIntensity: a.tintIntensity * invT + b.tintIntensity * t,
+    shadowTintColor: [
+      a.shadowTintColor[0] * invT + b.shadowTintColor[0] * t,
+      a.shadowTintColor[1] * invT + b.shadowTintColor[1] * t,
+      a.shadowTintColor[2] * invT + b.shadowTintColor[2] * t,
+    ],
+    midtoneTintColor: [
+      a.midtoneTintColor[0] * invT + b.midtoneTintColor[0] * t,
+      a.midtoneTintColor[1] * invT + b.midtoneTintColor[1] * t,
+      a.midtoneTintColor[2] * invT + b.midtoneTintColor[2] * t,
+    ],
+    highlightTintColor: [
+      a.highlightTintColor[0] * invT + b.highlightTintColor[0] * t,
+      a.highlightTintColor[1] * invT + b.highlightTintColor[1] * t,
+      a.highlightTintColor[2] * invT + b.highlightTintColor[2] * t,
+    ],
+    paletteStrength: a.paletteStrength * invT + b.paletteStrength * t,
   };
 }

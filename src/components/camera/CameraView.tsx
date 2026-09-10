@@ -146,10 +146,10 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
     const {
       activeFilterId,
       adjustmentOverrides,
-      toneMode,
       activeTintId,
       activePaletteId,
       tintIntensity,
+      paletteStrength,
       customTint,
       customPalette,
     } = useFilterStore();
@@ -246,25 +246,25 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       if (!rendererRef.current) return;
 
       const activeFilter = getFilterById(activeFilterId);
-      const activeTone =
-        toneMode === 'palette'
-          ? getPaletteById(activePaletteId, customPalette)
-          : getTintById(activeTintId, customTint);
+      const activeTone = getTintById(activeTintId, customTint);
+      const activePalette = getPaletteById(activePaletteId, customPalette);
       const targetParams = applyAdjustments(
         activeFilter,
         adjustmentOverrides,
         activeTone,
-        tintIntensity
+        tintIntensity,
+        activePalette,
+        paletteStrength
       );
 
       rendererRef.current.setToneParameters(targetParams, 150);
     }, [
       activeFilterId,
       adjustmentOverrides,
-      toneMode,
       activeTintId,
       activePaletteId,
       tintIntensity,
+      paletteStrength,
       customTint,
       customPalette,
     ]);
@@ -378,12 +378,12 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
 
         {/*
           Active WebGL2 / 2D Canvas Viewport.
-          Letterboxed cleanly with object-contain and mirrored on front-facing camera.
+          Fills container edge-to-edge with object-cover and mirrored on front-facing camera.
         */}
         <canvas
           ref={canvasRef}
           data-testid="camera-canvas"
-          className={`w-full h-full object-contain select-none pointer-events-none transition-transform duration-150 ${
+          className={`w-full h-full object-cover select-none pointer-events-none transition-transform duration-150 ${
             shouldMirror ? '-scale-x-100' : 'scale-x-100'
           }`}
         />

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { applyAdjustments, blendToneParameters } from './applyAdjustments';
 import { FILTER_REGISTRY } from './registry';
 import { DEFAULT_ADJUSTMENT_VALUES } from '../types/filter';
-import { getTintById } from './tints';
+import { getTintById, getPaletteById } from './tints';
 
 describe('applyAdjustments pure function', () => {
   const original = FILTER_REGISTRY[0]; // ORIGINAL (none): monochrome: false, blackPoint: 0, whitePoint: 1, gamma: 1, contrast: 1
@@ -42,7 +42,7 @@ describe('applyAdjustments pure function', () => {
     // Default neutral tone verification
     expect(result.shadowColor).toEqual([0.0, 0.0, 0.0]);
     expect(result.highlightColor).toEqual([1.0, 1.0, 1.0]);
-    expect(result.tintIntensity).toBe(1.0);
+    expect(result.tintIntensity).toBe(0.0);
   });
 
   it('scales intensity from 0% to 100% for in-shader mixing', () => {
@@ -150,6 +150,47 @@ describe('applyAdjustments pure function', () => {
       expect(blended.whitePoint).toBeCloseTo((a.whitePoint + b.whitePoint) / 2);
       expect(blended.tintIntensity).toBeCloseTo(0.5);
       expect(blended.shadowColor[0]).toBeCloseTo((a.shadowColor[0] + b.shadowColor[0]) / 2);
+    });
+  });
+
+  describe('monochrome and tint intensity across all filter registry presets', () => {
+    it('sets monochrome = 0.0 for none (ORIGINAL) and monochrome = 1.0 for the other 8 looks', () => {
+      FILTER_REGISTRY.forEach((filter) => {
+        const params = applyAdjustments(filter);
+        if (filter.id === 'none') {
+          expect(params.monochrome).toBe(0.0);
+        } else {
+          expect(params.monochrome).toBe(1.0);
+        }
+      });
+    });
+
+    it('sets tintIntensity = 0.0 for neutral tint and retains intensity for active tints', () => {
+      const neutralParams = applyAdjustments(original, {}, getTintById('neutral'), 1.0);
+      expect(neutralParams.tintIntensity).toBe(0.0);
+
+      const sepiaParams = applyAdjustments(original, {}, getTintById('sepia'), 0.8);
+      expect(sepiaParams.tintIntensity).toBe(0.8);
+    });
+  });
+
+  describe('3-way color balance palette integration', () => {
+    it('populates shadowTintColor, midtoneTintColor, highlightTintColor, and paletteStrength from PaletteDefinition', () => {
+      const cp = getPaletteById('cyberpunk');
+      const result = applyAdjustments(original, {}, null, 1.0, cp, 0.85);
+
+      expect(result.shadowTintColor).toEqual(cp.shadowColor);
+      expect(result.midtoneTintColor).toEqual(cp.midtoneColor);
+      expect(result.highlightTintColor).toEqual(cp.highlightColor);
+      expect(result.paletteStrength).toBe(0.85);
+      expect(result.monochrome).toBe(0.0);
+    });
+
+    it('sets paletteStrength = 0.0 for none palette preset', () => {
+      const nonePalette = getPaletteById('none');
+      const result = applyAdjustments(original, {}, null, 1.0, nonePalette, 1.0);
+
+      expect(result.paletteStrength).toBe(0.0);
     });
   });
 });

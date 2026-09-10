@@ -15,6 +15,8 @@ export interface UserPreferences {
   tint: string;
   palette: string;
   toneMode: 'tint' | 'palette';
+  tintIntensity: number;
+  paletteStrength: number;
   customTint: CustomTintValues;
   customPalette: CustomPaletteValues;
   aspectRatio: AspectRatio;
@@ -22,7 +24,8 @@ export interface UserPreferences {
   mirrorSelfies: boolean;
   hasSeenFirstTimeHint: boolean;
   skipLanding: boolean;
-  terminalTheme: 'cyan' | 'orange';
+  terminalTheme: 'cyan' | 'orange' | 'amber' | 'red' | 'green';
+  terminalAccent: 'cyan' | 'amber' | 'red' | 'green';
 }
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
@@ -30,6 +33,8 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   tint: DEFAULT_TINT_ID,
   palette: DEFAULT_PALETTE_ID,
   toneMode: 'tint',
+  tintIntensity: 1.0,
+  paletteStrength: 1.0,
   customTint: { ...DEFAULT_CUSTOM_TINT },
   customPalette: { ...DEFAULT_CUSTOM_PALETTE },
   aspectRatio: '4:3',
@@ -37,7 +42,8 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   mirrorSelfies: true,
   hasSeenFirstTimeHint: false,
   skipLanding: false,
-  terminalTheme: 'orange',
+  terminalTheme: 'cyan',
+  terminalAccent: 'cyan',
 };
 
 export const preferencesRepository = {
@@ -67,6 +73,10 @@ export const preferencesRepository = {
           (rec.value === 'tint' || rec.value === 'palette')
         ) {
           result.toneMode = rec.value;
+        } else if (rec.key === 'tintIntensity' && typeof rec.value === 'number') {
+          result.tintIntensity = rec.value;
+        } else if (rec.key === 'paletteStrength' && typeof rec.value === 'number') {
+          result.paletteStrength = rec.value;
         } else if (
           rec.key === 'customTint' &&
           rec.value &&
@@ -114,8 +124,18 @@ export const preferencesRepository = {
           result.hasSeenFirstTimeHint = rec.value;
         } else if (rec.key === 'skipLanding' && typeof rec.value === 'boolean') {
           result.skipLanding = rec.value;
-        } else if (rec.key === 'terminalTheme' && (rec.value === 'cyan' || rec.value === 'orange')) {
+        } else if (
+          rec.key === 'terminalAccent' &&
+          (rec.value === 'cyan' || rec.value === 'amber' || rec.value === 'red' || rec.value === 'green')
+        ) {
+          result.terminalAccent = rec.value;
           result.terminalTheme = rec.value;
+        } else if (
+          rec.key === 'terminalTheme' &&
+          (rec.value === 'cyan' || rec.value === 'orange' || rec.value === 'amber' || rec.value === 'red' || rec.value === 'green')
+        ) {
+          result.terminalTheme = rec.value;
+          result.terminalAccent = rec.value === 'orange' ? 'amber' : rec.value;
         }
       }
 

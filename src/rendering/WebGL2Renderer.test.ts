@@ -85,7 +85,7 @@ describe('WebGL2Renderer with Full Shader Pipeline', () => {
     // Darkroom tone uniforms
     expect(mockGl.uniform3f).toHaveBeenCalledWith({ name: 'u_shadowColor' }, 0.0, 0.0, 0.0);
     expect(mockGl.uniform3f).toHaveBeenCalledWith({ name: 'u_highlightColor' }, 1.0, 1.0, 1.0);
-    expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_tintIntensity' }, 1.0);
+    expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_tintIntensity' }, 0.0);
   });
 
   it('scales physical buffer dimensions with devicePixelRatio on High-DPI retina screens', () => {

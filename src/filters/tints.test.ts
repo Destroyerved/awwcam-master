@@ -216,38 +216,47 @@ describe('Darkroom Tints Registry', () => {
 });
 
 describe('3-Way Color Balance Palette Registry', () => {
-  it('defines 12 curated color grading presets with shadow, midtone, and highlight colors', () => {
-    expect(PALETTE_REGISTRY).toHaveLength(12);
+  it('defines 9 curated color grading presets with shadow, midtone, and highlight colors', () => {
+    expect(PALETTE_REGISTRY).toHaveLength(9);
     const ids = PALETTE_REGISTRY.map((p) => p.id);
     expect(ids).toEqual([
+      'none',
       'cyberpunk',
-      'golden-hour',
       'teal-and-orange',
-      'pastel-dream',
-      'neon-noir',
+      'golden-hour',
+      'pastel',
       'vaporwave',
-      'forest',
-      'arctic',
-      'sunset',
-      'emerald-night',
-      'tokyo-drift',
-      'monochrome-warm',
+      'cool-blue',
+      'forest-green',
+      'moody-desat',
     ]);
   });
 
-  it('configures CYBERPUNK with magenta shadows, teal mids, and cyan highlights', () => {
+  it('configures NONE with neutral pass-through colors', () => {
+    const none = getPaletteById('none');
+    expect(none.id).toBe('none');
+    expect(none.label).toBe('NONE');
+    expect(none.shadowHex).toBe('#000000');
+    expect(none.midtoneHex).toBe('#808080');
+    expect(none.highlightHex).toBe('#FFFFFF');
+    expect(none.shadowColor).toEqual([0, 0, 0]);
+    expect(none.midtoneColor).toEqual(hexToRgbNormalized('#808080'));
+    expect(none.highlightColor).toEqual([1, 1, 1]);
+  });
+
+  it('configures CYBERPUNK with teal shadows, magenta mids, and cyan highlights', () => {
     const cp = getPaletteById('cyberpunk');
     expect(cp.id).toBe('cyberpunk');
     expect(cp.label).toBe('CYBERPUNK');
-    expect(cp.shadowHex).toBe('#1A0826');
-    expect(cp.midtoneHex).toBe('#0B4F6C');
+    expect(cp.shadowHex).toBe('#003B46');
+    expect(cp.midtoneHex).toBe('#8C1D6B');
     expect(cp.highlightHex).toBe('#00F0FF');
-    expect(cp.shadowColor).toEqual(hexToRgbNormalized('#1A0826'));
-    expect(cp.midtoneColor).toEqual(hexToRgbNormalized('#0B4F6C'));
+    expect(cp.shadowColor).toEqual(hexToRgbNormalized('#003B46'));
+    expect(cp.midtoneColor).toEqual(hexToRgbNormalized('#8C1D6B'));
     expect(cp.highlightColor).toEqual(hexToRgbNormalized('#00F0FF'));
   });
 
-  it('configures all 12 presets with valid normalized RGB values and non-empty hex codes', () => {
+  it('configures all 9 presets with valid normalized RGB values and non-empty hex codes', () => {
     PALETTE_REGISTRY.forEach((p) => {
       expect(p.shadowHex).toMatch(/^#[0-9A-F]{6}$/);
       expect(p.midtoneHex).toMatch(/^#[0-9A-F]{6}$/);

@@ -115,7 +115,7 @@ describe('Responsive Layout & Breakpoints System', () => {
     expect(screen.getByTestId('shutter-button')).toBeInTheDocument();
   });
 
-  it('4. Tablet Landscape (1024px x 768px) & Laptop (1440px x 900px): renders centered letterboxed console', async () => {
+  it('4. Tablet Landscape (1024px x 768px) & Laptop (1440px x 900px): renders full-bleed camera console', async () => {
     setViewport(1440, 900);
     render(<App />);
 
@@ -124,11 +124,12 @@ describe('Responsive Layout & Breakpoints System', () => {
     });
 
     const viewportContainer = screen.getByTestId('camera-view-container').parentElement;
-    expect(viewportContainer).toHaveClass('desktop-viewfinder-frame');
-    expect(viewportContainer).toHaveClass('lg:max-w-5xl');
+    expect(viewportContainer).toHaveClass('w-full');
+    expect(viewportContainer).toHaveClass('h-full');
+    expect(viewportContainer).not.toHaveClass('lg:max-w-5xl');
   });
 
-  it('5. Large Desktop (1920px+ x 1080px): renders precision darkroom workstation frame', async () => {
+  it('5. Large Desktop (1920px+ x 1080px): renders precision full-bleed darkroom workstation', async () => {
     setViewport(1920, 1080);
     render(<App />);
 
@@ -137,7 +138,9 @@ describe('Responsive Layout & Breakpoints System', () => {
     });
 
     const viewportContainer = screen.getByTestId('camera-view-container').parentElement;
-    expect(viewportContainer).toHaveClass('desktop-viewfinder-frame');
+    expect(viewportContainer).toHaveClass('w-full');
+    expect(viewportContainer).toHaveClass('h-full');
+    expect(viewportContainer).not.toHaveClass('desktop-viewfinder-frame');
   });
 
   it('6. Touch Target Minimums: all primary HUD and action buttons meet minimum touch area requirements', async () => {

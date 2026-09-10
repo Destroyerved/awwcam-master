@@ -30,10 +30,10 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
   const {
     activeFilterId,
     adjustmentOverrides,
-    toneMode,
     activeTintId,
     activePaletteId,
     tintIntensity,
+    paletteStrength,
     customTint,
     customPalette,
   } = useFilterStore();
@@ -70,17 +70,17 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
     setFlowState('capturing');
 
     try {
-      // Compute tone parameters from active filter + overrides + darkroom tint/palette
+      // Compute tone parameters from active filter + overrides + darkroom tint & palette
       const activeFilter = getFilterById(activeFilterId);
-      const activeTone =
-        toneMode === 'palette'
-          ? getPaletteById(activePaletteId, customPalette)
-          : getTintById(activeTintId, customTint);
+      const activeTone = getTintById(activeTintId, customTint);
+      const activePalette = getPaletteById(activePaletteId, customPalette);
       const toneParams = applyAdjustments(
         activeFilter,
         adjustmentOverrides,
         activeTone,
-        tintIntensity
+        tintIntensity,
+        activePalette,
+        paletteStrength
       );
 
       setFlowState('processing');

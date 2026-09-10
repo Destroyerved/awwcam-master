@@ -60,12 +60,14 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
     activeTintId,
     activePaletteId,
     tintIntensity,
+    paletteStrength,
     customTint,
     customPalette,
     setAdjustmentOverride,
     setActiveTintId,
     setActivePaletteId,
     setTintIntensity,
+    setPaletteStrength,
     setCustomTint,
     setCustomPaletteChannel,
     setCustomPaletteChannelHex,
@@ -102,17 +104,18 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
   const pushToRenderer = useCallback(() => {
     if (!rendererPush) return;
     const activeFilter = getFilterById(activeFilterId);
-    const activeTone = isPaletteMode
-      ? getPaletteById(activePaletteId, liveCustomPaletteRef.current)
-      : getTintById(activeTintId, liveCustomRef.current);
+    const activeTone = getTintById(activeTintId, liveCustomRef.current);
+    const activePalette = getPaletteById(activePaletteId, liveCustomPaletteRef.current);
     const toneParams = applyAdjustments(
       activeFilter,
       liveValuesRef.current,
       activeTone,
-      tintIntensity
+      tintIntensity,
+      activePalette,
+      paletteStrength
     );
     rendererPush(toneParams, 0);
-  }, [rendererPush, activeFilterId, isPaletteMode, activePaletteId, activeTintId, tintIntensity]);
+  }, [rendererPush, activeFilterId, activeTintId, activePaletteId, tintIntensity, paletteStrength]);
 
   // Throttled update via requestAnimationFrame
   const pendingUpdatesRef = useRef<Partial<AdjustmentValues>>({});
@@ -243,6 +246,7 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
     } else {
       resetAdjustments();
       setTintIntensity(1.0);
+      setPaletteStrength(1.0);
       setCustomTint({ ...DEFAULT_CUSTOM_TINT });
       useFilterStore.getState().setCustomPalette({ ...DEFAULT_CUSTOM_PALETTE });
     }
@@ -474,12 +478,18 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
             <Slider
               id="adj-tint-intensity"
               label={isPaletteMode ? 'PALETTE INTENSITY' : 'TINT INTENSITY'}
-              value={Math.round(tintIntensity * 100)}
+              value={Math.round((isPaletteMode ? paletteStrength : tintIntensity) * 100)}
               min={0}
               max={100}
               step={1}
               unit="%"
-              onChange={(val) => setTintIntensity(val / 100)}
+              onChange={(val) => {
+                if (isPaletteMode) {
+                  setPaletteStrength(val / 100);
+                } else {
+                  setTintIntensity(val / 100);
+                }
+              }}
               onDragStart={handleDragStart}
               onDragEnd={handleDragEnd}
             />

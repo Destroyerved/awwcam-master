@@ -149,36 +149,88 @@ export class Canvas2DFallback {
           // 9. Intensity mix in-shader/CPU
           L = baseL * (1.0 - intensity) + L * intensity;
 
-          // 10. 3-Way Color Balance Tone & Palette Output Stage
-          const sc = this.toneParams.shadowColor || [0.0, 0.0, 0.0];
-          const mc = this.toneParams.midtoneColor || [0.5, 0.5, 0.5];
-          const hc = this.toneParams.highlightColor || [1.0, 1.0, 1.0];
-          const tintInt =
-            this.toneParams.tintIntensity !== undefined ? this.toneParams.tintIntensity : 1.0;
+          // 10. Luminance-derived color adjustment curve
+          const lumaRatio = baseL > 0.0001 ? L / baseL : 1.0;
+          let adjR = baseL > 0.0001 ? Math.min(Math.max(r * lumaRatio, 0.0), 1.0) : L;
+          let adjG = baseL > 0.0001 ? Math.min(Math.max(g * lumaRatio, 0.0), 1.0) : L;
+          let adjB = baseL > 0.0001 ? Math.min(Math.max(b * lumaRatio, 0.0), 1.0) : L;
 
-          let gradedR: number, gradedG: number, gradedB: number;
-          if (L < 0.5) {
-            const t = L * 2.0;
-            gradedR = sc[0] + (mc[0] - sc[0]) * t;
-            gradedG = sc[1] + (mc[1] - sc[1]) * t;
-            gradedB = sc[2] + (mc[2] - sc[2]) * t;
-          } else {
-            const t = (L - 0.5) * 2.0;
-            gradedR = mc[0] + (hc[0] - mc[0]) * t;
-            gradedG = mc[1] + (hc[1] - mc[1]) * t;
-            gradedB = mc[2] + (hc[2] - mc[2]) * t;
+          // 11. 3-Way Color Balance Palette Grading on colorAdjusted
+          const pStrength = this.toneParams.paletteStrength !== undefined ? this.toneParams.paletteStrength : 0.0;
+          if (pStrength > 0.0001) {
+            const stc = this.toneParams.shadowTintColor || [0.0, 0.0, 0.0];
+            const mtc = this.toneParams.midtoneTintColor || [0.5, 0.5, 0.5];
+            const htc = this.toneParams.highlightTintColor || [1.0, 1.0, 1.0];
+
+            const clampSmooth = (val: number, edge0: number, edge1: number) => {
+              const xNorm = Math.max(0.0, Math.min(1.0, (val - edge0) / (edge1 - edge0)));
+              return xNorm * xNorm * (3.0 - 2.0 * xNorm);
+            };
+
+            const shadowWeight = 1.0 - clampSmooth(L, 0.0, 0.5);
+            const highlightWeight = clampSmooth(L, 0.5, 1.0);
+            const midtoneWeight = Math.max(0.0, 1.0 - shadowWeight - highlightWeight);
+
+            let tr = adjR;
+            let tg = adjG;
+            let tb = adjB;
+
+            // Shadows (Lift)
+            tr = tr * (1.0 - shadowWeight) + tr * (stc[0] * 2.0) * shadowWeight;
+            tg = tg * (1.0 - shadowWeight) + tg * (stc[1] * 2.0) * shadowWeight;
+            tb = tb * (1.0 - shadowWeight) + tb * (stc[2] * 2.0) * shadowWeight;
+
+            // Midtones (Gamma)
+            tr = tr * (1.0 - midtoneWeight) + tr * (mtc[0] * 2.0) * midtoneWeight;
+            tg = tg * (1.0 - midtoneWeight) + tg * (mtc[1] * 2.0) * midtoneWeight;
+            tb = tb * (1.0 - midtoneWeight) + tb * (mtc[2] * 2.0) * midtoneWeight;
+
+            // Highlights (Gain)
+            const hBlendR = tr * 0.5 + htc[0] * 0.5;
+            const hBlendG = tg * 0.5 + htc[1] * 0.5;
+            const hBlendB = tb * 0.5 + htc[2] * 0.5;
+            const hFactor = highlightWeight * 0.7;
+            tr = tr * (1.0 - hFactor) + hBlendR * hFactor;
+            tg = tg * (1.0 - hFactor) + hBlendG * hFactor;
+            tb = tb * (1.0 - hFactor) + hBlendB * hFactor;
+
+            adjR = adjR * (1.0 - pStrength) + Math.min(Math.max(tr, 0.0), 1.0) * pStrength;
+            adjG = adjG * (1.0 - pStrength) + Math.min(Math.max(tg, 0.0), 1.0) * pStrength;
+            adjB = adjB * (1.0 - pStrength) + Math.min(Math.max(tb, 0.0), 1.0) * pStrength;
           }
 
+          // 12. Monochrome blend: 0.0 = full color (adjR, adjG, adjB), 1.0 = grayscale (L)
           const mono =
             this.toneParams.monochrome !== undefined ? this.toneParams.monochrome : 1.0;
+          let finalR = adjR + (L - adjR) * mono;
+          let finalG = adjG + (L - adjG) * mono;
+          let finalB = adjB + (L - adjB) * mono;
 
-          const monoR = L + (gradedR - L) * tintInt;
-          const monoG = L + (gradedG - L) * tintInt;
-          const monoB = L + (gradedB - L) * tintInt;
+          // 13. Darkroom Duotone stage (only applies when monochrome > 0 and tint is active)
+          const tintInt =
+            this.toneParams.tintIntensity !== undefined ? this.toneParams.tintIntensity : 0.0;
+          if (mono > 0.001 && tintInt > 0.0001) {
+            const sc = this.toneParams.shadowColor || [0.0, 0.0, 0.0];
+            const mc = this.toneParams.midtoneColor || [0.5, 0.5, 0.5];
+            const hc = this.toneParams.highlightColor || [1.0, 1.0, 1.0];
 
-          const finalR = r + (monoR - r) * mono;
-          const finalG = g + (monoG - g) * mono;
-          const finalB = b + (monoB - b) * mono;
+            let duotoneR: number, duotoneG: number, duotoneB: number;
+            if (L < 0.5) {
+              const t = L * 2.0;
+              duotoneR = sc[0] + (mc[0] - sc[0]) * t;
+              duotoneG = sc[1] + (mc[1] - sc[1]) * t;
+              duotoneB = sc[2] + (mc[2] - sc[2]) * t;
+            } else {
+              const t = (L - 0.5) * 2.0;
+              duotoneR = mc[0] + (hc[0] - mc[0]) * t;
+              duotoneG = mc[1] + (hc[1] - mc[1]) * t;
+              duotoneB = mc[2] + (hc[2] - mc[2]) * t;
+            }
+
+            finalR = finalR + (duotoneR - finalR) * tintInt;
+            finalG = finalG + (duotoneG - finalG) * tintInt;
+            finalB = finalB + (duotoneB - finalB) * tintInt;
+          }
 
           data[i] = Math.round(Math.min(Math.max(finalR, 0.0), 1.0) * 255.0);
           data[i + 1] = Math.round(Math.min(Math.max(finalG, 0.0), 1.0) * 255.0);

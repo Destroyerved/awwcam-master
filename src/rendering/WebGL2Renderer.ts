@@ -29,11 +29,16 @@ export interface ToneParameters {
   grainSize: number;
   sharpness: number;
   monochrome: number; // 0.0 for full color pass-through (ORIGINAL), 1.0 for monochrome/toned
-  // Darkroom 3-Way Color Balance Tone & Palette parameters
+  // Darkroom Duotone Tone parameters (used when monochrome > 0)
   shadowColor: [number, number, number];
   midtoneColor: [number, number, number];
   highlightColor: [number, number, number];
   tintIntensity: number;
+  // 3-Way Color Balance Palette parameters (applied to color images)
+  shadowTintColor: [number, number, number];
+  midtoneTintColor: [number, number, number];
+  highlightTintColor: [number, number, number];
+  paletteStrength: number;
 }
 
 export const NONE_PRESET: ToneParameters = {
@@ -55,7 +60,11 @@ export const NONE_PRESET: ToneParameters = {
   shadowColor: [0.0, 0.0, 0.0],
   midtoneColor: [0.5, 0.5, 0.5],
   highlightColor: [1.0, 1.0, 1.0],
-  tintIntensity: 1.0,
+  tintIntensity: 0.0,
+  shadowTintColor: [0.0, 0.0, 0.0],
+  midtoneTintColor: [0.5, 0.5, 0.5],
+  highlightTintColor: [1.0, 1.0, 1.0],
+  paletteStrength: 0.0,
 };
 
 export const CLASSIC_PRESET: ToneParameters = {
@@ -77,7 +86,11 @@ export const CLASSIC_PRESET: ToneParameters = {
   shadowColor: [0.0, 0.0, 0.0],
   midtoneColor: [0.5, 0.5, 0.5],
   highlightColor: [1.0, 1.0, 1.0],
-  tintIntensity: 1.0,
+  tintIntensity: 0.0,
+  shadowTintColor: [0.0, 0.0, 0.0],
+  midtoneTintColor: [0.5, 0.5, 0.5],
+  highlightTintColor: [1.0, 1.0, 1.0],
+  paletteStrength: 0.0,
 };
 
 export type RenderSource =
@@ -178,6 +191,10 @@ export class WebGL2Renderer {
   private uMidtoneColorLoc: WebGLUniformLocation | null = null;
   private uHighlightColorLoc: WebGLUniformLocation | null = null;
   private uTintIntensityLoc: WebGLUniformLocation | null = null;
+  private uShadowTintColorLoc: WebGLUniformLocation | null = null;
+  private uMidtoneTintColorLoc: WebGLUniformLocation | null = null;
+  private uHighlightTintColorLoc: WebGLUniformLocation | null = null;
+  private uPaletteStrengthLoc: WebGLUniformLocation | null = null;
   private uMonochromeLoc: WebGLUniformLocation | null = null;
 
   // Tone parameter interpolation state
@@ -306,6 +323,10 @@ export class WebGL2Renderer {
     this.uMidtoneColorLoc = gl.getUniformLocation(program, 'u_midtoneColor');
     this.uHighlightColorLoc = gl.getUniformLocation(program, 'u_highlightColor');
     this.uTintIntensityLoc = gl.getUniformLocation(program, 'u_tintIntensity');
+    this.uShadowTintColorLoc = gl.getUniformLocation(program, 'u_shadowTintColor');
+    this.uMidtoneTintColorLoc = gl.getUniformLocation(program, 'u_midtoneTintColor');
+    this.uHighlightTintColorLoc = gl.getUniformLocation(program, 'u_highlightTintColor');
+    this.uPaletteStrengthLoc = gl.getUniformLocation(program, 'u_paletteStrength');
     this.uMonochromeLoc = gl.getUniformLocation(program, 'u_monochrome');
 
     // 3. Geometry Buffers & VAO
@@ -445,6 +466,22 @@ export class WebGL2Renderer {
           s.highlightColor[2] + (target.highlightColor[2] - s.highlightColor[2]) * t,
         ],
         tintIntensity: s.tintIntensity + (target.tintIntensity - s.tintIntensity) * t,
+        shadowTintColor: [
+          s.shadowTintColor[0] + (target.shadowTintColor[0] - s.shadowTintColor[0]) * t,
+          s.shadowTintColor[1] + (target.shadowTintColor[1] - s.shadowTintColor[1]) * t,
+          s.shadowTintColor[2] + (target.shadowTintColor[2] - s.shadowTintColor[2]) * t,
+        ],
+        midtoneTintColor: [
+          s.midtoneTintColor[0] + (target.midtoneTintColor[0] - s.midtoneTintColor[0]) * t,
+          s.midtoneTintColor[1] + (target.midtoneTintColor[1] - s.midtoneTintColor[1]) * t,
+          s.midtoneTintColor[2] + (target.midtoneTintColor[2] - s.midtoneTintColor[2]) * t,
+        ],
+        highlightTintColor: [
+          s.highlightTintColor[0] + (target.highlightTintColor[0] - s.highlightTintColor[0]) * t,
+          s.highlightTintColor[1] + (target.highlightTintColor[1] - s.highlightTintColor[1]) * t,
+          s.highlightTintColor[2] + (target.highlightTintColor[2] - s.highlightTintColor[2]) * t,
+        ],
+        paletteStrength: s.paletteStrength + (target.paletteStrength - s.paletteStrength) * t,
       };
 
       // Transition always means uniforms changed
@@ -533,6 +570,11 @@ export class WebGL2Renderer {
       if (this.uHighlightColorLoc) gl.uniform3f(this.uHighlightColorLoc, p.highlightColor[0], p.highlightColor[1], p.highlightColor[2]);
       if (this.uTintIntensityLoc) gl.uniform1f(this.uTintIntensityLoc, p.tintIntensity);
 
+      if (this.uShadowTintColorLoc) gl.uniform3f(this.uShadowTintColorLoc, p.shadowTintColor[0], p.shadowTintColor[1], p.shadowTintColor[2]);
+      if (this.uMidtoneTintColorLoc) gl.uniform3f(this.uMidtoneTintColorLoc, p.midtoneTintColor[0], p.midtoneTintColor[1], p.midtoneTintColor[2]);
+      if (this.uHighlightTintColorLoc) gl.uniform3f(this.uHighlightTintColorLoc, p.highlightTintColor[0], p.highlightTintColor[1], p.highlightTintColor[2]);
+      if (this.uPaletteStrengthLoc) gl.uniform1f(this.uPaletteStrengthLoc, p.paletteStrength);
+
       this.uniformsDirty = false;
     }
 
@@ -618,6 +660,11 @@ export class WebGL2Renderer {
     if (this.uMidtoneColorLoc) gl.uniform3f(this.uMidtoneColorLoc, p.midtoneColor[0], p.midtoneColor[1], p.midtoneColor[2]);
     if (this.uHighlightColorLoc) gl.uniform3f(this.uHighlightColorLoc, p.highlightColor[0], p.highlightColor[1], p.highlightColor[2]);
     if (this.uTintIntensityLoc) gl.uniform1f(this.uTintIntensityLoc, p.tintIntensity);
+
+    if (this.uShadowTintColorLoc) gl.uniform3f(this.uShadowTintColorLoc, p.shadowTintColor[0], p.shadowTintColor[1], p.shadowTintColor[2]);
+    if (this.uMidtoneTintColorLoc) gl.uniform3f(this.uMidtoneTintColorLoc, p.midtoneTintColor[0], p.midtoneTintColor[1], p.midtoneTintColor[2]);
+    if (this.uHighlightTintColorLoc) gl.uniform3f(this.uHighlightTintColorLoc, p.highlightTintColor[0], p.highlightTintColor[1], p.highlightTintColor[2]);
+    if (this.uPaletteStrengthLoc) gl.uniform1f(this.uPaletteStrengthLoc, p.paletteStrength);
 
     // Upload source frame
     gl.activeTexture(gl.TEXTURE0);

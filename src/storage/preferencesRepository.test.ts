@@ -18,7 +18,9 @@ describe('preferencesRepository', () => {
     expect(prefs.filter).toBe('none');
     expect(prefs.toneMode).toBe('tint');
     expect(prefs.tint).toBe('neutral');
-    expect(prefs.palette).toBe('cyberpunk');
+    expect(prefs.palette).toBe('none');
+    expect(prefs.tintIntensity).toBe(1.0);
+    expect(prefs.paletteStrength).toBe(1.0);
     expect(prefs.customTint).toEqual({ hue: 35, depth: 50, warmth: 50 });
     expect(prefs.customPalette).toEqual({
       shadow: { hue: 280, saturation: 65, lightness: 12 },
@@ -30,7 +32,8 @@ describe('preferencesRepository', () => {
     expect(prefs.mirrorSelfies).toBe(true);
     expect(prefs.hasSeenFirstTimeHint).toBe(false);
     expect(prefs.skipLanding).toBe(false);
-    expect(prefs.terminalTheme).toBe('orange');
+    expect(prefs.terminalTheme).toBe('cyan');
+    expect(prefs.terminalAccent).toBe('cyan');
   });
 
   it('saves and retrieves individual preferences including tint, palette, and customPalette', async () => {
@@ -38,6 +41,8 @@ describe('preferencesRepository', () => {
     await preferencesRepository.savePreference('toneMode', 'palette');
     await preferencesRepository.savePreference('palette', 'golden-hour');
     await preferencesRepository.savePreference('tint', 'custom');
+    await preferencesRepository.savePreference('tintIntensity', 0.7);
+    await preferencesRepository.savePreference('paletteStrength', 0.9);
     await preferencesRepository.savePreference('customTint', { hue: 210, depth: 75, warmth: 40 });
     await preferencesRepository.savePreference('customPalette', {
       shadow: { hue: 200, saturation: 50, lightness: 20 },
@@ -87,6 +92,8 @@ describe('preferencesRepository', () => {
       toneMode: 'palette',
       palette: 'golden-hour',
       tint: 'custom',
+      tintIntensity: 0.7,
+      paletteStrength: 0.9,
       customTint: { hue: 210, depth: 75, warmth: 40 },
       customPalette: {
         shadow: { hue: 200, saturation: 50, lightness: 20 },
@@ -99,6 +106,7 @@ describe('preferencesRepository', () => {
       hasSeenFirstTimeHint: true,
       skipLanding: true,
       terminalTheme: 'cyan',
+      terminalAccent: 'cyan',
     });
   });
 
@@ -123,7 +131,8 @@ describe('preferencesRepository', () => {
     expect(fullPrefs.aspectRatio).toBe('1:1');
     expect(fullPrefs.sound).toBe(true);
     expect(fullPrefs.skipLanding).toBe(true);
-    expect(fullPrefs.terminalTheme).toBe('orange'); // default retained
+    expect(fullPrefs.terminalTheme).toBe('cyan'); // default retained
+    expect(fullPrefs.terminalAccent).toBe('cyan'); // default retained
     expect(fullPrefs.mirrorSelfies).toBe(true); // default retained
   });
 
@@ -152,6 +161,8 @@ describe('preferencesRepository', () => {
       toneMode: 'tint',
       tint: 'cyanotype',
       palette: 'cyberpunk',
+      tintIntensity: 1.0,
+      paletteStrength: 1.0,
       customTint: { hue: 220, depth: 80, warmth: 60 },
       customPalette: DEFAULT_PREFERENCES.customPalette,
       aspectRatio: '3:2',
@@ -160,6 +171,7 @@ describe('preferencesRepository', () => {
       hasSeenFirstTimeHint: false,
       skipLanding: true,
       terminalTheme: 'cyan',
+      terminalAccent: 'cyan',
     });
   });
 });

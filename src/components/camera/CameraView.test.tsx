@@ -17,12 +17,13 @@ describe('CameraView Component with WebGL2 / Canvas Pipeline', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders canvas element with unmirrored scale-x-100 for environment facing mode', () => {
+  it('renders canvas element with unmirrored scale-x-100 and object-cover for environment facing mode', () => {
     render(<CameraView stream={null} facingMode="environment" />);
 
     const canvas = screen.getByTestId('camera-canvas');
     expect(canvas).toBeInTheDocument();
     expect(canvas).toHaveClass('scale-x-100');
+    expect(canvas).toHaveClass('object-cover');
     expect(canvas).not.toHaveClass('-scale-x-100');
   });
 

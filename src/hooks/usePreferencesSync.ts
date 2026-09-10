@@ -12,6 +12,8 @@ export function usePreferencesSync() {
   const activeTintId = useFilterStore((state) => state.activeTintId);
   const activePaletteId = useFilterStore((state) => state.activePaletteId);
   const toneMode = useFilterStore((state) => state.toneMode);
+  const tintIntensity = useFilterStore((state) => state.tintIntensity);
+  const paletteStrength = useFilterStore((state) => state.paletteStrength);
   const customTint = useFilterStore((state) => state.customTint);
   const customPalette = useFilterStore((state) => state.customPalette);
   const aspectRatio = useCaptureStore((state) => state.aspectRatio);
@@ -19,6 +21,7 @@ export function usePreferencesSync() {
   const hasSeenFirstTimeHint = useUIStore((state) => state.hasSeenFirstTimeHint);
   const skipLanding = useUIStore((state) => state.skipLanding);
   const terminalTheme = useUIStore((state) => state.terminalTheme);
+  const terminalAccent = useUIStore((state) => state.terminalAccent);
   const mirrorSelfies = useCameraStore((state) => state.mirrorSelfies);
 
   // 1. Load preferences on start and hydrate Zustand stores
@@ -40,6 +43,12 @@ export function usePreferencesSync() {
         if (prefs.toneMode) {
           useFilterStore.getState().setToneMode(prefs.toneMode);
         }
+        if (typeof prefs.tintIntensity === 'number') {
+          useFilterStore.getState().setTintIntensity(prefs.tintIntensity);
+        }
+        if (typeof prefs.paletteStrength === 'number') {
+          useFilterStore.getState().setPaletteStrength(prefs.paletteStrength);
+        }
         if (prefs.customTint) {
           useFilterStore.getState().setCustomTint(prefs.customTint);
         }
@@ -50,7 +59,9 @@ export function usePreferencesSync() {
         useUIStore.getState().setSoundEnabled(prefs.sound);
         useUIStore.getState().setHasSeenFirstTimeHint(prefs.hasSeenFirstTimeHint ?? false);
         useUIStore.getState().setSkipLanding(prefs.skipLanding ?? false);
-        if (prefs.terminalTheme) {
+        if (prefs.terminalAccent) {
+          useUIStore.getState().setTerminalAccent(prefs.terminalAccent);
+        } else if (prefs.terminalTheme) {
           useUIStore.getState().setTerminalTheme(prefs.terminalTheme);
         }
         if (prefs.skipLanding) {
@@ -97,6 +108,16 @@ export function usePreferencesSync() {
 
   useEffect(() => {
     if (!isInitializedRef.current) return;
+    preferencesRepository.savePreference('tintIntensity', tintIntensity);
+  }, [tintIntensity]);
+
+  useEffect(() => {
+    if (!isInitializedRef.current) return;
+    preferencesRepository.savePreference('paletteStrength', paletteStrength);
+  }, [paletteStrength]);
+
+  useEffect(() => {
+    if (!isInitializedRef.current) return;
     preferencesRepository.savePreference('customTint', customTint);
   }, [customTint]);
 
@@ -135,9 +156,10 @@ export function usePreferencesSync() {
     preferencesRepository.savePreference('skipLanding', skipLanding);
   }, [skipLanding]);
 
-  // 9. Save on change: Terminal Theme
+  // 9. Save on change: Terminal Theme & Terminal Accent
   useEffect(() => {
     if (!isInitializedRef.current) return;
     preferencesRepository.savePreference('terminalTheme', terminalTheme);
-  }, [terminalTheme]);
+    preferencesRepository.savePreference('terminalAccent', terminalAccent);
+  }, [terminalTheme, terminalAccent]);
 }

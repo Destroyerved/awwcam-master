@@ -76,15 +76,18 @@ describe('filterStore, adjustment, and tone lifecycle', () => {
 
   it('manages toneMode and palette lifecycle with full custom palette channel updates', () => {
     expect(useFilterStore.getState().toneMode).toBe('tint');
-    expect(useFilterStore.getState().activePaletteId).toBe('cyberpunk');
+    expect(useFilterStore.getState().activePaletteId).toBe('none');
+    expect(useFilterStore.getState().paletteStrength).toBe(1.0);
 
     // Switch toneMode to palette
     useFilterStore.getState().setToneMode('palette');
     expect(useFilterStore.getState().toneMode).toBe('palette');
 
-    // Set active palette
+    // Set active palette and strength
     useFilterStore.getState().setActivePaletteId('golden-hour');
+    useFilterStore.getState().setPaletteStrength(0.85);
     expect(useFilterStore.getState().activePaletteId).toBe('golden-hour');
+    expect(useFilterStore.getState().paletteStrength).toBe(0.85);
 
     // Update custom palette channel directly
     useFilterStore.getState().setCustomPaletteChannel('shadow', {
@@ -100,6 +103,7 @@ describe('filterStore, adjustment, and tone lifecycle', () => {
 
     // Reset palette
     useFilterStore.getState().resetPalette();
-    expect(useFilterStore.getState().activePaletteId).toBe('cyberpunk');
+    expect(useFilterStore.getState().activePaletteId).toBe('none');
+    expect(useFilterStore.getState().paletteStrength).toBe(1.0);
   });
 });

@@ -28,11 +28,17 @@ uniform float u_grainSeed;
 uniform float u_grainSize;
 uniform float u_sharpness;
 
-// Darkroom 3-Way Color Balance Tone & Palette uniforms
+// Darkroom Duotone Tone uniforms (used when u_monochrome > 0)
 uniform vec3 u_shadowColor;
 uniform vec3 u_midtoneColor;
 uniform vec3 u_highlightColor;
 uniform float u_tintIntensity;
+
+// 3-Way Color Balance Palette uniforms (applied to color images)
+uniform vec3 u_shadowTintColor;
+uniform vec3 u_midtoneTintColor;
+uniform vec3 u_highlightTintColor;
+uniform float u_paletteStrength;
 
 // Color vs Monochrome conversion uniform (0.0 = full color feed pass-through, 1.0 = monochrome / tone graded)
 uniform float u_monochrome;
@@ -114,19 +120,41 @@ void main() {
   // 12. Mix neutral raw Rec.709 L vs full-filter L in-shader
   L = mix(baseL, L, clamp(u_intensity, 0.0, 1.0));
 
-  // 13. 3-Way Color Balance (Shadows / Midtones / Highlights) Output Stage
-  vec3 neutralColor = vec3(L);
-  vec3 gradedColor;
-  if (L < 0.5) {
-    gradedColor = mix(u_shadowColor, u_midtoneColor, L * 2.0);
-  } else {
-    gradedColor = mix(u_midtoneColor, u_highlightColor, (L - 0.5) * 2.0);
+  // 13. Color adjustment ratio derived from luminance curve
+  float lumaRatio = baseL > 0.0001 ? (L / baseL) : 1.0;
+  vec3 colorAdjusted = baseL > 0.0001 ? clamp(color.rgb * lumaRatio, 0.0, 1.0) : vec3(L);
+
+  // 14. 3-Way Color Balance (Lift / Gamma / Gain) Palette Grading on colorAdjusted
+  if (u_paletteStrength > 0.0001) {
+    float shadowWeight = 1.0 - smoothstep(0.0, 0.5, L);
+    float highlightWeight = smoothstep(0.5, 1.0, L);
+    float midtoneWeight = max(0.0, 1.0 - shadowWeight - highlightWeight);
+
+    vec3 tinted = colorAdjusted;
+    // Shadows (Lift): tint dark tones
+    tinted = mix(tinted, tinted * (u_shadowTintColor * 2.0), shadowWeight);
+    // Midtones (Gamma): tint mid tones
+    tinted = mix(tinted, tinted * (u_midtoneTintColor * 2.0), midtoneWeight);
+    // Highlights (Gain): tint light tones
+    tinted = mix(tinted, mix(tinted, u_highlightTintColor, 0.5), highlightWeight * 0.7);
+
+    colorAdjusted = mix(colorAdjusted, clamp(tinted, 0.0, 1.0), clamp(u_paletteStrength, 0.0, 1.0));
   }
-  vec3 monoColor = mix(neutralColor, gradedColor, clamp(u_tintIntensity, 0.0, 1.0));
 
-  // 14. Color vs Monochrome Output Stage
-  vec3 finalRgb = mix(color.rgb, monoColor, clamp(u_monochrome, 0.0, 1.0));
+  // 15. Monochrome blend: 0.0 = full color (colorAdjusted), 1.0 = grayscale (vec3(L))
+  vec3 finalColorRgb = mix(colorAdjusted, vec3(L), clamp(u_monochrome, 0.0, 1.0));
 
-  fragColor = vec4(finalRgb, color.a);
+  // 16. Darkroom Duotone stage (only applies when u_monochrome > 0 and tint is active)
+  if (u_monochrome > 0.001 && u_tintIntensity > 0.0001) {
+    vec3 duotoneColor;
+    if (L < 0.5) {
+      duotoneColor = mix(u_shadowColor, u_midtoneColor, L * 2.0);
+    } else {
+      duotoneColor = mix(u_midtoneColor, u_highlightColor, (L - 0.5) * 2.0);
+    }
+    finalColorRgb = mix(finalColorRgb, duotoneColor, clamp(u_tintIntensity, 0.0, 1.0));
+  }
+
+  fragColor = vec4(finalColorRgb, color.a);
 }
 `;

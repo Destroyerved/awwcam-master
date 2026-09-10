@@ -22,6 +22,7 @@ export interface FilterState {
   activeTintId: string;
   activePaletteId: string;
   tintIntensity: number; // 0.0 to 1.0
+  paletteStrength: number; // 0.0 to 1.0
   customTint: CustomTintValues;
   customPalette: CustomPaletteValues;
 
@@ -31,6 +32,7 @@ export interface FilterState {
   setActiveTintId: (id: string) => void;
   setActivePaletteId: (id: string) => void;
   setTintIntensity: (intensity: number) => void;
+  setPaletteStrength: (strength: number) => void;
   setCustomTint: (custom: Partial<CustomTintValues>) => void;
   setCustomHue: (hue: number) => void;
   setCustomDepth: (depth: number) => void;
@@ -62,6 +64,7 @@ const initialState = {
   activeTintId: DEFAULT_TINT_ID,
   activePaletteId: DEFAULT_PALETTE_ID,
   tintIntensity: 1.0,
+  paletteStrength: 1.0,
   customTint: { ...DEFAULT_CUSTOM_TINT },
   customPalette: { ...DEFAULT_CUSTOM_PALETTE },
 };
@@ -96,6 +99,11 @@ export const useFilterStore = create<FilterState>((set) => ({
   setTintIntensity: (tintIntensity) =>
     set({
       tintIntensity: Math.min(Math.max(tintIntensity, 0.0), 1.0),
+    }),
+
+  setPaletteStrength: (paletteStrength) =>
+    set({
+      paletteStrength: Math.min(Math.max(paletteStrength, 0.0), 1.0),
     }),
 
   setCustomTint: (custom) =>
@@ -192,6 +200,7 @@ export const useFilterStore = create<FilterState>((set) => ({
     set({
       adjustmentOverrides: { ...DEFAULT_ADJUSTMENT_VALUES },
       tintIntensity: 1.0,
+      paletteStrength: 1.0,
       customTint: { ...DEFAULT_CUSTOM_TINT },
       customPalette: { ...DEFAULT_CUSTOM_PALETTE },
     }),
@@ -206,7 +215,7 @@ export const useFilterStore = create<FilterState>((set) => ({
   resetPalette: () =>
     set({
       activePaletteId: DEFAULT_PALETTE_ID,
-      tintIntensity: 1.0,
+      paletteStrength: 1.0,
       customPalette: { ...DEFAULT_CUSTOM_PALETTE },
     }),
 

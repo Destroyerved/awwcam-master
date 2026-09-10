@@ -2,7 +2,9 @@ export type UIPanel = 'none' | 'filters' | 'adjustments' | 'gallery' | 'settings
 
 export type AppScreen = 'landing' | 'camera';
 
-export type TerminalTheme = 'cyan' | 'orange';
+export type TerminalAccent = 'cyan' | 'amber' | 'red' | 'green';
+
+export type TerminalTheme = TerminalAccent | 'orange';
 
 export interface UIState {
   hudVisible: boolean;

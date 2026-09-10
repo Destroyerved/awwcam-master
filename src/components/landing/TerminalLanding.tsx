@@ -1,16 +1,18 @@
-import { useState, useEffect, useCallback, useRef, type FC, type KeyboardEvent } from 'react';
-import { TerminalTheme } from '../../types/ui';
+import { useState, useEffect, useCallback, useRef, type FC, type KeyboardEvent, type MouseEvent } from 'react';
+import { TerminalTheme, TerminalAccent } from '../../types/ui';
+import { useUIStore } from '../../stores/uiStore';
 
 export interface TerminalLandingProps {
   onEnterCamera: (options?: { dontShowAgain?: boolean }) => void;
   initialTheme?: TerminalTheme;
+  initialAccent?: TerminalAccent;
   onThemeChange?: (theme: TerminalTheme) => void;
+  onAccentChange?: (accent: TerminalAccent) => void;
   className?: string;
 }
 
 interface LogEntry {
   text: string;
-  delay?: number;
 }
 
 const BOOT_LOGS: readonly LogEntry[] = [
@@ -24,17 +26,76 @@ const BOOT_LOGS: readonly LogEntry[] = [
   { text: '>> ACCESS GRANTED // DEDSEC OPERATIVE IDENTIFIED.' },
 ];
 
+export interface AccentConfig {
+  id: TerminalAccent;
+  label: string;
+  hex: string;
+  glow: string;
+  boxGlow: string;
+}
+
+export const TERMINAL_ACCENTS: Record<TerminalAccent, AccentConfig> = {
+  cyan: {
+    id: 'cyan',
+    label: 'CYAN',
+    hex: '#00F0FF',
+    glow: '0 0 8px rgba(0, 240, 255, 0.6), 0 0 16px rgba(0, 240, 255, 0.25)',
+    boxGlow: '0 0 12px rgba(0, 240, 255, 0.25)',
+  },
+  amber: {
+    id: 'amber',
+    label: 'AMBER',
+    hex: '#FFB000',
+    glow: '0 0 8px rgba(255, 176, 0, 0.6), 0 0 16px rgba(255, 176, 0, 0.25)',
+    boxGlow: '0 0 12px rgba(255, 176, 0, 0.25)',
+  },
+  red: {
+    id: 'red',
+    label: 'RED',
+    hex: '#FF3B30',
+    glow: '0 0 8px rgba(255, 59, 48, 0.6), 0 0 16px rgba(255, 59, 48, 0.25)',
+    boxGlow: '0 0 12px rgba(255, 59, 48, 0.25)',
+  },
+  green: {
+    id: 'green',
+    label: 'GREEN',
+    hex: '#00FF66',
+    glow: '0 0 8px rgba(0, 255, 102, 0.6), 0 0 16px rgba(0, 255, 102, 0.25)',
+    boxGlow: '0 0 12px rgba(0, 255, 102, 0.25)',
+  },
+};
+
 export const TerminalLanding: FC<TerminalLandingProps> = ({
   onEnterCamera,
-  initialTheme = 'orange',
+  initialTheme,
+  initialAccent,
   onThemeChange,
+  onAccentChange,
   className = '',
 }) => {
-  const [theme, setTheme] = useState<TerminalTheme>(initialTheme);
-  const [typedLines, setTypedLines] = useState<string[]>([]);
-  const [currentLineIndex, setCurrentLineIndex] = useState(0);
+  const storeAccent = useUIStore((state) => state.terminalAccent);
+  const storeHasBooted = useUIStore((state) => state.hasBooted);
+  const setStoreAccent = useUIStore((state) => state.setTerminalAccent);
+  const setStoreHasBooted = useUIStore((state) => state.setHasBooted);
+
+  const normalizeAccent = (val?: string): TerminalAccent => {
+    if (val === 'orange') return 'amber';
+    if (val === 'amber' || val === 'red' || val === 'green' || val === 'cyan') return val;
+    return storeAccent || 'cyan';
+  };
+
+  const currentAccent = normalizeAccent(initialAccent || initialTheme);
+  const [accent, setAccent] = useState<TerminalAccent>(currentAccent);
+
+  // Skip typewriter sequence on subsequent visits in the same session
+  const [isBootComplete, setIsBootComplete] = useState<boolean>(storeHasBooted);
+  const [typedLines, setTypedLines] = useState<string[]>(
+    storeHasBooted ? BOOT_LOGS.map((l) => l.text) : []
+  );
+  const [currentLineIndex, setCurrentLineIndex] = useState(
+    storeHasBooted ? BOOT_LOGS.length : 0
+  );
   const [currentCharIndex, setCurrentCharIndex] = useState(0);
-  const [isBootComplete, setIsBootComplete] = useState(false);
   const [isGlitching, setIsGlitching] = useState(false);
   const [dontShowAgain, setDontShowAgain] = useState(false);
   const [liveTimestamp, setLiveTimestamp] = useState('');
@@ -63,11 +124,12 @@ export const TerminalLanding: FC<TerminalLandingProps> = ({
 
   // Immediate finish if reduced motion is requested
   useEffect(() => {
-    if (prefersReducedMotion) {
+    if (prefersReducedMotion && !isBootComplete) {
       setTypedLines(BOOT_LOGS.map((l) => l.text));
       setIsBootComplete(true);
+      setStoreHasBooted(true);
     }
-  }, [prefersReducedMotion]);
+  }, [prefersReducedMotion, isBootComplete, setStoreHasBooted]);
 
   // Fast typewriter animation engine
   useEffect(() => {
@@ -75,13 +137,13 @@ export const TerminalLanding: FC<TerminalLandingProps> = ({
 
     if (currentLineIndex >= BOOT_LOGS.length) {
       setIsBootComplete(true);
+      setStoreHasBooted(true);
       return;
     }
 
     const targetLine = BOOT_LOGS[currentLineIndex].text;
 
     if (currentCharIndex < targetLine.length) {
-      // Type next character
       animationTimerRef.current = setTimeout(() => {
         const nextChar = targetLine.slice(0, currentCharIndex + 1);
         setTypedLines((prev) => {
@@ -90,58 +152,74 @@ export const TerminalLanding: FC<TerminalLandingProps> = ({
           return updated;
         });
         setCurrentCharIndex((prev) => prev + 1);
-      }, 16); // ~60 WPM crisp typing speed
+      }, 16);
     } else {
-      // Finished current line, pause slightly and move to next line
       animationTimerRef.current = setTimeout(() => {
         setCurrentLineIndex((prev) => prev + 1);
         setCurrentCharIndex(0);
-      }, 90);
+      }, 80);
     }
 
     return () => {
       if (animationTimerRef.current) clearTimeout(animationTimerRef.current);
     };
-  }, [currentLineIndex, currentCharIndex, isBootComplete, prefersReducedMotion]);
+  }, [currentLineIndex, currentCharIndex, isBootComplete, prefersReducedMotion, setStoreHasBooted]);
 
   // Auto-focus container for keyboard accessibility on mount
   useEffect(() => {
     containerRef.current?.focus();
   }, []);
 
-  // Theme toggle helper
-  const handleToggleTheme = useCallback(
-    (e?: React.MouseEvent) => {
+  // Accent selection handler
+  const handleSelectAccent = useCallback(
+    (newAccent: TerminalAccent, e?: MouseEvent) => {
       e?.stopPropagation();
-      const nextTheme: TerminalTheme = theme === 'orange' ? 'cyan' : 'orange';
-      setTheme(nextTheme);
-      if (onThemeChange) {
-        onThemeChange(nextTheme);
-      }
+      setAccent(newAccent);
+      setStoreAccent(newAccent);
+      onAccentChange?.(newAccent);
+      onThemeChange?.(newAccent);
     },
-    [theme, onThemeChange]
+    [setStoreAccent, onAccentChange, onThemeChange]
   );
 
-  // Skip boot sequence immediately
-  const handleSkipBoot = useCallback(
-    (e?: React.MouseEvent) => {
+  // Cycle accent toggle (for keyboard 't' hotkey & theme button)
+  const handleToggleTheme = useCallback(
+    (e?: MouseEvent) => {
       e?.stopPropagation();
-      if (animationTimerRef.current) clearTimeout(animationTimerRef.current);
-      setTypedLines(BOOT_LOGS.map((l) => l.text));
-      setIsBootComplete(true);
+      const accentKeys: TerminalAccent[] = ['cyan', 'amber', 'red', 'green'];
+      const currentIndex = accentKeys.indexOf(accent);
+      const nextIndex = (currentIndex + 1) % accentKeys.length;
+      handleSelectAccent(accentKeys[nextIndex]);
     },
-    []
+    [accent, handleSelectAccent]
   );
+
+  // Skip boot sequence immediately without proceeding
+  const handleSkipBoot = useCallback((e?: MouseEvent) => {
+    e?.stopPropagation();
+    if (animationTimerRef.current) {
+      clearTimeout(animationTimerRef.current);
+      animationTimerRef.current = null;
+    }
+    setTypedLines(BOOT_LOGS.map((l) => l.text));
+    setIsBootComplete(true);
+    setStoreHasBooted(true);
+  }, [setStoreHasBooted]);
 
   // Trigger camera access with Watch_Dogs glitch transition
+  // If boot is still animating, instantly completes all lines AND launches transition
   const handleProceed = useCallback(() => {
     if (isGlitching) return;
 
-    if (!isBootComplete) {
-      // If clicked while still typing, first instant-complete the boot text
-      handleSkipBoot();
-      return;
+    if (animationTimerRef.current) {
+      clearTimeout(animationTimerRef.current);
+      animationTimerRef.current = null;
     }
+
+    // Instantly fill all boot lines
+    setTypedLines(BOOT_LOGS.map((l) => l.text));
+    setIsBootComplete(true);
+    setStoreHasBooted(true);
 
     if (prefersReducedMotion) {
       onEnterCamera({ dontShowAgain });
@@ -152,7 +230,7 @@ export const TerminalLanding: FC<TerminalLandingProps> = ({
     setTimeout(() => {
       onEnterCamera({ dontShowAgain });
     }, 350);
-  }, [isGlitching, isBootComplete, handleSkipBoot, prefersReducedMotion, onEnterCamera, dontShowAgain]);
+  }, [isGlitching, prefersReducedMotion, onEnterCamera, dontShowAgain, setStoreHasBooted]);
 
   // Keyboard navigation
   const handleKeyDown = useCallback(
@@ -175,10 +253,9 @@ export const TerminalLanding: FC<TerminalLandingProps> = ({
     [handleProceed, handleSkipBoot, isBootComplete, handleToggleTheme]
   );
 
-  const isCyan = theme === 'cyan';
-  const themeAccentColor = isCyan ? '#00F0FF' : '#FF5500';
-  const glowClass = isCyan ? 'glow-cyan' : 'glow-orange';
-  const boxGlowClass = isCyan ? 'box-glow-cyan' : 'box-glow-orange';
+  const activeConfig = TERMINAL_ACCENTS[accent] || TERMINAL_ACCENTS.cyan;
+  const accentColor = activeConfig.hex;
+  const accentGlow = activeConfig.glow;
 
   return (
     <div
@@ -189,15 +266,13 @@ export const TerminalLanding: FC<TerminalLandingProps> = ({
       onKeyDown={handleKeyDown}
       onClick={handleProceed}
       data-testid="terminal-landing"
-      data-theme={theme}
+      data-theme={accent}
+      data-accent={accent}
       data-boot-complete={isBootComplete ? 'true' : 'false'}
-      className={`relative w-screen h-dvh-screen min-h-dvh-screen overflow-hidden select-none outline-none font-terminal cursor-pointer bg-black text-[#F5F5F0] flex flex-col justify-between p-4 sm:p-8 crt-flicker ${
+      className={`relative w-screen h-dvh-screen min-h-dvh-screen overflow-hidden select-none outline-none font-terminal cursor-pointer bg-black text-[#E5E5E5] flex flex-col justify-between p-4 sm:p-8 crt-flicker ${
         isGlitching ? 'terminal-glitch-exit' : ''
       } ${className}`}
-      style={{
-        backgroundColor: isCyan ? '#040B11' : '#0B0502',
-        color: themeAccentColor,
-      }}
+      style={{ backgroundColor: '#000000' }}
     >
       {/* Subtle CRT Scanlines & Screen Curvature Overlay */}
       <div
@@ -209,56 +284,82 @@ export const TerminalLanding: FC<TerminalLandingProps> = ({
       <div
         className="absolute inset-0 pointer-events-none opacity-10 z-0"
         style={{
-          backgroundImage: `radial-gradient(${themeAccentColor} 1px, transparent 1px)`,
+          backgroundImage: `radial-gradient(rgba(255, 255, 255, 0.15) 1px, transparent 1px)`,
           backgroundSize: '24px 24px',
         }}
         aria-hidden="true"
       />
 
-      {/* Top Header Bar: ctOS Branding & Controls */}
+      {/* Top Header Bar: ctOS Branding & Accent Customization */}
       <header
-        className="relative z-30 flex flex-wrap items-center justify-between gap-3 border-b pb-3 text-xs tracking-wider"
-        style={{ borderColor: `${themeAccentColor}40` }}
+        className="relative z-30 flex flex-wrap items-center justify-between gap-3 border-b border-gray-800 pb-3 text-xs tracking-wider"
       >
         <div className="flex items-center space-x-3">
           {/* DedSec/ctOS Badge */}
           <div
-            className={`px-2.5 py-1 text-[11px] font-bold tracking-widest border uppercase ${boxGlowClass}`}
+            className="px-2.5 py-1 text-[11px] font-bold tracking-widest border uppercase transition-colors"
             style={{
-              backgroundColor: `${themeAccentColor}15`,
-              borderColor: themeAccentColor,
-              color: themeAccentColor,
+              backgroundColor: `${accentColor}15`,
+              borderColor: accentColor,
+              color: accentColor,
+              textShadow: accentGlow,
             }}
           >
-            {isCyan ? '⚡ CTOS_SYS_LINK' : '☠ DEDSEC_SHELL'}
+            {accent === 'cyan' ? '⚡ CTOS_SYS_LINK' : accent === 'red' ? '☠ DEDSEC_SHELL' : '⚡ CTOS_TERMINAL'}
           </div>
 
-          <div className="hidden sm:flex flex-col text-[10px] opacity-80 font-mono">
+          <div className="hidden sm:flex flex-col text-[10px] text-gray-400 font-mono">
             <span>GRID: CHICAGO_DOWNTOWN // NODE #419</span>
             <span>MEM: 0x7FFF8A4C2E // SECURE</span>
           </div>
         </div>
 
-        {/* Real-time Clock & Action Controls */}
+        {/* Real-time Clock, Accent Swatches & Action Controls */}
         <div className="flex items-center space-x-3 pointer-events-auto">
-          <span className="hidden md:inline-block text-[11px] opacity-75 font-mono">
+          <span className="hidden md:inline-block text-[11px] text-gray-400 font-mono">
             {liveTimestamp}
           </span>
 
-          {/* Theme Toggle Button */}
+          {/* Accent Color Swatches (Cyan, Amber, Red, Green) */}
+          <div
+            className="flex items-center space-x-1.5 px-2 py-1 bg-neutral-950 border border-gray-800 rounded-sm"
+            data-testid="terminal-accent-swatches"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span className="text-[10px] uppercase font-mono text-gray-400 mr-1 hidden xs:inline">
+              ACCENT:
+            </span>
+            {(Object.keys(TERMINAL_ACCENTS) as TerminalAccent[]).map((accKey) => {
+              const acc = TERMINAL_ACCENTS[accKey];
+              const isSelected = accent === accKey;
+              return (
+                <button
+                  key={accKey}
+                  type="button"
+                  onClick={(e) => handleSelectAccent(accKey, e)}
+                  data-testid={`terminal-accent-${accKey}`}
+                  aria-label={`Select ${acc.label} terminal accent`}
+                  aria-pressed={isSelected}
+                  className={`w-4 h-4 sm:w-5 sm:h-5 rounded-none transition-all cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-white ${
+                    isSelected
+                      ? 'scale-110 ring-1 ring-white shadow-sm'
+                      : 'opacity-50 hover:opacity-100 hover:scale-105'
+                  }`}
+                  style={{ backgroundColor: acc.hex }}
+                />
+              );
+            })}
+          </div>
+
+          {/* Theme Toggle Button (Cycles accents for tests/accessibility) */}
           <button
             type="button"
             onClick={handleToggleTheme}
             data-testid="terminal-theme-toggle-btn"
-            aria-label={`Switch terminal theme (currently ${theme})`}
-            className="px-2.5 py-1 text-[11px] font-bold border transition-colors hover:brightness-125 focus:outline-none focus-visible:ring-1 focus-visible:ring-white"
-            style={{
-              borderColor: `${themeAccentColor}80`,
-              backgroundColor: `${themeAccentColor}15`,
-              color: themeAccentColor,
-            }}
+            aria-label={`Switch terminal accent (currently ${accent.toUpperCase()})`}
+            className="px-2.5 py-1 text-[11px] font-bold border border-gray-800 bg-neutral-950 text-gray-300 transition-colors hover:text-white hover:border-gray-600 focus:outline-none focus-visible:ring-1 focus-visible:ring-white"
           >
-            THEME: {theme.toUpperCase()}
+            THEME: {accent.toUpperCase()}
           </button>
 
           {/* Immediate Skip Button */}
@@ -268,12 +369,7 @@ export const TerminalLanding: FC<TerminalLandingProps> = ({
               onClick={handleSkipBoot}
               data-testid="terminal-skip-btn"
               aria-label="Skip boot sequence"
-              className="px-2.5 py-1 text-[11px] font-bold border transition-colors hover:brightness-125 focus:outline-none focus-visible:ring-1 focus-visible:ring-white"
-              style={{
-                borderColor: `${themeAccentColor}80`,
-                backgroundColor: `${themeAccentColor}15`,
-                color: themeAccentColor,
-              }}
+              className="px-2.5 py-1 text-[11px] font-bold border border-gray-800 bg-neutral-950 text-gray-300 transition-colors hover:text-white hover:border-gray-600 focus:outline-none focus-visible:ring-1 focus-visible:ring-white"
             >
               [SKIP (ESC)]
             </button>
@@ -281,7 +377,7 @@ export const TerminalLanding: FC<TerminalLandingProps> = ({
         </div>
       </header>
 
-      {/* Main Terminal Window */}
+      {/* Main Terminal Window: Strict B&W with subtle accent highlight */}
       <main
         className="relative z-30 flex-1 my-4 sm:my-6 overflow-y-auto no-scrollbar flex flex-col justify-start"
         data-testid="terminal-log-container"
@@ -289,14 +385,17 @@ export const TerminalLanding: FC<TerminalLandingProps> = ({
         <div className="max-w-4xl space-y-1.5 text-sm sm:text-base leading-relaxed">
           {typedLines.map((line, idx) => {
             const isCurrentTypingLine = idx === currentLineIndex && !isBootComplete;
+            const isAccessGrantedLine = idx === BOOT_LOGS.length - 1;
 
             return (
               <div
                 key={idx}
                 data-testid={`terminal-log-line-${idx}`}
-                className={`font-mono transition-opacity ${glowClass}`}
+                className="font-mono transition-opacity"
                 style={{
-                  color: idx === BOOT_LOGS.length - 1 ? '#00FF66' : themeAccentColor,
+                  color: isAccessGrantedLine ? accentColor : '#E5E5E5',
+                  textShadow: isAccessGrantedLine ? accentGlow : undefined,
+                  fontWeight: isAccessGrantedLine ? 'bold' : 'normal',
                 }}
               >
                 <span>{line}</span>
@@ -304,7 +403,7 @@ export const TerminalLanding: FC<TerminalLandingProps> = ({
                   <span
                     data-testid="terminal-cursor"
                     className="inline-block ml-0.5 terminal-cursor font-bold"
-                    style={{ color: themeAccentColor }}
+                    style={{ color: accentColor }}
                   >
                     █
                   </span>
@@ -318,7 +417,7 @@ export const TerminalLanding: FC<TerminalLandingProps> = ({
             <span
               data-testid="terminal-cursor"
               className="inline-block terminal-cursor font-bold"
-              style={{ color: themeAccentColor }}
+              style={{ color: accentColor }}
             >
               █
             </span>
@@ -328,22 +427,24 @@ export const TerminalLanding: FC<TerminalLandingProps> = ({
 
       {/* Footer: Interactive Access Prompt & Bypass Option */}
       <footer
-        className="relative z-30 flex flex-col sm:flex-row items-center justify-between gap-4 pt-3 border-t"
-        style={{ borderColor: `${themeAccentColor}40` }}
+        className="relative z-30 flex flex-col sm:flex-row items-center justify-between gap-4 pt-3 border-t border-gray-800"
       >
         {/* Main Action Callout */}
         <div className="flex items-center space-x-2">
           {isBootComplete ? (
             <div
               data-testid="terminal-access-prompt"
-              className={`text-sm sm:text-lg font-bold tracking-wider animate-pulse ${glowClass}`}
-              style={{ color: themeAccentColor }}
+              className="text-sm sm:text-lg font-bold tracking-wider animate-pulse"
+              style={{
+                color: accentColor,
+                textShadow: accentGlow,
+              }}
             >
               &gt; PRESS [ENTER] OR TAP ANYWHERE TO ACCESS OPTICAL FEED_
             </div>
           ) : (
-            <div className="text-xs sm:text-sm font-mono opacity-80">
-              &gt; INTRUDING SYSTEM PRIVILEGES... PLEASE STAND BY_
+            <div className="text-xs sm:text-sm font-mono text-gray-400">
+              &gt; INTRUDING SYSTEM PRIVILEGES... PLEASE STAND BY (TAP TO SKIP &amp; ENTER)_
             </div>
           )}
         </div>
@@ -353,16 +454,16 @@ export const TerminalLanding: FC<TerminalLandingProps> = ({
           className="flex items-center space-x-2 pointer-events-auto text-xs font-mono select-none"
           onClick={(e) => e.stopPropagation()}
         >
-          <label className="flex items-center space-x-2 cursor-pointer hover:opacity-100 opacity-80">
+          <label className="flex items-center space-x-2 cursor-pointer text-gray-400 hover:text-gray-200">
             <input
               type="checkbox"
               checked={dontShowAgain}
               onChange={(e) => setDontShowAgain(e.target.checked)}
               data-testid="terminal-dont-show-again-checkbox"
-              className="w-4 h-4 rounded-none bg-black border cursor-pointer accent-current"
-              style={{ borderColor: themeAccentColor }}
+              className="w-4 h-4 rounded-none bg-black border border-gray-600 cursor-pointer accent-current"
+              style={{ accentColor: accentColor }}
             />
-            <span style={{ color: themeAccentColor }}>
+            <span>
               DON&apos;T SHOW TERMINAL ON NEXT LAUNCH
             </span>
           </label>

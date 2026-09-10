@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, useEffect } from 'react';
 import { CameraView, PermissionGate, CountdownOverlay, FlashOverlay, FirstTimeHint } from './components/camera';
 import type { CameraViewHandle } from './components/camera';
 import {
   DeviceSwitcher,
   FilterStrip,
   TintStrip,
+  PaletteStrip,
   AdjustmentPanel,
   AspectRatioControl,
   TimerControl,
@@ -17,6 +18,8 @@ import { useCameraStream } from './hooks/useCameraStream';
 import { usePreferencesSync } from './hooks/usePreferencesSync';
 import { useUIStore } from './stores/uiStore';
 import { useCaptureStore } from './stores/captureStore';
+import { useFilterStore } from './stores/filterStore';
+import { getFilterById } from './filters/registry';
 
 export default function App() {
   usePreferencesSync();
@@ -44,18 +47,54 @@ export default function App() {
     setCurrentScreen,
     setSkipLanding,
     terminalTheme,
+    terminalAccent,
     setTerminalTheme,
+    setTerminalAccent,
   } = useUIStore();
   const { timerMode, flowState, lastCapturedResult } = useCaptureStore();
+  const activeFilterId = useFilterStore((state) => state.activeFilterId);
+  const setActiveFilterId = useFilterStore((state) => state.setActiveFilterId);
 
   const isAdjustmentsOpen = activePanel === 'adjustments';
   const isRatioOpen = activePanel === 'aspect_ratio';
   const isTimerOpen = activePanel === 'timer';
   const isGalleryOpen = activePanel === 'gallery';
 
-  const [stripMode, setStripMode] = useState<'look' | 'tone'>('look');
+  const activeFilter = getFilterById(activeFilterId);
+  const isMonochrome = activeFilter.monochrome !== false;
+
+  const [stripMode, setStripMode] = useState<'look' | 'palette' | 'tone'>('look');
+
+  const handleSelectMode = (mode: 'look' | 'palette' | 'tone') => {
+    if (mode === 'palette' && isMonochrome) {
+      setActiveFilterId('none');
+    } else if (mode === 'tone' && !isMonochrome) {
+      setActiveFilterId('classic');
+    }
+    setStripMode(mode);
+  };
 
   const cameraViewRef = useRef<CameraViewHandle>(null);
+
+  // Global Escape keydown handler to return to landing terminal when inside camera view
+  useEffect(() => {
+    if (currentScreen !== 'camera') return;
+
+    const handleGlobalKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (activePanel !== 'none') {
+          closeAllPanels();
+        } else if (!lastCapturedResult) {
+          setCurrentScreen('landing');
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleGlobalKeyDown);
+    };
+  }, [currentScreen, activePanel, lastCapturedResult, closeAllPanels, setCurrentScreen]);
 
   // 1. Top-Level Entry Screen: Watch_Dogs Hacker Terminal Landing
   if (currentScreen === 'landing') {
@@ -63,7 +102,9 @@ export default function App() {
       <main className="relative w-screen h-dvh-screen min-h-dvh-screen overflow-hidden bg-black select-none">
         <TerminalLanding
           initialTheme={terminalTheme}
+          initialAccent={terminalAccent}
           onThemeChange={setTerminalTheme}
+          onAccentChange={setTerminalAccent}
           onEnterCamera={({ dontShowAgain } = {}) => {
             if (dontShowAgain) {
               setSkipLanding(true);
@@ -88,12 +129,11 @@ export default function App() {
       >
         {/*
           Active Viewport Container:
-          - Mobile / Tablet: Full-bleed camera view.
-          - Desktop / Laptop (>=1024px): Centered, letterboxed camera instrument workstation.
+          - Full-bleed edge-to-edge camera viewport across all breakpoints (100% width and height).
           - Dims and scales subtly when Gallery Viewfinder Cover is active.
         */}
         <div
-          className={`relative w-full h-full lg:max-w-5xl lg:max-h-[86dvh] lg:my-auto lg:border lg:border-gray-800/80 lg:bg-[#0A0A0A] desktop-viewfinder-frame flex items-center justify-center overflow-hidden transition-viewfinder-dim ${
+          className={`relative w-full h-full flex items-center justify-center overflow-hidden transition-viewfinder-dim ${
             isGalleryOpen ? 'opacity-25 scale-[0.98] pointer-events-none' : 'opacity-100 scale-100'
           }`}
         >
@@ -110,8 +150,19 @@ export default function App() {
 
           {/* Floating Top Control Bar */}
           <div className="absolute top-0 left-0 right-0 pt-[max(0.75rem,env(safe-area-inset-top))] px-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] flex items-center justify-between pointer-events-none z-10">
-            {/* Left Cluster: Gallery & Aspect Ratio */}
+            {/* Left Cluster: Terminal, Gallery & Aspect Ratio */}
             <div className="flex items-center space-x-2 pointer-events-auto">
+              {/* Back to Terminal Button */}
+              <button
+                type="button"
+                onClick={() => setCurrentScreen('landing')}
+                data-testid="back-to-terminal-btn"
+                aria-label="Return to Terminal Boot Screen"
+                className="px-2.5 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center justify-center font-mono text-xs tracking-hud uppercase border bg-gray-950/85 border-gray-800 text-gray-400 hover:text-cyan-400 hover:border-cyan-500/50 hover:bg-gray-900 transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300"
+              >
+                <span className="font-bold text-xs leading-none">&gt;_</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => togglePanel('gallery')}
@@ -255,11 +306,11 @@ export default function App() {
             {/* First-time guidance discovery capsule */}
             <FirstTimeHint className="mb-2 pointer-events-auto" />
 
-            {/* Mode Switcher: LOOK (Film Curve) vs TONE (Darkroom Tint) */}
+            {/* Mode Switcher: LOOK (Film Curve) vs PALETTE (3-Way Color) vs TONE (Darkroom Tint) */}
             <div className="pointer-events-auto flex items-center space-x-1 mb-1.5 bg-black/60 backdrop-blur-md p-0.5 border border-gray-800 shadow-scrim">
               <button
                 type="button"
-                onClick={() => setStripMode('look')}
+                onClick={() => handleSelectMode('look')}
                 data-testid="mode-look-btn"
                 className={`px-3 py-1 text-[10px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
                   stripMode === 'look'
@@ -271,7 +322,19 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => setStripMode('tone')}
+                onClick={() => handleSelectMode('palette')}
+                data-testid="mode-palette-btn"
+                className={`px-3 py-1 text-[10px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
+                  stripMode === 'palette'
+                    ? 'bg-gray-200 text-gray-950 font-bold shadow-sm'
+                    : 'text-gray-400 hover:text-gray-200'
+                }`}
+              >
+                PALETTE
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectMode('tone')}
                 data-testid="mode-tone-btn"
                 className={`px-3 py-1 text-[10px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
                   stripMode === 'tone'
@@ -283,15 +346,23 @@ export default function App() {
               </button>
             </div>
 
-            {/* Filter Strip / Tint Strip */}
+            {/* Filter Strip / Palette Strip / Tint Strip */}
             <div className="pointer-events-auto w-full mb-2 sm:mb-3">
-              {stripMode === 'look' ? (
+              {stripMode === 'look' && (
                 <FilterStrip
                   rendererPush={(params, durationMs) => {
                     cameraViewRef.current?.setToneParametersDirect(params, durationMs);
                   }}
                 />
-              ) : (
+              )}
+              {stripMode === 'palette' && (
+                <PaletteStrip
+                  rendererPush={(params, durationMs) => {
+                    cameraViewRef.current?.setToneParametersDirect(params, durationMs);
+                  }}
+                />
+              )}
+              {stripMode === 'tone' && (
                 <TintStrip
                   rendererPush={(params, durationMs) => {
                     cameraViewRef.current?.setToneParametersDirect(params, durationMs);

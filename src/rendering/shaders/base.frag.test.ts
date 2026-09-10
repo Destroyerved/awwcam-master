@@ -28,6 +28,10 @@ describe('baseFragmentShader', () => {
     expect(baseFragmentShader).toContain('uniform vec3 u_midtoneColor;');
     expect(baseFragmentShader).toContain('uniform vec3 u_highlightColor;');
     expect(baseFragmentShader).toContain('uniform float u_tintIntensity;');
+    expect(baseFragmentShader).toContain('uniform vec3 u_shadowTintColor;');
+    expect(baseFragmentShader).toContain('uniform vec3 u_midtoneTintColor;');
+    expect(baseFragmentShader).toContain('uniform vec3 u_highlightTintColor;');
+    expect(baseFragmentShader).toContain('uniform float u_paletteStrength;');
     expect(baseFragmentShader).toContain('uniform float u_monochrome;');
   });
 
@@ -57,12 +61,16 @@ describe('baseFragmentShader', () => {
     expect(baseFragmentShader).toContain('sin(dot(grainCoord + vec2(u_grainSeed');
   });
 
-  it('computes 3-way color balance tone mapping, blends with tint intensity, and mixes with raw color via u_monochrome', () => {
-    expect(baseFragmentShader).toContain('if (L < 0.5) {');
-    expect(baseFragmentShader).toContain('gradedColor = mix(u_shadowColor, u_midtoneColor, L * 2.0);');
-    expect(baseFragmentShader).toContain('gradedColor = mix(u_midtoneColor, u_highlightColor, (L - 0.5) * 2.0);');
-    expect(baseFragmentShader).toContain('vec3 monoColor = mix(neutralColor, gradedColor, clamp(u_tintIntensity, 0.0, 1.0));');
-    expect(baseFragmentShader).toContain('vec3 finalRgb = mix(color.rgb, monoColor, clamp(u_monochrome, 0.0, 1.0));');
-    expect(baseFragmentShader).toContain('fragColor = vec4(finalRgb, color.a);');
+  it('computes luminance-derived color adjustment curve, 3-way palette grading, monochrome blend, and duotone stage', () => {
+    expect(baseFragmentShader).toContain('float lumaRatio = baseL > 0.0001 ? (L / baseL) : 1.0;');
+    expect(baseFragmentShader).toContain('vec3 colorAdjusted = baseL > 0.0001 ? clamp(color.rgb * lumaRatio, 0.0, 1.0) : vec3(L);');
+    expect(baseFragmentShader).toContain('if (u_paletteStrength > 0.0001) {');
+    expect(baseFragmentShader).toContain('tinted = mix(tinted, tinted * (u_shadowTintColor * 2.0), shadowWeight);');
+    expect(baseFragmentShader).toContain('tinted = mix(tinted, tinted * (u_midtoneTintColor * 2.0), midtoneWeight);');
+    expect(baseFragmentShader).toContain('vec3 finalColorRgb = mix(colorAdjusted, vec3(L), clamp(u_monochrome, 0.0, 1.0));');
+    expect(baseFragmentShader).toContain('if (u_monochrome > 0.001 && u_tintIntensity > 0.0001) {');
+    expect(baseFragmentShader).toContain('duotoneColor = mix(u_shadowColor, u_midtoneColor, L * 2.0);');
+    expect(baseFragmentShader).toContain('duotoneColor = mix(u_midtoneColor, u_highlightColor, (L - 0.5) * 2.0);');
+    expect(baseFragmentShader).toContain('fragColor = vec4(finalColorRgb, color.a);');
   });
 });

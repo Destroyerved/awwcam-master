@@ -129,4 +129,61 @@ describe('App Component', () => {
       expect(screen.getByTestId('gallery-view')).toBeInTheDocument();
     });
   });
+
+  it('switches between LOOK, PALETTE, and TONE strips with mutual exclusivity', async () => {
+    useUIStore.setState({ currentScreen: 'camera' });
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('mode-look-btn')).toBeInTheDocument();
+    });
+
+    expect(screen.getByTestId('filter-strip')).toBeInTheDocument();
+
+    // Switch to PALETTE
+    const paletteBtn = screen.getByTestId('mode-palette-btn');
+    fireEvent.click(paletteBtn);
+
+    expect(screen.getByTestId('palette-strip-container')).toBeInTheDocument();
+
+    // Switch to TONE
+    const toneBtn = screen.getByTestId('mode-tone-btn');
+    fireEvent.click(toneBtn);
+
+    expect(screen.getByTestId('tint-strip-container')).toBeInTheDocument();
+
+    // Switch back to LOOK
+    const lookBtn = screen.getByTestId('mode-look-btn');
+    fireEvent.click(lookBtn);
+
+    expect(screen.getByTestId('filter-strip')).toBeInTheDocument();
+  });
+
+  it('returns to terminal landing screen when clicking back-to-terminal button (>_)', async () => {
+    useUIStore.setState({ currentScreen: 'camera' });
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('back-to-terminal-btn')).toBeInTheDocument();
+    });
+
+    // Click back to terminal button
+    fireEvent.click(screen.getByTestId('back-to-terminal-btn'));
+
+    expect(screen.getByTestId('terminal-landing')).toBeInTheDocument();
+  });
+
+  it('returns to terminal landing screen when pressing Escape in camera view', async () => {
+    useUIStore.setState({ currentScreen: 'camera' });
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('camera-view-container')).toBeInTheDocument();
+    });
+
+    // Press Escape
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    expect(screen.getByTestId('terminal-landing')).toBeInTheDocument();
+  });
 });
