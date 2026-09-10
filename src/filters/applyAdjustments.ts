@@ -118,6 +118,14 @@ export function applyAdjustments(
     ? 0.0
     : Math.min(Math.max(palette ? paletteStrength : tintIntensity, 0.0), 1.0);
 
+  // 12. Dithering Mode: 'none' = 0.0, 'bayer4x4' = 1.0, 'bayer8x8' = 2.0
+  const ditherMode =
+    filter.ditherMode === 'bayer8x8'
+      ? 2.0
+      : filter.ditherMode === 'bayer4x4'
+      ? 1.0
+      : 0.0;
+
   return {
     intensity,
     exposure,
@@ -134,6 +142,7 @@ export function applyAdjustments(
     grainSize: filter.grainSize ?? 1.0,
     sharpness,
     monochrome,
+    ditherMode,
     shadowColor,
     midtoneColor,
     highlightColor,
@@ -175,6 +184,7 @@ export function blendToneParameters(
     grainSize: a.grainSize * invT + b.grainSize * t,
     sharpness: a.sharpness * invT + b.sharpness * t,
     monochrome: a.monochrome * invT + b.monochrome * t,
+    ditherMode: alpha < 0.5 ? a.ditherMode : b.ditherMode,
     shadowColor: [
       a.shadowColor[0] * invT + b.shadowColor[0] * t,
       a.shadowColor[1] * invT + b.shadowColor[1] * t,

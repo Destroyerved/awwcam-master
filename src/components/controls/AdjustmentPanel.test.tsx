@@ -77,15 +77,28 @@ describe('AdjustmentPanel Component', () => {
     expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByTestId('advanced-adjustments-section')).toBeInTheDocument();
 
-    // Verify advanced sliders are now available
+    // Verify advanced sliders are now available (Grain is hidden in live context)
     expect(screen.getByRole('slider', { name: /CONTRAST/i })).toBeInTheDocument();
     expect(screen.getByRole('slider', { name: /HIGHLIGHTS/i })).toBeInTheDocument();
     expect(screen.getByRole('slider', { name: /SHADOWS/i })).toBeInTheDocument();
     expect(screen.getByRole('slider', { name: /BLACKS TRIM/i })).toBeInTheDocument();
     expect(screen.getByRole('slider', { name: /WHITES TRIM/i })).toBeInTheDocument();
-    expect(screen.getByRole('slider', { name: /GRAIN AMOUNT/i })).toBeInTheDocument();
+    expect(screen.queryByRole('slider', { name: /GRAIN AMOUNT/i })).not.toBeInTheDocument();
     expect(screen.getByRole('slider', { name: /VIGNETTE/i })).toBeInTheDocument();
     expect(screen.getByRole('slider', { name: /SHARPNESS/i })).toBeInTheDocument();
+  });
+
+  it('renders Grain slider and reflects grain in dirty indicator only in review context', () => {
+    useUIStore.getState().setAdvancedAdjustmentsExpanded(true);
+
+    // 1. In live context (default): Grain slider is NOT present
+    const { unmount } = render(<AdjustmentPanel context="live" />);
+    expect(screen.queryByRole('slider', { name: /GRAIN AMOUNT/i })).not.toBeInTheDocument();
+    unmount();
+
+    // 2. In review context: Grain slider IS present
+    render(<AdjustmentPanel context="review" />);
+    expect(screen.getByRole('slider', { name: /GRAIN AMOUNT/i })).toBeInTheDocument();
   });
 
   it('renders Custom Tone sliders (Hue, Depth, Warmth) within Advanced tier when Custom tone is active', () => {

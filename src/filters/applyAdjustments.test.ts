@@ -193,4 +193,29 @@ describe('applyAdjustments pure function', () => {
       expect(result.paletteStrength).toBe(0.0);
     });
   });
+
+  describe('ditherMode parameter mapping', () => {
+    it('maps ditherMode correctly: none -> 0.0, bayer4x4 -> 1.0, bayer8x8 -> 2.0', () => {
+      const ditherFilter = FILTER_REGISTRY.find((f) => f.id === 'dither-1bit')!;
+      expect(ditherFilter).toBeDefined();
+      const params = applyAdjustments(ditherFilter);
+      expect(params.ditherMode).toBe(1.0);
+
+      const noneParams = applyAdjustments(original);
+      expect(noneParams.ditherMode).toBe(0.0);
+
+      const bayer8Filter = { ...ditherFilter, ditherMode: 'bayer8x8' as const };
+      const bayer8Params = applyAdjustments(bayer8Filter);
+      expect(bayer8Params.ditherMode).toBe(2.0);
+    });
+
+    it('interpolates ditherMode step-wise in blendToneParameters', () => {
+      const a = applyAdjustments(original); // 0.0
+      const ditherFilter = FILTER_REGISTRY.find((f) => f.id === 'dither-1bit')!;
+      const b = applyAdjustments(ditherFilter); // 1.0
+
+      expect(blendToneParameters(a, b, 0.4).ditherMode).toBe(0.0);
+      expect(blendToneParameters(a, b, 0.6).ditherMode).toBe(1.0);
+    });
+  });
 });

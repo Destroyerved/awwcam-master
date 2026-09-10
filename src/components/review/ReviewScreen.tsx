@@ -513,6 +513,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
           data-testid="review-adjustments-container"
         >
           <AdjustmentPanel
+            context="review"
             values={editAdjustments}
             onChange={handleAdjustmentChange}
             onReset={handleResetAdjustments}

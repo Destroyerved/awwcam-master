@@ -48,6 +48,7 @@ export interface ToneParameters {
   grainSize: number;
   sharpness: number;
   monochrome: number; // 0.0 for full color pass-through (ORIGINAL), 1.0 for monochrome/toned
+  ditherMode: number; // 0.0 for none, 1.0 for bayer4x4, 2.0 for bayer8x8
   // Darkroom Duotone Tone parameters (used when monochrome > 0)
   shadowColor: [number, number, number];
   midtoneColor: [number, number, number];
@@ -76,6 +77,7 @@ export const NONE_PRESET: ToneParameters = {
   grainSize: 1.0,
   sharpness: 0.0,
   monochrome: 0.0,
+  ditherMode: 0.0,
   shadowColor: [0.0, 0.0, 0.0],
   midtoneColor: [0.5, 0.5, 0.5],
   highlightColor: [1.0, 1.0, 1.0],
@@ -102,6 +104,7 @@ export const CLASSIC_PRESET: ToneParameters = {
   grainSize: 1.0,
   sharpness: 0.0,
   monochrome: 1.0,
+  ditherMode: 0.0,
   shadowColor: [0.0, 0.0, 0.0],
   midtoneColor: [0.5, 0.5, 0.5],
   highlightColor: [1.0, 1.0, 1.0],
@@ -616,6 +619,7 @@ export class WebGL2Renderer {
     const uGrainSizeLoc = this.getUniformLocation(info, 'u_grainSize');
     const uSharpnessLoc = this.getUniformLocation(info, 'u_sharpness');
     const uMonochromeLoc = this.getUniformLocation(info, 'u_monochrome');
+    const uDitherModeLoc = this.getUniformLocation(info, 'u_ditherMode');
 
     if (uIntensityLoc) gl.uniform1f(uIntensityLoc, p.intensity);
     if (uExposureLoc) gl.uniform1f(uExposureLoc, p.exposure);
@@ -632,6 +636,7 @@ export class WebGL2Renderer {
     if (uGrainSizeLoc) gl.uniform1f(uGrainSizeLoc, p.grainSize);
     if (uSharpnessLoc) gl.uniform1f(uSharpnessLoc, p.sharpness);
     if (uMonochromeLoc) gl.uniform1f(uMonochromeLoc, p.monochrome);
+    if (uDitherModeLoc) gl.uniform1f(uDitherModeLoc, p.ditherMode);
 
     const uShadowColorLoc = this.getUniformLocation(info, 'u_shadowColor');
     const uMidtoneColorLoc = this.getUniformLocation(info, 'u_midtoneColor');
@@ -688,6 +693,7 @@ export class WebGL2Renderer {
         grainSize: s.grainSize + (target.grainSize - s.grainSize) * t,
         sharpness: s.sharpness + (target.sharpness - s.sharpness) * t,
         monochrome: s.monochrome + (target.monochrome - s.monochrome) * t,
+        ditherMode: t < 0.5 ? s.ditherMode : target.ditherMode,
         shadowColor: [
           s.shadowColor[0] + (target.shadowColor[0] - s.shadowColor[0]) * t,
           s.shadowColor[1] + (target.shadowColor[1] - s.shadowColor[1]) * t,

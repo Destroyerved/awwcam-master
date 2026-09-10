@@ -33,6 +33,11 @@ export interface AdjustmentPanelProps {
   isApplying?: boolean;
   className?: string;
   /**
+   * Panel context: 'live' shooting or 'review' post-capture editing.
+   * Grain control is post-capture only and hidden in 'live' context.
+   */
+  context?: 'live' | 'review';
+  /**
    * Optional direct renderer push function. When provided, slider drags push tone
    * parameters directly into the shader, bypassing React state. The Zustand store
    * is only updated on drag end (pointerup).
@@ -50,6 +55,7 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
   title = 'TONAL ADJUSTMENTS',
   isApplying = false,
   className = '',
+  context = 'live',
   rendererPush,
 }) => {
   const {
@@ -290,7 +296,7 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
     currentValues.shadows !== DEFAULT_ADJUSTMENT_VALUES.shadows ||
     currentValues.blacks !== DEFAULT_ADJUSTMENT_VALUES.blacks ||
     currentValues.whites !== DEFAULT_ADJUSTMENT_VALUES.whites ||
-    currentValues.grain !== DEFAULT_ADJUSTMENT_VALUES.grain ||
+    (context === 'review' && currentValues.grain !== DEFAULT_ADJUSTMENT_VALUES.grain) ||
     currentValues.vignette !== DEFAULT_ADJUSTMENT_VALUES.vignette ||
     currentValues.sharpness !== DEFAULT_ADJUSTMENT_VALUES.sharpness ||
     (isCustomTintActive && (
@@ -937,19 +943,21 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
                 TEXTURE & OPTICS
               </div>
 
-              {/* Grain */}
-              <Slider
-                id="adj-grain"
-                label="GRAIN AMOUNT"
-                value={currentValues.grain}
-                min={0}
-                max={100}
-                step={1}
-                unit="%"
-                onChange={(val) => scheduleUpdate('grain', val)}
-                onDragStart={handleDragStart}
-                onDragEnd={handleDragEnd}
-              />
+              {/* Grain (Review / Post-Capture Only) */}
+              {context === 'review' && (
+                <Slider
+                  id="adj-grain"
+                  label="GRAIN AMOUNT"
+                  value={currentValues.grain}
+                  min={0}
+                  max={100}
+                  step={1}
+                  unit="%"
+                  onChange={(val) => scheduleUpdate('grain', val)}
+                  onDragStart={handleDragStart}
+                  onDragEnd={handleDragEnd}
+                />
+              )}
 
               {/* Vignette */}
               <Slider

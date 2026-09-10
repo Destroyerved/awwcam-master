@@ -334,6 +334,7 @@ export default function App() {
               data-testid="adjustments-container"
             >
               <AdjustmentPanel
+                context="live"
                 onClose={closeAllPanels}
                 rendererPush={(params, durationMs) => {
                   cameraViewRef.current?.setToneParametersDirect(params, durationMs);

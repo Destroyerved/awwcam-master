@@ -11,7 +11,7 @@ describe('FILTER_REGISTRY', () => {
       'noir',
       'silver',
       'high-contrast',
-      'grain',
+      'dither-1bit',
       'faded',
       'deep-black',
     ];
@@ -95,17 +95,16 @@ describe('FILTER_REGISTRY', () => {
     expect(filter.vignette).toBe(0.08);
   });
 
-  it('verifies 6. GRAIN values', () => {
+  it('verifies 6. 1-BIT DITHER values', () => {
     const filter = FILTER_REGISTRY[6];
-    expect(filter.label).toBe('GRAIN');
+    expect(filter.id).toBe('dither-1bit');
+    expect(filter.label).toBe('1-BIT DITHER');
     expect(filter.monochrome).toBe(true);
-    expect(filter.blackPoint).toBe(0.03);
-    expect(filter.whitePoint).toBe(0.97);
+    expect(filter.ditherMode).toBe('bayer4x4');
+    expect(filter.blackPoint).toBe(0.0);
+    expect(filter.whitePoint).toBe(1.0);
     expect(filter.gamma).toBe(1.0);
-    expect(filter.contrast).toBe(1.05);
-    expect(filter.grain).toBe(0.12);
-    expect(filter.vignette).toBe(0.05);
-    expect(filter.grainSize).toBeGreaterThan(1.0);
+    expect(filter.contrast).toBe(1.3);
   });
 
   it('verifies 7. FADED values', () => {

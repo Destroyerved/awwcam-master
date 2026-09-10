@@ -33,6 +33,14 @@ describe('baseFragmentShader', () => {
     expect(baseFragmentShader).toContain('uniform vec3 u_highlightTintColor;');
     expect(baseFragmentShader).toContain('uniform float u_paletteStrength;');
     expect(baseFragmentShader).toContain('uniform float u_monochrome;');
+    expect(baseFragmentShader).toContain('uniform float u_ditherMode;');
+  });
+
+  it('contains Bayer 4x4 and 8x8 ordered dithering matrices and threshold snapping stage', () => {
+    expect(baseFragmentShader).toContain('const float bayer4x4[16]');
+    expect(baseFragmentShader).toContain('const float bayer8x8[64]');
+    expect(baseFragmentShader).toContain('if (u_ditherMode > 0.5) {');
+    expect(baseFragmentShader).toContain('L = L < threshold ? 0.0 : 1.0;');
   });
 
   it('contains smoothstep shadows and highlights split adjustment', () => {
