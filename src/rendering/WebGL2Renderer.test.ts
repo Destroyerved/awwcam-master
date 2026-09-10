@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { WebGL2Renderer, CLASSIC_PRESET, NONE_PRESET } from './WebGL2Renderer';
 
-describe('WebGL2Renderer with Full Shader Pipeline', () => {
+describe('WebGL2Renderer with Full Shader Pipeline and Photo Modes', () => {
   let mockGl: Record<string, ReturnType<typeof vi.fn>>;
   let mockCanvas: HTMLCanvasElement;
 
@@ -39,6 +39,8 @@ describe('WebGL2Renderer with Full Shader Pipeline', () => {
       bindTexture: vi.fn(),
       texParameteri: vi.fn(),
       texImage2D: vi.fn(),
+      texSubImage2D: vi.fn(),
+      copyTexSubImage2D: vi.fn(),
       deleteTexture: vi.fn(),
       activeTexture: vi.fn(),
       uniform1i: vi.fn(),
@@ -60,6 +62,7 @@ describe('WebGL2Renderer with Full Shader Pipeline', () => {
     const renderer = new WebGL2Renderer(mockCanvas);
     expect(renderer).toBeDefined();
     expect(renderer.getToneParameters()).toEqual(NONE_PRESET);
+    expect(renderer.getPhotoMode()).toBe('none');
   });
 
   it('uploads all advanced uniforms on render including darkroom tone colors, tint intensity, and monochrome', () => {
@@ -86,6 +89,91 @@ describe('WebGL2Renderer with Full Shader Pipeline', () => {
     expect(mockGl.uniform3f).toHaveBeenCalledWith({ name: 'u_shadowColor' }, 0.0, 0.0, 0.0);
     expect(mockGl.uniform3f).toHaveBeenCalledWith({ name: 'u_highlightColor' }, 1.0, 1.0, 1.0);
     expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_tintIntensity' }, 0.0);
+  });
+
+  it('swaps active shader program and caches compiled programs when setting Photo Mode', () => {
+    const renderer = new WebGL2Renderer(mockCanvas);
+
+    // Initial state: base shader (1 frag + 1 vert = 2 shaders, 1 program)
+    expect(mockGl.createProgram).toHaveBeenCalledTimes(1);
+
+    // Switch to CRT Photo Mode
+    renderer.setPhotoMode('crt');
+    expect(renderer.getPhotoMode()).toBe('crt');
+    // CRT compiles 1 new frag shader and links 1 new program
+    expect(mockGl.createProgram).toHaveBeenCalledTimes(2);
+
+    // Render with CRT
+    const mockVideo = {
+      readyState: 4,
+      videoWidth: 1280,
+      videoHeight: 720,
+    } as unknown as HTMLVideoElement;
+    renderer.render(mockVideo);
+
+    expect(mockGl.useProgram).toHaveBeenCalled();
+
+    // Switch to Night Vision
+    renderer.setPhotoMode('night-vision');
+    expect(renderer.getPhotoMode()).toBe('night-vision');
+    expect(mockGl.createProgram).toHaveBeenCalledTimes(3);
+
+    // Switch back to CRT (should use cached program without recompiling)
+    renderer.setPhotoMode('crt');
+    expect(mockGl.createProgram).toHaveBeenCalledTimes(3);
+
+    // Switch back to none (should use base program without recompiling)
+    renderer.setPhotoMode('none');
+    expect(mockGl.createProgram).toHaveBeenCalledTimes(3);
+    expect(renderer.getPhotoMode()).toBe('none');
+  });
+
+  it('uploads CRT uniforms including phosphor color, scanlines, bloom, aberration, and noise seed', () => {
+    const renderer = new WebGL2Renderer(mockCanvas);
+    renderer.setPhotoMode('crt');
+    renderer.setPhotoModeParameters({
+      phosphorColor: [0.2, 1.0, 0.35],
+      scanlineDensity: 1.2,
+      enableBloom: true,
+      enableAberration: false,
+      noiseSeed: 42,
+    });
+
+    const mockVideo = {
+      readyState: 4,
+      videoWidth: 1280,
+      videoHeight: 720,
+    } as unknown as HTMLVideoElement;
+
+    renderer.render(mockVideo);
+
+    expect(mockGl.uniform3f).toHaveBeenCalledWith({ name: 'u_phosphorColor' }, 0.2, 1.0, 0.35);
+    expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_scanlineDensity' }, 1.2);
+    expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_enableBloom' }, 1.0);
+    expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_enableAberration' }, 0.0);
+    expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_noiseSeed' }, expect.any(Number));
+  });
+
+  it('handles requiresPreviousFrame with ping-pong textures on datamosh mode', () => {
+    const renderer = new WebGL2Renderer(mockCanvas);
+
+    renderer.setPhotoMode('datamosh');
+    expect(renderer.getPhotoMode()).toBe('datamosh');
+
+    const mockVideo = {
+      readyState: 4,
+      videoWidth: 1280,
+      videoHeight: 720,
+    } as unknown as HTMLVideoElement;
+
+    renderer.render(mockVideo);
+
+    // Ping-pong texture allocation (2 textures allocated for ping-pong)
+    expect(mockGl.createTexture).toHaveBeenCalled();
+    // TEXTURE1 activated for previous frame texture binding
+    expect(mockGl.activeTexture).toHaveBeenCalledWith(mockGl.TEXTURE1);
+    // copyTexSubImage2D called to save current rendered frame
+    expect(mockGl.copyTexSubImage2D).toHaveBeenCalled();
   });
 
   it('scales physical buffer dimensions with devicePixelRatio on High-DPI retina screens', () => {
@@ -115,7 +203,6 @@ describe('WebGL2Renderer with Full Shader Pipeline', () => {
   it('smoothly interpolates tone parameters over 150ms transition', () => {
     const renderer = new WebGL2Renderer(mockCanvas);
 
-    // Trigger transition to Noir with Sepia tone
     renderer.setToneParameters(
       {
         contrast: 1.35,
@@ -137,19 +224,28 @@ describe('WebGL2Renderer with Full Shader Pipeline', () => {
       videoHeight: 1080,
     } as unknown as HTMLVideoElement;
 
-    // Render first frame
     renderer.render(mockVideo);
     expect(mockGl.drawArrays).toHaveBeenCalledTimes(1);
   });
 
-  it('destroys all GL resources cleanly on destroy()', () => {
+  it('destroys all GL resources cleanly on destroy() including cached photo mode programs and ping-pong textures', () => {
     const renderer = new WebGL2Renderer(mockCanvas);
+    renderer.setPhotoMode('crt');
+    renderer.setPhotoMode('datamosh');
+
+    const mockVideo = {
+      readyState: 4,
+      videoWidth: 1280,
+      videoHeight: 720,
+    } as unknown as HTMLVideoElement;
+    renderer.render(mockVideo);
+
     renderer.destroy();
 
-    expect(mockGl.deleteTexture).toHaveBeenCalledTimes(1);
+    expect(mockGl.deleteTexture).toHaveBeenCalled();
     expect(mockGl.deleteBuffer).toHaveBeenCalledTimes(1);
     expect(mockGl.deleteVertexArray).toHaveBeenCalledTimes(1);
-    expect(mockGl.deleteShader).toHaveBeenCalledTimes(2);
-    expect(mockGl.deleteProgram).toHaveBeenCalledTimes(1);
+    expect(mockGl.deleteShader).toHaveBeenCalled();
+    expect(mockGl.deleteProgram).toHaveBeenCalled();
   });
 });

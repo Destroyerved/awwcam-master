@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
 import { CameraView } from './CameraView';
+import { useFilterStore } from '../../stores/filterStore';
 
 describe('CameraView Component with WebGL2 / Canvas Pipeline', () => {
   beforeEach(() => {
@@ -64,5 +65,30 @@ describe('CameraView Component with WebGL2 / Canvas Pipeline', () => {
     });
 
     expect(cancelSpy).toHaveBeenCalled();
+  });
+
+  it('conditionally mounts CPU analysis canvas ONLY when active mode requires analysis', () => {
+    useFilterStore.getState().resetFilter();
+
+    const { rerender } = render(<CameraView stream={null} />);
+
+    // Default mode is 'none' -> analysis canvas should NOT be mounted
+    expect(screen.queryByTestId('camera-analysis-canvas')).not.toBeInTheDocument();
+
+    // Switch to blob-tracking -> requiresAnalysisCanvas is true -> analysis canvas IS mounted
+    act(() => {
+      useFilterStore.getState().setActivePhotoMode('blob-tracking');
+    });
+    rerender(<CameraView stream={null} />);
+
+    expect(screen.getByTestId('camera-analysis-canvas')).toBeInTheDocument();
+
+    // Switch back to CRT -> requiresAnalysisCanvas is undefined/false -> unmounted
+    act(() => {
+      useFilterStore.getState().setActivePhotoMode('crt');
+    });
+    rerender(<CameraView stream={null} />);
+
+    expect(screen.queryByTestId('camera-analysis-canvas')).not.toBeInTheDocument();
   });
 });

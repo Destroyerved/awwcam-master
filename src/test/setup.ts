@@ -55,6 +55,19 @@ if (typeof HTMLCanvasElement !== 'undefined') {
         }),
         putImageData: () => {},
         fillRect: () => {},
+        fillText: () => {},
+        strokeText: () => {},
+        measureText: (text: string) => ({ width: text.length * 8 }),
+        beginPath: () => {},
+        moveTo: () => {},
+        lineTo: () => {},
+        stroke: () => {},
+        fill: () => {},
+        arc: () => {},
+        closePath: () => {},
+        save: () => {},
+        restore: () => {},
+        setLineDash: () => {},
       } as unknown as CanvasRenderingContext2D;
     }
     return null;

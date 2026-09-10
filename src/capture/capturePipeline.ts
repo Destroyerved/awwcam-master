@@ -1,7 +1,8 @@
 import { AspectRatio } from '../types/capture';
-import { ToneParameters, WebGL2Renderer, RenderSource } from '../rendering/WebGL2Renderer';
+import { ToneParameters, WebGL2Renderer, RenderSource, PhotoModeParameters } from '../rendering/WebGL2Renderer';
 import { Canvas2DFallback } from '../rendering/Canvas2DFallback';
 import { computeCropRect, generateFilename } from './captureUtils';
+import { compositeReceiptImage } from '../photoModes/receiptPaper';
 
 export interface CaptureResult {
   blob: Blob;
@@ -167,7 +168,9 @@ let poolInUse = false;
 function acquirePooledRenderer(
   toneParams: ToneParameters,
   width: number,
-  height: number
+  height: number,
+  photoModeId?: string,
+  photoModeParams?: Partial<PhotoModeParameters>
 ): { canvas: HTMLCanvasElement; renderer: WebGL2Renderer } | null {
   if (poolInUse) return null; // Already in use, caller must create a fresh one
 
@@ -188,6 +191,14 @@ function acquirePooledRenderer(
     pooledCanvas.height = height;
 
     pooledRenderer.setToneParameters(toneParams, 0);
+    if (photoModeId) {
+      pooledRenderer.setPhotoMode(photoModeId);
+      if (photoModeParams) {
+        pooledRenderer.setPhotoModeParameters(photoModeParams);
+      }
+    } else {
+      pooledRenderer.setPhotoMode('none');
+    }
     poolInUse = true;
 
     return { canvas: pooledCanvas, renderer: pooledRenderer };
@@ -213,15 +224,21 @@ export async function reprocessFrame(
   source: RenderSource,
   width: number,
   height: number,
-  toneParams: ToneParameters
+  toneParams: ToneParameters,
+  photoModeId?: string,
+  photoModeParams?: Partial<PhotoModeParameters>
 ): Promise<Blob> {
   // Try pooled renderer first
-  const pooled = acquirePooledRenderer(toneParams, width, height);
+  const pooled = acquirePooledRenderer(toneParams, width, height, photoModeId, photoModeParams);
 
   if (pooled) {
     try {
       pooled.renderer.renderAtResolution(source, width, height);
-      const blob = await encodeCanvasToBlob(pooled.canvas, 0.92);
+      let renderCanvas: HTMLCanvasElement = pooled.canvas;
+      if (photoModeId === 'receipt' || photoModeId === 'receipt-paper') {
+        renderCanvas = compositeReceiptImage(renderCanvas);
+      }
+      const blob = await encodeCanvasToBlob(renderCanvas, 0.92);
       return blob;
     } finally {
       releasePooledRenderer();
@@ -241,6 +258,12 @@ export async function reprocessFrame(
         maxEdge: Infinity,
       });
       glRenderer.setToneParameters(toneParams, 0);
+      if (photoModeId) {
+        glRenderer.setPhotoMode(photoModeId);
+        if (photoModeParams) {
+          glRenderer.setPhotoModeParameters(photoModeParams);
+        }
+      }
       glRenderer.renderAtResolution(source, width, height);
       renderer = glRenderer;
     } catch {
@@ -251,7 +274,12 @@ export async function reprocessFrame(
       renderer = fallback;
     }
 
-    const blob = await encodeCanvasToBlob(offscreenCanvas, 0.92);
+    let outCanvas: HTMLCanvasElement = offscreenCanvas;
+    if (photoModeId === 'receipt' || photoModeId === 'receipt-paper') {
+      outCanvas = compositeReceiptImage(outCanvas);
+    }
+
+    const blob = await encodeCanvasToBlob(outCanvas, 0.92);
     return blob;
   } finally {
     renderer?.destroy();
@@ -275,7 +303,9 @@ export async function captureFrame(
   video: HTMLVideoElement,
   aspectRatio: AspectRatio,
   toneParams: ToneParameters,
-  onFrameGrab?: () => void
+  onFrameGrab?: () => void,
+  photoModeId?: string,
+  photoModeParams?: Partial<PhotoModeParameters>
 ): Promise<CaptureResult> {
   // 1. Validate video readiness
   if (
@@ -300,7 +330,7 @@ export async function captureFrame(
   let usingPool = false;
 
   try {
-    const pooled = acquirePooledRenderer(toneParams, nativeWidth, nativeHeight);
+    const pooled = acquirePooledRenderer(toneParams, nativeWidth, nativeHeight, photoModeId, photoModeParams);
     if (pooled) {
       offscreenGLCanvas = pooled.canvas;
       offscreenRenderer = pooled.renderer;
@@ -314,6 +344,12 @@ export async function captureFrame(
         maxEdge: Infinity,
       });
       offscreenRenderer.setToneParameters(toneParams, 0);
+      if (photoModeId) {
+        offscreenRenderer.setPhotoMode(photoModeId);
+        if (photoModeParams) {
+          offscreenRenderer.setPhotoModeParameters(photoModeParams);
+        }
+      }
     }
 
     // Render one frame at native resolution (Exact frame grab)
@@ -344,8 +380,8 @@ export async function captureFrame(
 
   // 3. Stage B: Center-crop the rendered output & raw video frame
   const crop = computeCropRect(nativeWidth, nativeHeight, aspectRatio);
-  const finalWidth = crop.sw;
-  const finalHeight = crop.sh;
+  let finalWidth = crop.sw;
+  let finalHeight = crop.sh;
 
   let cropCanvas: HTMLCanvasElement;
   let rawCropCanvas: HTMLCanvasElement;
@@ -382,6 +418,14 @@ export async function captureFrame(
       crop.sx, crop.sy, crop.sw, crop.sh,  // source rect
       0, 0, finalWidth, finalHeight          // dest rect
     );
+
+    // If active photo mode is Receipt Paper, composite the printed receipt chrome
+    if (photoModeId === 'receipt' || photoModeId === 'receipt-paper') {
+      const comp = compositeReceiptImage(cropCanvas);
+      cropCanvas = comp;
+      finalWidth = comp.width;
+      finalHeight = comp.height;
+    }
   } catch (err) {
     if (usingPool) {
       releasePooledRenderer();

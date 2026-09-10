@@ -38,7 +38,7 @@ export const FirstTimeHint: FC<FirstTimeHintProps> = ({ onDismiss, className = '
       className={`pointer-events-auto flex items-center justify-between gap-3 px-3.5 py-2 bg-gray-950/95 border border-gray-700 text-gray-200 text-xs shadow-scrim-lg backdrop-blur-md animate-in fade-in slide-in-from-bottom-2 duration-200 max-w-sm mx-auto ${className}`}
     >
       <div className="flex items-center space-x-2">
-        <span className="text-accent font-bold text-xs" aria-hidden="true">
+        <span className="text-gray-200 font-bold text-xs" aria-hidden="true">
           ✦
         </span>
         <span className="hud-label text-[11px] tracking-hud uppercase font-medium text-gray-200">

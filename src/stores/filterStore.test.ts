@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useFilterStore } from './filterStore';
+import { useCaptureStore } from './captureStore';
 import { DEFAULT_ADJUSTMENT_VALUES } from '../types/filter';
 import { DEFAULT_TINT_ID } from '../filters/tints';
 
@@ -105,5 +106,49 @@ describe('filterStore, adjustment, and tone lifecycle', () => {
     useFilterStore.getState().resetPalette();
     expect(useFilterStore.getState().activePaletteId).toBe('none');
     expect(useFilterStore.getState().paletteStrength).toBe(1.0);
+  });
+
+  it('manages activePhotoModeId lifecycle and resets without clearing other state', () => {
+    expect(useFilterStore.getState().activePhotoModeId).toBe('none');
+
+    useFilterStore.getState().setActivePhotoMode('crt');
+    expect(useFilterStore.getState().activePhotoModeId).toBe('crt');
+
+    // Setting Photo Mode preserves active filter & tone settings
+    useFilterStore.getState().setActiveFilterId('noir');
+    useFilterStore.getState().setActiveTintId('sepia');
+    expect(useFilterStore.getState().activeFilterId).toBe('noir');
+    expect(useFilterStore.getState().activeTintId).toBe('sepia');
+    expect(useFilterStore.getState().activePhotoModeId).toBe('crt');
+
+    // Resetting photo mode returns to 'none' while keeping filter/tint intact
+    useFilterStore.getState().resetPhotoMode();
+    expect(useFilterStore.getState().activePhotoModeId).toBe('none');
+    expect(useFilterStore.getState().activeFilterId).toBe('noir');
+    expect(useFilterStore.getState().activeTintId).toBe('sepia');
+  });
+
+  it('locks aspect ratio to 3:7 when receipt mode is selected and restores user ratio when leaving', () => {
+    // Start with 16:9 aspect ratio
+    useCaptureStore.getState().setAspectRatio('16:9');
+    expect(useCaptureStore.getState().aspectRatio).toBe('16:9');
+
+    // Switch to receipt mode
+    useFilterStore.getState().setActivePhotoMode('receipt');
+    expect(useFilterStore.getState().activePhotoModeId).toBe('receipt');
+    expect(useCaptureStore.getState().aspectRatio).toBe('3:7');
+
+    // Switch to another mode (e.g. crt)
+    useFilterStore.getState().setActivePhotoMode('crt');
+    expect(useFilterStore.getState().activePhotoModeId).toBe('crt');
+    expect(useCaptureStore.getState().aspectRatio).toBe('16:9');
+
+    // Switch to receipt again
+    useFilterStore.getState().setActivePhotoMode('receipt');
+    expect(useCaptureStore.getState().aspectRatio).toBe('3:7');
+
+    // Reset photo mode
+    useFilterStore.getState().resetPhotoMode();
+    expect(useCaptureStore.getState().aspectRatio).toBe('16:9');
   });
 });

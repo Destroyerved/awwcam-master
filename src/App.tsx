@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect } from 'react';
+import { useRef, useState, useEffect, useCallback } from 'react';
 import { CameraView, PermissionGate, CountdownOverlay, FlashOverlay, FirstTimeHint } from './components/camera';
 import type { CameraViewHandle } from './components/camera';
 import {
@@ -6,6 +6,7 @@ import {
   FilterStrip,
   TintStrip,
   PaletteStrip,
+  ModeStrip,
   AdjustmentPanel,
   AspectRatioControl,
   TimerControl,
@@ -20,6 +21,8 @@ import { useUIStore } from './stores/uiStore';
 import { useCaptureStore } from './stores/captureStore';
 import { useFilterStore } from './stores/filterStore';
 import { getFilterById } from './filters/registry';
+
+const IDLE_TIMEOUT_MS = 3000;
 
 export default function App() {
   usePreferencesSync();
@@ -53,6 +56,7 @@ export default function App() {
   } = useUIStore();
   const { timerMode, flowState, lastCapturedResult } = useCaptureStore();
   const activeFilterId = useFilterStore((state) => state.activeFilterId);
+  const activePhotoModeId = useFilterStore((state) => state.activePhotoModeId);
   const setActiveFilterId = useFilterStore((state) => state.setActiveFilterId);
 
   const isAdjustmentsOpen = activePanel === 'adjustments';
@@ -63,9 +67,13 @@ export default function App() {
   const activeFilter = getFilterById(activeFilterId);
   const isMonochrome = activeFilter.monochrome !== false;
 
-  const [stripMode, setStripMode] = useState<'look' | 'palette' | 'tone'>('look');
+  const [stripMode, setStripMode] = useState<'look' | 'palette' | 'tone' | 'modes'>('look');
+  const [isOverflowOpen, setIsOverflowOpen] = useState(false);
+  const [isHudVisible, setIsHudVisible] = useState(true);
 
-  const handleSelectMode = (mode: 'look' | 'palette' | 'tone') => {
+  const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleSelectMode = (mode: 'look' | 'palette' | 'tone' | 'modes') => {
     if (mode === 'palette' && isMonochrome) {
       setActiveFilterId('none');
     } else if (mode === 'tone' && !isMonochrome) {
@@ -76,13 +84,46 @@ export default function App() {
 
   const cameraViewRef = useRef<CameraViewHandle>(null);
 
+  // ── Idle-Fade "Clean View" ──────────────────────────────────────────
+  const resetIdleTimer = useCallback(() => {
+    setIsHudVisible(true);
+    if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
+    idleTimerRef.current = setTimeout(() => {
+      setIsHudVisible(false);
+    }, IDLE_TIMEOUT_MS);
+  }, []);
+
+  useEffect(() => {
+    if (currentScreen !== 'camera') return;
+
+    // Don't fade while panels/overlays are open
+    const hasOverlay = activePanel !== 'none' || flowState === 'reviewing' || isGalleryOpen;
+    if (hasOverlay) {
+      setIsHudVisible(true);
+      if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
+      return;
+    }
+
+    resetIdleTimer();
+
+    const events = ['pointermove', 'pointerdown', 'keydown', 'touchstart'] as const;
+    events.forEach((evt) => window.addEventListener(evt, resetIdleTimer, { passive: true }));
+
+    return () => {
+      events.forEach((evt) => window.removeEventListener(evt, resetIdleTimer));
+      if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
+    };
+  }, [currentScreen, activePanel, flowState, isGalleryOpen, resetIdleTimer]);
+
   // Global Escape keydown handler to return to landing terminal when inside camera view
   useEffect(() => {
     if (currentScreen !== 'camera') return;
 
     const handleGlobalKeyDown = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (activePanel !== 'none') {
+        if (isOverflowOpen) {
+          setIsOverflowOpen(false);
+        } else if (activePanel !== 'none') {
           closeAllPanels();
         } else if (!lastCapturedResult) {
           setCurrentScreen('landing');
@@ -94,7 +135,7 @@ export default function App() {
     return () => {
       window.removeEventListener('keydown', handleGlobalKeyDown);
     };
-  }, [currentScreen, activePanel, lastCapturedResult, closeAllPanels, setCurrentScreen]);
+  }, [currentScreen, activePanel, lastCapturedResult, isOverflowOpen, closeAllPanels, setCurrentScreen]);
 
   // 1. Top-Level Entry Screen: Watch_Dogs Hacker Terminal Landing
   if (currentScreen === 'landing') {
@@ -148,8 +189,14 @@ export default function App() {
           {/* Countdown Numerals Overlay (Over live preview) */}
           <CountdownOverlay />
 
-          {/* Floating Top Control Bar */}
-          <div className="absolute top-0 left-0 right-0 pt-[max(0.75rem,env(safe-area-inset-top))] px-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] flex items-center justify-between pointer-events-none z-10">
+          {/* ── Floating Top Control Bar (idle-fade) ──────────────────── */}
+          <div
+            className="absolute top-0 left-0 right-0 pt-[max(0.75rem,env(safe-area-inset-top))] px-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] flex items-center justify-between pointer-events-none z-10"
+            style={{
+              opacity: isHudVisible ? 1 : 0.08,
+              transition: 'opacity 300ms linear',
+            }}
+          >
             {/* Left Cluster: Terminal, Gallery & Aspect Ratio */}
             <div className="flex items-center space-x-2 pointer-events-auto">
               {/* Back to Terminal Button */}
@@ -158,7 +205,7 @@ export default function App() {
                 onClick={() => setCurrentScreen('landing')}
                 data-testid="back-to-terminal-btn"
                 aria-label="Return to Terminal Boot Screen"
-                className="px-2.5 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center justify-center font-mono text-xs tracking-hud uppercase border bg-gray-950/85 border-gray-800 text-gray-400 hover:text-cyan-400 hover:border-cyan-500/50 hover:bg-gray-900 transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300"
+                className="px-2.5 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center justify-center font-mono text-xs tracking-hud uppercase border bg-gray-950/85 border-gray-800 text-gray-400 hover:text-gray-200 hover:border-gray-600 hover:bg-gray-900 transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300"
               >
                 <span className="font-bold text-xs leading-none">&gt;_</span>
               </button>
@@ -193,56 +240,83 @@ export default function App() {
               </button>
             </div>
 
-            {/* Right Cluster: Adjustments, Timer, Sound */}
-            <div className="flex items-center space-x-2 pointer-events-auto">
-              {/* Adjustments Panel Toggle */}
+            {/* Right Cluster: Overflow Menu (Adjust/Timer/Sound collapsed) */}
+            <div className="relative flex items-center space-x-2 pointer-events-auto">
               <button
                 type="button"
-                onClick={() => togglePanel('adjustments')}
-                data-testid="toggle-adjustments-btn"
-                aria-label="Toggle tonal adjustments"
-                className={`px-2.5 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
-                  isAdjustmentsOpen
+                onClick={() => setIsOverflowOpen((prev) => !prev)}
+                data-testid="overflow-menu-btn"
+                aria-label="More controls"
+                aria-expanded={isOverflowOpen}
+                className={`px-2.5 py-1.5 min-h-[44px] sm:min-h-[36px] min-w-[44px] sm:min-w-[36px] flex items-center justify-center hud-label text-sm border transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
+                  isOverflowOpen || isAdjustmentsOpen || isTimerOpen
                     ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
                     : 'bg-gray-950/85 border-gray-800 text-gray-400 hover:text-gray-200 hover:bg-gray-900'
                 }`}
               >
-                ADJUST
+                ⋮
               </button>
 
-              {/* Timer Mode Toggle */}
-              <button
-                type="button"
-                onClick={() => togglePanel('timer')}
-                data-testid="toggle-timer-btn"
-                aria-label="Toggle capture timer mode"
-                className={`px-2.5 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
-                  isTimerOpen || timerMode > 0
-                    ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
-                    : 'bg-gray-950/85 border-gray-800 text-gray-400 hover:text-gray-200 hover:bg-gray-900'
-                }`}
-              >
-                {timerMode > 0 ? `TIMER: ${timerMode}S` : 'TIMER'}
-              </button>
+              {/* Overflow Dropdown */}
+              {isOverflowOpen && (
+                <div
+                  className="absolute top-full right-0 mt-1.5 flex flex-col space-y-1 bg-gray-950/90 border border-gray-800 p-1.5 backdrop-blur-md shadow-scrim panel-instrument-in"
+                  data-testid="overflow-dropdown"
+                >
+                  {/* Adjustments Panel Toggle */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      togglePanel('adjustments');
+                      setIsOverflowOpen(false);
+                    }}
+                    data-testid="toggle-adjustments-btn"
+                    aria-label="Toggle tonal adjustments"
+                    className={`px-3 py-2 min-h-[44px] sm:min-h-[36px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer whitespace-nowrap ${
+                      isAdjustmentsOpen
+                        ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
+                        : 'bg-transparent text-gray-300 hover:text-white border-transparent hover:border-gray-800'
+                    }`}
+                  >
+                    ADJUST
+                  </button>
 
-              {/* Shutter Sound Toggle */}
-              <button
-                type="button"
-                onClick={toggleSound}
-                data-testid="toggle-sound-btn"
-                aria-label={`Toggle shutter sound (currently ${soundEnabled ? 'on' : 'off'})`}
-                className={`px-2.5 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
-                  soundEnabled
-                    ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
-                    : 'bg-gray-950/85 border-gray-800 text-gray-400 hover:text-gray-200 hover:bg-gray-900'
-                }`}
-              >
-                {soundEnabled ? 'SND: ON' : 'SND: OFF'}
-              </button>
-            </div>
+                  {/* Timer Mode Toggle */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      togglePanel('timer');
+                      setIsOverflowOpen(false);
+                    }}
+                    data-testid="toggle-timer-btn"
+                    aria-label="Toggle capture timer mode"
+                    className={`px-3 py-2 min-h-[44px] sm:min-h-[36px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer whitespace-nowrap ${
+                      isTimerOpen || timerMode > 0
+                        ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
+                        : 'bg-transparent text-gray-300 hover:text-white border-transparent hover:border-gray-800'
+                    }`}
+                  >
+                    {timerMode > 0 ? `TIMER: ${timerMode}S` : 'TIMER'}
+                  </button>
 
-            {/* Device Switcher (only shown if >1 input) */}
-            <div className="pointer-events-auto">
+                  {/* Shutter Sound Toggle */}
+                  <button
+                    type="button"
+                    onClick={toggleSound}
+                    data-testid="toggle-sound-btn"
+                    aria-label={`Toggle shutter sound (currently ${soundEnabled ? 'on' : 'off'})`}
+                    className={`px-3 py-2 min-h-[44px] sm:min-h-[36px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer whitespace-nowrap ${
+                      soundEnabled
+                        ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
+                        : 'bg-transparent text-gray-300 hover:text-white border-transparent hover:border-gray-800'
+                    }`}
+                  >
+                    {soundEnabled ? 'SND: ON' : 'SND: OFF'}
+                  </button>
+                </div>
+              )}
+
+              {/* Device Switcher (only shown if >1 input) */}
               <DeviceSwitcher
                 devices={devices}
                 activeDeviceId={activeDeviceId}
@@ -301,52 +375,64 @@ export default function App() {
             />
           )}
 
-          {/* Bottom HUD / Controls Area */}
-          <div className="absolute bottom-0 left-0 right-0 pb-[max(1.25rem,env(safe-area-inset-bottom))] px-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] flex flex-col items-center pointer-events-none z-10">
+          {/* ── Bottom HUD / Controls Area (idle-fade) ────────────────── */}
+          <div
+            className="absolute bottom-0 left-0 right-0 pb-[max(1.25rem,env(safe-area-inset-bottom))] px-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] flex flex-col items-center pointer-events-none z-10"
+            style={{
+              opacity: isHudVisible ? 1 : 0.08,
+              transition: 'opacity 300ms linear',
+            }}
+          >
             {/* First-time guidance discovery capsule */}
             <FirstTimeHint className="mb-2 pointer-events-auto" />
 
-            {/* Mode Switcher: LOOK (Film Curve) vs PALETTE (3-Way Color) vs TONE (Darkroom Tint) */}
-            <div className="pointer-events-auto flex items-center space-x-1 mb-1.5 bg-black/60 backdrop-blur-md p-0.5 border border-gray-800 shadow-scrim">
-              <button
-                type="button"
-                onClick={() => handleSelectMode('look')}
-                data-testid="mode-look-btn"
-                className={`px-3 py-1 text-[10px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
-                  stripMode === 'look'
-                    ? 'bg-gray-200 text-gray-950 font-bold shadow-sm'
-                    : 'text-gray-400 hover:text-gray-200'
-                }`}
-              >
-                LOOK
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSelectMode('palette')}
-                data-testid="mode-palette-btn"
-                className={`px-3 py-1 text-[10px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
-                  stripMode === 'palette'
-                    ? 'bg-gray-200 text-gray-950 font-bold shadow-sm'
-                    : 'text-gray-400 hover:text-gray-200'
-                }`}
-              >
-                PALETTE
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSelectMode('tone')}
-                data-testid="mode-tone-btn"
-                className={`px-3 py-1 text-[10px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
-                  stripMode === 'tone'
-                    ? 'bg-gray-200 text-gray-950 font-bold shadow-sm'
-                    : 'text-gray-400 hover:text-gray-200'
-                }`}
-              >
-                TONE
-              </button>
-            </div>
+            {/* Segmented Control: LOOK / PALETTE / TONE / MODES */}
+            {(() => {
+              const modes = ['look', 'palette', 'tone', 'modes'] as const;
+              const activeIdx = modes.indexOf(stripMode);
+              const isPhotoModeActive = activePhotoModeId !== 'none';
 
-            {/* Filter Strip / Palette Strip / Tint Strip */}
+              return (
+                <div
+                  className="pointer-events-auto relative flex items-center mb-1.5 bg-gray-950/85 backdrop-blur-md p-0.5 border border-gray-800 shadow-scrim"
+                  data-testid="mode-switcher"
+                >
+                  {/* Sliding active indicator */}
+                  <span
+                    className="absolute top-0.5 bottom-0.5 bg-gray-200 shadow-sm transition-all duration-150 ease-out pointer-events-none"
+                    style={{
+                      width: `${100 / modes.length}%`,
+                      left: `${(activeIdx * 100) / modes.length}%`,
+                    }}
+                    aria-hidden="true"
+                  />
+                  {modes.map((mode) => {
+                    const isOverriddenToneTab =
+                      isPhotoModeActive && mode !== 'modes';
+
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => handleSelectMode(mode)}
+                        data-testid={`mode-${mode}-btn`}
+                        className={`relative z-[1] px-3 sm:px-3.5 py-1.5 min-h-[36px] text-[10px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
+                          stripMode === mode
+                            ? 'text-gray-950 font-bold'
+                            : isOverriddenToneTab
+                            ? 'text-gray-600 hover:text-gray-400 opacity-60'
+                            : 'text-gray-400 hover:text-gray-200'
+                        }`}
+                      >
+                        {mode.toUpperCase()}
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+
+            {/* Filter Strip / Palette Strip / Tint Strip / Mode Strip */}
             <div className="pointer-events-auto w-full mb-2 sm:mb-3">
               {stripMode === 'look' && (
                 <FilterStrip
@@ -369,6 +455,7 @@ export default function App() {
                   }}
                 />
               )}
+              {stripMode === 'modes' && <ModeStrip />}
             </div>
 
             {/* Dominant Thumb-Reachable Shutter Button */}

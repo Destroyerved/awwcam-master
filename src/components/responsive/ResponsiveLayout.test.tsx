@@ -86,8 +86,12 @@ describe('Responsive Layout & Breakpoints System', () => {
     expect(screen.getByRole('main')).toHaveClass('h-dvh-screen');
     expect(screen.getByTestId('shutter-button')).toBeInTheDocument();
     expect(screen.getByTestId('filter-strip')).toBeInTheDocument();
-    expect(screen.getByTestId('toggle-adjustments-btn')).toBeInTheDocument();
     expect(screen.getByTestId('toggle-ratio-btn')).toBeInTheDocument();
+    expect(screen.getByTestId('overflow-menu-btn')).toBeInTheDocument();
+
+    // Open overflow menu to access adjust/timer/sound buttons
+    fireEvent.click(screen.getByTestId('overflow-menu-btn'));
+    expect(screen.getByTestId('toggle-adjustments-btn')).toBeInTheDocument();
     expect(screen.getByTestId('toggle-timer-btn')).toBeInTheDocument();
     expect(screen.getByTestId('toggle-sound-btn')).toBeInTheDocument();
   });
@@ -152,27 +156,36 @@ describe('Responsive Layout & Breakpoints System', () => {
     });
 
     const galleryBtn = screen.getByTestId('toggle-gallery-btn');
-    const adjustBtn = screen.getByTestId('toggle-adjustments-btn');
     const ratioBtn = screen.getByTestId('toggle-ratio-btn');
-    const timerBtn = screen.getByTestId('toggle-timer-btn');
-    const soundBtn = screen.getByTestId('toggle-sound-btn');
+    const overflowBtn = screen.getByTestId('overflow-menu-btn');
     const shutterBtn = screen.getByTestId('shutter-button');
 
     expect(galleryBtn).toHaveClass('min-h-[44px]');
-    expect(adjustBtn).toHaveClass('min-h-[44px]');
     expect(ratioBtn).toHaveClass('min-h-[44px]');
-    expect(timerBtn).toHaveClass('min-h-[44px]');
-    expect(soundBtn).toHaveClass('min-h-[44px]');
+    expect(overflowBtn).toHaveClass('min-h-[44px]');
     expect(shutterBtn).toHaveClass('w-20');
     expect(shutterBtn).toHaveClass('h-20');
+
+    // Open overflow to check inner button sizes
+    fireEvent.click(overflowBtn);
+    const adjustBtn = screen.getByTestId('toggle-adjustments-btn');
+    const timerBtn = screen.getByTestId('toggle-timer-btn');
+    const soundBtn = screen.getByTestId('toggle-sound-btn');
+
+    expect(adjustBtn).toHaveClass('min-h-[44px]');
+    expect(timerBtn).toHaveClass('min-h-[44px]');
+    expect(soundBtn).toHaveClass('min-h-[44px]');
   });
 
   it('7. Non-Hover Affordance Parity: all HUD buttons and actions are directly clickable/touchable without hover state', async () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByTestId('toggle-adjustments-btn')).toBeInTheDocument();
+      expect(screen.getByTestId('overflow-menu-btn')).toBeInTheDocument();
     });
+
+    // Open overflow menu first
+    fireEvent.click(screen.getByTestId('overflow-menu-btn'));
 
     // Toggle adjustments panel directly
     fireEvent.click(screen.getByTestId('toggle-adjustments-btn'));
@@ -185,6 +198,9 @@ describe('Responsive Layout & Breakpoints System', () => {
     // Toggle aspect ratio directly
     fireEvent.click(screen.getByTestId('toggle-ratio-btn'));
     expect(screen.getByTestId('ratio-container')).toBeInTheDocument();
+
+    // Open overflow menu again for timer
+    fireEvent.click(screen.getByTestId('overflow-menu-btn'));
 
     // Toggle timer directly
     fireEvent.click(screen.getByTestId('toggle-timer-btn'));

@@ -17,6 +17,14 @@ describe('aspectRatioToNumeric', () => {
   it('converts 16:9 to ~1.778', () => {
     expect(aspectRatioToNumeric('16:9')).toBeCloseTo(16 / 9, 5);
   });
+
+  it('converts 3:7 to ~0.42857', () => {
+    expect(aspectRatioToNumeric('3:7')).toBeCloseTo(3 / 7, 5);
+  });
+
+  it('converts 9:21 to ~0.42857', () => {
+    expect(aspectRatioToNumeric('9:21')).toBeCloseTo(9 / 21, 5);
+  });
 });
 
 describe('computeCropRect', () => {

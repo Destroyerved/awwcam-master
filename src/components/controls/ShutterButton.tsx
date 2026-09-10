@@ -4,6 +4,7 @@ import { useFilterStore } from '../../stores/filterStore';
 import { useUIStore } from '../../stores/uiStore';
 import { getFilterById } from '../../filters/registry';
 import { getTintById, getPaletteById } from '../../filters/tints';
+import { CRT_PHOSPHOR_COLORS } from '../../photoModes/crt';
 import { applyAdjustments } from '../../filters/applyAdjustments';
 import { captureFrame, CaptureError } from '../../capture/capturePipeline';
 import { triggerFlash } from '../camera/FlashOverlay';
@@ -29,6 +30,8 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
 
   const {
     activeFilterId,
+    activePhotoModeId,
+    crtPhosphor,
     adjustmentOverrides,
     activeTintId,
     activePaletteId,
@@ -96,6 +99,10 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
           if (soundEnabled) {
             playShutterSound();
           }
+        },
+        activePhotoModeId,
+        {
+          phosphorColor: CRT_PHOSPHOR_COLORS[crtPhosphor] ?? [0.96, 0.98, 1.0],
         }
       );
 
@@ -117,7 +124,15 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
     videoRef,
     aspectRatio,
     activeFilterId,
+    activePhotoModeId,
+    crtPhosphor,
     adjustmentOverrides,
+    activeTintId,
+    activePaletteId,
+    tintIntensity,
+    paletteStrength,
+    customTint,
+    customPalette,
     soundEnabled,
     setFlowState,
     setLastCapturedResult,

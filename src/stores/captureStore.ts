@@ -4,6 +4,7 @@ import type { CaptureResult } from '../capture/capturePipeline';
 
 export interface CaptureState {
   aspectRatio: AspectRatio;
+  savedUserAspectRatio: AspectRatio;
   timerMode: TimerMode;
   flowState: CaptureFlowState;
   countdownRemaining: number;
@@ -11,6 +12,8 @@ export interface CaptureState {
 
   // Actions
   setAspectRatio: (aspectRatio: AspectRatio) => void;
+  lockAspectRatio: (aspectRatio: AspectRatio) => void;
+  restoreAspectRatio: () => void;
   setTimerMode: (timerMode: TimerMode) => void;
   setFlowState: (flowState: CaptureFlowState) => void;
   setCountdownRemaining: (remaining: number) => void;
@@ -20,6 +23,7 @@ export interface CaptureState {
 
 const initialState = {
   aspectRatio: '4:3' as AspectRatio,
+  savedUserAspectRatio: '4:3' as AspectRatio,
   timerMode: 0 as TimerMode,
   flowState: 'idle' as CaptureFlowState,
   countdownRemaining: 0,
@@ -29,7 +33,23 @@ const initialState = {
 export const useCaptureStore = create<CaptureState>((set) => ({
   ...initialState,
 
-  setAspectRatio: (aspectRatio) => set({ aspectRatio }),
+  setAspectRatio: (aspectRatio) =>
+    set({
+      aspectRatio,
+      savedUserAspectRatio: aspectRatio === '3:7' || aspectRatio === '9:21' ? undefined : aspectRatio,
+    }),
+  lockAspectRatio: (aspectRatio) =>
+    set((state) => ({
+      savedUserAspectRatio:
+        state.aspectRatio === '3:7' || state.aspectRatio === '9:21'
+          ? state.savedUserAspectRatio
+          : state.aspectRatio,
+      aspectRatio,
+    })),
+  restoreAspectRatio: () =>
+    set((state) => ({
+      aspectRatio: state.savedUserAspectRatio || '4:3',
+    })),
   setTimerMode: (timerMode) => set({ timerMode }),
   setFlowState: (flowState) => set({ flowState }),
   setCountdownRemaining: (countdownRemaining) => set({ countdownRemaining }),

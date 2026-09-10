@@ -13,6 +13,10 @@ export function aspectRatioToNumeric(ratio: AspectRatio): number {
       return 3 / 2;
     case '16:9':
       return 16 / 9;
+    case '3:7':
+      return 3 / 7;
+    case '9:21':
+      return 9 / 21;
     default:
       return 4 / 3;
   }

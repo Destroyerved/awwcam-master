@@ -149,10 +149,10 @@ export const BeforeAfterSlider: FC<BeforeAfterSliderProps> = ({
             shadow-scrim backdrop-blur-md
             flex items-center justify-center
             pointer-events-auto cursor-ew-resize
-            focus:outline-none focus-visible:ring-2 focus-visible:ring-accent
+            focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-200
             motion-safe:transition-transform motion-safe:duration-75
             motion-reduce:transition-none
-            ${isDragging ? 'scale-110 border-accent' : 'scale-100'}
+            ${isDragging ? 'scale-110 border-gray-200' : 'scale-100'}
           `}
         >
           <span className="text-[11px] font-bold text-gray-100 tracking-tighter select-none pointer-events-none">

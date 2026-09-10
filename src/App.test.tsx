@@ -1,16 +1,20 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import App from './App';
 import { useUIStore } from './stores/uiStore';
 import { useGalleryStore } from './stores/galleryStore';
 import { useCameraStore } from './stores/cameraStore';
+import { useFilterStore } from './stores/filterStore';
 import { photoRepository } from './storage/photoRepository';
+import { preferencesRepository } from './storage/preferencesRepository';
 
 describe('App Component', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     useUIStore.getState().resetUI();
     useGalleryStore.getState().clearGallery();
     useCameraStore.getState().reset();
+    useFilterStore.getState().resetFilter();
+    await preferencesRepository.clearPreferences();
 
     const mockTrack = {
       stop: vi.fn(),
@@ -69,8 +73,12 @@ describe('App Component', () => {
       expect(screen.getByTestId('toggle-gallery-btn')).toBeInTheDocument();
     });
 
-    expect(screen.getByTestId('toggle-adjustments-btn')).toBeInTheDocument();
     expect(screen.getByTestId('toggle-ratio-btn')).toBeInTheDocument();
+    expect(screen.getByTestId('overflow-menu-btn')).toBeInTheDocument();
+
+    // Open overflow menu to access adjust/timer/sound
+    fireEvent.click(screen.getByTestId('overflow-menu-btn'));
+    expect(screen.getByTestId('toggle-adjustments-btn')).toBeInTheDocument();
     expect(screen.getByTestId('toggle-timer-btn')).toBeInTheDocument();
     expect(screen.getByTestId('toggle-sound-btn')).toBeInTheDocument();
   });
@@ -157,6 +165,59 @@ describe('App Component', () => {
     fireEvent.click(lookBtn);
 
     expect(screen.getByTestId('filter-strip')).toBeInTheDocument();
+  });
+
+  it('switches between LOOK, PALETTE, TONE, and MODES strips and preserves state non-destructively', async () => {
+    useUIStore.setState({ currentScreen: 'camera' });
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('mode-modes-btn')).toBeInTheDocument();
+    });
+
+    // Set active filter and tint
+    act(() => {
+      useFilterStore.getState().setActiveFilterId('noir');
+      useFilterStore.getState().setActiveTintId('sepia');
+    });
+
+    // Switch to MODES
+    const modesBtn = screen.getByTestId('mode-modes-btn');
+    act(() => {
+      fireEvent.click(modesBtn);
+    });
+
+    expect(screen.getByTestId('mode-strip')).toBeInTheDocument();
+
+    // Select CRT Photo Mode
+    const crtBtn = screen.getByTestId('mode-item-crt');
+    act(() => {
+      fireEvent.click(crtBtn);
+    });
+
+    expect(useFilterStore.getState().activePhotoModeId).toBe('crt');
+    // Ensure underlying filter and tint state is NOT deleted
+    expect(useFilterStore.getState().activeFilterId).toBe('noir');
+    expect(useFilterStore.getState().activeTintId).toBe('sepia');
+
+    // Switch to LOOK tab -> shows filter strip while retaining CRT photo mode
+    const lookBtn = screen.getByTestId('mode-look-btn');
+    act(() => {
+      fireEvent.click(lookBtn);
+    });
+    expect(screen.getByTestId('filter-strip')).toBeInTheDocument();
+
+    // Switch back to MODES and select OFF (none)
+    act(() => {
+      fireEvent.click(modesBtn);
+    });
+    const offBtn = screen.getByTestId('mode-item-none');
+    act(() => {
+      fireEvent.click(offBtn);
+    });
+    expect(useFilterStore.getState().activePhotoModeId).toBe('none');
+    expect(useFilterStore.getState().activeFilterId).toBe('noir');
+    expect(useFilterStore.getState().activeTintId).toBe('sepia');
   });
 
   it('returns to terminal landing screen when clicking back-to-terminal button (>_)', async () => {

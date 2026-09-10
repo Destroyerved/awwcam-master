@@ -39,29 +39,29 @@ export const TERMINAL_ACCENTS: Record<TerminalAccent, AccentConfig> = {
     id: 'cyan',
     label: 'CYAN',
     hex: '#00F0FF',
-    glow: '0 0 8px rgba(0, 240, 255, 0.6), 0 0 16px rgba(0, 240, 255, 0.25)',
-    boxGlow: '0 0 12px rgba(0, 240, 255, 0.25)',
+    glow: '0 0 6px rgba(0, 240, 255, 0.45), 0 0 10px rgba(0, 240, 255, 0.15)',
+    boxGlow: '0 0 8px rgba(0, 240, 255, 0.15)',
   },
   amber: {
     id: 'amber',
     label: 'AMBER',
     hex: '#FFB000',
-    glow: '0 0 8px rgba(255, 176, 0, 0.6), 0 0 16px rgba(255, 176, 0, 0.25)',
-    boxGlow: '0 0 12px rgba(255, 176, 0, 0.25)',
+    glow: '0 0 6px rgba(255, 176, 0, 0.45), 0 0 10px rgba(255, 176, 0, 0.15)',
+    boxGlow: '0 0 8px rgba(255, 176, 0, 0.15)',
   },
   red: {
     id: 'red',
     label: 'RED',
     hex: '#FF3B30',
-    glow: '0 0 8px rgba(255, 59, 48, 0.6), 0 0 16px rgba(255, 59, 48, 0.25)',
-    boxGlow: '0 0 12px rgba(255, 59, 48, 0.25)',
+    glow: '0 0 6px rgba(255, 59, 48, 0.45), 0 0 10px rgba(255, 59, 48, 0.15)',
+    boxGlow: '0 0 8px rgba(255, 59, 48, 0.15)',
   },
   green: {
     id: 'green',
     label: 'GREEN',
     hex: '#00FF66',
-    glow: '0 0 8px rgba(0, 255, 102, 0.6), 0 0 16px rgba(0, 255, 102, 0.25)',
-    boxGlow: '0 0 12px rgba(0, 255, 102, 0.25)',
+    glow: '0 0 6px rgba(0, 255, 102, 0.45), 0 0 10px rgba(0, 255, 102, 0.15)',
+    boxGlow: '0 0 8px rgba(0, 255, 102, 0.15)',
   },
 };
 
@@ -297,7 +297,7 @@ export const TerminalLanding: FC<TerminalLandingProps> = ({
         <div className="flex items-center space-x-3">
           {/* DedSec/ctOS Badge */}
           <div
-            className="px-2.5 py-1 text-[11px] font-bold tracking-widest border uppercase transition-colors"
+            className="px-2 py-0.5 text-[10px] font-bold tracking-widest border uppercase transition-colors"
             style={{
               backgroundColor: `${accentColor}15`,
               borderColor: accentColor,
@@ -314,53 +314,11 @@ export const TerminalLanding: FC<TerminalLandingProps> = ({
           </div>
         </div>
 
-        {/* Real-time Clock, Accent Swatches & Action Controls */}
+        {/* Real-time Clock & Skip */}
         <div className="flex items-center space-x-3 pointer-events-auto">
-          <span className="hidden md:inline-block text-[11px] text-gray-400 font-mono">
+          <span className="hidden md:inline-block text-[10px] text-gray-400 font-mono">
             {liveTimestamp}
           </span>
-
-          {/* Accent Color Swatches (Cyan, Amber, Red, Green) */}
-          <div
-            className="flex items-center space-x-1.5 px-2 py-1 bg-neutral-950 border border-gray-800 rounded-sm"
-            data-testid="terminal-accent-swatches"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <span className="text-[10px] uppercase font-mono text-gray-400 mr-1 hidden xs:inline">
-              ACCENT:
-            </span>
-            {(Object.keys(TERMINAL_ACCENTS) as TerminalAccent[]).map((accKey) => {
-              const acc = TERMINAL_ACCENTS[accKey];
-              const isSelected = accent === accKey;
-              return (
-                <button
-                  key={accKey}
-                  type="button"
-                  onClick={(e) => handleSelectAccent(accKey, e)}
-                  data-testid={`terminal-accent-${accKey}`}
-                  aria-label={`Select ${acc.label} terminal accent`}
-                  aria-pressed={isSelected}
-                  className={`w-4 h-4 sm:w-5 sm:h-5 rounded-none transition-all cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-white ${
-                    isSelected
-                      ? 'scale-110 ring-1 ring-white shadow-sm'
-                      : 'opacity-50 hover:opacity-100 hover:scale-105'
-                  }`}
-                  style={{ backgroundColor: acc.hex }}
-                />
-              );
-            })}
-          </div>
-
-          {/* Theme Toggle Button (Cycles accents for tests/accessibility) */}
-          <button
-            type="button"
-            onClick={handleToggleTheme}
-            data-testid="terminal-theme-toggle-btn"
-            aria-label={`Switch terminal accent (currently ${accent.toUpperCase()})`}
-            className="px-2.5 py-1 text-[11px] font-bold border border-gray-800 bg-neutral-950 text-gray-300 transition-colors hover:text-white hover:border-gray-600 focus:outline-none focus-visible:ring-1 focus-visible:ring-white"
-          >
-            THEME: {accent.toUpperCase()}
-          </button>
 
           {/* Immediate Skip Button */}
           {!isBootComplete && (
@@ -369,7 +327,7 @@ export const TerminalLanding: FC<TerminalLandingProps> = ({
               onClick={handleSkipBoot}
               data-testid="terminal-skip-btn"
               aria-label="Skip boot sequence"
-              className="px-2.5 py-1 text-[11px] font-bold border border-gray-800 bg-neutral-950 text-gray-300 transition-colors hover:text-white hover:border-gray-600 focus:outline-none focus-visible:ring-1 focus-visible:ring-white"
+              className="px-2 py-0.5 text-[10px] font-bold border border-gray-800 bg-neutral-950 text-gray-300 transition-colors hover:text-white hover:border-gray-600 focus:outline-none focus-visible:ring-1 focus-visible:ring-white"
             >
               [SKIP (ESC)]
             </button>
@@ -382,7 +340,7 @@ export const TerminalLanding: FC<TerminalLandingProps> = ({
         className="relative z-30 flex-1 my-4 sm:my-6 overflow-y-auto no-scrollbar flex flex-col justify-start"
         data-testid="terminal-log-container"
       >
-        <div className="max-w-4xl space-y-1.5 text-sm sm:text-base leading-relaxed">
+        <div className="max-w-4xl space-y-1 text-sm sm:text-base leading-relaxed">
           {typedLines.map((line, idx) => {
             const isCurrentTypingLine = idx === currentLineIndex && !isBootComplete;
             const isAccessGrantedLine = idx === BOOT_LOGS.length - 1;
@@ -427,45 +385,71 @@ export const TerminalLanding: FC<TerminalLandingProps> = ({
 
       {/* Footer: Interactive Access Prompt & Bypass Option */}
       <footer
-        className="relative z-30 flex flex-col sm:flex-row items-center justify-between gap-4 pt-3 border-t border-gray-800"
+        className="relative z-30 flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-gray-800"
       >
-        {/* Main Action Callout */}
-        <div className="flex items-center space-x-2">
+        {/* Left: Accent Swatches (compact) */}
+        <div
+          className="flex items-center space-x-1.5 pointer-events-auto"
+          data-testid="terminal-accent-swatches"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {(Object.keys(TERMINAL_ACCENTS) as TerminalAccent[]).map((accKey) => {
+            const acc = TERMINAL_ACCENTS[accKey];
+            const isSelected = accent === accKey;
+            return (
+              <button
+                key={accKey}
+                type="button"
+                onClick={(e) => handleSelectAccent(accKey, e)}
+                data-testid={`terminal-accent-${accKey}`}
+                aria-label={`Select ${acc.label} terminal accent`}
+                aria-pressed={isSelected}
+                className={`w-3 h-3 rounded-none transition-all cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-white ${
+                  isSelected
+                    ? 'scale-125 ring-1 ring-white'
+                    : 'opacity-40 hover:opacity-100 hover:scale-110'
+                }`}
+                style={{ backgroundColor: acc.hex }}
+              />
+            );
+          })}
+        </div>
+
+        {/* Center: Action Callout */}
+        <div className="flex items-center">
           {isBootComplete ? (
             <div
               data-testid="terminal-access-prompt"
-              className="text-sm sm:text-lg font-bold tracking-wider animate-pulse"
+              className="text-xs sm:text-sm font-bold tracking-wider animate-pulse"
               style={{
                 color: accentColor,
                 textShadow: accentGlow,
               }}
             >
-              &gt; PRESS [ENTER] OR TAP ANYWHERE TO ACCESS OPTICAL FEED_
+              &gt; TAP OR PRESS [ENTER] TO ACCESS CAMERA_
             </div>
           ) : (
-            <div className="text-xs sm:text-sm font-mono text-gray-400">
-              &gt; INTRUDING SYSTEM PRIVILEGES... PLEASE STAND BY (TAP TO SKIP &amp; ENTER)_
+            <div className="text-[10px] sm:text-xs font-mono text-gray-400">
+              &gt; INTRUDING SYSTEM PRIVILEGES... STAND BY_
             </div>
           )}
         </div>
 
-        {/* 'Don't Show Again' Preference Checkbox */}
+        {/* Right: Don't Show Again Checkbox */}
         <div
-          className="flex items-center space-x-2 pointer-events-auto text-xs font-mono select-none"
+          className="flex items-center space-x-1.5 pointer-events-auto text-[10px] font-mono select-none"
           onClick={(e) => e.stopPropagation()}
         >
-          <label className="flex items-center space-x-2 cursor-pointer text-gray-400 hover:text-gray-200">
+          <label className="flex items-center space-x-1.5 cursor-pointer text-gray-400 hover:text-gray-200">
             <input
               type="checkbox"
               checked={dontShowAgain}
               onChange={(e) => setDontShowAgain(e.target.checked)}
               data-testid="terminal-dont-show-again-checkbox"
-              className="w-4 h-4 rounded-none bg-black border border-gray-600 cursor-pointer accent-current"
+              className="w-3 h-3 rounded-none bg-black border border-gray-600 cursor-pointer accent-current"
               style={{ accentColor: accentColor }}
             />
-            <span>
-              DON&apos;T SHOW TERMINAL ON NEXT LAUNCH
-            </span>
+            <span>SKIP ON NEXT LAUNCH</span>
           </label>
         </div>
       </footer>

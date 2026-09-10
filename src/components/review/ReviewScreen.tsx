@@ -4,6 +4,7 @@ import { useFilterStore } from '../../stores/filterStore';
 import { useGalleryStore } from '../../stores/galleryStore';
 import { getFilterById } from '../../filters/registry';
 import { getTintById, DEFAULT_CUSTOM_TINT, getPaletteById, DEFAULT_CUSTOM_PALETTE } from '../../filters/tints';
+import { CRT_PHOSPHOR_COLORS } from '../../photoModes/crt';
 import { applyAdjustments } from '../../filters/applyAdjustments';
 import { reprocessFrame, type CaptureResult } from '../../capture/capturePipeline';
 import { photoRepository, isQuotaExceededError } from '../../storage';
@@ -36,6 +37,8 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
   const { lastCapturedResult, aspectRatio, resetFlow, setLastCapturedResult } = useCaptureStore();
   const {
     activeFilterId,
+    activePhotoModeId,
+    crtPhosphor,
     adjustmentOverrides,
     activeTintId,
     activePaletteId,
@@ -369,7 +372,11 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
         source,
         result.width,
         result.height,
-        toneParams
+        toneParams,
+        activePhotoModeId,
+        {
+          phosphorColor: CRT_PHOSPHOR_COLORS[crtPhosphor] ?? [0.96, 0.98, 1.0],
+        }
       );
 
       const updatedResult: CaptureResult = {
@@ -442,7 +449,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
           {(feedbackMessage || initialFeedback) && (
             <span
               data-testid="review-feedback"
-              className="bg-accent/20 border border-accent text-accent px-2.5 py-1 min-h-[36px] flex items-center hud-label text-xs tracking-hud animate-in fade-in duration-150"
+              className="bg-gray-800 border border-gray-600 text-gray-200 px-2.5 py-1 min-h-[36px] flex items-center hud-label text-xs tracking-hud animate-in fade-in duration-150"
             >
               {feedbackMessage || initialFeedback}
             </span>
@@ -608,7 +615,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
                 aria-label="Save photo"
                 className={`px-3.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase transition-fade-120 cursor-pointer rounded-none disabled:opacity-75 ${
                   isSaveConfirmed
-                    ? 'bg-accent/20 text-accent border border-accent font-bold'
+                    ? 'bg-gray-200 text-gray-950 border border-gray-200 font-bold'
                     : 'text-gray-300 hover:text-white border border-transparent hover:border-gray-800'
                 }`}
               >

@@ -9,6 +9,8 @@ import { useCaptureStore } from '../../stores/captureStore';
 import { useCameraStore } from '../../stores/cameraStore';
 import { getFilterById } from '../../filters/registry';
 import { getTintById, getPaletteById } from '../../filters/tints';
+import { getPhotoModeById } from '../../photoModes';
+import { CRT_PHOSPHOR_COLORS } from '../../photoModes/crt';
 import { applyAdjustments } from '../../filters/applyAdjustments';
 import { aspectRatioToNumeric } from '../../capture/captureUtils';
 
@@ -145,6 +147,8 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
 
     const {
       activeFilterId,
+      activePhotoModeId,
+      crtPhosphor,
       adjustmentOverrides,
       activeTintId,
       activePaletteId,
@@ -157,6 +161,9 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
     const { mirrorSelfies } = useCameraStore();
     const isFrontFacing = facingMode === 'user';
     const shouldMirror = isFrontFacing && mirrorSelfies;
+
+    const analysisCanvasRef = useRef<HTMLCanvasElement>(null);
+    const activePhotoMode = getPhotoModeById(activePhotoModeId);
 
     // Expose the video element and renderer to parent via imperative handle
     useImperativeHandle(
@@ -269,6 +276,18 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       customPalette,
     ]);
 
+    // 2b. Sync Active Photo Mode & Parameters with WebGL2 Renderer
+    useEffect(() => {
+      if (!rendererRef.current) return;
+      if ('setPhotoMode' in rendererRef.current) {
+        const glRenderer = rendererRef.current as WebGL2Renderer;
+        glRenderer.setPhotoMode(activePhotoModeId);
+        glRenderer.setPhotoModeParameters({
+          phosphorColor: CRT_PHOSPHOR_COLORS[crtPhosphor] ?? [0.96, 0.98, 1.0],
+        });
+      }
+    }, [activePhotoModeId, crtPhosphor]);
+
     // Helper functions to manage the requestAnimationFrame render loop
     const startRenderLoop = useCallback(() => {
       if (animationFrameIdRef.current !== null) return;
@@ -375,6 +394,21 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
           aria-hidden="true"
           data-testid="camera-hidden-video"
         />
+
+        {/*
+          Conditional Lightweight Offscreen Canvas for CPU-Side Computer Vision Analysis
+          Mounted ONLY when active Photo Mode requires analysis (e.g. blob tracking)
+        */}
+        {activePhotoMode.requiresAnalysisCanvas && (
+          <canvas
+            ref={analysisCanvasRef}
+            data-testid="camera-analysis-canvas"
+            width={160}
+            height={120}
+            className="hidden"
+            aria-hidden="true"
+          />
+        )}
 
         {/*
           Active WebGL2 / 2D Canvas Viewport.

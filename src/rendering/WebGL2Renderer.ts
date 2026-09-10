@@ -5,12 +5,25 @@ import {
   getClampedDevicePixelRatio,
   DEFAULT_MAX_EDGE,
 } from './resolution';
+import {
+  DEFAULT_PHOTO_MODE_ID,
+  getPhotoModeById,
+  PhotoModeDefinition,
+} from '../photoModes';
 
 export interface RendererOptions {
   /** Set true for capture-mode renderers that need readback via toBlob/toDataURL */
   preserveDrawingBuffer?: boolean;
   /** Override the default 2560px longest-edge cap. Set to Infinity for full-res capture. */
   maxEdge?: number;
+}
+
+export interface PhotoModeParameters {
+  phosphorColor?: [number, number, number];
+  scanlineDensity?: number;
+  enableBloom?: boolean;
+  enableAberration?: boolean;
+  noiseSeed?: number;
 }
 
 export interface ToneParameters {
@@ -158,44 +171,40 @@ export function getRenderSourceDimensions(source: RenderSource): {
   return { width: 0, height: 0, ready: false };
 }
 
+interface ProgramInfo {
+  program: WebGLProgram;
+  fragShader: WebGLShader;
+  uniformLocations: Map<string, WebGLUniformLocation | null>;
+}
+
 export class WebGL2Renderer {
   private canvas: HTMLCanvasElement;
   private gl: WebGL2RenderingContext;
-  private program: WebGLProgram | null = null;
   private vertShader: WebGLShader | null = null;
-  private fragShader: WebGLShader | null = null;
   private vbo: WebGLBuffer | null = null;
   private vao: WebGLVertexArrayObject | null = null;
   private videoTexture: WebGLTexture | null = null;
 
-  // Uniform locations
-  private uVideoTextureLoc: WebGLUniformLocation | null = null;
-  private uTexelSizeLoc: WebGLUniformLocation | null = null;
-  private uResolutionLoc: WebGLUniformLocation | null = null;
-  private uIntensityLoc: WebGLUniformLocation | null = null;
-  private uExposureLoc: WebGLUniformLocation | null = null;
-  private uBlackPointLoc: WebGLUniformLocation | null = null;
-  private uWhitePointLoc: WebGLUniformLocation | null = null;
-  private uGammaLoc: WebGLUniformLocation | null = null;
-  private uContrastLoc: WebGLUniformLocation | null = null;
-  private uShadowsLoc: WebGLUniformLocation | null = null;
-  private uHighlightsLoc: WebGLUniformLocation | null = null;
-  private uBlacksTrimLoc: WebGLUniformLocation | null = null;
-  private uWhitesTrimLoc: WebGLUniformLocation | null = null;
-  private uVignetteStrengthLoc: WebGLUniformLocation | null = null;
-  private uGrainAmountLoc: WebGLUniformLocation | null = null;
-  private uGrainSeedLoc: WebGLUniformLocation | null = null;
-  private uGrainSizeLoc: WebGLUniformLocation | null = null;
-  private uSharpnessLoc: WebGLUniformLocation | null = null;
-  private uShadowColorLoc: WebGLUniformLocation | null = null;
-  private uMidtoneColorLoc: WebGLUniformLocation | null = null;
-  private uHighlightColorLoc: WebGLUniformLocation | null = null;
-  private uTintIntensityLoc: WebGLUniformLocation | null = null;
-  private uShadowTintColorLoc: WebGLUniformLocation | null = null;
-  private uMidtoneTintColorLoc: WebGLUniformLocation | null = null;
-  private uHighlightTintColorLoc: WebGLUniformLocation | null = null;
-  private uPaletteStrengthLoc: WebGLUniformLocation | null = null;
-  private uMonochromeLoc: WebGLUniformLocation | null = null;
+  // Multi-program Shader Cache
+  private baseProgramInfo: ProgramInfo | null = null;
+  private activeProgramInfo: ProgramInfo | null = null;
+  private programCache = new Map<string, ProgramInfo>();
+  private activePhotoModeId: string = DEFAULT_PHOTO_MODE_ID;
+
+  // Previous-Frame Ping-Pong Framebuffer / Textures for temporal shaders (Datamosh, feedback)
+  private pingPongTextures: [WebGLTexture | null, WebGLTexture | null] = [null, null];
+  private pingPongIndex = 0;
+  private pingPongAllocatedWidth = 0;
+  private pingPongAllocatedHeight = 0;
+
+  // Photo Mode custom parameters (e.g. CRT phosphor color, bloom, scanline density)
+  private photoModeParams: PhotoModeParameters = {
+    phosphorColor: [0.96, 0.98, 1.0],
+    scanlineDensity: 1.0,
+    enableBloom: true,
+    enableAberration: true,
+    noiseSeed: 0,
+  };
 
   // Tone parameter interpolation state
   private currentToneParams: ToneParameters = { ...NONE_PRESET };
@@ -205,7 +214,8 @@ export class WebGL2Renderer {
   private transitionStartTime = 0;
   private transitionDurationMs = 150;
 
-  // Grain seed clock (updates at ~14 Hz = ~71ms interval)
+  // Grain seed & time clock
+  private startTime = performance.now();
   private grainSeed = 1.0;
   private lastGrainTime = 0;
   private readonly grainIntervalMs = 1000 / 14;
@@ -274,21 +284,15 @@ export class WebGL2Renderer {
     return shader;
   }
 
-  private initPipeline(): void {
+  private createProgramFromShaders(vertShader: WebGLShader, fragShader: WebGLShader): WebGLProgram {
     const gl = this.gl;
-
-    // 1. Compile Shaders
-    this.vertShader = this.compileShader(baseVertexShader, gl.VERTEX_SHADER);
-    this.fragShader = this.compileShader(baseFragmentShader, gl.FRAGMENT_SHADER);
-
-    // 2. Link Program
     const program = gl.createProgram();
     if (!program) {
       throw new Error('Failed to create WebGL program.');
     }
 
-    gl.attachShader(program, this.vertShader);
-    gl.attachShader(program, this.fragShader);
+    gl.attachShader(program, vertShader);
+    gl.attachShader(program, fragShader);
     gl.linkProgram(program);
 
     const success = gl.getProgramParameter(program, gl.LINK_STATUS);
@@ -298,36 +302,26 @@ export class WebGL2Renderer {
       throw new Error(`Program link failed: ${info}`);
     }
 
-    this.program = program;
+    return program;
+  }
 
-    // Retrieve uniform locations
-    this.uVideoTextureLoc = gl.getUniformLocation(program, 'u_videoTexture');
-    this.uTexelSizeLoc = gl.getUniformLocation(program, 'u_texelSize');
-    this.uResolutionLoc = gl.getUniformLocation(program, 'u_resolution');
-    this.uIntensityLoc = gl.getUniformLocation(program, 'u_intensity');
-    this.uExposureLoc = gl.getUniformLocation(program, 'u_exposure');
-    this.uBlackPointLoc = gl.getUniformLocation(program, 'u_blackPoint');
-    this.uWhitePointLoc = gl.getUniformLocation(program, 'u_whitePoint');
-    this.uGammaLoc = gl.getUniformLocation(program, 'u_gamma');
-    this.uContrastLoc = gl.getUniformLocation(program, 'u_contrast');
-    this.uShadowsLoc = gl.getUniformLocation(program, 'u_shadows');
-    this.uHighlightsLoc = gl.getUniformLocation(program, 'u_highlights');
-    this.uBlacksTrimLoc = gl.getUniformLocation(program, 'u_blacksTrim');
-    this.uWhitesTrimLoc = gl.getUniformLocation(program, 'u_whitesTrim');
-    this.uVignetteStrengthLoc = gl.getUniformLocation(program, 'u_vignetteStrength');
-    this.uGrainAmountLoc = gl.getUniformLocation(program, 'u_grainAmount');
-    this.uGrainSeedLoc = gl.getUniformLocation(program, 'u_grainSeed');
-    this.uGrainSizeLoc = gl.getUniformLocation(program, 'u_grainSize');
-    this.uSharpnessLoc = gl.getUniformLocation(program, 'u_sharpness');
-    this.uShadowColorLoc = gl.getUniformLocation(program, 'u_shadowColor');
-    this.uMidtoneColorLoc = gl.getUniformLocation(program, 'u_midtoneColor');
-    this.uHighlightColorLoc = gl.getUniformLocation(program, 'u_highlightColor');
-    this.uTintIntensityLoc = gl.getUniformLocation(program, 'u_tintIntensity');
-    this.uShadowTintColorLoc = gl.getUniformLocation(program, 'u_shadowTintColor');
-    this.uMidtoneTintColorLoc = gl.getUniformLocation(program, 'u_midtoneTintColor');
-    this.uHighlightTintColorLoc = gl.getUniformLocation(program, 'u_highlightTintColor');
-    this.uPaletteStrengthLoc = gl.getUniformLocation(program, 'u_paletteStrength');
-    this.uMonochromeLoc = gl.getUniformLocation(program, 'u_monochrome');
+  private initPipeline(): void {
+    const gl = this.gl;
+
+    // 1. Compile Shared Vertex Shader
+    this.vertShader = this.compileShader(baseVertexShader, gl.VERTEX_SHADER);
+
+    // 2. Compile Base Fragment Shader & Link Default Tone Program
+    const baseFragShader = this.compileShader(baseFragmentShader, gl.FRAGMENT_SHADER);
+    const baseProg = this.createProgramFromShaders(this.vertShader, baseFragShader);
+
+    this.baseProgramInfo = {
+      program: baseProg,
+      fragShader: baseFragShader,
+      uniformLocations: new Map(),
+    };
+    this.activeProgramInfo = this.baseProgramInfo;
+    this.programCache.set('none', this.baseProgramInfo);
 
     // 3. Geometry Buffers & VAO
     const quadData = new Float32Array([
@@ -347,8 +341,8 @@ export class WebGL2Renderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
     gl.bufferData(gl.ARRAY_BUFFER, quadData, gl.STATIC_DRAW);
 
-    const aPosLoc = gl.getAttribLocation(program, 'a_position');
-    const aTexLoc = gl.getAttribLocation(program, 'a_texCoord');
+    const aPosLoc = gl.getAttribLocation(baseProg, 'a_position');
+    const aTexLoc = gl.getAttribLocation(baseProg, 'a_texCoord');
 
     const stride = 4 * Float32Array.BYTES_PER_ELEMENT;
 
@@ -372,7 +366,7 @@ export class WebGL2Renderer {
     gl.bindVertexArray(null);
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
 
-    // 4. Video Texture
+    // 4. Video Source Texture (Texture Unit 0)
     this.videoTexture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.videoTexture);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -380,6 +374,119 @@ export class WebGL2Renderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.bindTexture(gl.TEXTURE_2D, null);
+  }
+
+  private getUniformLocation(
+    info: ProgramInfo | null,
+    name: string
+  ): WebGLUniformLocation | null {
+    if (!info || !this.gl) return null;
+    if (info.uniformLocations.has(name)) {
+      return info.uniformLocations.get(name) ?? null;
+    }
+    const loc = this.gl.getUniformLocation(info.program, name);
+    info.uniformLocations.set(name, loc);
+    return loc;
+  }
+
+  private compileAndLinkPhotoMode(id: string, fragmentShaderSource: string): ProgramInfo {
+    if (!this.vertShader) {
+      throw new Error('Vertex shader not initialized');
+    }
+    const gl = this.gl;
+    const fragShader = this.compileShader(fragmentShaderSource, gl.FRAGMENT_SHADER);
+    const program = this.createProgramFromShaders(this.vertShader, fragShader);
+
+    return {
+      program,
+      fragShader,
+      uniformLocations: new Map(),
+    };
+  }
+
+  /**
+   * Sets the active Photo Mode, compiling and caching custom shader programs as needed.
+   * If photoMode is 'none', falls back to the standard tone shader program.
+   */
+  public setPhotoMode(id: string): void {
+    const normalizedId = id.toLowerCase().trim();
+    if (this.activePhotoModeId === normalizedId) return;
+
+    this.activePhotoModeId = normalizedId;
+    const mode: PhotoModeDefinition = getPhotoModeById(normalizedId);
+
+    if (mode.id === 'none' || !mode.fragmentShader) {
+      this.activeProgramInfo = this.baseProgramInfo;
+    } else {
+      let programInfo = this.programCache.get(mode.id);
+      if (!programInfo) {
+        try {
+          programInfo = this.compileAndLinkPhotoMode(mode.id, mode.fragmentShader);
+          this.programCache.set(mode.id, programInfo);
+        } catch (err) {
+          console.warn(`[WebGL2Renderer] Failed to compile Photo Mode "${mode.id}", falling back to base shader:`, err);
+          programInfo = this.baseProgramInfo;
+        }
+      }
+      this.activeProgramInfo = programInfo;
+    }
+
+    this.programBound = false;
+    this.uniformsDirty = true;
+  }
+
+  public getPhotoMode(): string {
+    return this.activePhotoModeId;
+  }
+
+  public setPhotoModeParameters(params: Partial<PhotoModeParameters>): void {
+    this.photoModeParams = {
+      ...this.photoModeParams,
+      ...params,
+    };
+    this.uniformsDirty = true;
+  }
+
+  public getPhotoModeParameters(): PhotoModeParameters {
+    return { ...this.photoModeParams };
+  }
+
+  private ensurePingPongTextures(width: number, height: number): void {
+    const gl = this.gl;
+    if (
+      !this.pingPongTextures[0] ||
+      !this.pingPongTextures[1] ||
+      this.pingPongAllocatedWidth !== width ||
+      this.pingPongAllocatedHeight !== height
+    ) {
+      for (let i = 0; i < 2; i++) {
+        if (this.pingPongTextures[i]) {
+          gl.deleteTexture(this.pingPongTextures[i]);
+        }
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.RGBA,
+          width,
+          height,
+          0,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          null
+        );
+        this.pingPongTextures[i] = tex;
+      }
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      this.pingPongAllocatedWidth = width;
+      this.pingPongAllocatedHeight = height;
+      this.pingPongIndex = 0;
+    }
   }
 
   /**
@@ -415,8 +522,99 @@ export class WebGL2Renderer {
     return { ...this.targetToneParams };
   }
 
+  private uploadUniforms(width: number, height: number, now: number): void {
+    const gl = this.gl;
+    const info = this.activeProgramInfo;
+    if (!info) return;
+
+    const uTexelSizeLoc = this.getUniformLocation(info, 'u_texelSize');
+    const uResolutionLoc = this.getUniformLocation(info, 'u_resolution');
+    const uTimeLoc = this.getUniformLocation(info, 'u_time');
+    const uGrainSeedLoc = this.getUniformLocation(info, 'u_grainSeed');
+    const uNoiseSeedLoc = this.getUniformLocation(info, 'u_noiseSeed');
+
+    if (uTexelSizeLoc) gl.uniform2f(uTexelSizeLoc, 1.0 / width, 1.0 / height);
+    if (uResolutionLoc) gl.uniform2f(uResolutionLoc, width, height);
+    if (uTimeLoc) gl.uniform1f(uTimeLoc, (now - this.startTime) / 1000.0);
+    if (uGrainSeedLoc) gl.uniform1f(uGrainSeedLoc, this.grainSeed);
+    if (uNoiseSeedLoc) gl.uniform1f(uNoiseSeedLoc, this.grainSeed + (this.photoModeParams.noiseSeed ?? 0));
+
+    // Photo Mode / CRT specific uniforms
+    const uPhosphorColorLoc = this.getUniformLocation(info, 'u_phosphorColor');
+    const uScanlineDensityLoc = this.getUniformLocation(info, 'u_scanlineDensity');
+    const uEnableBloomLoc = this.getUniformLocation(info, 'u_enableBloom');
+    const uEnableAberrationLoc = this.getUniformLocation(info, 'u_enableAberration');
+
+    if (uPhosphorColorLoc) {
+      const col = this.photoModeParams.phosphorColor ?? [0.96, 0.98, 1.0];
+      gl.uniform3f(uPhosphorColorLoc, col[0], col[1], col[2]);
+    }
+    if (uScanlineDensityLoc) {
+      gl.uniform1f(uScanlineDensityLoc, this.photoModeParams.scanlineDensity ?? 1.0);
+    }
+    if (uEnableBloomLoc) {
+      gl.uniform1f(uEnableBloomLoc, this.photoModeParams.enableBloom !== false ? 1.0 : 0.0);
+    }
+    if (uEnableAberrationLoc) {
+      gl.uniform1f(uEnableAberrationLoc, this.photoModeParams.enableAberration !== false ? 1.0 : 0.0);
+    }
+
+    const p = this.currentToneParams;
+    const uIntensityLoc = this.getUniformLocation(info, 'u_intensity');
+    const uExposureLoc = this.getUniformLocation(info, 'u_exposure');
+    const uBlackPointLoc = this.getUniformLocation(info, 'u_blackPoint');
+    const uWhitePointLoc = this.getUniformLocation(info, 'u_whitePoint');
+    const uGammaLoc = this.getUniformLocation(info, 'u_gamma');
+    const uContrastLoc = this.getUniformLocation(info, 'u_contrast');
+    const uShadowsLoc = this.getUniformLocation(info, 'u_shadows');
+    const uHighlightsLoc = this.getUniformLocation(info, 'u_highlights');
+    const uBlacksTrimLoc = this.getUniformLocation(info, 'u_blacksTrim');
+    const uWhitesTrimLoc = this.getUniformLocation(info, 'u_whitesTrim');
+    const uVignetteStrengthLoc = this.getUniformLocation(info, 'u_vignetteStrength');
+    const uGrainAmountLoc = this.getUniformLocation(info, 'u_grainAmount');
+    const uGrainSizeLoc = this.getUniformLocation(info, 'u_grainSize');
+    const uSharpnessLoc = this.getUniformLocation(info, 'u_sharpness');
+    const uMonochromeLoc = this.getUniformLocation(info, 'u_monochrome');
+
+    if (uIntensityLoc) gl.uniform1f(uIntensityLoc, p.intensity);
+    if (uExposureLoc) gl.uniform1f(uExposureLoc, p.exposure);
+    if (uBlackPointLoc) gl.uniform1f(uBlackPointLoc, p.blackPoint);
+    if (uWhitePointLoc) gl.uniform1f(uWhitePointLoc, p.whitePoint);
+    if (uGammaLoc) gl.uniform1f(uGammaLoc, p.gamma);
+    if (uContrastLoc) gl.uniform1f(uContrastLoc, p.contrast);
+    if (uShadowsLoc) gl.uniform1f(uShadowsLoc, p.shadows);
+    if (uHighlightsLoc) gl.uniform1f(uHighlightsLoc, p.highlights);
+    if (uBlacksTrimLoc) gl.uniform1f(uBlacksTrimLoc, p.blacksTrim);
+    if (uWhitesTrimLoc) gl.uniform1f(uWhitesTrimLoc, p.whitesTrim);
+    if (uVignetteStrengthLoc) gl.uniform1f(uVignetteStrengthLoc, p.vignetteStrength);
+    if (uGrainAmountLoc) gl.uniform1f(uGrainAmountLoc, p.grainAmount);
+    if (uGrainSizeLoc) gl.uniform1f(uGrainSizeLoc, p.grainSize);
+    if (uSharpnessLoc) gl.uniform1f(uSharpnessLoc, p.sharpness);
+    if (uMonochromeLoc) gl.uniform1f(uMonochromeLoc, p.monochrome);
+
+    const uShadowColorLoc = this.getUniformLocation(info, 'u_shadowColor');
+    const uMidtoneColorLoc = this.getUniformLocation(info, 'u_midtoneColor');
+    const uHighlightColorLoc = this.getUniformLocation(info, 'u_highlightColor');
+    const uTintIntensityLoc = this.getUniformLocation(info, 'u_tintIntensity');
+
+    if (uShadowColorLoc) gl.uniform3f(uShadowColorLoc, p.shadowColor[0], p.shadowColor[1], p.shadowColor[2]);
+    if (uMidtoneColorLoc) gl.uniform3f(uMidtoneColorLoc, p.midtoneColor[0], p.midtoneColor[1], p.midtoneColor[2]);
+    if (uHighlightColorLoc) gl.uniform3f(uHighlightColorLoc, p.highlightColor[0], p.highlightColor[1], p.highlightColor[2]);
+    if (uTintIntensityLoc) gl.uniform1f(uTintIntensityLoc, p.tintIntensity);
+
+    const uShadowTintColorLoc = this.getUniformLocation(info, 'u_shadowTintColor');
+    const uMidtoneTintColorLoc = this.getUniformLocation(info, 'u_midtoneTintColor');
+    const uHighlightTintColorLoc = this.getUniformLocation(info, 'u_highlightTintColor');
+    const uPaletteStrengthLoc = this.getUniformLocation(info, 'u_paletteStrength');
+
+    if (uShadowTintColorLoc) gl.uniform3f(uShadowTintColorLoc, p.shadowTintColor[0], p.shadowTintColor[1], p.shadowTintColor[2]);
+    if (uMidtoneTintColorLoc) gl.uniform3f(uMidtoneTintColorLoc, p.midtoneTintColor[0], p.midtoneTintColor[1], p.midtoneTintColor[2]);
+    if (uHighlightTintColorLoc) gl.uniform3f(uHighlightTintColorLoc, p.highlightTintColor[0], p.highlightTintColor[1], p.highlightTintColor[2]);
+    if (uPaletteStrengthLoc) gl.uniform1f(uPaletteStrengthLoc, p.paletteStrength);
+  }
+
   public render(source: RenderSource): void {
-    if (this.isDestroyed || !this.program || !this.gl) return;
+    if (this.isDestroyed || !this.activeProgramInfo || !this.gl) return;
 
     const { width: srcWidth, height: srcHeight, ready } = getRenderSourceDimensions(source);
     if (!ready) return;
@@ -428,7 +626,6 @@ export class WebGL2Renderer {
     if (this.isTransitioning) {
       const elapsed = now - this.transitionStartTime;
       const rawProgress = Math.min(Math.max(elapsed / this.transitionDurationMs, 0.0), 1.0);
-      // Smooth cubic ease-out
       const t = 1.0 - Math.pow(1.0 - rawProgress, 3.0);
 
       const s = this.startToneParams;
@@ -484,7 +681,6 @@ export class WebGL2Renderer {
         paletteStrength: s.paletteStrength + (target.paletteStrength - s.paletteStrength) * t,
       };
 
-      // Transition always means uniforms changed
       this.uniformsDirty = true;
 
       if (rawProgress >= 1.0) {
@@ -493,14 +689,14 @@ export class WebGL2Renderer {
       }
     }
 
-    // 2. Update grain seed at approximately 12–15 Hz
+    // 2. Update grain seed at ~14 Hz
     if (now - this.lastGrainTime >= this.grainIntervalMs) {
       this.lastGrainTime = now;
       this.grainSeed = (this.grainSeed + 0.173 + Math.random() * 0.5) % 100.0;
       this.uniformsDirty = true;
     }
 
-    // 3. Cap working resolution preserving aspect ratio and scale for High-DPI (cached)
+    // 3. Cap working resolution preserving aspect ratio and scale for High-DPI
     let width: number;
     let height: number;
     let dimensionsChanged = false;
@@ -532,58 +728,40 @@ export class WebGL2Renderer {
       this.uniformsDirty = true;
     }
 
-    // Always update GL viewport to physical pixel buffer
     gl.viewport(0, 0, width, height);
 
-    // 4. Bind Shader Program if needed
+    // 4. Bind Shader Program
+    const activeInfo = this.activeProgramInfo;
     if (!this.programBound) {
-      gl.useProgram(this.program);
+      gl.useProgram(activeInfo.program);
       this.programBound = true;
-      this.uniformsDirty = true; // Force uniform upload after program bind
+      this.uniformsDirty = true;
     }
 
-    // 5. Upload Uniforms only when dirty
+    // 5. Upload Uniforms
     if (this.uniformsDirty) {
-      const p = this.currentToneParams;
-      if (this.uTexelSizeLoc) gl.uniform2f(this.uTexelSizeLoc, 1.0 / width, 1.0 / height);
-      if (this.uResolutionLoc) gl.uniform2f(this.uResolutionLoc, width, height);
-
-      if (this.uIntensityLoc) gl.uniform1f(this.uIntensityLoc, p.intensity);
-      if (this.uExposureLoc) gl.uniform1f(this.uExposureLoc, p.exposure);
-      if (this.uBlackPointLoc) gl.uniform1f(this.uBlackPointLoc, p.blackPoint);
-      if (this.uWhitePointLoc) gl.uniform1f(this.uWhitePointLoc, p.whitePoint);
-      if (this.uGammaLoc) gl.uniform1f(this.uGammaLoc, p.gamma);
-      if (this.uContrastLoc) gl.uniform1f(this.uContrastLoc, p.contrast);
-      if (this.uShadowsLoc) gl.uniform1f(this.uShadowsLoc, p.shadows);
-      if (this.uHighlightsLoc) gl.uniform1f(this.uHighlightsLoc, p.highlights);
-      if (this.uBlacksTrimLoc) gl.uniform1f(this.uBlacksTrimLoc, p.blacksTrim);
-      if (this.uWhitesTrimLoc) gl.uniform1f(this.uWhitesTrimLoc, p.whitesTrim);
-      if (this.uVignetteStrengthLoc) gl.uniform1f(this.uVignetteStrengthLoc, p.vignetteStrength);
-      if (this.uGrainAmountLoc) gl.uniform1f(this.uGrainAmountLoc, p.grainAmount);
-      if (this.uGrainSeedLoc) gl.uniform1f(this.uGrainSeedLoc, this.grainSeed);
-      if (this.uGrainSizeLoc) gl.uniform1f(this.uGrainSizeLoc, p.grainSize);
-      if (this.uSharpnessLoc) gl.uniform1f(this.uSharpnessLoc, p.sharpness);
-      if (this.uMonochromeLoc) gl.uniform1f(this.uMonochromeLoc, p.monochrome);
-
-      if (this.uShadowColorLoc) gl.uniform3f(this.uShadowColorLoc, p.shadowColor[0], p.shadowColor[1], p.shadowColor[2]);
-      if (this.uMidtoneColorLoc) gl.uniform3f(this.uMidtoneColorLoc, p.midtoneColor[0], p.midtoneColor[1], p.midtoneColor[2]);
-      if (this.uHighlightColorLoc) gl.uniform3f(this.uHighlightColorLoc, p.highlightColor[0], p.highlightColor[1], p.highlightColor[2]);
-      if (this.uTintIntensityLoc) gl.uniform1f(this.uTintIntensityLoc, p.tintIntensity);
-
-      if (this.uShadowTintColorLoc) gl.uniform3f(this.uShadowTintColorLoc, p.shadowTintColor[0], p.shadowTintColor[1], p.shadowTintColor[2]);
-      if (this.uMidtoneTintColorLoc) gl.uniform3f(this.uMidtoneTintColorLoc, p.midtoneTintColor[0], p.midtoneTintColor[1], p.midtoneTintColor[2]);
-      if (this.uHighlightTintColorLoc) gl.uniform3f(this.uHighlightTintColorLoc, p.highlightTintColor[0], p.highlightTintColor[1], p.highlightTintColor[2]);
-      if (this.uPaletteStrengthLoc) gl.uniform1f(this.uPaletteStrengthLoc, p.paletteStrength);
-
+      this.uploadUniforms(width, height, now);
       this.uniformsDirty = false;
     }
 
-    // 6. Upload source frame to texture (use texSubImage2D when dimensions match)
+    // 6. Handle Previous-Frame Feedback if required
+    const currentMode = getPhotoModeById(this.activePhotoModeId);
+    const requiresPrev = currentMode.requiresPreviousFrame === true;
+
+    if (requiresPrev) {
+      this.ensurePingPongTextures(width, height);
+      const prevTex = this.pingPongTextures[1 - this.pingPongIndex];
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, prevTex);
+      const uPrevLoc = this.getUniformLocation(activeInfo, 'u_previousFrameTexture');
+      if (uPrevLoc) gl.uniform1i(uPrevLoc, 1);
+    }
+
+    // 7. Upload source frame to videoTexture (Texture Unit 0)
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.videoTexture);
 
     if (srcWidth === this.lastTexWidth && srcHeight === this.lastTexHeight && !dimensionsChanged) {
-      // Same-size frame: sub-upload avoids GPU-side texture reallocation
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, source);
     } else {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
@@ -591,12 +769,24 @@ export class WebGL2Renderer {
       this.lastTexHeight = srcHeight;
     }
 
-    if (this.uVideoTextureLoc) gl.uniform1i(this.uVideoTextureLoc, 0);
+    const uVideoLoc = this.getUniformLocation(activeInfo, 'u_videoTexture');
+    if (uVideoLoc) gl.uniform1i(uVideoLoc, 0);
 
-    // 7. Draw full-screen textured quad
+    // 8. Draw full-screen textured quad
     gl.bindVertexArray(this.vao);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
     gl.bindVertexArray(null);
+
+    // 9. Copy rendered output to ping-pong write texture for subsequent frame feedback
+    if (requiresPrev) {
+      const writeTex = this.pingPongTextures[this.pingPongIndex];
+      gl.bindTexture(gl.TEXTURE_2D, writeTex);
+      if (typeof gl.copyTexSubImage2D === 'function') {
+        gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+      }
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      this.pingPongIndex = 1 - this.pingPongIndex;
+    }
   }
 
   /**
@@ -604,20 +794,18 @@ export class WebGL2Renderer {
    * Used by the capture and editing pipelines for full-resolution output.
    */
   public renderAtResolution(source: RenderSource, targetWidth: number, targetHeight: number): void {
-    if (this.isDestroyed || !this.program || !this.gl) return;
+    if (this.isDestroyed || !this.activeProgramInfo || !this.gl) return;
     const { ready } = getRenderSourceDimensions(source);
     if (!ready) return;
 
     const gl = this.gl;
     const now = performance.now();
 
-    // No interpolation for capture — use current params directly
     if (this.isTransitioning) {
       this.currentToneParams = { ...this.targetToneParams };
       this.isTransitioning = false;
     }
 
-    // Update grain seed
     if (now - this.lastGrainTime >= this.grainIntervalMs) {
       this.lastGrainTime = now;
       this.grainSeed = (this.grainSeed + 0.173 + Math.random() * 0.5) % 100.0;
@@ -632,55 +820,45 @@ export class WebGL2Renderer {
     }
     gl.viewport(0, 0, width, height);
 
-    gl.useProgram(this.program);
+    const activeInfo = this.activeProgramInfo;
+    gl.useProgram(activeInfo.program);
 
-    // Upload uniforms
-    const p = this.currentToneParams;
-    if (this.uTexelSizeLoc) gl.uniform2f(this.uTexelSizeLoc, 1.0 / width, 1.0 / height);
-    if (this.uResolutionLoc) gl.uniform2f(this.uResolutionLoc, width, height);
+    this.uploadUniforms(width, height, now);
 
-    if (this.uIntensityLoc) gl.uniform1f(this.uIntensityLoc, p.intensity);
-    if (this.uExposureLoc) gl.uniform1f(this.uExposureLoc, p.exposure);
-    if (this.uBlackPointLoc) gl.uniform1f(this.uBlackPointLoc, p.blackPoint);
-    if (this.uWhitePointLoc) gl.uniform1f(this.uWhitePointLoc, p.whitePoint);
-    if (this.uGammaLoc) gl.uniform1f(this.uGammaLoc, p.gamma);
-    if (this.uContrastLoc) gl.uniform1f(this.uContrastLoc, p.contrast);
-    if (this.uShadowsLoc) gl.uniform1f(this.uShadowsLoc, p.shadows);
-    if (this.uHighlightsLoc) gl.uniform1f(this.uHighlightsLoc, p.highlights);
-    if (this.uBlacksTrimLoc) gl.uniform1f(this.uBlacksTrimLoc, p.blacksTrim);
-    if (this.uWhitesTrimLoc) gl.uniform1f(this.uWhitesTrimLoc, p.whitesTrim);
-    if (this.uVignetteStrengthLoc) gl.uniform1f(this.uVignetteStrengthLoc, p.vignetteStrength);
-    if (this.uGrainAmountLoc) gl.uniform1f(this.uGrainAmountLoc, p.grainAmount);
-    if (this.uGrainSeedLoc) gl.uniform1f(this.uGrainSeedLoc, this.grainSeed);
-    if (this.uGrainSizeLoc) gl.uniform1f(this.uGrainSizeLoc, p.grainSize);
-    if (this.uSharpnessLoc) gl.uniform1f(this.uSharpnessLoc, p.sharpness);
-    if (this.uMonochromeLoc) gl.uniform1f(this.uMonochromeLoc, p.monochrome);
+    const currentMode = getPhotoModeById(this.activePhotoModeId);
+    const requiresPrev = currentMode.requiresPreviousFrame === true;
 
-    if (this.uShadowColorLoc) gl.uniform3f(this.uShadowColorLoc, p.shadowColor[0], p.shadowColor[1], p.shadowColor[2]);
-    if (this.uMidtoneColorLoc) gl.uniform3f(this.uMidtoneColorLoc, p.midtoneColor[0], p.midtoneColor[1], p.midtoneColor[2]);
-    if (this.uHighlightColorLoc) gl.uniform3f(this.uHighlightColorLoc, p.highlightColor[0], p.highlightColor[1], p.highlightColor[2]);
-    if (this.uTintIntensityLoc) gl.uniform1f(this.uTintIntensityLoc, p.tintIntensity);
+    if (requiresPrev) {
+      this.ensurePingPongTextures(width, height);
+      const prevTex = this.pingPongTextures[1 - this.pingPongIndex];
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, prevTex);
+      const uPrevLoc = this.getUniformLocation(activeInfo, 'u_previousFrameTexture');
+      if (uPrevLoc) gl.uniform1i(uPrevLoc, 1);
+    }
 
-    if (this.uShadowTintColorLoc) gl.uniform3f(this.uShadowTintColorLoc, p.shadowTintColor[0], p.shadowTintColor[1], p.shadowTintColor[2]);
-    if (this.uMidtoneTintColorLoc) gl.uniform3f(this.uMidtoneTintColorLoc, p.midtoneTintColor[0], p.midtoneTintColor[1], p.midtoneTintColor[2]);
-    if (this.uHighlightTintColorLoc) gl.uniform3f(this.uHighlightTintColorLoc, p.highlightTintColor[0], p.highlightTintColor[1], p.highlightTintColor[2]);
-    if (this.uPaletteStrengthLoc) gl.uniform1f(this.uPaletteStrengthLoc, p.paletteStrength);
-
-    // Upload source frame
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.videoTexture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
-    if (this.uVideoTextureLoc) gl.uniform1i(this.uVideoTextureLoc, 0);
 
-    // Draw
+    const uVideoLoc = this.getUniformLocation(activeInfo, 'u_videoTexture');
+    if (uVideoLoc) gl.uniform1i(uVideoLoc, 0);
+
     gl.bindVertexArray(this.vao);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
     gl.bindVertexArray(null);
+
+    if (requiresPrev) {
+      const writeTex = this.pingPongTextures[this.pingPongIndex];
+      gl.bindTexture(gl.TEXTURE_2D, writeTex);
+      if (typeof gl.copyTexSubImage2D === 'function') {
+        gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+      }
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      this.pingPongIndex = 1 - this.pingPongIndex;
+    }
   }
 
-  /**
-   * Forces invalidation of cached dimensions and DPR, triggering re-measurement on the next render.
-   */
   public invalidateDimensions(): void {
     this.cachedSrcWidth = 0;
     this.cachedSrcHeight = 0;
@@ -701,6 +879,12 @@ export class WebGL2Renderer {
         gl.deleteTexture(this.videoTexture);
         this.videoTexture = null;
       }
+      for (let i = 0; i < 2; i++) {
+        if (this.pingPongTextures[i]) {
+          gl.deleteTexture(this.pingPongTextures[i]);
+          this.pingPongTextures[i] = null;
+        }
+      }
       if (this.vbo) {
         gl.deleteBuffer(this.vbo);
         this.vbo = null;
@@ -713,14 +897,17 @@ export class WebGL2Renderer {
         gl.deleteShader(this.vertShader);
         this.vertShader = null;
       }
-      if (this.fragShader) {
-        gl.deleteShader(this.fragShader);
-        this.fragShader = null;
+      for (const [, info] of this.programCache) {
+        if (info.fragShader) {
+          gl.deleteShader(info.fragShader);
+        }
+        if (info.program) {
+          gl.deleteProgram(info.program);
+        }
       }
-      if (this.program) {
-        gl.deleteProgram(this.program);
-        this.program = null;
-      }
+      this.programCache.clear();
+      this.baseProgramInfo = null;
+      this.activeProgramInfo = null;
     }
   }
 }

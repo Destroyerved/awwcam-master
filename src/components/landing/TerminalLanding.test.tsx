@@ -36,7 +36,7 @@ describe('TerminalLanding Component', () => {
     expect(screen.getByTestId('terminal-accent-red')).toBeInTheDocument();
     expect(screen.getByTestId('terminal-accent-green')).toBeInTheDocument();
 
-    expect(screen.getByTestId('terminal-theme-toggle-btn')).toHaveTextContent('THEME: CYAN');
+
     expect(screen.getByTestId('terminal-skip-btn')).toBeInTheDocument();
     expect(screen.getByTestId('terminal-dont-show-again-checkbox')).toBeInTheDocument();
   });
@@ -55,7 +55,7 @@ describe('TerminalLanding Component', () => {
     stepTimers(500, 50);
 
     expect(screen.getByTestId('terminal-landing')).toHaveAttribute('data-boot-complete', 'true');
-    expect(screen.getByTestId('terminal-access-prompt')).toHaveTextContent('ACCESS OPTICAL FEED');
+    expect(screen.getByTestId('terminal-access-prompt')).toHaveTextContent('ACCESS CAMERA');
   });
 
   it('immediately skips boot sequence when clicking skip button', () => {

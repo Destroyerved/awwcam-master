@@ -15,8 +15,14 @@ import {
   hexToHsl,
 } from '../filters/tints';
 
+import { DEFAULT_PHOTO_MODE_ID } from '../photoModes/registry';
+import { CrtPhosphorType } from '../photoModes/crt';
+import { useCaptureStore } from './captureStore';
+
 export interface FilterState {
   activeFilterId: string;
+  activePhotoModeId: string;
+  crtPhosphor: CrtPhosphorType;
   adjustmentOverrides: AdjustmentValues;
   toneMode: 'tint' | 'palette';
   activeTintId: string;
@@ -28,6 +34,9 @@ export interface FilterState {
 
   // Actions
   setActiveFilterId: (id: string) => void;
+  setActivePhotoMode: (id: string) => void;
+  setActivePhotoModeId: (id: string) => void;
+  setCrtPhosphor: (phosphor: CrtPhosphorType) => void;
   setToneMode: (mode: 'tint' | 'palette') => void;
   setActiveTintId: (id: string) => void;
   setActivePaletteId: (id: string) => void;
@@ -54,11 +63,14 @@ export interface FilterState {
   resetAdjustments: () => void;
   resetTint: () => void;
   resetPalette: () => void;
+  resetPhotoMode: () => void;
   resetFilter: () => void;
 }
 
 const initialState = {
   activeFilterId: DEFAULT_FILTER_ID,
+  activePhotoModeId: DEFAULT_PHOTO_MODE_ID,
+  crtPhosphor: 'white' as CrtPhosphorType,
   adjustmentOverrides: { ...DEFAULT_ADJUSTMENT_VALUES },
   toneMode: 'tint' as 'tint' | 'palette',
   activeTintId: DEFAULT_TINT_ID,
@@ -71,6 +83,39 @@ const initialState = {
 
 export const useFilterStore = create<FilterState>((set) => ({
   ...initialState,
+
+  setActivePhotoMode: (activePhotoModeId) => {
+    if (activePhotoModeId === 'receipt' || activePhotoModeId === 'receipt-paper') {
+      useCaptureStore.getState().lockAspectRatio('3:7');
+    } else {
+      const prevMode = useFilterStore.getState().activePhotoModeId;
+      if (prevMode === 'receipt' || prevMode === 'receipt-paper') {
+        useCaptureStore.getState().restoreAspectRatio();
+      }
+    }
+    set({
+      activePhotoModeId,
+    });
+  },
+
+  setActivePhotoModeId: (activePhotoModeId) => {
+    if (activePhotoModeId === 'receipt' || activePhotoModeId === 'receipt-paper') {
+      useCaptureStore.getState().lockAspectRatio('3:7');
+    } else {
+      const prevMode = useFilterStore.getState().activePhotoModeId;
+      if (prevMode === 'receipt' || prevMode === 'receipt-paper') {
+        useCaptureStore.getState().restoreAspectRatio();
+      }
+    }
+    set({
+      activePhotoModeId,
+    });
+  },
+
+  setCrtPhosphor: (crtPhosphor) =>
+    set({
+      crtPhosphor,
+    }),
 
   // Switching filters resets adjustments to defaults while preserving independent tint/palette
   setActiveFilterId: (activeFilterId) =>
@@ -219,7 +264,23 @@ export const useFilterStore = create<FilterState>((set) => ({
       customPalette: { ...DEFAULT_CUSTOM_PALETTE },
     }),
 
-  resetFilter: () => set(initialState),
+  resetPhotoMode: () => {
+    const prevMode = useFilterStore.getState().activePhotoModeId;
+    if (prevMode === 'receipt' || prevMode === 'receipt-paper') {
+      useCaptureStore.getState().restoreAspectRatio();
+    }
+    set({
+      activePhotoModeId: DEFAULT_PHOTO_MODE_ID,
+    });
+  },
+
+  resetFilter: () => {
+    const prevMode = useFilterStore.getState().activePhotoModeId;
+    if (prevMode === 'receipt' || prevMode === 'receipt-paper') {
+      useCaptureStore.getState().restoreAspectRatio();
+    }
+    set(initialState);
+  },
 }));
 
 /**
