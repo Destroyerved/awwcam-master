@@ -4,6 +4,7 @@ import { Canvas2DFallback } from '../rendering/Canvas2DFallback';
 import { computeCropRect, generateFilename } from './captureUtils';
 import { compositeReceiptImage } from '../photoModes/receiptPaper';
 import { renderBlobOverlay } from '../photoModes/blobTracker';
+import { renderNightVisionHUD } from '../photoModes/nightVision';
 
 export interface CaptureResult {
   blob: Blob;
@@ -462,6 +463,15 @@ export async function captureFrame(
         renderHeight: finalHeight,
         analysisWidth: finalWidth,
         analysisHeight: finalHeight,
+      });
+    }
+
+    // If active photo mode is Night Vision, composite the tactical HUD readouts
+    if (photoModeId === 'night-vision' || photoModeId === 'night_vision') {
+      renderNightVisionHUD({
+        ctx: cropCtx,
+        width: finalWidth,
+        height: finalHeight,
       });
     }
   } catch (err) {

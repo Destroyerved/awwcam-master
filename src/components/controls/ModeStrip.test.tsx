@@ -204,4 +204,31 @@ describe('ModeStrip Component', () => {
 
     expect(stripContainer).toBeInTheDocument();
   });
+
+  it('displays Night Vision phosphor picker and goggle mask options when NIGHT VISION is selected', () => {
+    render(<ModeStrip />);
+
+    expect(screen.queryByTestId('night-vision-controls')).not.toBeInTheDocument();
+
+    const nvBtn = screen.getByTestId('mode-item-night-vision');
+    fireEvent.click(nvBtn);
+
+    expect(useFilterStore.getState().activePhotoModeId).toBe('night-vision');
+    expect(screen.getByTestId('night-vision-controls')).toBeInTheDocument();
+
+    // Select WP WHITE phosphor
+    const whitePhosphor = screen.getByTestId('nv-phosphor-white');
+    fireEvent.click(whitePhosphor);
+    expect(useFilterStore.getState().nightVisionPhosphor).toBe('white');
+
+    // Select DUAL / binocular mask mode
+    const dualMask = screen.getByTestId('nv-mask-binocular');
+    fireEvent.click(dualMask);
+    expect(useFilterStore.getState().nightVisionMask).toBe('binocular');
+
+    // Select FULL mask mode
+    const fullMask = screen.getByTestId('nv-mask-full');
+    fireEvent.click(fullMask);
+    expect(useFilterStore.getState().nightVisionMask).toBe('full');
+  });
 });

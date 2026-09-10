@@ -18,6 +18,12 @@ import {
 import { DEFAULT_PHOTO_MODE_ID } from '../photoModes/registry';
 import { CrtPhosphorType } from '../photoModes/crt';
 import { DepthRampType } from '../photoModes/depthMap';
+import {
+  NightVisionPhosphorType,
+  NightVisionMaskType,
+  DEFAULT_NIGHT_VISION_PHOSPHOR,
+  DEFAULT_NIGHT_VISION_MASK,
+} from '../photoModes/nightVision';
 import { useCaptureStore } from './captureStore';
 
 export interface FilterState {
@@ -25,6 +31,8 @@ export interface FilterState {
   activePhotoModeId: string;
   crtPhosphor: CrtPhosphorType;
   depthRamp: DepthRampType;
+  nightVisionPhosphor: NightVisionPhosphorType;
+  nightVisionMask: NightVisionMaskType;
   adjustmentOverrides: AdjustmentValues;
   toneMode: 'tint' | 'palette';
   activeTintId: string;
@@ -44,6 +52,8 @@ export interface FilterState {
   setActivePhotoModeId: (id: string) => void;
   setCrtPhosphor: (phosphor: CrtPhosphorType) => void;
   setDepthRamp: (ramp: DepthRampType) => void;
+  setNightVisionPhosphor: (phosphor: NightVisionPhosphorType) => void;
+  setNightVisionMask: (mask: NightVisionMaskType) => void;
   setBlobSensitivity: (sensitivity: number) => void;
   setBlobMaxTargets: (maxTargets: number) => void;
   setDatamoshIntensity: (intensity: number) => void;
@@ -82,6 +92,8 @@ const initialState = {
   activePhotoModeId: DEFAULT_PHOTO_MODE_ID,
   crtPhosphor: 'white' as CrtPhosphorType,
   depthRamp: 'turbo' as DepthRampType,
+  nightVisionPhosphor: DEFAULT_NIGHT_VISION_PHOSPHOR,
+  nightVisionMask: DEFAULT_NIGHT_VISION_MASK,
   adjustmentOverrides: { ...DEFAULT_ADJUSTMENT_VALUES },
   toneMode: 'tint' as 'tint' | 'palette',
   activeTintId: DEFAULT_TINT_ID,
@@ -134,6 +146,16 @@ export const useFilterStore = create<FilterState>((set) => ({
   setDepthRamp: (depthRamp) =>
     set({
       depthRamp,
+    }),
+
+  setNightVisionPhosphor: (nightVisionPhosphor) =>
+    set({
+      nightVisionPhosphor,
+    }),
+
+  setNightVisionMask: (nightVisionMask) =>
+    set({
+      nightVisionMask,
     }),
 
   setBlobSensitivity: (blobSensitivity) =>

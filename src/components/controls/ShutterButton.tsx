@@ -6,6 +6,7 @@ import { getFilterById } from '../../filters/registry';
 import { getTintById, getPaletteById } from '../../filters/tints';
 import { CRT_PHOSPHOR_COLORS } from '../../photoModes/crt';
 import { getDepthRampFloats } from '../../photoModes/depthMap';
+import { NIGHT_VISION_PHOSPHOR_COLORS } from '../../photoModes/nightVision';
 import { applyAdjustments } from '../../filters/applyAdjustments';
 import { captureFrame, CaptureError } from '../../capture/capturePipeline';
 import { triggerFlash } from '../camera/FlashOverlay';
@@ -34,6 +35,8 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
     activePhotoModeId,
     crtPhosphor,
     depthRamp,
+    nightVisionPhosphor,
+    nightVisionMask,
     datamoshIntensity,
     adjustmentOverrides,
     activeTintId,
@@ -111,6 +114,8 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
           depthRampColors: getDepthRampFloats(depthRamp),
           trackedBlobs,
           datamoshIntensity,
+          nvColor: NIGHT_VISION_PHOSPHOR_COLORS[nightVisionPhosphor] ?? [0.45, 1.0, 0.28],
+          nvGoggleMask: nightVisionMask === 'binocular' ? 2.0 : nightVisionMask === 'full' ? 0.0 : 1.0,
         }
       );
 
@@ -135,6 +140,9 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
     activePhotoModeId,
     crtPhosphor,
     depthRamp,
+    nightVisionPhosphor,
+    nightVisionMask,
+    datamoshIntensity,
     adjustmentOverrides,
     activeTintId,
     activePaletteId,

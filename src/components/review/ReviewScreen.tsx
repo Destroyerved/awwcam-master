@@ -6,6 +6,7 @@ import { getFilterById } from '../../filters/registry';
 import { getTintById, DEFAULT_CUSTOM_TINT, getPaletteById, DEFAULT_CUSTOM_PALETTE } from '../../filters/tints';
 import { CRT_PHOSPHOR_COLORS } from '../../photoModes/crt';
 import { getDepthRampFloats } from '../../photoModes/depthMap';
+import { NIGHT_VISION_PHOSPHOR_COLORS } from '../../photoModes/nightVision';
 import { applyAdjustments } from '../../filters/applyAdjustments';
 import { reprocessFrame, type CaptureResult } from '../../capture/capturePipeline';
 import { photoRepository, isQuotaExceededError } from '../../storage';
@@ -41,6 +42,8 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     activePhotoModeId,
     crtPhosphor,
     depthRamp,
+    nightVisionPhosphor,
+    nightVisionMask,
     datamoshIntensity,
     adjustmentOverrides,
     activeTintId,
@@ -381,6 +384,8 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
           phosphorColor: CRT_PHOSPHOR_COLORS[crtPhosphor] ?? [0.96, 0.98, 1.0],
           depthRampColors: getDepthRampFloats(depthRamp),
           datamoshIntensity,
+          nvColor: NIGHT_VISION_PHOSPHOR_COLORS[nightVisionPhosphor] ?? [0.45, 1.0, 0.28],
+          nvGoggleMask: nightVisionMask === 'binocular' ? 2.0 : nightVisionMask === 'full' ? 0.0 : 1.0,
         }
       );
 
@@ -413,6 +418,12 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     customPalette,
     editAdjustments,
     rawImage,
+    activePhotoModeId,
+    crtPhosphor,
+    depthRamp,
+    nightVisionPhosphor,
+    nightVisionMask,
+    datamoshIntensity,
     setLastCapturedResult,
     setAdjustmentOverrides,
     showFeedback,

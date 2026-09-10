@@ -2,3 +2,8 @@ export * from './types';
 export * from './registry';
 export * from './shaders';
 export * from './crt';
+export * from './nightVision';
+export * from './depthMap';
+export * from './receiptPaper';
+export * from './blobTracker';
+export * from './datamosh';

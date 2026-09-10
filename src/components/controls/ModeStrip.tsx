@@ -11,6 +11,10 @@ import { PHOTO_MODE_REGISTRY, PhotoModeDefinition } from '../../photoModes';
 import { CRT_PHOSPHOR_OPTIONS } from '../../photoModes/crt';
 import { DEPTH_RAMP_OPTIONS } from '../../photoModes/depthMap';
 import { BLOB_TARGET_LIMITS } from '../../photoModes/blobTracker';
+import {
+  NIGHT_VISION_PHOSPHOR_OPTIONS,
+  NIGHT_VISION_MASK_OPTIONS,
+} from '../../photoModes/nightVision';
 import { useFilterStore } from '../../stores/filterStore';
 
 export interface ModeStripProps {
@@ -29,6 +33,10 @@ export const ModeStrip: FC<ModeStripProps> = ({
     setCrtPhosphor,
     depthRamp,
     setDepthRamp,
+    nightVisionPhosphor,
+    setNightVisionPhosphor,
+    nightVisionMask,
+    setNightVisionMask,
     blobSensitivity,
     setBlobSensitivity,
     blobMaxTargets,
@@ -454,6 +462,74 @@ export const ModeStrip: FC<ModeStripProps> = ({
                     aria-hidden="true"
                   />
                   <span>{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Night Vision Controls (Phosphor Swatches & Goggle Mask Mode) */}
+      {(activePhotoModeId === 'night-vision' || activePhotoModeId === 'night_vision') && (
+        <div
+          data-testid="night-vision-controls"
+          className="flex items-center justify-center flex-wrap gap-2 mt-1.5 pointer-events-auto"
+        >
+          {/* Phosphor Swatches (P43 Green, WP White, Amber) */}
+          <div className="flex items-center bg-gray-950/85 backdrop-blur-md p-0.5 border border-gray-800 shadow-scrim">
+            {NIGHT_VISION_PHOSPHOR_OPTIONS.map((opt) => {
+              const isSelected = nightVisionPhosphor === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setNightVisionPhosphor(opt.id);
+                  }}
+                  data-testid={`nv-phosphor-${opt.id}`}
+                  aria-pressed={isSelected}
+                  className={`flex items-center space-x-1.5 px-2.5 py-1 text-[10px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
+                    isSelected
+                      ? 'bg-gray-200 text-gray-950 font-bold'
+                      : 'text-gray-400 hover:text-gray-200'
+                  }`}
+                >
+                  <span
+                    className="w-1.5 h-1.5 rounded-full flex-shrink-0 shadow-sm"
+                    style={{ backgroundColor: opt.dotColor }}
+                    aria-hidden="true"
+                  />
+                  <span>{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Goggle Mask Mode (Circle / Dual / Full) */}
+          <div className="flex items-center bg-gray-950/85 backdrop-blur-md p-0.5 border border-gray-800 shadow-scrim">
+            <span className="text-[9px] font-hud tracking-hud uppercase text-gray-400 px-1.5">
+              MASK
+            </span>
+            {NIGHT_VISION_MASK_OPTIONS.map((opt) => {
+              const isSelected = nightVisionMask === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setNightVisionMask(opt.id);
+                  }}
+                  data-testid={`nv-mask-${opt.id}`}
+                  aria-pressed={isSelected}
+                  className={`px-2 py-0.5 text-[9px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
+                    isSelected
+                      ? 'bg-gray-200 text-gray-950 font-bold'
+                      : 'text-gray-400 hover:text-gray-200'
+                  }`}
+                >
+                  {opt.label}
                 </button>
               );
             })}

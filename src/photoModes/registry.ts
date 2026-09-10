@@ -3,7 +3,7 @@ import { crtFragmentShader } from './crt';
 import { receiptPaperFragmentShader } from './receiptPaper';
 import { depthMapFragmentShader } from './depthMap';
 import { datamoshFragmentShader } from './datamosh';
-import { nightVisionFragmentShader } from './shaders';
+import { nightVisionFragmentShader } from './nightVision';
 
 export const DEFAULT_PHOTO_MODE_ID = 'none';
 
@@ -69,7 +69,10 @@ export const PHOTO_MODE_REGISTRY: readonly PhotoModeDefinition[] = [
  * Resolves a Photo Mode definition by its unique identifier.
  * Safely falls back to the default mode (OFF / none) if the ID is missing or invalid.
  */
-export function getPhotoModeById(id: string): PhotoModeDefinition {
+export function getPhotoModeById(id?: string | null): PhotoModeDefinition {
+  if (!id || typeof id !== 'string') {
+    return PHOTO_MODE_REGISTRY[0];
+  }
   const normalizedId = id.toLowerCase().trim();
   const mode = PHOTO_MODE_REGISTRY.find(
     (m) =>

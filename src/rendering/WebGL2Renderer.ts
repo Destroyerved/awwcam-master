@@ -30,6 +30,12 @@ export interface PhotoModeParameters {
   trackedBlobs?: TrackedBlob[];
   datamoshIntensity?: number;
   glitchSeed?: number;
+  nvColor?: [number, number, number];
+  nvGain?: number;
+  nvNoise?: number;
+  nvBloom?: number;
+  nvGoggleMask?: number;
+  nvHexGrid?: number;
 }
 
 export interface ToneParameters {
@@ -601,6 +607,49 @@ export class WebGL2Renderer {
     }
     if (uGlitchSeedLoc) {
       gl.uniform1f(uGlitchSeedLoc, this.photoModeParams.glitchSeed ?? this.glitchSeed);
+    }
+
+    // Night Vision Photo Mode uniforms
+    const uNvColorLoc = this.getUniformLocation(info, 'u_nvColor');
+    const uNvGainLoc = this.getUniformLocation(info, 'u_nvGain');
+    const uNvNoiseLoc = this.getUniformLocation(info, 'u_nvNoise');
+    const uNvBloomLoc = this.getUniformLocation(info, 'u_nvBloom');
+    const uNvGoggleMaskLoc = this.getUniformLocation(info, 'u_nvGoggleMask');
+    const uNvHexGridLoc = this.getUniformLocation(info, 'u_nvHexGrid');
+
+    if (uNvColorLoc) {
+      const col =
+        this.photoModeParams.nvColor ??
+        this.photoModeParams.phosphorColor ?? [0.45, 1.0, 0.28];
+      gl.uniform3f(uNvColorLoc, col[0], col[1], col[2]);
+    }
+    if (uNvGainLoc) {
+      gl.uniform1f(uNvGainLoc, this.photoModeParams.nvGain ?? 0.75);
+    }
+    if (uNvNoiseLoc) {
+      gl.uniform1f(uNvNoiseLoc, this.photoModeParams.nvNoise ?? 0.18);
+    }
+    if (uNvBloomLoc) {
+      gl.uniform1f(
+        uNvBloomLoc,
+        this.photoModeParams.nvBloom !== undefined ? this.photoModeParams.nvBloom : 1.0
+      );
+    }
+    if (uNvGoggleMaskLoc) {
+      gl.uniform1f(
+        uNvGoggleMaskLoc,
+        this.photoModeParams.nvGoggleMask !== undefined
+          ? this.photoModeParams.nvGoggleMask
+          : 1.0
+      );
+    }
+    if (uNvHexGridLoc) {
+      gl.uniform1f(
+        uNvHexGridLoc,
+        this.photoModeParams.nvHexGrid !== undefined
+          ? this.photoModeParams.nvHexGrid
+          : 1.0
+      );
     }
 
     const p = this.currentToneParams;

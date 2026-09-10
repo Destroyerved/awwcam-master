@@ -164,4 +164,19 @@ describe('filterStore, adjustment, and tone lifecycle', () => {
     useFilterStore.getState().resetFilter();
     expect(useFilterStore.getState().depthRamp).toBe('turbo');
   });
+
+  it('manages nightVisionPhosphor and nightVisionMask state and resets properly', () => {
+    expect(useFilterStore.getState().nightVisionPhosphor).toBe('green');
+    expect(useFilterStore.getState().nightVisionMask).toBe('circle');
+
+    useFilterStore.getState().setNightVisionPhosphor('white');
+    expect(useFilterStore.getState().nightVisionPhosphor).toBe('white');
+
+    useFilterStore.getState().setNightVisionMask('binocular');
+    expect(useFilterStore.getState().nightVisionMask).toBe('binocular');
+
+    useFilterStore.getState().resetFilter();
+    expect(useFilterStore.getState().nightVisionPhosphor).toBe('green');
+    expect(useFilterStore.getState().nightVisionMask).toBe('circle');
+  });
 });

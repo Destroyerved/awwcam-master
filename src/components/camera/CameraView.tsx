@@ -12,6 +12,10 @@ import { getTintById, getPaletteById } from '../../filters/tints';
 import { getPhotoModeById } from '../../photoModes';
 import { CRT_PHOSPHOR_COLORS } from '../../photoModes/crt';
 import { getDepthRampFloats } from '../../photoModes/depthMap';
+import {
+  NIGHT_VISION_PHOSPHOR_COLORS,
+  NightVisionOverlay,
+} from '../../photoModes/nightVision';
 import { TrackedBlob } from '../../photoModes/blobTracker';
 import { applyAdjustments } from '../../filters/applyAdjustments';
 import { aspectRatioToNumeric } from '../../capture/captureUtils';
@@ -157,6 +161,8 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       activePhotoModeId,
       crtPhosphor,
       depthRamp,
+      nightVisionPhosphor,
+      nightVisionMask,
       blobSensitivity,
       blobMaxTargets,
       datamoshIntensity,
@@ -295,13 +301,27 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       if ('setPhotoMode' in rendererRef.current) {
         const glRenderer = rendererRef.current as WebGL2Renderer;
         glRenderer.setPhotoMode(activePhotoModeId);
+        const nvMaskMode =
+          nightVisionMask === 'binocular' ? 2.0 : nightVisionMask === 'full' ? 0.0 : 1.0;
+        const nvColor =
+          NIGHT_VISION_PHOSPHOR_COLORS[nightVisionPhosphor] ?? [0.45, 1.0, 0.28];
+
         glRenderer.setPhotoModeParameters({
           phosphorColor: CRT_PHOSPHOR_COLORS[crtPhosphor] ?? [0.96, 0.98, 1.0],
           depthRampColors: getDepthRampFloats(depthRamp),
           datamoshIntensity,
+          nvColor,
+          nvGoggleMask: nvMaskMode,
         });
       }
-    }, [activePhotoModeId, crtPhosphor, depthRamp, datamoshIntensity]);
+    }, [
+      activePhotoModeId,
+      crtPhosphor,
+      depthRamp,
+      datamoshIntensity,
+      nightVisionPhosphor,
+      nightVisionMask,
+    ]);
 
     // Helper functions to manage the requestAnimationFrame render loop
     const startRenderLoop = useCallback(() => {
@@ -421,6 +441,13 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
           maxTargets={blobMaxTargets}
           shouldMirror={shouldMirror}
         />
+
+        {/*
+          Real-time Tactical HUD Overlay for Night Vision Photo Mode
+        */}
+        {(activePhotoModeId === 'night-vision' || activePhotoModeId === 'night_vision') && (
+          <NightVisionOverlay phosphor={nightVisionPhosphor} />
+        )}
 
         {/*
           Active WebGL2 / 2D Canvas Viewport.
