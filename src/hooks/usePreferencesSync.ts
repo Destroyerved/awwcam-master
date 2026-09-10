@@ -19,6 +19,7 @@ export function usePreferencesSync() {
   const aspectRatio = useCaptureStore((state) => state.aspectRatio);
   const soundEnabled = useUIStore((state) => state.soundEnabled);
   const hasSeenFirstTimeHint = useUIStore((state) => state.hasSeenFirstTimeHint);
+  const hasSeenDatamoshHint = useUIStore((state) => state.hasSeenDatamoshHint);
   const skipLanding = useUIStore((state) => state.skipLanding);
   const terminalTheme = useUIStore((state) => state.terminalTheme);
   const terminalAccent = useUIStore((state) => state.terminalAccent);
@@ -58,6 +59,7 @@ export function usePreferencesSync() {
         useCaptureStore.getState().setAspectRatio(prefs.aspectRatio);
         useUIStore.getState().setSoundEnabled(prefs.sound);
         useUIStore.getState().setHasSeenFirstTimeHint(prefs.hasSeenFirstTimeHint ?? false);
+        useUIStore.getState().setHasSeenDatamoshHint(prefs.hasSeenDatamoshHint ?? false);
         useUIStore.getState().setSkipLanding(prefs.skipLanding ?? false);
         if (prefs.terminalAccent) {
           useUIStore.getState().setTerminalAccent(prefs.terminalAccent);
@@ -143,6 +145,12 @@ export function usePreferencesSync() {
     if (!isInitializedRef.current) return;
     preferencesRepository.savePreference('hasSeenFirstTimeHint', hasSeenFirstTimeHint);
   }, [hasSeenFirstTimeHint]);
+
+  // 6b. Save on change: Datamosh hint dismissal
+  useEffect(() => {
+    if (!isInitializedRef.current) return;
+    preferencesRepository.savePreference('hasSeenDatamoshHint', hasSeenDatamoshHint);
+  }, [hasSeenDatamoshHint]);
 
   // 7. Save on change: Mirror Selfies
   useEffect(() => {

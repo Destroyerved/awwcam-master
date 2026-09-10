@@ -142,6 +142,56 @@ describe('ModeStrip Component', () => {
     expect(useFilterStore.getState().depthRamp).toBe('turbo');
   });
 
+  it('displays blob tracker controls when BLOB TRACKER is selected and updates sensitivity and target limits', () => {
+    render(<ModeStrip />);
+
+    // Initially on 'none' -> blob tracker controls not rendered
+    expect(screen.queryByTestId('blob-tracker-controls')).not.toBeInTheDocument();
+
+    const blobBtn = screen.getByTestId('mode-item-blob-tracking');
+    fireEvent.click(blobBtn);
+
+    expect(useFilterStore.getState().activePhotoModeId).toBe('blob-tracking');
+    expect(screen.getByTestId('blob-tracker-controls')).toBeInTheDocument();
+
+    // Sensitivity Slider
+    const slider = screen.getByTestId('blob-sensitivity-slider');
+    expect(slider).toBeInTheDocument();
+    fireEvent.change(slider, { target: { value: '35' } });
+    expect(useFilterStore.getState().blobSensitivity).toBe(35);
+
+    // Target Limit Stepper (3, 5, 8)
+    const target3Btn = screen.getByTestId('blob-targets-3');
+    const target8Btn = screen.getByTestId('blob-targets-8');
+    expect(target3Btn).toBeInTheDocument();
+    expect(target8Btn).toBeInTheDocument();
+
+    fireEvent.click(target8Btn);
+    expect(useFilterStore.getState().blobMaxTargets).toBe(8);
+
+    fireEvent.click(target3Btn);
+    expect(useFilterStore.getState().blobMaxTargets).toBe(3);
+  });
+
+  it('displays datamosh controls when DATAMOSH is selected and updates glitch intensity', () => {
+    render(<ModeStrip />);
+
+    // Initially on 'none' -> datamosh controls not rendered
+    expect(screen.queryByTestId('datamosh-controls')).not.toBeInTheDocument();
+
+    const datamoshBtn = screen.getByTestId('mode-item-datamosh');
+    fireEvent.click(datamoshBtn);
+
+    expect(useFilterStore.getState().activePhotoModeId).toBe('datamosh');
+    expect(screen.getByTestId('datamosh-controls')).toBeInTheDocument();
+
+    // Glitch Intensity Slider
+    const slider = screen.getByTestId('datamosh-intensity-slider');
+    expect(slider).toBeInTheDocument();
+    fireEvent.change(slider, { target: { value: '80' } });
+    expect(useFilterStore.getState().datamoshIntensity).toBe(0.80);
+  });
+
   it('handles trackpad wheel events and updates visuals', () => {
     render(<ModeStrip />);
 

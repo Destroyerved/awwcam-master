@@ -9,6 +9,7 @@ export interface UIState {
   soundEnabled: boolean;
   advancedAdjustmentsExpanded: boolean;
   hasSeenFirstTimeHint: boolean;
+  hasSeenDatamoshHint: boolean;
   currentScreen: AppScreen;
   skipLanding: boolean;
   terminalTheme: TerminalTheme;
@@ -29,6 +30,7 @@ export interface UIState {
   setAdvancedAdjustmentsExpanded: (expanded: boolean) => void;
   toggleAdvancedAdjustmentsExpanded: () => void;
   setHasSeenFirstTimeHint: (hasSeen: boolean) => void;
+  setHasSeenDatamoshHint: (hasSeen: boolean) => void;
   setCurrentScreen: (screen: AppScreen) => void;
   setSkipLanding: (skip: boolean) => void;
   setTerminalTheme: (theme: TerminalTheme) => void;
@@ -46,6 +48,7 @@ const initialState = {
   soundEnabled: false,
   advancedAdjustmentsExpanded: false,
   hasSeenFirstTimeHint: false,
+  hasSeenDatamoshHint: false,
   currentScreen: 'landing' as AppScreen,
   skipLanding: false,
   terminalTheme: 'cyan' as TerminalTheme,
@@ -76,6 +79,7 @@ export const useUIStore = create<UIState>((set) => ({
       advancedAdjustmentsExpanded: !state.advancedAdjustmentsExpanded,
     })),
   setHasSeenFirstTimeHint: (hasSeenFirstTimeHint) => set({ hasSeenFirstTimeHint }),
+  setHasSeenDatamoshHint: (hasSeenDatamoshHint) => set({ hasSeenDatamoshHint }),
   setCurrentScreen: (currentScreen) => set({ currentScreen }),
   setSkipLanding: (skipLanding) => set({ skipLanding }),
   setTerminalTheme: (terminalTheme) => {

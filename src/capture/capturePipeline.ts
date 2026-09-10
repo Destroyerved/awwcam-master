@@ -3,6 +3,7 @@ import { ToneParameters, WebGL2Renderer, RenderSource, PhotoModeParameters } fro
 import { Canvas2DFallback } from '../rendering/Canvas2DFallback';
 import { computeCropRect, generateFilename } from './captureUtils';
 import { compositeReceiptImage } from '../photoModes/receiptPaper';
+import { renderBlobOverlay } from '../photoModes/blobTracker';
 
 export interface CaptureResult {
   blob: Blob;
@@ -425,6 +426,43 @@ export async function captureFrame(
       cropCanvas = comp;
       finalWidth = comp.width;
       finalHeight = comp.height;
+    }
+
+    // If active photo mode is Blob Tracking, composite the tactical HUD reticles & telemetry
+    if (
+      (photoModeId === 'blob-tracking' || photoModeId === 'blob_tracking') &&
+      photoModeParams?.trackedBlobs &&
+      photoModeParams.trackedBlobs.length > 0
+    ) {
+      const analysisW = 160;
+      const analysisH = 90;
+      const transformedBlobs = photoModeParams.trackedBlobs.map((blob) => {
+        const origVideoMinX = (blob.minX / analysisW) * nativeWidth;
+        const origVideoMaxX = (blob.maxX / analysisW) * nativeWidth;
+        const origVideoMinY = (blob.minY / analysisH) * nativeHeight;
+        const origVideoMaxY = (blob.maxY / analysisH) * nativeHeight;
+        const origVideoCentroidX = (blob.centroidX / analysisW) * nativeWidth;
+        const origVideoCentroidY = (blob.centroidY / analysisH) * nativeHeight;
+
+        return {
+          ...blob,
+          minX: origVideoMinX - crop.sx,
+          maxX: origVideoMaxX - crop.sx,
+          minY: origVideoMinY - crop.sy,
+          maxY: origVideoMaxY - crop.sy,
+          centroidX: origVideoCentroidX - crop.sx,
+          centroidY: origVideoCentroidY - crop.sy,
+        };
+      });
+
+      renderBlobOverlay({
+        ctx: cropCtx,
+        trackedBlobs: transformedBlobs,
+        renderWidth: finalWidth,
+        renderHeight: finalHeight,
+        analysisWidth: finalWidth,
+        analysisHeight: finalHeight,
+      });
     }
   } catch (err) {
     if (usingPool) {

@@ -10,6 +10,7 @@ import {
 import { PHOTO_MODE_REGISTRY, PhotoModeDefinition } from '../../photoModes';
 import { CRT_PHOSPHOR_OPTIONS } from '../../photoModes/crt';
 import { DEPTH_RAMP_OPTIONS } from '../../photoModes/depthMap';
+import { BLOB_TARGET_LIMITS } from '../../photoModes/blobTracker';
 import { useFilterStore } from '../../stores/filterStore';
 
 export interface ModeStripProps {
@@ -28,6 +29,12 @@ export const ModeStrip: FC<ModeStripProps> = ({
     setCrtPhosphor,
     depthRamp,
     setDepthRamp,
+    blobSensitivity,
+    setBlobSensitivity,
+    blobMaxTargets,
+    setBlobMaxTargets,
+    datamoshIntensity,
+    setDatamoshIntensity,
   } = useFilterStore();
   const containerRef = useRef<HTMLDivElement>(null);
   const itemsRef = useRef<(HTMLButtonElement | null)[]>([]);
@@ -488,6 +495,92 @@ export const ModeStrip: FC<ModeStripProps> = ({
                 </button>
               );
             })}
+          </div>
+        </div>
+      )}
+
+      {/* Blob Tracker Controls (Sensitivity Slider & Target Count Stepper) */}
+      {(activePhotoModeId === 'blob-tracking' || activePhotoModeId === 'blob_tracking') && (
+        <div
+          data-testid="blob-tracker-controls"
+          className="flex items-center justify-center space-x-3 mt-1.5 pointer-events-auto"
+        >
+          {/* Sensitivity Slider */}
+          <div className="flex items-center space-x-2 bg-gray-950/85 backdrop-blur-md px-2.5 py-1 border border-gray-800 shadow-scrim">
+            <span className="text-[9px] font-hud tracking-hud uppercase text-gray-400">
+              SENS
+            </span>
+            <input
+              type="range"
+              min={10}
+              max={60}
+              step={1}
+              value={blobSensitivity}
+              onChange={(e) => setBlobSensitivity(Number(e.target.value))}
+              data-testid="blob-sensitivity-slider"
+              className="w-16 h-1 bg-gray-800 rounded-none appearance-none cursor-pointer accent-[#E8492A]"
+              aria-label="Motion Sensitivity"
+            />
+            <span className="text-[9px] font-mono text-gray-300 w-4 text-right">
+              {blobSensitivity}
+            </span>
+          </div>
+
+          {/* Max Targets Stepper */}
+          <div className="flex items-center bg-gray-950/85 backdrop-blur-md p-0.5 border border-gray-800 shadow-scrim">
+            <span className="text-[9px] font-hud tracking-hud uppercase text-gray-400 px-1.5">
+              TGTS
+            </span>
+            {BLOB_TARGET_LIMITS.map((limit) => {
+              const isSelected = blobMaxTargets === limit;
+              return (
+                <button
+                  key={limit}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setBlobMaxTargets(limit);
+                  }}
+                  data-testid={`blob-targets-${limit}`}
+                  aria-pressed={isSelected}
+                  className={`px-2 py-0.5 text-[9px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
+                    isSelected
+                      ? 'bg-gray-200 text-gray-950 font-bold'
+                      : 'text-gray-400 hover:text-gray-200'
+                  }`}
+                >
+                  {limit}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Datamosh Controls (Glitch Intensity Slider) */}
+      {activePhotoModeId === 'datamosh' && (
+        <div
+          data-testid="datamosh-controls"
+          className="flex items-center justify-center space-x-3 mt-1.5 pointer-events-auto"
+        >
+          <div className="flex items-center space-x-2 bg-gray-950/85 backdrop-blur-md px-2.5 py-1 border border-gray-800 shadow-scrim">
+            <span className="text-[9px] font-hud tracking-hud uppercase text-gray-400">
+              GLITCH
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={Math.round(datamoshIntensity * 100)}
+              onChange={(e) => setDatamoshIntensity(Number(e.target.value) / 100)}
+              data-testid="datamosh-intensity-slider"
+              className="w-20 h-1 bg-gray-800 rounded-none appearance-none cursor-pointer accent-[#E8492A]"
+              aria-label="Glitch Intensity"
+            />
+            <span className="text-[9px] font-mono text-gray-300 w-7 text-right">
+              {Math.round(datamoshIntensity * 100)}%
+            </span>
           </div>
         </div>
       )}

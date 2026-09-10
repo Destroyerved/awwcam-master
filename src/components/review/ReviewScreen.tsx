@@ -41,6 +41,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     activePhotoModeId,
     crtPhosphor,
     depthRamp,
+    datamoshIntensity,
     adjustmentOverrides,
     activeTintId,
     activePaletteId,
@@ -379,6 +380,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
         {
           phosphorColor: CRT_PHOSPHOR_COLORS[crtPhosphor] ?? [0.96, 0.98, 1.0],
           depthRampColors: getDepthRampFloats(depthRamp),
+          datamoshIntensity,
         }
       );
 

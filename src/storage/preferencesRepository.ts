@@ -23,6 +23,7 @@ export interface UserPreferences {
   sound: boolean;
   mirrorSelfies: boolean;
   hasSeenFirstTimeHint: boolean;
+  hasSeenDatamoshHint: boolean;
   skipLanding: boolean;
   terminalTheme: 'cyan' | 'orange' | 'amber' | 'red' | 'green';
   terminalAccent: 'cyan' | 'amber' | 'red' | 'green';
@@ -41,6 +42,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   sound: false,
   mirrorSelfies: true,
   hasSeenFirstTimeHint: false,
+  hasSeenDatamoshHint: false,
   skipLanding: false,
   terminalTheme: 'cyan',
   terminalAccent: 'cyan',
@@ -74,39 +76,39 @@ export const preferencesRepository = {
         ) {
           result.toneMode = rec.value;
         } else if (rec.key === 'tintIntensity' && typeof rec.value === 'number') {
-          result.tintIntensity = rec.value;
+          result.tintIntensity = Math.min(Math.max(rec.value, 0.0), 1.0);
         } else if (rec.key === 'paletteStrength' && typeof rec.value === 'number') {
-          result.paletteStrength = rec.value;
+          result.paletteStrength = Math.min(Math.max(rec.value, 0.0), 1.0);
         } else if (
           rec.key === 'customTint' &&
-          rec.value &&
-          typeof rec.value === 'object'
+          typeof rec.value === 'object' &&
+          rec.value !== null
         ) {
           const val = rec.value as Partial<CustomTintValues>;
           result.customTint = {
-            hue: typeof val.hue === 'number' ? val.hue : DEFAULT_CUSTOM_TINT.hue,
-            depth: typeof val.depth === 'number' ? val.depth : DEFAULT_CUSTOM_TINT.depth,
-            warmth: typeof val.warmth === 'number' ? val.warmth : DEFAULT_CUSTOM_TINT.warmth,
+            hue: typeof val.hue === 'number' ? ((val.hue % 360) + 360) % 360 : DEFAULT_CUSTOM_TINT.hue,
+            depth: typeof val.depth === 'number' ? Math.min(100, Math.max(0, val.depth)) : DEFAULT_CUSTOM_TINT.depth,
+            warmth: typeof val.warmth === 'number' ? Math.min(100, Math.max(0, val.warmth)) : DEFAULT_CUSTOM_TINT.warmth,
           };
         } else if (
           rec.key === 'customPalette' &&
-          rec.value &&
-          typeof rec.value === 'object'
+          typeof rec.value === 'object' &&
+          rec.value !== null
         ) {
           const val = rec.value as Partial<CustomPaletteValues>;
           result.customPalette = {
             shadow: {
-              hue: typeof val.shadow?.hue === 'number' ? val.shadow.hue : DEFAULT_CUSTOM_PALETTE.shadow.hue,
+              hue: typeof val.shadow?.hue === 'number' ? ((val.shadow.hue % 360) + 360) % 360 : DEFAULT_CUSTOM_PALETTE.shadow.hue,
               saturation: typeof val.shadow?.saturation === 'number' ? val.shadow.saturation : DEFAULT_CUSTOM_PALETTE.shadow.saturation,
               lightness: typeof val.shadow?.lightness === 'number' ? val.shadow.lightness : DEFAULT_CUSTOM_PALETTE.shadow.lightness,
             },
             midtone: {
-              hue: typeof val.midtone?.hue === 'number' ? val.midtone.hue : DEFAULT_CUSTOM_PALETTE.midtone.hue,
+              hue: typeof val.midtone?.hue === 'number' ? ((val.midtone.hue % 360) + 360) % 360 : DEFAULT_CUSTOM_PALETTE.midtone.hue,
               saturation: typeof val.midtone?.saturation === 'number' ? val.midtone.saturation : DEFAULT_CUSTOM_PALETTE.midtone.saturation,
               lightness: typeof val.midtone?.lightness === 'number' ? val.midtone.lightness : DEFAULT_CUSTOM_PALETTE.midtone.lightness,
             },
             highlight: {
-              hue: typeof val.highlight?.hue === 'number' ? val.highlight.hue : DEFAULT_CUSTOM_PALETTE.highlight.hue,
+              hue: typeof val.highlight?.hue === 'number' ? ((val.highlight.hue % 360) + 360) % 360 : DEFAULT_CUSTOM_PALETTE.highlight.hue,
               saturation: typeof val.highlight?.saturation === 'number' ? val.highlight.saturation : DEFAULT_CUSTOM_PALETTE.highlight.saturation,
               lightness: typeof val.highlight?.lightness === 'number' ? val.highlight.lightness : DEFAULT_CUSTOM_PALETTE.highlight.lightness,
             },
@@ -122,6 +124,8 @@ export const preferencesRepository = {
           result.mirrorSelfies = rec.value;
         } else if (rec.key === 'hasSeenFirstTimeHint' && typeof rec.value === 'boolean') {
           result.hasSeenFirstTimeHint = rec.value;
+        } else if (rec.key === 'hasSeenDatamoshHint' && typeof rec.value === 'boolean') {
+          result.hasSeenDatamoshHint = rec.value;
         } else if (rec.key === 'skipLanding' && typeof rec.value === 'boolean') {
           result.skipLanding = rec.value;
         } else if (

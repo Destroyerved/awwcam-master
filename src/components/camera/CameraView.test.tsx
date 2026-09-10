@@ -67,21 +67,21 @@ describe('CameraView Component with WebGL2 / Canvas Pipeline', () => {
     expect(cancelSpy).toHaveBeenCalled();
   });
 
-  it('conditionally mounts CPU analysis canvas ONLY when active mode requires analysis', () => {
+  it('conditionally mounts CPU analysis overlay ONLY when active mode requires analysis', () => {
     useFilterStore.getState().resetFilter();
 
     const { rerender } = render(<CameraView stream={null} />);
 
-    // Default mode is 'none' -> analysis canvas should NOT be mounted
-    expect(screen.queryByTestId('camera-analysis-canvas')).not.toBeInTheDocument();
+    // Default mode is 'none' -> blob tracking overlay should NOT be mounted
+    expect(screen.queryByTestId('blob-tracking-canvas')).not.toBeInTheDocument();
 
-    // Switch to blob-tracking -> requiresAnalysisCanvas is true -> analysis canvas IS mounted
+    // Switch to blob-tracking -> requiresAnalysisCanvas is true -> overlay IS mounted
     act(() => {
       useFilterStore.getState().setActivePhotoMode('blob-tracking');
     });
     rerender(<CameraView stream={null} />);
 
-    expect(screen.getByTestId('camera-analysis-canvas')).toBeInTheDocument();
+    expect(screen.getByTestId('blob-tracking-canvas')).toBeInTheDocument();
 
     // Switch back to CRT -> requiresAnalysisCanvas is undefined/false -> unmounted
     act(() => {
@@ -89,6 +89,6 @@ describe('CameraView Component with WebGL2 / Canvas Pipeline', () => {
     });
     rerender(<CameraView stream={null} />);
 
-    expect(screen.queryByTestId('camera-analysis-canvas')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('blob-tracking-canvas')).not.toBeInTheDocument();
   });
 });

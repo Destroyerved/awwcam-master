@@ -2,10 +2,8 @@ import { PhotoModeDefinition } from './types';
 import { crtFragmentShader } from './crt';
 import { receiptPaperFragmentShader } from './receiptPaper';
 import { depthMapFragmentShader } from './depthMap';
-import {
-  nightVisionFragmentShader,
-  datamoshFragmentShader,
-} from './shaders';
+import { datamoshFragmentShader } from './datamosh';
+import { nightVisionFragmentShader } from './shaders';
 
 export const DEFAULT_PHOTO_MODE_ID = 'none';
 

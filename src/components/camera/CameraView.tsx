@@ -12,8 +12,13 @@ import { getTintById, getPaletteById } from '../../filters/tints';
 import { getPhotoModeById } from '../../photoModes';
 import { CRT_PHOSPHOR_COLORS } from '../../photoModes/crt';
 import { getDepthRampFloats } from '../../photoModes/depthMap';
+import { TrackedBlob } from '../../photoModes/blobTracker';
 import { applyAdjustments } from '../../filters/applyAdjustments';
 import { aspectRatioToNumeric } from '../../capture/captureUtils';
+import {
+  BlobTrackingOverlay,
+  BlobTrackingOverlayHandle,
+} from './BlobTrackingOverlay';
 
 interface CameraViewProps {
   stream: MediaStream | null;
@@ -27,6 +32,7 @@ interface CameraViewProps {
 export interface CameraViewHandle {
   getVideoElement: () => HTMLVideoElement | null;
   getRenderer: () => WebGL2Renderer | Canvas2DFallback | null;
+  getTrackedBlobs: () => TrackedBlob[];
   setToneParametersDirect: (params: Partial<ToneParameters>, durationMs?: number) => void;
 }
 
@@ -151,6 +157,9 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       activePhotoModeId,
       crtPhosphor,
       depthRamp,
+      blobSensitivity,
+      blobMaxTargets,
+      datamoshIntensity,
       adjustmentOverrides,
       activeTintId,
       activePaletteId,
@@ -164,15 +173,17 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
     const isFrontFacing = facingMode === 'user';
     const shouldMirror = isFrontFacing && mirrorSelfies;
 
+    const blobTrackerRef = useRef<BlobTrackingOverlayHandle>(null);
     const analysisCanvasRef = useRef<HTMLCanvasElement>(null);
     const activePhotoMode = getPhotoModeById(activePhotoModeId);
 
-    // Expose the video element and renderer to parent via imperative handle
+    // Expose the video element, renderer, and tracked blobs to parent via imperative handle
     useImperativeHandle(
       ref,
       () => ({
         getVideoElement: () => videoRef.current,
         getRenderer: () => rendererRef.current,
+        getTrackedBlobs: () => blobTrackerRef.current?.getTrackedBlobs() ?? [],
         setToneParametersDirect: (params: Partial<ToneParameters>, durationMs = 0) => {
           if (rendererRef.current) {
             rendererRef.current.setToneParameters(params, durationMs);
@@ -287,9 +298,10 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
         glRenderer.setPhotoModeParameters({
           phosphorColor: CRT_PHOSPHOR_COLORS[crtPhosphor] ?? [0.96, 0.98, 1.0],
           depthRampColors: getDepthRampFloats(depthRamp),
+          datamoshIntensity,
         });
       }
-    }, [activePhotoModeId, crtPhosphor, depthRamp]);
+    }, [activePhotoModeId, crtPhosphor, depthRamp, datamoshIntensity]);
 
     // Helper functions to manage the requestAnimationFrame render loop
     const startRenderLoop = useCallback(() => {
@@ -399,19 +411,16 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
         />
 
         {/*
-          Conditional Lightweight Offscreen Canvas for CPU-Side Computer Vision Analysis
-          Mounted ONLY when active Photo Mode requires analysis (e.g. blob tracking)
+          Real-time CPU-Side Computer Vision Analysis & Tactical Overlay for Blob Tracking Photo Mode
         */}
-        {activePhotoMode.requiresAnalysisCanvas && (
-          <canvas
-            ref={analysisCanvasRef}
-            data-testid="camera-analysis-canvas"
-            width={160}
-            height={120}
-            className="hidden"
-            aria-hidden="true"
-          />
-        )}
+        <BlobTrackingOverlay
+          ref={blobTrackerRef}
+          videoElement={videoRef.current}
+          active={activePhotoModeId === 'blob-tracking'}
+          sensitivity={blobSensitivity}
+          maxTargets={blobMaxTargets}
+          shouldMirror={shouldMirror}
+        />
 
         {/*
           Active WebGL2 / 2D Canvas Viewport.

@@ -34,12 +34,19 @@ export interface FilterState {
   customTint: CustomTintValues;
   customPalette: CustomPaletteValues;
 
+  blobSensitivity: number; // 10 - 60, default 25
+  blobMaxTargets: number; // 3, 5, 8, default 5
+  datamoshIntensity: number; // 0.0 to 1.0, default 0.50
+
   // Actions
   setActiveFilterId: (id: string) => void;
   setActivePhotoMode: (id: string) => void;
   setActivePhotoModeId: (id: string) => void;
   setCrtPhosphor: (phosphor: CrtPhosphorType) => void;
   setDepthRamp: (ramp: DepthRampType) => void;
+  setBlobSensitivity: (sensitivity: number) => void;
+  setBlobMaxTargets: (maxTargets: number) => void;
+  setDatamoshIntensity: (intensity: number) => void;
   setToneMode: (mode: 'tint' | 'palette') => void;
   setActiveTintId: (id: string) => void;
   setActivePaletteId: (id: string) => void;
@@ -83,6 +90,9 @@ const initialState = {
   paletteStrength: 1.0,
   customTint: { ...DEFAULT_CUSTOM_TINT },
   customPalette: { ...DEFAULT_CUSTOM_PALETTE },
+  blobSensitivity: 25,
+  blobMaxTargets: 5,
+  datamoshIntensity: 0.50,
 };
 
 export const useFilterStore = create<FilterState>((set) => ({
@@ -124,6 +134,21 @@ export const useFilterStore = create<FilterState>((set) => ({
   setDepthRamp: (depthRamp) =>
     set({
       depthRamp,
+    }),
+
+  setBlobSensitivity: (blobSensitivity) =>
+    set({
+      blobSensitivity: Math.min(60, Math.max(10, blobSensitivity)),
+    }),
+
+  setBlobMaxTargets: (blobMaxTargets) =>
+    set({
+      blobMaxTargets,
+    }),
+
+  setDatamoshIntensity: (datamoshIntensity) =>
+    set({
+      datamoshIntensity: Math.min(1.0, Math.max(0.0, datamoshIntensity)),
     }),
 
   // Switching filters resets adjustments to defaults while preserving independent tint/palette

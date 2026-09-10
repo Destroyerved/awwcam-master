@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect, useCallback } from 'react';
-import { CameraView, PermissionGate, CountdownOverlay, FlashOverlay, FirstTimeHint } from './components/camera';
+import { CameraView, PermissionGate, CountdownOverlay, FlashOverlay, FirstTimeHint, DatamoshHint } from './components/camera';
 import type { CameraViewHandle } from './components/camera';
 import {
   DeviceSwitcher,
@@ -385,6 +385,7 @@ export default function App() {
           >
             {/* First-time guidance discovery capsule */}
             <FirstTimeHint className="mb-2 pointer-events-auto" />
+            <DatamoshHint className="mb-2 pointer-events-auto" />
 
             {/* Segmented Control: LOOK / PALETTE / TONE / MODES */}
             {(() => {

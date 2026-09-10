@@ -40,6 +40,7 @@ export interface FilterDefinition {
   id: string;
   label: string;
   monochrome?: boolean; // false = full color pass-through, true = monochrome/toned (default)
+  ditherMode?: 'none' | 'bayer4x4' | 'bayer8x8'; // Ordered dithering mode
   blackPoint: number;
   whitePoint: number;
   gamma: number;

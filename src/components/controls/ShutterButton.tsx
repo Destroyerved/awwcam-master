@@ -34,6 +34,7 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
     activePhotoModeId,
     crtPhosphor,
     depthRamp,
+    datamoshIntensity,
     adjustmentOverrides,
     activeTintId,
     activePaletteId,
@@ -90,6 +91,8 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
 
       setFlowState('processing');
 
+      const trackedBlobs = videoRef.current?.getTrackedBlobs?.() ?? [];
+
       // Capture frame with exact frame-grab synchronized flash & shutter sound
       const result = await captureFrame(
         video,
@@ -106,6 +109,8 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
         {
           phosphorColor: CRT_PHOSPHOR_COLORS[crtPhosphor] ?? [0.96, 0.98, 1.0],
           depthRampColors: getDepthRampFloats(depthRamp),
+          trackedBlobs,
+          datamoshIntensity,
         }
       );
 

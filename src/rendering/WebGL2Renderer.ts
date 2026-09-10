@@ -10,6 +10,7 @@ import {
   getPhotoModeById,
   PhotoModeDefinition,
 } from '../photoModes';
+import { TrackedBlob } from '../photoModes/blobTracker';
 
 export interface RendererOptions {
   /** Set true for capture-mode renderers that need readback via toBlob/toDataURL */
@@ -26,6 +27,9 @@ export interface PhotoModeParameters {
   noiseSeed?: number;
   depthRampColors?: number[];
   depthContourDensity?: number;
+  trackedBlobs?: TrackedBlob[];
+  datamoshIntensity?: number;
+  glitchSeed?: number;
 }
 
 export interface ToneParameters {
@@ -221,6 +225,11 @@ export class WebGL2Renderer {
   private grainSeed = 1.0;
   private lastGrainTime = 0;
   private readonly grainIntervalMs = 1000 / 14;
+
+  // Datamosh discrete glitch tick clock (280ms)
+  private glitchSeed = 1.0;
+  private lastGlitchTime = 0;
+  private readonly glitchIntervalMs = 280;
 
   // Performance: dirty-flag uniform uploads
   private uniformsDirty = true;
@@ -580,6 +589,17 @@ export class WebGL2Renderer {
       gl.uniform3fv(uDepthRampColorsLoc, new Float32Array(rampData));
     }
 
+    // Datamosh Photo Mode uniforms
+    const uGlitchIntensityLoc = this.getUniformLocation(info, 'u_glitchIntensity');
+    const uGlitchSeedLoc = this.getUniformLocation(info, 'u_glitchSeed');
+
+    if (uGlitchIntensityLoc) {
+      gl.uniform1f(uGlitchIntensityLoc, this.photoModeParams.datamoshIntensity ?? 0.50);
+    }
+    if (uGlitchSeedLoc) {
+      gl.uniform1f(uGlitchSeedLoc, this.photoModeParams.glitchSeed ?? this.glitchSeed);
+    }
+
     const p = this.currentToneParams;
     const uIntensityLoc = this.getUniformLocation(info, 'u_intensity');
     const uExposureLoc = this.getUniformLocation(info, 'u_exposure');
@@ -710,10 +730,16 @@ export class WebGL2Renderer {
       }
     }
 
-    // 2. Update grain seed at ~14 Hz
+    // 2. Update grain seed at ~14 Hz and datamosh glitch seed at ~3.5 Hz
     if (now - this.lastGrainTime >= this.grainIntervalMs) {
       this.lastGrainTime = now;
       this.grainSeed = (this.grainSeed + 0.173 + Math.random() * 0.5) % 100.0;
+      this.uniformsDirty = true;
+    }
+
+    if (now - this.lastGlitchTime >= this.glitchIntervalMs) {
+      this.lastGlitchTime = now;
+      this.glitchSeed = (this.glitchSeed + 0.381 + Math.random() * 0.5) % 100.0;
       this.uniformsDirty = true;
     }
 
@@ -830,6 +856,11 @@ export class WebGL2Renderer {
     if (now - this.lastGrainTime >= this.grainIntervalMs) {
       this.lastGrainTime = now;
       this.grainSeed = (this.grainSeed + 0.173 + Math.random() * 0.5) % 100.0;
+    }
+
+    if (now - this.lastGlitchTime >= this.glitchIntervalMs) {
+      this.lastGlitchTime = now;
+      this.glitchSeed = (this.glitchSeed + 0.381 + Math.random() * 0.5) % 100.0;
     }
 
     const width = targetWidth;
