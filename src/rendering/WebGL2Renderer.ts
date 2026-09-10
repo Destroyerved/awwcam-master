@@ -24,6 +24,8 @@ export interface PhotoModeParameters {
   enableBloom?: boolean;
   enableAberration?: boolean;
   noiseSeed?: number;
+  depthRampColors?: number[];
+  depthContourDensity?: number;
 }
 
 export interface ToneParameters {
@@ -557,6 +559,25 @@ export class WebGL2Renderer {
     }
     if (uEnableAberrationLoc) {
       gl.uniform1f(uEnableAberrationLoc, this.photoModeParams.enableAberration !== false ? 1.0 : 0.0);
+    }
+
+    // Depth Map uniforms
+    const uDepthRampColorsLoc =
+      this.getUniformLocation(info, 'u_depthRampColors[0]') ??
+      this.getUniformLocation(info, 'u_depthRampColors');
+    if (uDepthRampColorsLoc) {
+      const defaultFloats = [
+        0.18, 0.08, 0.45,
+        0.12, 0.45, 0.95,
+        0.15, 0.85, 0.35,
+        0.98, 0.82, 0.12,
+        0.95, 0.15, 0.10,
+      ];
+      const rampData =
+        this.photoModeParams.depthRampColors && this.photoModeParams.depthRampColors.length === 15
+          ? this.photoModeParams.depthRampColors
+          : defaultFloats;
+      gl.uniform3fv(uDepthRampColorsLoc, new Float32Array(rampData));
     }
 
     const p = this.currentToneParams;

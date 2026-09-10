@@ -5,6 +5,7 @@ import { useGalleryStore } from '../../stores/galleryStore';
 import { getFilterById } from '../../filters/registry';
 import { getTintById, DEFAULT_CUSTOM_TINT, getPaletteById, DEFAULT_CUSTOM_PALETTE } from '../../filters/tints';
 import { CRT_PHOSPHOR_COLORS } from '../../photoModes/crt';
+import { getDepthRampFloats } from '../../photoModes/depthMap';
 import { applyAdjustments } from '../../filters/applyAdjustments';
 import { reprocessFrame, type CaptureResult } from '../../capture/capturePipeline';
 import { photoRepository, isQuotaExceededError } from '../../storage';
@@ -39,6 +40,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     activeFilterId,
     activePhotoModeId,
     crtPhosphor,
+    depthRamp,
     adjustmentOverrides,
     activeTintId,
     activePaletteId,
@@ -376,6 +378,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
         activePhotoModeId,
         {
           phosphorColor: CRT_PHOSPHOR_COLORS[crtPhosphor] ?? [0.96, 0.98, 1.0],
+          depthRampColors: getDepthRampFloats(depthRamp),
         }
       );
 

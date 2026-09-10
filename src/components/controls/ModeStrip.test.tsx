@@ -108,6 +108,40 @@ describe('ModeStrip Component', () => {
     expect(useFilterStore.getState().activePhotoModeId).toBe('none');
   });
 
+  it('changes active photo mode on item click and displays depth ramp picker when DEPTH MAP is selected', () => {
+    render(<ModeStrip />);
+
+    // Initially on 'none' -> depth ramp picker is not rendered
+    expect(screen.queryByTestId('depth-ramp-picker')).not.toBeInTheDocument();
+
+    const depthBtn = screen.getByTestId('mode-item-depth-map');
+    fireEvent.click(depthBtn);
+
+    expect(useFilterStore.getState().activePhotoModeId).toBe('depth-map');
+    expect(depthBtn).toHaveAttribute('data-active', 'true');
+
+    // Depth ramp picker is now visible with TURBO, VIRIDIS, GRAYSCALE options
+    expect(screen.getByTestId('depth-ramp-picker')).toBeInTheDocument();
+    const viridisOption = screen.getByTestId('depth-ramp-viridis');
+    expect(viridisOption).toBeInTheDocument();
+
+    // Click VIRIDIS option
+    fireEvent.click(viridisOption);
+    expect(useFilterStore.getState().depthRamp).toBe('viridis');
+    expect(viridisOption).toHaveAttribute('aria-pressed', 'true');
+
+    // Click GRAYSCALE option
+    const grayscaleOption = screen.getByTestId('depth-ramp-grayscale');
+    fireEvent.click(grayscaleOption);
+    expect(useFilterStore.getState().depthRamp).toBe('grayscale');
+    expect(grayscaleOption).toHaveAttribute('aria-pressed', 'true');
+
+    // Click TURBO option
+    const turboOption = screen.getByTestId('depth-ramp-turbo');
+    fireEvent.click(turboOption);
+    expect(useFilterStore.getState().depthRamp).toBe('turbo');
+  });
+
   it('handles trackpad wheel events and updates visuals', () => {
     render(<ModeStrip />);
 

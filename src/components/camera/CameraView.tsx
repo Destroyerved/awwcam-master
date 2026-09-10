@@ -11,6 +11,7 @@ import { getFilterById } from '../../filters/registry';
 import { getTintById, getPaletteById } from '../../filters/tints';
 import { getPhotoModeById } from '../../photoModes';
 import { CRT_PHOSPHOR_COLORS } from '../../photoModes/crt';
+import { getDepthRampFloats } from '../../photoModes/depthMap';
 import { applyAdjustments } from '../../filters/applyAdjustments';
 import { aspectRatioToNumeric } from '../../capture/captureUtils';
 
@@ -149,6 +150,7 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       activeFilterId,
       activePhotoModeId,
       crtPhosphor,
+      depthRamp,
       adjustmentOverrides,
       activeTintId,
       activePaletteId,
@@ -284,9 +286,10 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
         glRenderer.setPhotoMode(activePhotoModeId);
         glRenderer.setPhotoModeParameters({
           phosphorColor: CRT_PHOSPHOR_COLORS[crtPhosphor] ?? [0.96, 0.98, 1.0],
+          depthRampColors: getDepthRampFloats(depthRamp),
         });
       }
-    }, [activePhotoModeId, crtPhosphor]);
+    }, [activePhotoModeId, crtPhosphor, depthRamp]);
 
     // Helper functions to manage the requestAnimationFrame render loop
     const startRenderLoop = useCallback(() => {

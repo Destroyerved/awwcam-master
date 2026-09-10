@@ -47,6 +47,7 @@ describe('WebGL2Renderer with Full Shader Pipeline and Photo Modes', () => {
       uniform1f: vi.fn(),
       uniform2f: vi.fn(),
       uniform3f: vi.fn(),
+      uniform3fv: vi.fn(),
       drawArrays: vi.fn(),
       viewport: vi.fn(),
     };
@@ -152,6 +153,28 @@ describe('WebGL2Renderer with Full Shader Pipeline and Photo Modes', () => {
     expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_enableBloom' }, 1.0);
     expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_enableAberration' }, 0.0);
     expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_noiseSeed' }, expect.any(Number));
+  });
+
+  it('uploads Depth Map uniforms including 5-stop u_depthRampColors array', () => {
+    const renderer = new WebGL2Renderer(mockCanvas);
+    renderer.setPhotoMode('depth-map');
+    const mockRamp = new Array(15).fill(0.5);
+    renderer.setPhotoModeParameters({
+      depthRampColors: mockRamp,
+    });
+
+    const mockVideo = {
+      readyState: 4,
+      videoWidth: 1280,
+      videoHeight: 720,
+    } as unknown as HTMLVideoElement;
+
+    renderer.render(mockVideo);
+
+    expect(mockGl.uniform3fv).toHaveBeenCalledWith(
+      expect.objectContaining({ name: expect.stringMatching(/u_depthRampColors/) }),
+      expect.any(Float32Array)
+    );
   });
 
   it('handles requiresPreviousFrame with ping-pong textures on datamosh mode', () => {

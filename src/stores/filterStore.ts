@@ -17,12 +17,14 @@ import {
 
 import { DEFAULT_PHOTO_MODE_ID } from '../photoModes/registry';
 import { CrtPhosphorType } from '../photoModes/crt';
+import { DepthRampType } from '../photoModes/depthMap';
 import { useCaptureStore } from './captureStore';
 
 export interface FilterState {
   activeFilterId: string;
   activePhotoModeId: string;
   crtPhosphor: CrtPhosphorType;
+  depthRamp: DepthRampType;
   adjustmentOverrides: AdjustmentValues;
   toneMode: 'tint' | 'palette';
   activeTintId: string;
@@ -37,6 +39,7 @@ export interface FilterState {
   setActivePhotoMode: (id: string) => void;
   setActivePhotoModeId: (id: string) => void;
   setCrtPhosphor: (phosphor: CrtPhosphorType) => void;
+  setDepthRamp: (ramp: DepthRampType) => void;
   setToneMode: (mode: 'tint' | 'palette') => void;
   setActiveTintId: (id: string) => void;
   setActivePaletteId: (id: string) => void;
@@ -71,6 +74,7 @@ const initialState = {
   activeFilterId: DEFAULT_FILTER_ID,
   activePhotoModeId: DEFAULT_PHOTO_MODE_ID,
   crtPhosphor: 'white' as CrtPhosphorType,
+  depthRamp: 'turbo' as DepthRampType,
   adjustmentOverrides: { ...DEFAULT_ADJUSTMENT_VALUES },
   toneMode: 'tint' as 'tint' | 'palette',
   activeTintId: DEFAULT_TINT_ID,
@@ -115,6 +119,11 @@ export const useFilterStore = create<FilterState>((set) => ({
   setCrtPhosphor: (crtPhosphor) =>
     set({
       crtPhosphor,
+    }),
+
+  setDepthRamp: (depthRamp) =>
+    set({
+      depthRamp,
     }),
 
   // Switching filters resets adjustments to defaults while preserving independent tint/palette

@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { PHOTO_MODE_REGISTRY, PhotoModeDefinition } from '../../photoModes';
 import { CRT_PHOSPHOR_OPTIONS } from '../../photoModes/crt';
+import { DEPTH_RAMP_OPTIONS } from '../../photoModes/depthMap';
 import { useFilterStore } from '../../stores/filterStore';
 
 export interface ModeStripProps {
@@ -20,7 +21,14 @@ export const ModeStrip: FC<ModeStripProps> = ({
   className = '',
   onModeChange,
 }) => {
-  const { activePhotoModeId, setActivePhotoMode, crtPhosphor, setCrtPhosphor } = useFilterStore();
+  const {
+    activePhotoModeId,
+    setActivePhotoMode,
+    crtPhosphor,
+    setCrtPhosphor,
+    depthRamp,
+    setDepthRamp,
+  } = useFilterStore();
   const containerRef = useRef<HTMLDivElement>(null);
   const itemsRef = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -426,6 +434,44 @@ export const ModeStrip: FC<ModeStripProps> = ({
                     setCrtPhosphor(opt.id);
                   }}
                   data-testid={`crt-phosphor-${opt.id}`}
+                  aria-pressed={isSelected}
+                  className={`flex items-center space-x-1.5 px-2.5 py-1 text-[10px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
+                    isSelected
+                      ? 'bg-gray-200 text-gray-950 font-bold'
+                      : 'text-gray-400 hover:text-gray-200'
+                  }`}
+                >
+                  <span
+                    className="w-1.5 h-1.5 rounded-full flex-shrink-0 shadow-sm"
+                    style={{ backgroundColor: opt.dotColor }}
+                    aria-hidden="true"
+                  />
+                  <span>{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Depth Map Color Ramp Swatch Toggle (Turbo / Viridis / Grayscale) */}
+      {activePhotoModeId === 'depth-map' && (
+        <div
+          data-testid="depth-ramp-picker"
+          className="flex items-center justify-center space-x-2 mt-1.5 pointer-events-auto"
+        >
+          <div className="flex items-center bg-gray-950/85 backdrop-blur-md p-0.5 border border-gray-800 shadow-scrim">
+            {DEPTH_RAMP_OPTIONS.map((opt) => {
+              const isSelected = depthRamp === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setDepthRamp(opt.id);
+                  }}
+                  data-testid={`depth-ramp-${opt.id}`}
                   aria-pressed={isSelected}
                   className={`flex items-center space-x-1.5 px-2.5 py-1 text-[10px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
                     isSelected

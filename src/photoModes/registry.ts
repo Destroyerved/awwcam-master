@@ -1,10 +1,10 @@
 import { PhotoModeDefinition } from './types';
 import { crtFragmentShader } from './crt';
 import { receiptPaperFragmentShader } from './receiptPaper';
+import { depthMapFragmentShader } from './depthMap';
 import {
   nightVisionFragmentShader,
   datamoshFragmentShader,
-  depthMapFragmentShader,
 } from './shaders';
 
 export const DEFAULT_PHOTO_MODE_ID = 'none';
@@ -54,7 +54,7 @@ export const PHOTO_MODE_REGISTRY: readonly PhotoModeDefinition[] = [
   {
     id: 'depth-map',
     label: 'DEPTH MAP',
-    description: 'Simulated LiDAR / depth field gradient contour map',
+    description: 'Simulated LiDAR / depth field gradient (estimated, not measured)',
     rendererKind: 'shader',
     fragmentShader: depthMapFragmentShader,
   },

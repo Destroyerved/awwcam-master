@@ -151,4 +151,17 @@ describe('filterStore, adjustment, and tone lifecycle', () => {
     useFilterStore.getState().resetPhotoMode();
     expect(useCaptureStore.getState().aspectRatio).toBe('16:9');
   });
+
+  it('manages depthRamp state (turbo, viridis, grayscale)', () => {
+    expect(useFilterStore.getState().depthRamp).toBe('turbo');
+
+    useFilterStore.getState().setDepthRamp('viridis');
+    expect(useFilterStore.getState().depthRamp).toBe('viridis');
+
+    useFilterStore.getState().setDepthRamp('grayscale');
+    expect(useFilterStore.getState().depthRamp).toBe('grayscale');
+
+    useFilterStore.getState().resetFilter();
+    expect(useFilterStore.getState().depthRamp).toBe('turbo');
+  });
 });
