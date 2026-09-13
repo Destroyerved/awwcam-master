@@ -307,7 +307,8 @@ export async function captureFrame(
   toneParams: ToneParameters,
   onFrameGrab?: () => void,
   photoModeId?: string,
-  photoModeParams?: Partial<PhotoModeParameters>
+  photoModeParams?: Partial<PhotoModeParameters>,
+  mirror = false
 ): Promise<CaptureResult> {
   // 1. Validate video readiness
   if (
@@ -328,7 +329,7 @@ export async function captureFrame(
   // 2. Stage A: Render full-frame through WebGL2 shader at native resolution
   // Use pooled renderer when available to avoid context thrashing
   let offscreenGLCanvas: HTMLCanvasElement;
-  let offscreenRenderer: WebGL2Renderer | null = null;
+  let offscreenRenderer: WebGL2Renderer | Canvas2DFallback | null = null;
   let usingPool = false;
 
   try {
@@ -341,16 +342,24 @@ export async function captureFrame(
       offscreenGLCanvas = document.createElement('canvas');
       offscreenGLCanvas.width = nativeWidth;
       offscreenGLCanvas.height = nativeHeight;
-      offscreenRenderer = new WebGL2Renderer(offscreenGLCanvas, toneParams, {
-        preserveDrawingBuffer: true,
-        maxEdge: Infinity,
-      });
-      offscreenRenderer.setToneParameters(toneParams, 0);
-      if (photoModeId) {
-        offscreenRenderer.setPhotoMode(photoModeId);
-        if (photoModeParams) {
-          offscreenRenderer.setPhotoModeParameters(photoModeParams);
+      try {
+        const glRenderer = new WebGL2Renderer(offscreenGLCanvas, toneParams, {
+          preserveDrawingBuffer: true,
+          maxEdge: Infinity,
+        });
+        glRenderer.setToneParameters(toneParams, 0);
+        if (photoModeId) {
+          glRenderer.setPhotoMode(photoModeId);
+          if (photoModeParams) {
+            glRenderer.setPhotoModeParameters(photoModeParams);
+          }
         }
+        offscreenRenderer = glRenderer;
+      } catch {
+        // Fallback to Canvas2D if WebGL2 is unsupported / headless
+        const fallback = new Canvas2DFallback(offscreenGLCanvas, toneParams);
+        fallback.setToneParameters(toneParams, 0);
+        offscreenRenderer = fallback;
       }
     }
 
@@ -407,19 +416,35 @@ export async function captureFrame(
       throw new Error('Failed to get 2D context for crop canvas');
     }
 
-    // Draw the cropped region from the processed WebGL output
+    // Draw the cropped region from the processed WebGL output (with horizontal mirroring if selfie)
+    if (mirror) {
+      cropCtx.save();
+      cropCtx.translate(finalWidth, 0);
+      cropCtx.scale(-1, 1);
+    }
     cropCtx.drawImage(
       offscreenGLCanvas,
       crop.sx, crop.sy, crop.sw, crop.sh,  // source rect
       0, 0, finalWidth, finalHeight          // dest rect
     );
+    if (mirror) {
+      cropCtx.restore();
+    }
 
-    // Draw the identical cropped region directly from the raw video
+    // Draw the identical cropped region directly from the raw video (with matching horizontal mirroring)
+    if (mirror) {
+      rawCropCtx.save();
+      rawCropCtx.translate(finalWidth, 0);
+      rawCropCtx.scale(-1, 1);
+    }
     rawCropCtx.drawImage(
       video,
       crop.sx, crop.sy, crop.sw, crop.sh,  // source rect
       0, 0, finalWidth, finalHeight          // dest rect
     );
+    if (mirror) {
+      rawCropCtx.restore();
+    }
 
     // If active photo mode is Receipt Paper, composite the printed receipt chrome
     if (photoModeId === 'receipt' || photoModeId === 'receipt-paper') {
@@ -437,7 +462,16 @@ export async function captureFrame(
     ) {
       const analysisW = 160;
       const analysisH = 90;
-      const transformedBlobs = photoModeParams.trackedBlobs.map((blob) => {
+      let inputBlobs = photoModeParams.trackedBlobs;
+      if (mirror) {
+        inputBlobs = inputBlobs.map((b) => ({
+          ...b,
+          minX: analysisW - b.maxX,
+          maxX: analysisW - b.minX,
+          centroidX: analysisW - b.centroidX,
+        }));
+      }
+      const transformedBlobs = inputBlobs.map((blob) => {
         const origVideoMinX = (blob.minX / analysisW) * nativeWidth;
         const origVideoMaxX = (blob.maxX / analysisW) * nativeWidth;
         const origVideoMinY = (blob.minY / analysisH) * nativeHeight;

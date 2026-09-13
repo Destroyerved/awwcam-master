@@ -9,9 +9,10 @@ import { useCaptureStore } from '../../stores/captureStore';
 import { useCameraStore } from '../../stores/cameraStore';
 import { getFilterById } from '../../filters/registry';
 import { getTintById, getPaletteById } from '../../filters/tints';
-import { getPhotoModeById } from '../../photoModes';
 import { CRT_PHOSPHOR_COLORS } from '../../photoModes/crt';
+import { ONE_BIT_PALETTES } from '../../photoModes/oneBit';
 import { getDepthRampFloats } from '../../photoModes/depthMap';
+
 import {
   NIGHT_VISION_PHOSPHOR_COLORS,
   NightVisionOverlay,
@@ -160,9 +161,30 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       activeFilterId,
       activePhotoModeId,
       crtPhosphor,
+      crtIntensity,
+      crtBarrelDistortion,
+      crtScanlineStrength,
+      crtScanlineDensity,
+      crtAberration,
+      crtBloom,
+      crtJitter,
+      crtEnableBloom,
+      crtEnableAberration,
+      oneBitThreshold,
+      oneBitContrast,
+      oneBitDitherSize,
+      oneBitMatrix,
+      oneBitPalette,
+      oneBitIntensity,
       depthRamp,
+
+
       nightVisionPhosphor,
       nightVisionMask,
+      nightVisionGain,
+      nightVisionNoise,
+      nightVisionBloom,
+      nightVisionHexGrid,
       blobSensitivity,
       blobMaxTargets,
       datamoshIntensity,
@@ -180,8 +202,6 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
     const shouldMirror = isFrontFacing && mirrorSelfies;
 
     const blobTrackerRef = useRef<BlobTrackingOverlayHandle>(null);
-    const analysisCanvasRef = useRef<HTMLCanvasElement>(null);
-    const activePhotoMode = getPhotoModeById(activePhotoModeId);
 
     // Expose the video element, renderer, and tracked blobs to parent via imperative handle
     useImperativeHandle(
@@ -306,22 +326,66 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
         const nvColor =
           NIGHT_VISION_PHOSPHOR_COLORS[nightVisionPhosphor] ?? [0.45, 1.0, 0.28];
 
+        const isMonochromePhosphor = crtPhosphor !== 'color';
         glRenderer.setPhotoModeParameters({
           phosphorColor: CRT_PHOSPHOR_COLORS[crtPhosphor] ?? [0.96, 0.98, 1.0],
+          isMonochromePhosphor,
+          crtIntensity,
+          crtBarrelDistortion,
+          crtScanlineStrength,
+          crtScanlineDensity,
+          crtAberration,
+          crtBloom,
+          crtJitter,
+          scanlineDensity: crtScanlineDensity,
+          enableBloom: crtEnableBloom,
+          enableAberration: crtEnableAberration,
+          oneBitThreshold,
+          oneBitContrast,
+          oneBitDitherSize,
+          oneBitMatrixType: oneBitMatrix === '4x4' ? 1.0 : 2.0,
+          oneBitIntensity,
+          oneBitInkColor: ONE_BIT_PALETTES[oneBitPalette]?.ink ?? [0.04, 0.04, 0.04],
+          oneBitPaperColor: ONE_BIT_PALETTES[oneBitPalette]?.paper ?? [0.96, 0.96, 0.94],
           depthRampColors: getDepthRampFloats(depthRamp),
           datamoshIntensity,
           nvColor,
+          nvGain: nightVisionGain,
+          nvNoise: nightVisionNoise,
+          nvBloom: nightVisionBloom ? 1.0 : 0.0,
           nvGoggleMask: nvMaskMode,
+          nvHexGrid: nightVisionHexGrid ? 1.0 : 0.0,
         });
       }
     }, [
       activePhotoModeId,
       crtPhosphor,
+      crtIntensity,
+      crtBarrelDistortion,
+      crtScanlineStrength,
+      crtScanlineDensity,
+      crtAberration,
+      crtBloom,
+      crtJitter,
+      crtEnableBloom,
+      crtEnableAberration,
+      oneBitThreshold,
+      oneBitContrast,
+      oneBitDitherSize,
+      oneBitMatrix,
+      oneBitPalette,
+      oneBitIntensity,
       depthRamp,
       datamoshIntensity,
       nightVisionPhosphor,
       nightVisionMask,
+      nightVisionGain,
+      nightVisionNoise,
+      nightVisionBloom,
+      nightVisionHexGrid,
     ]);
+
+
 
     // Helper functions to manage the requestAnimationFrame render loop
     const startRenderLoop = useCallback(() => {

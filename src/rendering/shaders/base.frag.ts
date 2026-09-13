@@ -164,19 +164,36 @@ void main() {
 
   // 14. 3-Way Color Balance (Lift / Gamma / Gain) Palette Grading on colorAdjusted
   if (u_paletteStrength > 0.0001) {
+    float pStr = clamp(u_paletteStrength, 0.0, 1.0);
+    // Per-zone strength multipliers: shadows and highlights push up to 1.4x base strength
+    float shadowStrength = min(pStr * 1.4, 1.0);
+    float highlightStrength = min(pStr * 1.4, 1.0);
+    float midtoneStrength = pStr;
+
+    // High-strength dominance boost for rich cinematic/neon grades (>0.7)
+    float highBoost = smoothstep(0.7, 1.0, pStr);
+
     float shadowWeight = 1.0 - smoothstep(0.0, 0.5, L);
     float highlightWeight = smoothstep(0.5, 1.0, L);
     float midtoneWeight = max(0.0, 1.0 - shadowWeight - highlightWeight);
 
     vec3 tinted = colorAdjusted;
-    // Shadows (Lift): tint dark tones
-    tinted = mix(tinted, tinted * (u_shadowTintColor * 2.0), shadowWeight);
-    // Midtones (Gamma): tint mid tones
-    tinted = mix(tinted, tinted * (u_midtoneTintColor * 2.0), midtoneWeight);
-    // Highlights (Gain): tint light tones
-    tinted = mix(tinted, mix(tinted, u_highlightTintColor, 0.5), highlightWeight * 0.7);
 
-    colorAdjusted = mix(colorAdjusted, clamp(tinted, 0.0, 1.0), clamp(u_paletteStrength, 0.0, 1.0));
+    // Shadows (Lift): tint dark tones with aggressive color dominance at high strength
+    vec3 shadowGraded = tinted * (u_shadowTintColor * 2.0);
+    vec3 deepShadowDominance = mix(shadowGraded, u_shadowTintColor * (L * 2.0 + 0.1), highBoost * 0.6);
+    tinted = mix(tinted, deepShadowDominance, shadowWeight * shadowStrength);
+
+    // Midtones (Gamma): tint mid tones preserving luminance
+    vec3 midtoneGraded = tinted * (u_midtoneTintColor * 2.0);
+    tinted = mix(tinted, midtoneGraded, midtoneWeight * midtoneStrength);
+
+    // Highlights (Gain): tint light tones without artificial ceiling
+    vec3 highlightGraded = mix(tinted, u_highlightTintColor, 0.85);
+    vec3 highHighlightDominance = mix(highlightGraded, u_highlightTintColor, highBoost * 0.4);
+    tinted = mix(tinted, highHighlightDominance, highlightWeight * highlightStrength);
+
+    colorAdjusted = clamp(tinted, 0.0, 1.0);
   }
 
   // 15. Monochrome blend: 0.0 = full color (colorAdjusted), 1.0 = grayscale (vec3(L))

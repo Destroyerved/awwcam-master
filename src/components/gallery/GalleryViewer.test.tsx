@@ -46,7 +46,10 @@ describe('GalleryViewer Component', () => {
     },
   ];
 
+  let originalNavigator: typeof navigator;
+
   beforeEach(() => {
+    originalNavigator = globalThis.navigator;
     useGalleryStore.setState({
       photoMetadataList: [...mockPhotos],
       selectedPhotoId: 'photo-1',
@@ -74,6 +77,11 @@ describe('GalleryViewer Component', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    Object.defineProperty(globalThis, 'navigator', {
+      value: originalNavigator,
+      writable: true,
+      configurable: true,
+    });
   });
 
   it('loads full-resolution photo and preloads adjacent photos', async () => {
@@ -201,7 +209,7 @@ describe('GalleryViewer Component', () => {
     });
   });
 
-  it('triggers download on DOWNLOAD button click', async () => {
+  it('triggers anchor download on desktop with DOWNLOAD button label', async () => {
     render(
       <GalleryViewer
         photoId="photo-1"
@@ -216,9 +224,123 @@ describe('GalleryViewer Component', () => {
     });
 
     const downloadBtn = screen.getByTestId('viewer-download-btn');
-    fireEvent.click(downloadBtn);
+    expect(downloadBtn).toHaveTextContent('DOWNLOAD');
 
+    let clickedAnchor: HTMLAnchorElement | null = null;
+    const origCreateElement = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
+      const el = origCreateElement(tagName);
+      if (tagName.toLowerCase() === 'a') {
+        clickedAnchor = el as HTMLAnchorElement;
+        vi.spyOn(clickedAnchor, 'click').mockImplementation(() => {});
+      }
+      return el;
+    });
+
+    await act(async () => {
+      fireEvent.click(downloadBtn);
+    });
+
+    expect(clickedAnchor).not.toBeNull();
     expect(screen.getByTestId('viewer-feedback')).toHaveTextContent('IMAGE DOWNLOADED');
+  });
+
+  it('labels button as SAVE and invokes navigator.share when Web Share API is supported', async () => {
+    const mockShare = vi.fn().mockResolvedValue(undefined);
+    const mockCanShare = vi.fn().mockReturnValue(true);
+
+    const originalNavigator = globalThis.navigator;
+    Object.defineProperty(globalThis, 'navigator', {
+      value: {
+        ...originalNavigator,
+        share: mockShare,
+        canShare: mockCanShare,
+      },
+      writable: true,
+      configurable: true,
+    });
+
+    render(
+      <GalleryViewer
+        photoId="photo-1"
+        photos={mockPhotos}
+        onClose={() => {}}
+        onSelectPhoto={() => {}}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('viewer-main-image')).toBeInTheDocument();
+    });
+
+    const exportBtn = screen.getByTestId('viewer-download-btn');
+    expect(exportBtn).toHaveTextContent('SAVE');
+
+    await act(async () => {
+      fireEvent.click(exportBtn);
+    });
+
+    expect(mockShare).toHaveBeenCalledTimes(1);
+    const shareArg = mockShare.mock.calls[0][0];
+    expect(shareArg.files[0]).toBeInstanceOf(File);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('viewer-feedback')).toHaveTextContent('PHOTO SAVED');
+    });
+  });
+
+  it('prevents duplicate share calls on rapid double taps in GalleryViewer', async () => {
+    let resolveShare: () => void = () => {};
+    const sharePromise = new Promise<void>((res) => {
+      resolveShare = res;
+    });
+    const mockShare = vi.fn().mockReturnValue(sharePromise);
+    const mockCanShare = vi.fn().mockReturnValue(true);
+
+    const originalNavigator = globalThis.navigator;
+    Object.defineProperty(globalThis, 'navigator', {
+      value: {
+        ...originalNavigator,
+        share: mockShare,
+        canShare: mockCanShare,
+      },
+      writable: true,
+      configurable: true,
+    });
+
+    render(
+      <GalleryViewer
+        photoId="photo-1"
+        photos={mockPhotos}
+        onClose={() => {}}
+        onSelectPhoto={() => {}}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('viewer-main-image')).toBeInTheDocument();
+    });
+
+    const exportBtn = screen.getByTestId('viewer-download-btn');
+
+    // First click initiates share
+    fireEvent.click(exportBtn);
+    expect(exportBtn).toHaveTextContent('SAVING…');
+    expect(exportBtn).toBeDisabled();
+
+    // Second click during pending state should be blocked
+    fireEvent.click(exportBtn);
+    expect(mockShare).toHaveBeenCalledTimes(1);
+
+    // Resolve share
+    await act(async () => {
+      resolveShare();
+    });
+
+    await waitFor(() => {
+      expect(exportBtn).not.toBeDisabled();
+      expect(exportBtn).toHaveTextContent('SAVE');
+    });
   });
 
   it('animates photo deletion and triggers photoRepository.deletePhoto', async () => {

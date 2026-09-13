@@ -16,7 +16,7 @@ describe('PaletteStrip Component', () => {
     vi.useRealTimers();
   });
 
-  it('renders all 9 curated color palette presets plus the custom palette tile', () => {
+  it('renders all 13 curated color palette presets plus the custom palette tile', () => {
     render(<PaletteStrip />);
 
     PALETTE_REGISTRY.forEach((palette) => {
@@ -67,17 +67,17 @@ describe('PaletteStrip Component', () => {
 
     const strip = screen.getByTestId('palette-strip-container').querySelector('[role="radiogroup"]')!;
 
-    // ArrowRight -> CYBERPUNK
-    fireEvent.keyDown(strip, { key: 'ArrowRight' });
-    expect(useFilterStore.getState().activePaletteId).toBe('cyberpunk');
-
     // ArrowRight -> TEAL & ORANGE
     fireEvent.keyDown(strip, { key: 'ArrowRight' });
     expect(useFilterStore.getState().activePaletteId).toBe('teal-and-orange');
 
-    // ArrowLeft -> CYBERPUNK
+    // ArrowRight -> BLEACH BYPASS
+    fireEvent.keyDown(strip, { key: 'ArrowRight' });
+    expect(useFilterStore.getState().activePaletteId).toBe('bleach-bypass');
+
+    // ArrowLeft -> TEAL & ORANGE
     fireEvent.keyDown(strip, { key: 'ArrowLeft' });
-    expect(useFilterStore.getState().activePaletteId).toBe('cyberpunk');
+    expect(useFilterStore.getState().activePaletteId).toBe('teal-and-orange');
 
     // End -> CUSTOM PALETTE
     fireEvent.keyDown(strip, { key: 'End' });

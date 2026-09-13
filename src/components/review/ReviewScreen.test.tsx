@@ -13,8 +13,10 @@ describe('ReviewScreen Component', () => {
   let mockResult: CaptureResult;
   let createObjectURLSpy: ReturnType<typeof vi.spyOn>;
   let revokeObjectURLSpy: ReturnType<typeof vi.spyOn>;
+  let originalNavigator: typeof navigator;
 
   beforeEach(async () => {
+    originalNavigator = globalThis.navigator;
     const db = await getDB();
     await db.clear('photos');
     useGalleryStore.getState().clearGallery();
@@ -44,6 +46,11 @@ describe('ReviewScreen Component', () => {
 
   afterEach(async () => {
     vi.restoreAllMocks();
+    Object.defineProperty(globalThis, 'navigator', {
+      value: originalNavigator,
+      writable: true,
+      configurable: true,
+    });
     await closeDB();
   });
 
@@ -125,12 +132,13 @@ describe('ReviewScreen Component', () => {
     expect(onRetake).toHaveBeenCalledTimes(1);
   });
 
-  it('handles DOWNLOAD action: creates anchor, triggers download with filename, and revokes URL', () => {
+  it('handles DOWNLOAD action on desktop: creates anchor, triggers download with filename, and revokes URL', async () => {
     const appendChildSpy = vi.spyOn(document.body, 'appendChild');
 
     render(<ReviewScreen />);
 
     const downloadBtn = screen.getByTestId('review-download-btn');
+    expect(downloadBtn).toHaveTextContent('DOWNLOAD');
 
     let clickedAnchor: HTMLAnchorElement | null = null;
     const originalCreateElement = document.createElement.bind(document);
@@ -143,15 +151,97 @@ describe('ReviewScreen Component', () => {
       return el;
     });
 
-    fireEvent.click(downloadBtn);
+    await act(async () => {
+      fireEvent.click(downloadBtn);
+    });
 
     expect(clickedAnchor).not.toBeNull();
     expect(clickedAnchor!.download).toBe(mockResult.filename);
     expect(appendChildSpy).toHaveBeenCalledWith(clickedAnchor);
 
-    act(() => {});
+    await waitFor(() => {
+      expect(screen.getByTestId('review-feedback')).toHaveTextContent('IMAGE DOWNLOADED');
+    });
+  });
 
-    expect(screen.getByTestId('review-feedback')).toHaveTextContent('IMAGE DOWNLOADED');
+  it('labels export button as SAVE and invokes navigator.share when Web Share API is supported', async () => {
+    const mockShare = vi.fn().mockResolvedValue(undefined);
+    const mockCanShare = vi.fn().mockReturnValue(true);
+
+    const originalNavigator = globalThis.navigator;
+    Object.defineProperty(globalThis, 'navigator', {
+      value: {
+        ...originalNavigator,
+        share: mockShare,
+        canShare: mockCanShare,
+      },
+      writable: true,
+      configurable: true,
+    });
+
+    render(<ReviewScreen />);
+
+    const exportBtn = screen.getByTestId('review-download-btn');
+    expect(exportBtn).toHaveTextContent('SAVE');
+
+    const galleryBtn = screen.getByTestId('review-save-btn');
+    expect(galleryBtn).toHaveTextContent('GALLERY');
+
+    await act(async () => {
+      fireEvent.click(exportBtn);
+    });
+
+    expect(mockShare).toHaveBeenCalledTimes(1);
+    const shareArg = mockShare.mock.calls[0][0];
+    expect(shareArg.files[0]).toBeInstanceOf(File);
+    expect(shareArg.files[0].name).toBe(mockResult.filename);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('review-feedback')).toHaveTextContent('PHOTO SAVED');
+    });
+  });
+
+  it('prevents duplicate share calls on rapid double taps with pending state', async () => {
+    let resolveShare: () => void = () => {};
+    const sharePromise = new Promise<void>((res) => {
+      resolveShare = res;
+    });
+    const mockShare = vi.fn().mockReturnValue(sharePromise);
+    const mockCanShare = vi.fn().mockReturnValue(true);
+
+    const originalNavigator = globalThis.navigator;
+    Object.defineProperty(globalThis, 'navigator', {
+      value: {
+        ...originalNavigator,
+        share: mockShare,
+        canShare: mockCanShare,
+      },
+      writable: true,
+      configurable: true,
+    });
+
+    render(<ReviewScreen />);
+
+    const exportBtn = screen.getByTestId('review-download-btn');
+
+    // First click initiates share
+    fireEvent.click(exportBtn);
+    expect(exportBtn).toHaveTextContent('SAVING…');
+    expect(exportBtn).toBeDisabled();
+
+    // Second click during pending state should be blocked
+    fireEvent.click(exportBtn);
+    expect(mockShare).toHaveBeenCalledTimes(1);
+
+    // Resolve share
+    await act(async () => {
+      resolveShare();
+    });
+
+    await waitFor(() => {
+      expect(exportBtn).not.toBeDisabled();
+      expect(exportBtn).toHaveTextContent('SAVE');
+    });
   });
 
   it('handles custom onDownload prop when provided', () => {
@@ -210,6 +300,26 @@ describe('ReviewScreen Component', () => {
     await waitFor(() => {
       expect(screen.getByTestId('review-feedback')).toHaveTextContent('STORAGE FULL');
     });
+  });
+
+  it('displays SAVE FAILED - TRY AGAIN feedback on generic save failure without dropping photo', async () => {
+    vi.spyOn(photoRepository, 'savePhoto').mockRejectedValueOnce(
+      new Error('Disk I/O failure')
+    );
+
+    render(<ReviewScreen />);
+
+    const saveBtn = screen.getByTestId('review-save-btn');
+    await act(async () => {
+      fireEvent.click(saveBtn);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('review-feedback')).toHaveTextContent('SAVE FAILED - TRY AGAIN');
+    });
+
+    // Capture result is retained on screen
+    expect(screen.getByTestId('review-screen')).toBeInTheDocument();
   });
 
   it('handles custom onEdit prop when provided', () => {
@@ -318,10 +428,14 @@ describe('ReviewScreen Component', () => {
       return 'blob:http://localhost/download-edited';
     });
 
-    fireEvent.click(downloadBtn);
+    await act(async () => {
+      fireEvent.click(downloadBtn);
+    });
 
-    expect(downloadedBlob).toBe(updatedResult!.blob);
-    expect(screen.getByTestId('review-feedback')).toHaveTextContent('IMAGE DOWNLOADED');
+    await waitFor(() => {
+      expect(downloadedBlob).toBe(updatedResult!.blob);
+      expect(screen.getByTestId('review-feedback')).toHaveTextContent('IMAGE DOWNLOADED');
+    });
   });
 
   it('reflects edited result in COMPARE BeforeAfterSlider', async () => {

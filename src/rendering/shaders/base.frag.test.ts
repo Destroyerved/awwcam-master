@@ -73,8 +73,10 @@ describe('baseFragmentShader', () => {
     expect(baseFragmentShader).toContain('float lumaRatio = baseL > 0.0001 ? (L / baseL) : 1.0;');
     expect(baseFragmentShader).toContain('vec3 colorAdjusted = baseL > 0.0001 ? clamp(color.rgb * lumaRatio, 0.0, 1.0) : vec3(L);');
     expect(baseFragmentShader).toContain('if (u_paletteStrength > 0.0001) {');
-    expect(baseFragmentShader).toContain('tinted = mix(tinted, tinted * (u_shadowTintColor * 2.0), shadowWeight);');
-    expect(baseFragmentShader).toContain('tinted = mix(tinted, tinted * (u_midtoneTintColor * 2.0), midtoneWeight);');
+    expect(baseFragmentShader).toContain('float shadowStrength = min(pStr * 1.4, 1.0);');
+    expect(baseFragmentShader).toContain('float highlightStrength = min(pStr * 1.4, 1.0);');
+    expect(baseFragmentShader).toContain('vec3 shadowGraded = tinted * (u_shadowTintColor * 2.0);');
+    expect(baseFragmentShader).toContain('tinted = mix(tinted, midtoneGraded, midtoneWeight * midtoneStrength);');
     expect(baseFragmentShader).toContain('vec3 finalColorRgb = mix(colorAdjusted, vec3(L), clamp(u_monochrome, 0.0, 1.0));');
     expect(baseFragmentShader).toContain('if (u_monochrome > 0.001 && u_tintIntensity > 0.0001) {');
     expect(baseFragmentShader).toContain('duotoneColor = mix(u_shadowColor, u_midtoneColor, L * 2.0);');

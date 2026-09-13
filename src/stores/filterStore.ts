@@ -16,7 +16,12 @@ import {
 } from '../filters/tints';
 
 import { DEFAULT_PHOTO_MODE_ID } from '../photoModes/registry';
-import { CrtPhosphorType } from '../photoModes/crt';
+import { CrtPhosphorType, CRT_DEFAULTS } from '../photoModes/crt';
+import {
+  OneBitMatrixType,
+  OneBitPaletteType,
+  ONE_BIT_DEFAULTS,
+} from '../photoModes/oneBit';
 import { DepthRampType } from '../photoModes/depthMap';
 import {
   NightVisionPhosphorType,
@@ -46,14 +51,59 @@ export interface FilterState {
   blobMaxTargets: number; // 3, 5, 8, default 5
   datamoshIntensity: number; // 0.0 to 1.0, default 0.50
 
+  // CRT fine options
+  crtIntensity: number; // 0.0 to 1.0, default 1.0
+  crtBarrelDistortion: number; // 0.0 to 0.20, default 0.08
+  crtScanlineStrength: number; // 0.0 to 1.0, default 0.40
+  crtScanlineDensity: number; // 0.2 to 2.0, default 1.0
+  crtAberration: number; // 0.0 to 0.02, default 0.005
+  crtBloom: number; // 0.0 to 1.0, default 0.30
+  crtJitter: number; // 0.0 to 0.05, default 0.01
+  crtEnableBloom: boolean; // legacy alias
+  crtEnableAberration: boolean; // legacy alias
+
+  // 1-BIT fine options
+  oneBitThreshold: number; // 0.0 to 1.0, default 0.50
+  oneBitContrast: number; // 0.5 to 2.0, default 1.20
+  oneBitDitherSize: number; // 1 to 8, default 2
+  oneBitMatrix: OneBitMatrixType; // '4x4' | '8x8', default '8x8'
+  oneBitPalette: OneBitPaletteType; // 'mono' | 'newspaper' | 'gameboy' | 'amber' | 'cyan', default 'mono'
+  oneBitIntensity: number; // 0.0 to 1.0, default 1.0
+
+  // Night Vision fine options
+  nightVisionGain: number; // 0.0 to 1.0, default 0.75
+  nightVisionNoise: number; // 0.0 to 1.0, default 0.18
+  nightVisionBloom: boolean; // default true
+  nightVisionHexGrid: boolean; // default true
+
   // Actions
   setActiveFilterId: (id: string) => void;
   setActivePhotoMode: (id: string) => void;
   setActivePhotoModeId: (id: string) => void;
+  setCrtIntensity: (intensity: number) => void;
+  setCrtBarrelDistortion: (distortion: number) => void;
+  setCrtScanlineStrength: (strength: number) => void;
+  setCrtScanlineDensity: (density: number) => void;
+  setCrtAberration: (aberration: number) => void;
+  setCrtBloom: (bloom: number) => void;
+  setCrtJitter: (jitter: number) => void;
   setCrtPhosphor: (phosphor: CrtPhosphorType) => void;
+  setCrtEnableBloom: (enable: boolean) => void;
+  setCrtEnableAberration: (enable: boolean) => void;
+  setOneBitThreshold: (threshold: number) => void;
+  setOneBitContrast: (contrast: number) => void;
+  setOneBitDitherSize: (size: number) => void;
+  setOneBitMatrix: (matrix: OneBitMatrixType) => void;
+  setOneBitPalette: (palette: OneBitPaletteType) => void;
+  setOneBitIntensity: (intensity: number) => void;
+
   setDepthRamp: (ramp: DepthRampType) => void;
   setNightVisionPhosphor: (phosphor: NightVisionPhosphorType) => void;
   setNightVisionMask: (mask: NightVisionMaskType) => void;
+  setNightVisionGain: (gain: number) => void;
+  setNightVisionNoise: (noise: number) => void;
+  setNightVisionBloom: (bloom: boolean) => void;
+  setNightVisionHexGrid: (hexGrid: boolean) => void;
   setBlobSensitivity: (sensitivity: number) => void;
   setBlobMaxTargets: (maxTargets: number) => void;
   setDatamoshIntensity: (intensity: number) => void;
@@ -90,10 +140,31 @@ export interface FilterState {
 const initialState = {
   activeFilterId: DEFAULT_FILTER_ID,
   activePhotoModeId: DEFAULT_PHOTO_MODE_ID,
-  crtPhosphor: 'white' as CrtPhosphorType,
+  crtPhosphor: CRT_DEFAULTS.phosphor as CrtPhosphorType,
+  crtIntensity: CRT_DEFAULTS.intensity,
+  crtBarrelDistortion: CRT_DEFAULTS.barrelDistortion,
+  crtScanlineStrength: CRT_DEFAULTS.scanlineStrength,
+  crtScanlineDensity: CRT_DEFAULTS.scanlineDensity,
+  crtAberration: CRT_DEFAULTS.chromaticAberration,
+  crtBloom: CRT_DEFAULTS.bloom,
+  crtJitter: CRT_DEFAULTS.jitter,
+  crtEnableBloom: CRT_DEFAULTS.bloom > 0,
+  crtEnableAberration: CRT_DEFAULTS.chromaticAberration > 0,
+  // 1-BIT fine options
+  oneBitThreshold: ONE_BIT_DEFAULTS.threshold,
+  oneBitContrast: ONE_BIT_DEFAULTS.contrast,
+  oneBitDitherSize: ONE_BIT_DEFAULTS.ditherSize,
+  oneBitMatrix: ONE_BIT_DEFAULTS.matrix as OneBitMatrixType,
+  oneBitPalette: ONE_BIT_DEFAULTS.palette as OneBitPaletteType,
+  oneBitIntensity: ONE_BIT_DEFAULTS.intensity,
+
   depthRamp: 'turbo' as DepthRampType,
   nightVisionPhosphor: DEFAULT_NIGHT_VISION_PHOSPHOR,
   nightVisionMask: DEFAULT_NIGHT_VISION_MASK,
+  nightVisionGain: 0.75,
+  nightVisionNoise: 0.18,
+  nightVisionBloom: true,
+  nightVisionHexGrid: true,
   adjustmentOverrides: { ...DEFAULT_ADJUSTMENT_VALUES },
   toneMode: 'tint' as 'tint' | 'palette',
   activeTintId: DEFAULT_TINT_ID,
@@ -138,10 +209,91 @@ export const useFilterStore = create<FilterState>((set) => ({
     });
   },
 
+  setCrtIntensity: (crtIntensity) =>
+    set({
+      crtIntensity: Math.min(1.0, Math.max(0.0, crtIntensity)),
+    }),
+
+  setCrtBarrelDistortion: (crtBarrelDistortion) =>
+    set({
+      crtBarrelDistortion: Math.min(0.20, Math.max(0.0, crtBarrelDistortion)),
+    }),
+
+  setCrtScanlineStrength: (crtScanlineStrength) =>
+    set({
+      crtScanlineStrength: Math.min(1.0, Math.max(0.0, crtScanlineStrength)),
+    }),
+
+  setCrtScanlineDensity: (crtScanlineDensity) =>
+    set({
+      crtScanlineDensity: Math.min(2.0, Math.max(0.2, crtScanlineDensity)),
+    }),
+
+  setCrtAberration: (crtAberration) =>
+    set({
+      crtAberration: Math.min(0.02, Math.max(0.0, crtAberration)),
+      crtEnableAberration: crtAberration > 0.0001,
+    }),
+
+  setCrtBloom: (crtBloom) =>
+    set({
+      crtBloom: Math.min(1.0, Math.max(0.0, crtBloom)),
+      crtEnableBloom: crtBloom > 0.001,
+    }),
+
+  setCrtJitter: (crtJitter) =>
+    set({
+      crtJitter: Math.min(0.05, Math.max(0.0, crtJitter)),
+    }),
+
   setCrtPhosphor: (crtPhosphor) =>
     set({
       crtPhosphor,
     }),
+
+  setCrtEnableBloom: (enable) =>
+    set({
+      crtEnableBloom: enable,
+      crtBloom: enable ? 0.30 : 0.0,
+    }),
+
+  setCrtEnableAberration: (enable) =>
+    set({
+      crtEnableAberration: enable,
+      crtAberration: enable ? 0.005 : 0.0,
+    }),
+
+  setOneBitThreshold: (oneBitThreshold) =>
+    set({
+      oneBitThreshold: Math.min(1.0, Math.max(0.0, oneBitThreshold)),
+    }),
+
+  setOneBitContrast: (oneBitContrast) =>
+    set({
+      oneBitContrast: Math.min(2.0, Math.max(0.5, oneBitContrast)),
+    }),
+
+  setOneBitDitherSize: (oneBitDitherSize) =>
+    set({
+      oneBitDitherSize: Math.min(8, Math.max(1, Math.round(oneBitDitherSize))),
+    }),
+
+  setOneBitMatrix: (oneBitMatrix) =>
+    set({
+      oneBitMatrix,
+    }),
+
+  setOneBitPalette: (oneBitPalette) =>
+    set({
+      oneBitPalette,
+    }),
+
+  setOneBitIntensity: (oneBitIntensity) =>
+    set({
+      oneBitIntensity: Math.min(1.0, Math.max(0.0, oneBitIntensity)),
+    }),
+
+
 
   setDepthRamp: (depthRamp) =>
     set({
@@ -156,6 +308,26 @@ export const useFilterStore = create<FilterState>((set) => ({
   setNightVisionMask: (nightVisionMask) =>
     set({
       nightVisionMask,
+    }),
+
+  setNightVisionGain: (nightVisionGain) =>
+    set({
+      nightVisionGain: Math.min(1.0, Math.max(0.0, nightVisionGain)),
+    }),
+
+  setNightVisionNoise: (nightVisionNoise) =>
+    set({
+      nightVisionNoise: Math.min(1.0, Math.max(0.0, nightVisionNoise)),
+    }),
+
+  setNightVisionBloom: (nightVisionBloom) =>
+    set({
+      nightVisionBloom,
+    }),
+
+  setNightVisionHexGrid: (nightVisionHexGrid) =>
+    set({
+      nightVisionHexGrid,
     }),
 
   setBlobSensitivity: (blobSensitivity) =>

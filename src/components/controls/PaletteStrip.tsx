@@ -490,13 +490,13 @@ export const PaletteStrip: FC<PaletteStripProps> = ({
                   willChange: 'transform, opacity',
                 }}
               >
-                {/* 3-Color Swatch Dot */}
+                {/* 3-Stop Live Gradient Swatch */}
                 <span
-                  className={`w-3 h-3 rounded-full border border-gray-500/50 flex-shrink-0 inline-block ${
-                    isCustom ? 'ring-1 ring-accent/60' : ''
+                  className={`w-4 h-3 rounded-[2px] border border-gray-500/60 flex-shrink-0 inline-block overflow-hidden shadow-inner ${
+                    isCustom ? 'ring-1 ring-accent/80' : ''
                   }`}
                   style={{
-                    background: `linear-gradient(135deg, ${item.shadowHex} 0%, ${item.midtoneHex} 50%, ${item.highlightHex} 100%)`,
+                    background: `linear-gradient(90deg, ${item.shadowHex} 0%, ${item.midtoneHex} 50%, ${item.highlightHex} 100%)`,
                   }}
                   aria-hidden="true"
                 />

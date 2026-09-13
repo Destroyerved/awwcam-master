@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { photoRepository, generateThumbnail, StorageQuotaExceededError } from './photoRepository';
+import * as dbModule from './db';
 import { getDB, closeDB } from './db';
 import { DEFAULT_ADJUSTMENT_VALUES } from '../types/filter';
 
@@ -141,10 +142,10 @@ describe('photoRepository', () => {
     expect(thumb).toBeInstanceOf(Blob);
   });
 
-  it('handles quota-exceeded errors gracefully by throwing StorageQuotaExceededError', async () => {
+  it('handles quota-exceeded errors gracefully by throwing StorageQuotaExceededError without retrying', async () => {
     const db = await getDB();
     const quotaError = new DOMException('The quota has been exceeded.', 'QuotaExceededError');
-    vi.spyOn(db, 'put').mockRejectedValueOnce(quotaError);
+    const putSpy = vi.spyOn(db, 'put').mockRejectedValueOnce(quotaError);
 
     await expect(
       photoRepository.savePhoto({
@@ -156,5 +157,56 @@ describe('photoRepository', () => {
         height: 1440,
       })
     ).rejects.toThrow(StorageQuotaExceededError);
+
+    // Quota errors shouldn't be retried
+    expect(putSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries on transient database error and succeeds on subsequent attempt', async () => {
+    const db = await getDB();
+    const transientError = new Error('TransactionInactiveError');
+
+    vi.spyOn(db, 'put').mockRejectedValueOnce(transientError);
+
+    const saved = await photoRepository.savePhoto({
+      blob: new Blob(['retry-bytes'], { type: 'image/jpeg' }),
+      filterId: 'classic',
+      adjustments: DEFAULT_ADJUSTMENT_VALUES,
+      aspectRatio: '4:3',
+      width: 1920,
+      height: 1440,
+    });
+
+    expect(saved).toBeDefined();
+    expect(saved.id).toBeDefined();
+
+    // Verify record was persisted on subsequent attempt
+    const fetched = await photoRepository.getPhoto(saved.id);
+    expect(fetched).toBeDefined();
+    expect(fetched?.id).toBe(saved.id);
+  });
+
+  it('throws error when all retry attempts fail', async () => {
+    const persistentError = new Error('Persistent IDB failure');
+    vi.spyOn(dbModule, 'getDB').mockImplementation(async () => {
+      return {
+        put: vi.fn().mockRejectedValue(persistentError),
+      } as any;
+    });
+    vi.spyOn(dbModule, 'closeDB').mockResolvedValue();
+
+    await expect(
+      photoRepository.savePhoto(
+        {
+          blob: new Blob(['fail-bytes'], { type: 'image/jpeg' }),
+          filterId: 'classic',
+          adjustments: DEFAULT_ADJUSTMENT_VALUES,
+          aspectRatio: '4:3',
+          width: 1920,
+          height: 1440,
+        },
+        2
+      )
+    ).rejects.toThrow('Persistent IDB failure');
   });
 });

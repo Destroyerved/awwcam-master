@@ -217,18 +217,22 @@ describe('Darkroom Tints Registry', () => {
 
 describe('3-Way Color Balance Palette Registry', () => {
   it('defines 9 curated color grading presets with shadow, midtone, and highlight colors', () => {
-    expect(PALETTE_REGISTRY).toHaveLength(9);
+    expect(PALETTE_REGISTRY).toHaveLength(13);
     const ids = PALETTE_REGISTRY.map((p) => p.id);
     expect(ids).toEqual([
       'none',
-      'cyberpunk',
       'teal-and-orange',
+      'bleach-bypass',
       'golden-hour',
-      'pastel',
+      'sepia-glow',
+      'sunset',
+      'arctic',
+      'midnight',
+      'cyberpunk',
       'vaporwave',
-      'cool-blue',
-      'forest-green',
-      'moody-desat',
+      'neon-noir',
+      'pastel-dream',
+      'dreamy-lilac',
     ]);
   });
 
@@ -256,7 +260,7 @@ describe('3-Way Color Balance Palette Registry', () => {
     expect(cp.highlightColor).toEqual(hexToRgbNormalized('#00F0FF'));
   });
 
-  it('configures all 9 presets with valid normalized RGB values and non-empty hex codes', () => {
+  it('configures all 13 presets with valid normalized RGB values and non-empty hex codes', () => {
     PALETTE_REGISTRY.forEach((p) => {
       expect(p.shadowHex).toMatch(/^#[0-9A-F]{6}$/);
       expect(p.midtoneHex).toMatch(/^#[0-9A-F]{6}$/);

@@ -69,6 +69,27 @@ export class Canvas2DFallback {
     // Draw source frame to 2D canvas
     this.ctx.drawImage(source as CanvasImageSource, 0, 0, width, height);
 
+    this.applyToneMapping(width, height);
+  }
+
+  public renderAtResolution(source: RenderSource, targetWidth: number, targetHeight: number): void {
+    if (this.isDestroyed || !this.ctx) return;
+
+    const { ready } = getRenderSourceDimensions(source);
+    if (!ready) return;
+
+    if (this.canvas.width !== targetWidth || this.canvas.height !== targetHeight) {
+      this.canvas.width = targetWidth;
+      this.canvas.height = targetHeight;
+    }
+
+    this.ctx.drawImage(source as CanvasImageSource, 0, 0, targetWidth, targetHeight);
+    this.applyToneMapping(targetWidth, targetHeight);
+  }
+
+  private applyToneMapping(width: number, height: number): void {
+    if (!this.ctx) return;
+
     // Apply exact Rec.709 luminance and tone mapping in CPU fallback without CSS grayscale
     try {
       const imgData = this.ctx.getImageData(0, 0, width, height);
@@ -162,11 +183,17 @@ export class Canvas2DFallback {
             const mtc = this.toneParams.midtoneTintColor || [0.5, 0.5, 0.5];
             const htc = this.toneParams.highlightTintColor || [1.0, 1.0, 1.0];
 
+            const pStr = Math.min(Math.max(pStrength, 0.0), 1.0);
+            const shadowStrength = Math.min(pStr * 1.4, 1.0);
+            const highlightStrength = Math.min(pStr * 1.4, 1.0);
+            const midtoneStrength = pStr;
+
             const clampSmooth = (val: number, edge0: number, edge1: number) => {
               const xNorm = Math.max(0.0, Math.min(1.0, (val - edge0) / (edge1 - edge0)));
               return xNorm * xNorm * (3.0 - 2.0 * xNorm);
             };
 
+            const highBoost = clampSmooth(pStr, 0.7, 1.0);
             const shadowWeight = 1.0 - clampSmooth(L, 0.0, 0.5);
             const highlightWeight = clampSmooth(L, 0.5, 1.0);
             const midtoneWeight = Math.max(0.0, 1.0 - shadowWeight - highlightWeight);
@@ -176,27 +203,41 @@ export class Canvas2DFallback {
             let tb = adjB;
 
             // Shadows (Lift)
-            tr = tr * (1.0 - shadowWeight) + tr * (stc[0] * 2.0) * shadowWeight;
-            tg = tg * (1.0 - shadowWeight) + tg * (stc[1] * 2.0) * shadowWeight;
-            tb = tb * (1.0 - shadowWeight) + tb * (stc[2] * 2.0) * shadowWeight;
+            const sGradR = tr * (stc[0] * 2.0);
+            const sGradG = tg * (stc[1] * 2.0);
+            const sGradB = tb * (stc[2] * 2.0);
+            const sDomR = sGradR * (1.0 - highBoost * 0.6) + (stc[0] * (L * 2.0 + 0.1)) * (highBoost * 0.6);
+            const sDomG = sGradG * (1.0 - highBoost * 0.6) + (stc[1] * (L * 2.0 + 0.1)) * (highBoost * 0.6);
+            const sDomB = sGradB * (1.0 - highBoost * 0.6) + (stc[2] * (L * 2.0 + 0.1)) * (highBoost * 0.6);
+            const sMix = shadowWeight * shadowStrength;
+            tr = tr * (1.0 - sMix) + sDomR * sMix;
+            tg = tg * (1.0 - sMix) + sDomG * sMix;
+            tb = tb * (1.0 - sMix) + sDomB * sMix;
 
             // Midtones (Gamma)
-            tr = tr * (1.0 - midtoneWeight) + tr * (mtc[0] * 2.0) * midtoneWeight;
-            tg = tg * (1.0 - midtoneWeight) + tg * (mtc[1] * 2.0) * midtoneWeight;
-            tb = tb * (1.0 - midtoneWeight) + tb * (mtc[2] * 2.0) * midtoneWeight;
+            const mGradR = tr * (mtc[0] * 2.0);
+            const mGradG = tg * (mtc[1] * 2.0);
+            const mGradB = tb * (mtc[2] * 2.0);
+            const mMix = midtoneWeight * midtoneStrength;
+            tr = tr * (1.0 - mMix) + mGradR * mMix;
+            tg = tg * (1.0 - mMix) + mGradG * mMix;
+            tb = tb * (1.0 - mMix) + mGradB * mMix;
 
             // Highlights (Gain)
-            const hBlendR = tr * 0.5 + htc[0] * 0.5;
-            const hBlendG = tg * 0.5 + htc[1] * 0.5;
-            const hBlendB = tb * 0.5 + htc[2] * 0.5;
-            const hFactor = highlightWeight * 0.7;
-            tr = tr * (1.0 - hFactor) + hBlendR * hFactor;
-            tg = tg * (1.0 - hFactor) + hBlendG * hFactor;
-            tb = tb * (1.0 - hFactor) + hBlendB * hFactor;
+            const hGradR = tr * 0.15 + htc[0] * 0.85;
+            const hGradG = tg * 0.15 + htc[1] * 0.85;
+            const hGradB = tb * 0.15 + htc[2] * 0.85;
+            const hDomR = hGradR * (1.0 - highBoost * 0.4) + htc[0] * (highBoost * 0.4);
+            const hDomG = hGradG * (1.0 - highBoost * 0.4) + htc[1] * (highBoost * 0.4);
+            const hDomB = hGradB * (1.0 - highBoost * 0.4) + htc[2] * (highBoost * 0.4);
+            const hMix = highlightWeight * highlightStrength;
+            tr = tr * (1.0 - hMix) + hDomR * hMix;
+            tg = tg * (1.0 - hMix) + hDomG * hMix;
+            tb = tb * (1.0 - hMix) + hDomB * hMix;
 
-            adjR = adjR * (1.0 - pStrength) + Math.min(Math.max(tr, 0.0), 1.0) * pStrength;
-            adjG = adjG * (1.0 - pStrength) + Math.min(Math.max(tg, 0.0), 1.0) * pStrength;
-            adjB = adjB * (1.0 - pStrength) + Math.min(Math.max(tb, 0.0), 1.0) * pStrength;
+            adjR = Math.min(Math.max(tr, 0.0), 1.0);
+            adjG = Math.min(Math.max(tg, 0.0), 1.0);
+            adjB = Math.min(Math.max(tb, 0.0), 1.0);
           }
 
           // 12. Monochrome blend: 0.0 = full color (adjR, adjG, adjB), 1.0 = grayscale (L)

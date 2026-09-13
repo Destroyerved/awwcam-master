@@ -247,4 +247,40 @@ describe('App Component', () => {
 
     expect(screen.getByTestId('terminal-landing')).toBeInTheDocument();
   });
+
+  it('displays MODE OPTS button when a photo mode is active and opens photo mode options panel', async () => {
+    useUIStore.setState({ currentScreen: 'camera' });
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('toggle-gallery-btn')).toBeInTheDocument();
+    });
+
+    // When mode is none, MODE OPTS button is not visible
+    expect(screen.queryByTestId('toggle-mode-options-btn')).not.toBeInTheDocument();
+
+    // Activate Night Vision photo mode
+    act(() => {
+      useFilterStore.getState().setActivePhotoModeId('night-vision');
+    });
+
+    // MODE OPTS button should appear
+    const modeOptsBtn = screen.getByTestId('toggle-mode-options-btn');
+    expect(modeOptsBtn).toBeInTheDocument();
+    expect(modeOptsBtn).toHaveTextContent('MODE OPTS');
+
+    // Click MODE OPTS button to open panel
+    fireEvent.click(modeOptsBtn);
+
+    expect(screen.getByTestId('mode-options-container')).toBeInTheDocument();
+    expect(screen.getByTestId('photo-mode-options-panel')).toBeInTheDocument();
+    expect(screen.getByText('NIGHT VISION OPTIONS')).toBeInTheDocument();
+
+    // Close panel
+    const closeBtn = screen.getByTestId('close-photo-mode-options-btn');
+    fireEvent.click(closeBtn);
+
+    expect(screen.queryByTestId('mode-options-container')).not.toBeInTheDocument();
+  });
 });
+

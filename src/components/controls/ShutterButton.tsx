@@ -2,10 +2,13 @@ import { useState, useRef, useCallback, useEffect, type FC, type PointerEvent } 
 import { useCaptureStore } from '../../stores/captureStore';
 import { useFilterStore } from '../../stores/filterStore';
 import { useUIStore } from '../../stores/uiStore';
+import { useCameraStore } from '../../stores/cameraStore';
 import { getFilterById } from '../../filters/registry';
 import { getTintById, getPaletteById } from '../../filters/tints';
 import { CRT_PHOSPHOR_COLORS } from '../../photoModes/crt';
+import { ONE_BIT_PALETTES } from '../../photoModes/oneBit';
 import { getDepthRampFloats } from '../../photoModes/depthMap';
+
 import { NIGHT_VISION_PHOSPHOR_COLORS } from '../../photoModes/nightVision';
 import { applyAdjustments } from '../../filters/applyAdjustments';
 import { captureFrame, CaptureError } from '../../capture/capturePipeline';
@@ -34,9 +37,30 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
     activeFilterId,
     activePhotoModeId,
     crtPhosphor,
+    crtIntensity,
+    crtBarrelDistortion,
+    crtScanlineStrength,
+    crtScanlineDensity,
+    crtAberration,
+    crtBloom,
+    crtJitter,
+    crtEnableBloom,
+    crtEnableAberration,
+    oneBitThreshold,
+    oneBitContrast,
+    oneBitDitherSize,
+    oneBitMatrix,
+    oneBitPalette,
+    oneBitIntensity,
     depthRamp,
+
+
     nightVisionPhosphor,
     nightVisionMask,
+    nightVisionGain,
+    nightVisionNoise,
+    nightVisionBloom,
+    nightVisionHexGrid,
     datamoshIntensity,
     adjustmentOverrides,
     activeTintId,
@@ -47,6 +71,9 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
     customPalette,
   } = useFilterStore();
   const { soundEnabled } = useUIStore();
+  const { facingMode, mirrorSelfies } = useCameraStore();
+  const isFrontFacing = facingMode === 'user';
+  const shouldMirror = isFrontFacing && mirrorSelfies;
 
   const [isPressed, setIsPressed] = useState(false);
 
@@ -111,12 +138,35 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
         activePhotoModeId,
         {
           phosphorColor: CRT_PHOSPHOR_COLORS[crtPhosphor] ?? [0.96, 0.98, 1.0],
+          isMonochromePhosphor: crtPhosphor !== 'color',
+          crtIntensity,
+          crtBarrelDistortion,
+          crtScanlineStrength,
+          crtScanlineDensity,
+          crtAberration,
+          crtBloom,
+          crtJitter,
+          scanlineDensity: crtScanlineDensity,
+          enableBloom: crtEnableBloom,
+          enableAberration: crtEnableAberration,
+          oneBitThreshold,
+          oneBitContrast,
+          oneBitDitherSize,
+          oneBitMatrixType: oneBitMatrix === '4x4' ? 1.0 : 2.0,
+          oneBitIntensity,
+          oneBitInkColor: ONE_BIT_PALETTES[oneBitPalette]?.ink ?? [0.04, 0.04, 0.04],
+          oneBitPaperColor: ONE_BIT_PALETTES[oneBitPalette]?.paper ?? [0.96, 0.96, 0.94],
           depthRampColors: getDepthRampFloats(depthRamp),
           trackedBlobs,
           datamoshIntensity,
           nvColor: NIGHT_VISION_PHOSPHOR_COLORS[nightVisionPhosphor] ?? [0.45, 1.0, 0.28],
+          nvGain: nightVisionGain,
+          nvNoise: nightVisionNoise,
+          nvBloom: nightVisionBloom ? 1.0 : 0.0,
           nvGoggleMask: nightVisionMask === 'binocular' ? 2.0 : nightVisionMask === 'full' ? 0.0 : 1.0,
-        }
+          nvHexGrid: nightVisionHexGrid ? 1.0 : 0.0,
+        },
+        shouldMirror
       );
 
       // Save to store and transition to reviewing
@@ -139,9 +189,28 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
     activeFilterId,
     activePhotoModeId,
     crtPhosphor,
+    crtIntensity,
+    crtBarrelDistortion,
+    crtScanlineStrength,
+    crtScanlineDensity,
+    crtAberration,
+    crtBloom,
+    crtJitter,
+    crtEnableBloom,
+    crtEnableAberration,
+    oneBitThreshold,
+    oneBitContrast,
+    oneBitDitherSize,
+    oneBitMatrix,
+    oneBitPalette,
+    oneBitIntensity,
     depthRamp,
     nightVisionPhosphor,
     nightVisionMask,
+    nightVisionGain,
+    nightVisionNoise,
+    nightVisionBloom,
+    nightVisionHexGrid,
     datamoshIntensity,
     adjustmentOverrides,
     activeTintId,
@@ -151,10 +220,13 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
     customTint,
     customPalette,
     soundEnabled,
+    shouldMirror,
     setFlowState,
     setLastCapturedResult,
     resetFlow,
   ]);
+
+
 
   const handlePointerDown = (e: PointerEvent<HTMLButtonElement>) => {
     unlockAudio();

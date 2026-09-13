@@ -4,6 +4,7 @@ import { photoRepository } from '../../storage/photoRepository';
 import { useGalleryStore } from '../../stores/galleryStore';
 import { StoredPhotoRecord } from '../../storage/db';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { useCanShareFiles, savePhotoToDevice } from '../../utils/fileSaver';
 
 export interface GalleryViewerProps {
   photoId: string;
@@ -25,6 +26,11 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
   const dialogRef = useRef<HTMLDivElement>(null);
   const [activeRecord, setActiveRecord] = useState<StoredPhotoRecord | null>(null);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const isExportingRef = useRef(false);
+
+  // Capability detection once on mount
+  const canShare = useCanShareFiles();
 
   // ── 1. Focus Trap ────────────────────────────────────────────────────────
   useFocusTrap(dialogRef, {
@@ -306,28 +312,51 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
     return () => clearTimeout(timer);
   }, []);
 
-  const handleDownload = useCallback(() => {
-    const blobToDownload =
+  const handleDownload = useCallback(async () => {
+    if (isExportingRef.current) return;
+
+    let blobToDownload =
       activeRecord?.blob || currentPhotoMeta?.fullBlob || currentPhotoMeta?.thumbnailBlob;
+
+    if (!blobToDownload) {
+      try {
+        const record = await photoRepository.getPhoto(photoId);
+        if (record?.blob) {
+          blobToDownload = record.blob;
+          setActiveRecord(record);
+        }
+      } catch (err) {
+        console.error('[GalleryViewer] Failed to load photo for export:', err);
+      }
+    }
+
     if (!blobToDownload) return;
 
-    const filename = activeRecord?.filename || `awwcam_${photoId}.jpg`;
-    const downloadUrl = URL.createObjectURL(blobToDownload);
-    const a = document.createElement('a');
-    a.href = downloadUrl;
-    a.download = filename;
-    a.style.display = 'none';
-    document.body.appendChild(a);
-    a.click();
+    isExportingRef.current = true;
+    setIsExporting(true);
 
-    requestAnimationFrame(() => {
-      if (document.body.contains(a)) {
-        document.body.removeChild(a);
+    try {
+      const filename = activeRecord?.filename || `awwcam_${photoId}.jpg`;
+      const res = await savePhotoToDevice({
+        blob: blobToDownload,
+        filename,
+        title: filename,
+      });
+
+      if (res.method === 'shared') {
+        if (!res.cancelled) {
+          showFeedback('PHOTO SAVED');
+        }
+      } else {
+        showFeedback('IMAGE DOWNLOADED');
       }
-      URL.revokeObjectURL(downloadUrl);
-    });
-
-    showFeedback('IMAGE DOWNLOADED');
+    } catch (err) {
+      console.error('[GalleryViewer] Export photo failed:', err);
+      showFeedback('EXPORT FAILED');
+    } finally {
+      isExportingRef.current = false;
+      setIsExporting(false);
+    }
   }, [activeRecord, currentPhotoMeta, photoId, showFeedback]);
 
   // ── 6. Animated Deletion ─────────────────────────────────────────────────
@@ -560,15 +589,16 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
             DELETE
           </button>
 
-          {/* Download Photo */}
+          {/* Save / Download Photo */}
           <button
             type="button"
             onClick={handleDownload}
+            disabled={isExporting || isDeleting}
             data-testid="viewer-download-btn"
-            aria-label="Download full resolution photo"
-            className="px-4 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase bg-gray-100 text-gray-950 font-bold hover:bg-white border border-gray-100 transition-fade-120 cursor-pointer rounded-none"
+            aria-label={canShare ? 'Save photo to device' : 'Download full resolution photo'}
+            className="px-4 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase bg-gray-100 text-gray-950 font-bold hover:bg-white border border-gray-100 transition-fade-120 cursor-pointer rounded-none disabled:opacity-75"
           >
-            DOWNLOAD
+            {isExporting ? (canShare ? 'SAVING…' : 'DOWNLOADING…') : (canShare ? 'SAVE' : 'DOWNLOAD')}
           </button>
         </div>
       </footer>

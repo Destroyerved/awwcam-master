@@ -1,4 +1,4 @@
-import { getDB, StoredPhotoRecord } from './db';
+import { getDB, closeDB, StoredPhotoRecord } from './db';
 import { AspectRatio } from '../types/capture';
 import { AdjustmentValues } from '../types/filter';
 import { calculateCappedDimensions } from '../rendering/resolution';
@@ -115,8 +115,9 @@ export async function generateThumbnail(
 export const photoRepository = {
   /**
    * Saves a captured or edited photo with generated thumbnail to IndexedDB.
+   * Includes automatic retry with connection recovery for transient write failures.
    */
-  async savePhoto(input: SavePhotoInput): Promise<StoredPhotoRecord> {
+  async savePhoto(input: SavePhotoInput, maxRetries = 2): Promise<StoredPhotoRecord> {
     const id = input.id ?? `photo_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
     const timestamp = input.timestamp ?? Date.now();
     const filename = input.filename ?? generateFilename();
@@ -145,15 +146,33 @@ export const photoRepository = {
       filename,
     };
 
-    try {
-      const db = await getDB();
-      await db.put('photos', record);
-      return record;
-    } catch (err) {
-      if (isQuotaExceededError(err)) {
-        throw new StorageQuotaExceededError();
+    let attempt = 0;
+    while (true) {
+      try {
+        const db = await getDB();
+        await db.put('photos', record);
+        return record;
+      } catch (err) {
+        if (isQuotaExceededError(err)) {
+          throw new StorageQuotaExceededError();
+        }
+
+        attempt += 1;
+        if (attempt > maxRetries) {
+          console.error(`[photoRepository] Failed to save photo to IndexedDB after ${attempt} attempts:`, err);
+          throw err;
+        }
+
+        console.warn(`[photoRepository] Save attempt ${attempt} failed, recovering connection and retrying...`, err);
+        try {
+          await closeDB();
+        } catch {
+          // Ignore close error
+        }
+
+        // Exponential backoff: 50ms, 150ms
+        await new Promise((resolve) => setTimeout(resolve, attempt * 50));
       }
-      throw err;
     }
   },
 

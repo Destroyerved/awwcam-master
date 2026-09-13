@@ -16,6 +16,7 @@ import { AdjustmentPanel } from '../controls/AdjustmentPanel';
 import { BeforeAfterSlider } from './BeforeAfterSlider';
 import { AdjustmentValues, DEFAULT_ADJUSTMENT_VALUES } from '../../types/filter';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { useCanShareFiles, savePhotoToDevice } from '../../utils/fileSaver';
 
 export interface ReviewScreenProps {
   captureResult?: CaptureResult | null;
@@ -41,9 +42,16 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     activeFilterId,
     activePhotoModeId,
     crtPhosphor,
+    crtScanlineDensity,
+    crtEnableBloom,
+    crtEnableAberration,
     depthRamp,
     nightVisionPhosphor,
     nightVisionMask,
+    nightVisionGain,
+    nightVisionNoise,
+    nightVisionBloom,
+    nightVisionHexGrid,
     datamoshIntensity,
     adjustmentOverrides,
     activeTintId,
@@ -70,8 +78,13 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
   const [isEncoding, setIsEncoding] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isSaveConfirmed, setIsSaveConfirmed] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
   const [initialFeedback, setInitialFeedback] = useState<string | null>('PHOTO CAPTURED');
+
+  // Capability detection once on mount
+  const canShare = useCanShareFiles();
+  const isExportingRef = useRef(false);
 
   // Dismiss initial capture confirmation badge after 1.8s
   useEffect(() => {
@@ -211,31 +224,39 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     }
   }, [propOnRetake, setLastCapturedResult, resetFlow]);
 
-  // 2. DOWNLOAD: Object URL + temporary anchor tag + generated filename, then revoke
-  const handleDownload = useCallback(() => {
+  // 2. SAVE TO DEVICE / DOWNLOAD: Web Share API on mobile (native camera roll save), fallback to <a download> on desktop
+  const handleDownload = useCallback(async () => {
     if (propOnDownload) {
       propOnDownload(result || undefined);
       return;
     }
 
-    if (!result?.blob) return;
+    if (!result?.blob || isExportingRef.current) return;
 
-    const downloadUrl = URL.createObjectURL(result.blob);
-    const a = document.createElement('a');
-    a.href = downloadUrl;
-    a.download = result.filename;
-    a.style.display = 'none';
-    document.body.appendChild(a);
-    a.click();
+    isExportingRef.current = true;
+    setIsExporting(true);
 
-    requestAnimationFrame(() => {
-      if (document.body.contains(a)) {
-        document.body.removeChild(a);
+    try {
+      const res = await savePhotoToDevice({
+        blob: result.blob,
+        filename: result.filename,
+        title: result.filename,
+      });
+
+      if (res.method === 'shared') {
+        if (!res.cancelled) {
+          showFeedback('PHOTO SAVED');
+        }
+      } else {
+        showFeedback('IMAGE DOWNLOADED');
       }
-      URL.revokeObjectURL(downloadUrl);
-    });
-
-    showFeedback('IMAGE DOWNLOADED');
+    } catch (err) {
+      console.error('[Review] Save photo to device failed:', err);
+      showFeedback('EXPORT FAILED');
+    } finally {
+      isExportingRef.current = false;
+      setIsExporting(false);
+    }
   }, [propOnDownload, result, showFeedback]);
 
   // 3. SAVE: Persist photo to IndexedDB with thumbnail generation and galleryStore sync
@@ -291,7 +312,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
         showFeedback('STORAGE FULL');
       } else {
         console.error('[Review] Save to IndexedDB failed:', err);
-        showFeedback('SAVE FAILED');
+        showFeedback('SAVE FAILED - TRY AGAIN');
       }
     } finally {
       setIsSaving(false);
@@ -382,10 +403,17 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
         activePhotoModeId,
         {
           phosphorColor: CRT_PHOSPHOR_COLORS[crtPhosphor] ?? [0.96, 0.98, 1.0],
+          scanlineDensity: crtScanlineDensity,
+          enableBloom: crtEnableBloom,
+          enableAberration: crtEnableAberration,
           depthRampColors: getDepthRampFloats(depthRamp),
           datamoshIntensity,
           nvColor: NIGHT_VISION_PHOSPHOR_COLORS[nightVisionPhosphor] ?? [0.45, 1.0, 0.28],
+          nvGain: nightVisionGain,
+          nvNoise: nightVisionNoise,
+          nvBloom: nightVisionBloom ? 1.0 : 0.0,
           nvGoggleMask: nightVisionMask === 'binocular' ? 2.0 : nightVisionMask === 'full' ? 0.0 : 1.0,
+          nvHexGrid: nightVisionHexGrid ? 1.0 : 0.0,
         }
       );
 
@@ -420,9 +448,16 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     rawImage,
     activePhotoModeId,
     crtPhosphor,
+    crtScanlineDensity,
+    crtEnableBloom,
+    crtEnableAberration,
     depthRamp,
     nightVisionPhosphor,
     nightVisionMask,
+    nightVisionGain,
+    nightVisionNoise,
+    nightVisionBloom,
+    nightVisionHexGrid,
     datamoshIntensity,
     setLastCapturedResult,
     setAdjustmentOverrides,
@@ -623,31 +658,32 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
                 EDIT
               </button>
 
-              {/* SAVE */}
+              {/* SAVE TO GALLERY */}
               <button
                 type="button"
                 onClick={handleSave}
-                disabled={isSaving || isSaveConfirmed}
+                disabled={isSaving || isSaveConfirmed || isExporting}
                 data-testid="review-save-btn"
-                aria-label="Save photo"
+                aria-label="Save photo to gallery"
                 className={`px-3.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase transition-fade-120 cursor-pointer rounded-none disabled:opacity-75 ${
                   isSaveConfirmed
                     ? 'bg-gray-200 text-gray-950 border border-gray-200 font-bold'
                     : 'text-gray-300 hover:text-white border border-transparent hover:border-gray-800'
                 }`}
               >
-                {isSaving ? 'SAVING…' : isSaveConfirmed ? '✓ SAVED' : 'SAVE'}
+                {isSaving ? 'SAVING…' : isSaveConfirmed ? '✓ SAVED' : canShare ? 'GALLERY' : 'SAVE'}
               </button>
 
-              {/* DOWNLOAD */}
+              {/* SAVE TO DEVICE / DOWNLOAD */}
               <button
                 type="button"
                 onClick={handleDownload}
+                disabled={isExporting || isSaving || isSaveConfirmed}
                 data-testid="review-download-btn"
-                aria-label="Download full resolution photo"
-                className="px-4 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase bg-gray-100 text-gray-950 font-bold hover:bg-white border border-gray-100 transition-fade-120 cursor-pointer rounded-none"
+                aria-label={canShare ? 'Save photo to device' : 'Download full resolution photo'}
+                className="px-4 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase bg-gray-100 text-gray-950 font-bold hover:bg-white border border-gray-100 transition-fade-120 cursor-pointer rounded-none disabled:opacity-75"
               >
-                DOWNLOAD
+                {isExporting ? (canShare ? 'SAVING…' : 'DOWNLOADING…') : (canShare ? 'SAVE' : 'DOWNLOAD')}
               </button>
             </>
           )}

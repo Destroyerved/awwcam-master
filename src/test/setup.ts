@@ -33,6 +33,46 @@ if (typeof globalThis.IntersectionObserver === 'undefined') {
   } as unknown as typeof IntersectionObserver;
 }
 
+class MockCanvasRenderingContext2D {
+  canvas!: HTMLCanvasElement;
+  drawImage() {}
+  clearRect() {}
+  getImageData(x = 0, y = 0, w = 1, h = 1) {
+    const width = w || (this.canvas ? this.canvas.width : 1) || 1;
+    const height = h || (this.canvas ? this.canvas.height : 1) || 1;
+    return {
+      data: new Uint8ClampedArray(4 * width * height),
+      width,
+      height,
+    };
+  }
+  putImageData() {}
+  fillRect() {}
+  fillText() {}
+  strokeText() {}
+  measureText(text: string) {
+    return { width: text.length * 8 };
+  }
+  beginPath() {}
+  moveTo() {}
+  lineTo() {}
+  stroke() {}
+  fill() {}
+  arc() {}
+  closePath() {}
+  save() {}
+  restore() {}
+  translate() {}
+  scale() {}
+  transform() {}
+  resetTransform() {}
+  setLineDash() {}
+}
+
+if (typeof (globalThis as any).CanvasRenderingContext2D === 'undefined') {
+  (globalThis as any).CanvasRenderingContext2D = MockCanvasRenderingContext2D;
+}
+
 if (typeof HTMLCanvasElement !== 'undefined') {
   HTMLCanvasElement.prototype.toBlob = function (callback, type = 'image/jpeg') {
     Promise.resolve().then(() => {
@@ -45,30 +85,9 @@ if (typeof HTMLCanvasElement !== 'undefined') {
     const ctx = originalGetContext.call(this, contextId as any, options);
     if (ctx) return ctx;
     if (contextId === '2d') {
-      return {
-        drawImage: () => {},
-        clearRect: () => {},
-        getImageData: () => ({
-          data: new Uint8ClampedArray(4 * (this.width || 1) * (this.height || 1)),
-          width: this.width || 1,
-          height: this.height || 1,
-        }),
-        putImageData: () => {},
-        fillRect: () => {},
-        fillText: () => {},
-        strokeText: () => {},
-        measureText: (text: string) => ({ width: text.length * 8 }),
-        beginPath: () => {},
-        moveTo: () => {},
-        lineTo: () => {},
-        stroke: () => {},
-        fill: () => {},
-        arc: () => {},
-        closePath: () => {},
-        save: () => {},
-        restore: () => {},
-        setLineDash: () => {},
-      } as unknown as CanvasRenderingContext2D;
+      const mock = new ((globalThis as any).CanvasRenderingContext2D)();
+      mock.canvas = this;
+      return mock as unknown as CanvasRenderingContext2D;
     }
     return null;
   } as any;

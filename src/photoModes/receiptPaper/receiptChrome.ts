@@ -1,7 +1,5 @@
 import { ReceiptChromeConfig, ReceiptData } from './types';
 import {
-  RECEIPT_PAPER_COLOR,
-  RECEIPT_INK_COLOR,
   DEFAULT_RECEIPT_CHROME_CONFIG,
   RECEIPT_STORE_NAME,
   RECEIPT_STORE_ADDRESS,

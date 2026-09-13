@@ -21,9 +21,26 @@ export interface RendererOptions {
 
 export interface PhotoModeParameters {
   phosphorColor?: [number, number, number];
+  isMonochromePhosphor?: boolean;
+  crtIntensity?: number;
+  crtBarrelDistortion?: number;
+  crtScanlineStrength?: number;
+  crtScanlineDensity?: number;
+  crtAberration?: number;
+  crtBloom?: number;
+  crtJitter?: number;
   scanlineDensity?: number;
   enableBloom?: boolean;
   enableAberration?: boolean;
+  // 1-BIT fine options
+  oneBitIntensity?: number;
+  oneBitThreshold?: number;
+  oneBitContrast?: number;
+  oneBitDitherSize?: number;
+  oneBitMatrixType?: number;
+  oneBitInkColor?: [number, number, number];
+  oneBitPaperColor?: [number, number, number];
+
   noiseSeed?: number;
   depthRampColors?: number[];
   depthContourDensity?: number;
@@ -35,8 +52,10 @@ export interface PhotoModeParameters {
   nvNoise?: number;
   nvBloom?: number;
   nvGoggleMask?: number;
+
   nvHexGrid?: number;
 }
+
 
 export interface ToneParameters {
   intensity: number;
@@ -409,7 +428,7 @@ export class WebGL2Renderer {
     return loc;
   }
 
-  private compileAndLinkPhotoMode(id: string, fragmentShaderSource: string): ProgramInfo {
+  private compileAndLinkPhotoMode(_id: string, fragmentShaderSource: string): ProgramInfo {
     if (!this.vertShader) {
       throw new Error('Vertex shader not initialized');
     }
@@ -438,11 +457,12 @@ export class WebGL2Renderer {
     if (mode.id === 'none' || !mode.fragmentShader) {
       this.activeProgramInfo = this.baseProgramInfo;
     } else {
-      let programInfo = this.programCache.get(mode.id);
+      let programInfo: ProgramInfo | null = this.programCache.get(mode.id) ?? null;
       if (!programInfo) {
         try {
-          programInfo = this.compileAndLinkPhotoMode(mode.id, mode.fragmentShader);
-          this.programCache.set(mode.id, programInfo);
+          const compiled = this.compileAndLinkPhotoMode(mode.id, mode.fragmentShader);
+          this.programCache.set(mode.id, compiled);
+          programInfo = compiled;
         } catch (err) {
           console.warn(`[WebGL2Renderer] Failed to compile Photo Mode "${mode.id}", falling back to base shader:`, err);
           programInfo = this.baseProgramInfo;
@@ -457,6 +477,14 @@ export class WebGL2Renderer {
 
   public getPhotoMode(): string {
     return this.activePhotoModeId;
+  }
+
+  public clearPhotoMode(): void {
+    this.setPhotoMode('none');
+  }
+
+  public setPhotoModeControl(id: string, value: any): void {
+    this.setPhotoModeParameters({ [id]: value } as Partial<PhotoModeParameters>);
   }
 
   public setPhotoModeParameters(params: Partial<PhotoModeParameters>): void {
@@ -560,17 +588,36 @@ export class WebGL2Renderer {
     if (uNoiseSeedLoc) gl.uniform1f(uNoiseSeedLoc, this.grainSeed + (this.photoModeParams.noiseSeed ?? 0));
 
     // Photo Mode / CRT specific uniforms
+    const uCrtIntensityLoc = this.getUniformLocation(info, 'u_crtIntensity');
+    const uCrtBarrelDistortionLoc = this.getUniformLocation(info, 'u_crtBarrelDistortion');
+    const uCrtScanlineStrengthLoc = this.getUniformLocation(info, 'u_crtScanlineStrength');
+    const uCrtScanlineDensityLoc = this.getUniformLocation(info, 'u_crtScanlineDensity');
+    const uCrtAberrationLoc = this.getUniformLocation(info, 'u_crtAberration');
+    const uCrtBloomLoc = this.getUniformLocation(info, 'u_crtBloom');
+    const uCrtJitterLoc = this.getUniformLocation(info, 'u_crtJitter');
     const uPhosphorColorLoc = this.getUniformLocation(info, 'u_phosphorColor');
+    const uIsMonochromePhosphorLoc = this.getUniformLocation(info, 'u_isMonochromePhosphor');
     const uScanlineDensityLoc = this.getUniformLocation(info, 'u_scanlineDensity');
     const uEnableBloomLoc = this.getUniformLocation(info, 'u_enableBloom');
     const uEnableAberrationLoc = this.getUniformLocation(info, 'u_enableAberration');
+
+    if (uCrtIntensityLoc) gl.uniform1f(uCrtIntensityLoc, this.photoModeParams.crtIntensity ?? 1.0);
+    if (uCrtBarrelDistortionLoc) gl.uniform1f(uCrtBarrelDistortionLoc, this.photoModeParams.crtBarrelDistortion ?? 0.08);
+    if (uCrtScanlineStrengthLoc) gl.uniform1f(uCrtScanlineStrengthLoc, this.photoModeParams.crtScanlineStrength ?? 0.40);
+    if (uCrtScanlineDensityLoc) gl.uniform1f(uCrtScanlineDensityLoc, this.photoModeParams.crtScanlineDensity ?? (this.photoModeParams.scanlineDensity ?? 1.0));
+    if (uCrtAberrationLoc) gl.uniform1f(uCrtAberrationLoc, this.photoModeParams.crtAberration ?? (this.photoModeParams.enableAberration === false ? 0.0 : 0.005));
+    if (uCrtBloomLoc) gl.uniform1f(uCrtBloomLoc, this.photoModeParams.crtBloom ?? (this.photoModeParams.enableBloom === false ? 0.0 : 0.30));
+    if (uCrtJitterLoc) gl.uniform1f(uCrtJitterLoc, this.photoModeParams.crtJitter ?? 0.01);
 
     if (uPhosphorColorLoc) {
       const col = this.photoModeParams.phosphorColor ?? [0.96, 0.98, 1.0];
       gl.uniform3f(uPhosphorColorLoc, col[0], col[1], col[2]);
     }
+    if (uIsMonochromePhosphorLoc) {
+      gl.uniform1f(uIsMonochromePhosphorLoc, this.photoModeParams.isMonochromePhosphor !== false ? 1.0 : 0.0);
+    }
     if (uScanlineDensityLoc) {
-      gl.uniform1f(uScanlineDensityLoc, this.photoModeParams.scanlineDensity ?? 1.0);
+      gl.uniform1f(uScanlineDensityLoc, this.photoModeParams.scanlineDensity ?? (this.photoModeParams.crtScanlineDensity ?? 1.0));
     }
     if (uEnableBloomLoc) {
       gl.uniform1f(uEnableBloomLoc, this.photoModeParams.enableBloom !== false ? 1.0 : 0.0);
@@ -579,7 +626,31 @@ export class WebGL2Renderer {
       gl.uniform1f(uEnableAberrationLoc, this.photoModeParams.enableAberration !== false ? 1.0 : 0.0);
     }
 
+    // 1-BIT uniforms
+    const uOneBitIntensityLoc = this.getUniformLocation(info, 'u_oneBitIntensity');
+    const uOneBitThresholdLoc = this.getUniformLocation(info, 'u_oneBitThreshold');
+    const uOneBitContrastLoc = this.getUniformLocation(info, 'u_oneBitContrast');
+    const uOneBitDitherSizeLoc = this.getUniformLocation(info, 'u_oneBitDitherSize');
+    const uOneBitMatrixTypeLoc = this.getUniformLocation(info, 'u_oneBitMatrixType');
+    const uOneBitInkColorLoc = this.getUniformLocation(info, 'u_oneBitInkColor');
+    const uOneBitPaperColorLoc = this.getUniformLocation(info, 'u_oneBitPaperColor');
+
+    if (uOneBitIntensityLoc) gl.uniform1f(uOneBitIntensityLoc, this.photoModeParams.oneBitIntensity ?? 1.0);
+    if (uOneBitThresholdLoc) gl.uniform1f(uOneBitThresholdLoc, this.photoModeParams.oneBitThreshold ?? 0.50);
+    if (uOneBitContrastLoc) gl.uniform1f(uOneBitContrastLoc, this.photoModeParams.oneBitContrast ?? 1.20);
+    if (uOneBitDitherSizeLoc) gl.uniform1f(uOneBitDitherSizeLoc, this.photoModeParams.oneBitDitherSize ?? 2.0);
+    if (uOneBitMatrixTypeLoc) gl.uniform1f(uOneBitMatrixTypeLoc, this.photoModeParams.oneBitMatrixType ?? 2.0);
+    if (uOneBitInkColorLoc) {
+      const ink = this.photoModeParams.oneBitInkColor ?? [0.04, 0.04, 0.04];
+      gl.uniform3f(uOneBitInkColorLoc, ink[0], ink[1], ink[2]);
+    }
+    if (uOneBitPaperColorLoc) {
+      const paper = this.photoModeParams.oneBitPaperColor ?? [0.96, 0.96, 0.94];
+      gl.uniform3f(uOneBitPaperColorLoc, paper[0], paper[1], paper[2]);
+    }
+
     // Depth Map uniforms
+
     const uDepthRampColorsLoc =
       this.getUniformLocation(info, 'u_depthRampColors[0]') ??
       this.getUniformLocation(info, 'u_depthRampColors');

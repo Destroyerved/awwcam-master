@@ -11,6 +11,7 @@ import {
   AspectRatioControl,
   TimerControl,
   ShutterButton,
+  PhotoModeOptionsPanel,
 } from './components/controls';
 import { ReviewScreen } from './components/review';
 import { GalleryView } from './components/gallery';
@@ -63,6 +64,8 @@ export default function App() {
   const isRatioOpen = activePanel === 'aspect_ratio';
   const isTimerOpen = activePanel === 'timer';
   const isGalleryOpen = activePanel === 'gallery';
+  const isModeOptionsOpen = activePanel === 'photo_mode_options';
+  const isPhotoModeActive = activePhotoModeId !== 'none';
 
   const activeFilter = getFilterById(activeFilterId);
   const isMonochrome = activeFilter.monochrome !== false;
@@ -238,6 +241,24 @@ export default function App() {
               >
                 {useCaptureStore.getState().aspectRatio}
               </button>
+
+              {/* Photo Mode Options Button (active whenever a photo mode is selected) */}
+              {isPhotoModeActive && (
+                <button
+                  type="button"
+                  onClick={() => togglePanel('photo_mode_options')}
+                  data-testid="toggle-mode-options-btn"
+                  aria-label="Open photo mode options"
+                  aria-expanded={isModeOptionsOpen}
+                  className={`px-2.5 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
+                    isModeOptionsOpen
+                      ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
+                      : 'bg-gray-950/85 border-gray-800 text-accent hover:border-gray-600 hover:bg-gray-900'
+                  }`}
+                >
+                  MODE OPTS
+                </button>
+              )}
             </div>
 
             {/* Right Cluster: Overflow Menu (Adjust/Timer/Sound collapsed) */}
@@ -249,7 +270,7 @@ export default function App() {
                 aria-label="More controls"
                 aria-expanded={isOverflowOpen}
                 className={`px-2.5 py-1.5 min-h-[44px] sm:min-h-[36px] min-w-[44px] sm:min-w-[36px] flex items-center justify-center hud-label text-sm border transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
-                  isOverflowOpen || isAdjustmentsOpen || isTimerOpen
+                  isOverflowOpen || isAdjustmentsOpen || isTimerOpen || isModeOptionsOpen
                     ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
                     : 'bg-gray-950/85 border-gray-800 text-gray-400 hover:text-gray-200 hover:bg-gray-900'
                 }`}
@@ -363,6 +384,16 @@ export default function App() {
             </div>
           )}
 
+          {/* Overlay Photo Mode Options Panel (Top-Right / Docked) */}
+          {isModeOptionsOpen && isPhotoModeActive && (
+            <div
+              className="absolute top-16 right-3 sm:right-4 z-20 pointer-events-auto panel-instrument-in"
+              data-testid="mode-options-container"
+            >
+              <PhotoModeOptionsPanel onClose={closeAllPanels} />
+            </div>
+          )}
+
           {/* Dedicated Full-Bleed ReviewScreen */}
           {flowState === 'reviewing' && lastCapturedResult && (
             <ReviewScreen />
@@ -408,28 +439,21 @@ export default function App() {
                     }}
                     aria-hidden="true"
                   />
-                  {modes.map((mode) => {
-                    const isOverriddenToneTab =
-                      isPhotoModeActive && mode !== 'modes';
-
-                    return (
-                      <button
-                        key={mode}
-                        type="button"
-                        onClick={() => handleSelectMode(mode)}
-                        data-testid={`mode-${mode}-btn`}
-                        className={`relative z-[1] px-3 sm:px-3.5 py-1.5 min-h-[36px] text-[10px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
-                          stripMode === mode
-                            ? 'text-gray-950 font-bold'
-                            : isOverriddenToneTab
-                            ? 'text-gray-600 hover:text-gray-400 opacity-60'
-                            : 'text-gray-400 hover:text-gray-200'
-                        }`}
-                      >
-                        {mode.toUpperCase()}
-                      </button>
-                    );
-                  })}
+                  {modes.map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => handleSelectMode(mode)}
+                      data-testid={`mode-${mode}-btn`}
+                      className={`relative z-[1] px-3 sm:px-3.5 py-1.5 min-h-[36px] text-[10px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
+                        stripMode === mode
+                          ? 'text-gray-950 font-bold'
+                          : 'text-gray-400 hover:text-gray-200'
+                      }`}
+                    >
+                      {mode.toUpperCase()}
+                    </button>
+                  ))}
                 </div>
               );
             })()}

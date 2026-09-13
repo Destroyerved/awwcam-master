@@ -89,9 +89,9 @@ describe('ModeStrip Component', () => {
     fireEvent.keyDown(strip, { key: 'ArrowRight' });
     expect(useFilterStore.getState().activePhotoModeId).toBe('crt');
 
-    // ArrowRight -> NIGHT VISION
+    // ArrowRight -> 1-BIT
     fireEvent.keyDown(strip, { key: 'ArrowRight' });
-    expect(useFilterStore.getState().activePhotoModeId).toBe('night-vision');
+    expect(useFilterStore.getState().activePhotoModeId).toBe('1-bit');
 
     // ArrowLeft -> CRT
     fireEvent.keyDown(strip, { key: 'ArrowLeft' });
@@ -106,6 +106,34 @@ describe('ModeStrip Component', () => {
     // Home -> none (OFF)
     fireEvent.keyDown(strip, { key: 'Home' });
     expect(useFilterStore.getState().activePhotoModeId).toBe('none');
+  });
+
+  it('preserves existing LOOK, PALETTE, and TONE state when changing PHOTO MODES', () => {
+    // Set active look, palette, and tone
+    useFilterStore.getState().setActiveFilterId('noir');
+    useFilterStore.getState().setActivePaletteId('teal-and-orange');
+    useFilterStore.getState().setAdjustmentOverride('contrast', 15);
+
+    render(<ModeStrip />);
+
+    // Select 1-BIT mode
+    const oneBitBtn = screen.getByTestId('mode-item-1-bit');
+    fireEvent.click(oneBitBtn);
+
+    expect(useFilterStore.getState().activePhotoModeId).toBe('1-bit');
+    // Verify LOOK, PALETTE, TONE are preserved
+    expect(useFilterStore.getState().activeFilterId).toBe('noir');
+    expect(useFilterStore.getState().activePaletteId).toBe('teal-and-orange');
+    expect(useFilterStore.getState().adjustmentOverrides.contrast).toBe(15);
+
+    // Select CRT mode
+    const crtBtn = screen.getByTestId('mode-item-crt');
+    fireEvent.click(crtBtn);
+
+    expect(useFilterStore.getState().activePhotoModeId).toBe('crt');
+    expect(useFilterStore.getState().activeFilterId).toBe('noir');
+    expect(useFilterStore.getState().activePaletteId).toBe('teal-and-orange');
+    expect(useFilterStore.getState().adjustmentOverrides.contrast).toBe(15);
   });
 
   it('changes active photo mode on item click and displays depth ramp picker when DEPTH MAP is selected', () => {

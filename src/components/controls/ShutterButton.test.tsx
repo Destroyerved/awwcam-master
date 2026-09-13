@@ -3,6 +3,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import { ShutterButton } from './ShutterButton';
 import { useCaptureStore } from '../../stores/captureStore';
 import { useFilterStore } from '../../stores/filterStore';
+import { useCameraStore } from '../../stores/cameraStore';
 import * as capturePipeline from '../../capture/capturePipeline';
 import type { CameraViewHandle } from '../camera/CameraView';
 
@@ -19,6 +20,10 @@ describe('ShutterButton Component', () => {
       aspectRatio: '4:3',
       lastCapturedResult: null,
     });
+    useCameraStore.setState({
+      facingMode: 'environment',
+      mirrorSelfies: true,
+    });
     useFilterStore.getState().resetFilter();
 
     mockVideo = document.createElement('video');
@@ -30,6 +35,7 @@ describe('ShutterButton Component', () => {
       current: {
         getVideoElement: () => mockVideo,
         getRenderer: () => null,
+        getTrackedBlobs: () => [],
         setToneParametersDirect: () => {},
       },
     };
@@ -232,5 +238,113 @@ describe('ShutterButton Component', () => {
     });
 
     expect(useCaptureStore.getState().flowState).toBe('idle');
+  });
+
+  it('passes mirror = true to captureFrame when facingMode is user and mirrorSelfies is true', async () => {
+    useCameraStore.setState({
+      facingMode: 'user',
+      mirrorSelfies: true,
+    });
+
+    const mockResult = {
+      blob: new Blob(['dummy']),
+      rawBlob: new Blob(['raw-dummy']),
+      filename: 'selfie-test.jpg',
+      width: 1440,
+      height: 1080,
+    };
+
+    const captureFrameSpy = vi.spyOn(capturePipeline, 'captureFrame').mockResolvedValue(mockResult);
+
+    render(<ShutterButton videoRef={videoRef} />);
+
+    const button = screen.getByTestId('shutter-button');
+    await act(async () => {
+      fireEvent.click(button);
+    });
+
+    expect(captureFrameSpy).toHaveBeenCalledTimes(1);
+    // Verify 7th argument `mirror` is true
+    expect(captureFrameSpy).toHaveBeenCalledWith(
+      mockVideo,
+      '4:3',
+      expect.anything(),
+      expect.any(Function),
+      expect.anything(),
+      expect.anything(),
+      true
+    );
+  });
+
+  it('passes mirror = false to captureFrame when facingMode is environment', async () => {
+    useCameraStore.setState({
+      facingMode: 'environment',
+      mirrorSelfies: true,
+    });
+
+    const mockResult = {
+      blob: new Blob(['dummy']),
+      rawBlob: new Blob(['raw-dummy']),
+      filename: 'rear-test.jpg',
+      width: 1440,
+      height: 1080,
+    };
+
+    const captureFrameSpy = vi.spyOn(capturePipeline, 'captureFrame').mockResolvedValue(mockResult);
+
+    render(<ShutterButton videoRef={videoRef} />);
+
+    const button = screen.getByTestId('shutter-button');
+    await act(async () => {
+      fireEvent.click(button);
+    });
+
+    expect(captureFrameSpy).toHaveBeenCalledTimes(1);
+    // Verify 7th argument `mirror` is false
+    expect(captureFrameSpy).toHaveBeenCalledWith(
+      mockVideo,
+      '4:3',
+      expect.anything(),
+      expect.any(Function),
+      expect.anything(),
+      expect.anything(),
+      false
+    );
+  });
+
+  it('passes mirror = false to captureFrame when facingMode is user but mirrorSelfies is false', async () => {
+    useCameraStore.setState({
+      facingMode: 'user',
+      mirrorSelfies: false,
+    });
+
+    const mockResult = {
+      blob: new Blob(['dummy']),
+      rawBlob: new Blob(['raw-dummy']),
+      filename: 'unmirrored-selfie.jpg',
+      width: 1440,
+      height: 1080,
+    };
+
+    const captureFrameSpy = vi.spyOn(capturePipeline, 'captureFrame').mockResolvedValue(mockResult);
+
+    render(<ShutterButton videoRef={videoRef} />);
+
+    const button = screen.getByTestId('shutter-button');
+    await act(async () => {
+      fireEvent.click(button);
+    });
+
+    expect(captureFrameSpy).toHaveBeenCalledTimes(1);
+    // Verify 7th argument `mirror` is false
+    expect(captureFrameSpy).toHaveBeenCalledWith(
+      mockVideo,
+      '4:3',
+      expect.anything(),
+      expect.any(Function),
+      expect.anything(),
+      expect.anything(),
+      false
+    );
   });
 });

@@ -280,6 +280,7 @@ describe('Blob Tracker - Canvas Overlay Renderer', () => {
         area: 900,
         framesTracked: 8,
         missedFrames: 1, // missed keep-alive state
+        firstSeen: performance.now() - 500,
         matchConfidence: 0.70,
       },
     ];
