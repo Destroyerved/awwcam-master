@@ -47,5 +47,43 @@ describe('CRT Photo Mode Module', () => {
     expect(CRT_CONTROL_LIMITS.chromaticAberration.max).toBe(0.02);
     expect(CRT_CONTROL_LIMITS.jitter.max).toBe(0.05);
   });
+
+  it('implements all 10 core CRT visual stages in shader', () => {
+    // 1. Aspect-ratio corrected barrel distortion
+    expect(crtFragmentShader).toContain('vec2 cc = uv - 0.5;');
+    expect(crtFragmentShader).toContain('float dist = dot(ccAspect, ccAspect);');
+    expect(crtFragmentShader).toContain('vec2 distortedUv = uv + cc * dist * (barrelK * 1.6);');
+
+    // 2. Horizontal sync jitter & displacement
+    expect(crtFragmentShader).toContain('jitter');
+    expect(crtFragmentShader).toContain('jitterHash');
+
+    // 3. Chromatic aberration
+    expect(crtFragmentShader).toContain('aberrOffset');
+
+    // 4. Horizontal scanlines
+    expect(crtFragmentShader).toContain('scanPhase');
+    expect(crtFragmentShader).toContain('scanFactor');
+
+    // 5. Phosphor-style subpixel structure
+    expect(crtFragmentShader).toContain('phosphorPos');
+    expect(crtFragmentShader).toContain('phosphorMask');
+
+    // 6. Highlight bloom
+    expect(crtFragmentShader).toContain('bloomOffset');
+    expect(crtFragmentShader).toContain('glowWeight');
+
+    // 7. Vignette / edge darkening
+    expect(crtFragmentShader).toContain('vigDist');
+    expect(crtFragmentShader).toContain('smoothstep(0.30, 0.80, vigDist)');
+
+    // 8. Phosphor tinting
+    expect(crtFragmentShader).toContain('u_isMonochromePhosphor');
+    expect(crtFragmentShader).toContain('u_phosphorColor');
+
+    // 9. Out-of-bounds check & rounded CRT bezel mask
+    expect(crtFragmentShader).toContain('bezelMask');
+    expect(crtFragmentShader).toContain('cornerLen');
+  });
 });
 

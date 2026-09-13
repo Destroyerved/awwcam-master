@@ -6,13 +6,13 @@ import {
   FilterStrip,
   TintStrip,
   PaletteStrip,
-  ModeStrip,
   AdjustmentPanel,
   AspectRatioControl,
   TimerControl,
   ShutterButton,
   PhotoModeOptionsPanel,
 } from './components/controls';
+import { PhotoModePanel } from './components/photoModes';
 import { ReviewScreen } from './components/review';
 import { GalleryView } from './components/gallery';
 import { TerminalLanding } from './components/landing';
@@ -423,7 +423,6 @@ export default function App() {
             {(() => {
               const modes = ['look', 'palette', 'tone', 'modes'] as const;
               const activeIdx = modes.indexOf(stripMode);
-              const isPhotoModeActive = activePhotoModeId !== 'none';
 
               return (
                 <div
@@ -451,14 +450,14 @@ export default function App() {
                           : 'text-gray-400 hover:text-gray-200'
                       }`}
                     >
-                      {mode.toUpperCase()}
+                      {mode === 'modes' ? 'MODE' : mode.toUpperCase()}
                     </button>
                   ))}
                 </div>
               );
             })()}
 
-            {/* Filter Strip / Palette Strip / Tint Strip / Mode Strip */}
+            {/* Filter Strip / Palette Strip / Tint Strip / Photo Mode Panel */}
             <div className="pointer-events-auto w-full mb-2 sm:mb-3">
               {stripMode === 'look' && (
                 <FilterStrip
@@ -481,7 +480,7 @@ export default function App() {
                   }}
                 />
               )}
-              {stripMode === 'modes' && <ModeStrip />}
+              {stripMode === 'modes' && <PhotoModePanel />}
             </div>
 
             {/* Dominant Thumb-Reachable Shutter Button */}

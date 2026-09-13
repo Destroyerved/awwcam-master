@@ -1,54 +1,62 @@
 import {
   detectBlobs,
-  trackBlobs,
+  updateBlobTracking,
   renderBlobOverlay,
   TrackedBlob,
-  BlobTrackingState,
+  DEFAULT_BLOB_TRACKER_CONFIG,
+  BlobTrackerConfig,
 } from '../blobTracker';
 
 export interface BlobTrackerProcessorOptions {
   sensitivity?: number;
   maxTargets?: number;
-  mirror?: boolean;
 }
 
 export class BlobTrackerProcessor {
-  private trackingState: BlobTrackingState = {
-    trackedBlobs: [],
-    nextId: 1,
-    lastTimestamp: 0,
-  };
+  private trackedBlobs: TrackedBlob[] = [];
+  private prevGrayscale: Uint8Array | null = null;
+  private nextIdRef = { current: 1 };
+  private config: BlobTrackerConfig = { ...DEFAULT_BLOB_TRACKER_CONFIG };
 
   public processFrame(
-    canvasOrVideo: HTMLCanvasElement | HTMLVideoElement,
-    width: number,
-    height: number,
+    imageData: ImageData,
     options: BlobTrackerProcessorOptions = {}
   ): TrackedBlob[] {
-    const rawDetections = detectBlobs(canvasOrVideo, width, height, options.sensitivity ?? 50);
-    this.trackingState = trackBlobs(
-      this.trackingState,
-      rawDetections,
-      performance.now(),
-      options.maxTargets ?? 5
+    const config: BlobTrackerConfig = {
+      ...this.config,
+      ...(options.sensitivity !== undefined ? { sensitivity: options.sensitivity } : {}),
+      ...(options.maxTargets !== undefined ? { maxTargets: options.maxTargets } : {}),
+    };
+    const { blobs, currentGrayscale } = detectBlobs(imageData, this.prevGrayscale, config);
+    this.prevGrayscale = currentGrayscale;
+    this.trackedBlobs = updateBlobTracking(
+      blobs,
+      this.trackedBlobs,
+      this.nextIdRef,
+      config,
+      performance.now()
     );
-    return this.trackingState.trackedBlobs;
+    return this.trackedBlobs;
   }
 
   public renderOverlay(
     ctx: CanvasRenderingContext2D,
     width: number,
-    height: number,
-    options: BlobTrackerProcessorOptions = {}
+    height: number
   ): void {
-    renderBlobOverlay(ctx, this.trackingState.trackedBlobs, width, height, options.mirror);
+    renderBlobOverlay({
+      ctx,
+      trackedBlobs: this.trackedBlobs,
+      renderWidth: width,
+      renderHeight: height,
+      analysisWidth: this.config.analysisWidth,
+      analysisHeight: this.config.analysisHeight,
+    });
   }
 
   public reset(): void {
-    this.trackingState = {
-      trackedBlobs: [],
-      nextId: 1,
-      lastTimestamp: 0,
-    };
+    this.trackedBlobs = [];
+    this.prevGrayscale = null;
+    this.nextIdRef.current = 1;
   }
 }

@@ -266,6 +266,7 @@ describe('fileSaver Utility', () => {
       expect(clickedAnchor).not.toBeNull();
       expect(clickedAnchor!.download).toBe('anchor_test.jpg');
       expect(appendChildSpy).toHaveBeenCalledWith(clickedAnchor);
+      expect(revokeObjectURLSpy).toBeDefined();
     });
   });
 });

@@ -6,14 +6,12 @@ import { PhotoModeControls } from './PhotoModeControls';
 
 export interface PhotoModePanelProps {
   className?: string;
-  onClose?: () => void;
 }
 
 export const PhotoModePanel: FC<PhotoModePanelProps> = ({
   className = '',
-  onClose,
 }) => {
-  const { activePhotoModeId, setActivePhotoMode } = useFilterStore();
+  const activePhotoModeId = useFilterStore((state) => state.activePhotoModeId);
   const currentMode = getPhotoModeById(activePhotoModeId);
   const isNone = currentMode.id === 'none';
 

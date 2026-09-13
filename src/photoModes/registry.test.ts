@@ -22,11 +22,11 @@ describe('PHOTO_MODE_REGISTRY', () => {
       'none',
       'crt',
       '1-bit',
+      'night-vision',
       'receipt',
       'depth-map',
       'blob-tracking',
       'datamosh',
-      'night-vision',
     ]);
 
     PHOTO_MODE_REGISTRY.forEach((mode) => {

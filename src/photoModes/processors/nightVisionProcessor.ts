@@ -1,12 +1,9 @@
-import { renderNightVisionHUD, NightVisionHUDOptions } from '../nightVision';
+import { renderNightVisionHUD, RenderNightVisionHUDOptions } from '../nightVision';
 
 export class NightVisionProcessor {
   public renderOverlay(
-    ctx: CanvasRenderingContext2D,
-    width: number,
-    height: number,
-    options?: NightVisionHUDOptions
+    options: RenderNightVisionHUDOptions
   ): void {
-    renderNightVisionHUD(ctx, width, height, options);
+    renderNightVisionHUD(options);
   }
 }

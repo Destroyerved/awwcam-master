@@ -128,6 +128,38 @@ describe('filterStore, adjustment, and tone lifecycle', () => {
     expect(useFilterStore.getState().activeTintId).toBe('sepia');
   });
 
+  it('strictly preserves orthogonality: LOOK, PALETTE, TONE, and PHOTO MODES do not overwrite each other', () => {
+    // 1. Initial State
+    useFilterStore.getState().setActivePhotoMode('crt');
+    useFilterStore.getState().setActiveFilterId('noir');
+    useFilterStore.getState().setActivePaletteId('golden-hour');
+    useFilterStore.getState().setAdjustmentOverride('exposure', 0.25);
+
+    expect(useFilterStore.getState().activePhotoModeId).toBe('crt');
+    expect(useFilterStore.getState().activeFilterId).toBe('noir');
+    expect(useFilterStore.getState().activePaletteId).toBe('golden-hour');
+    expect(useFilterStore.getState().adjustmentOverrides.exposure).toBe(0.25);
+
+    // 2. Changing LOOK -> chrome preserves PHOTO MODE -> CRT
+    useFilterStore.getState().setActiveFilterId('chrome');
+    expect(useFilterStore.getState().activeFilterId).toBe('chrome');
+    expect(useFilterStore.getState().activePhotoModeId).toBe('crt');
+
+    // 3. Changing PALETTE -> cyberpunk preserves PHOTO MODE -> CRT
+    useFilterStore.getState().setActivePaletteId('cyberpunk');
+    expect(useFilterStore.getState().activePaletteId).toBe('cyberpunk');
+    expect(useFilterStore.getState().activePhotoModeId).toBe('crt');
+
+    // 4. Changing PHOTO MODE -> 1-BIT preserves existing LOOK, PALETTE, and TONE state
+    useFilterStore.getState().setAdjustmentOverride('contrast', 15);
+    useFilterStore.getState().setActivePhotoMode('1-bit');
+
+    expect(useFilterStore.getState().activePhotoModeId).toBe('1-bit');
+    expect(useFilterStore.getState().activeFilterId).toBe('chrome');
+    expect(useFilterStore.getState().activePaletteId).toBe('cyberpunk');
+    expect(useFilterStore.getState().adjustmentOverrides.contrast).toBe(15);
+  });
+
   it('locks aspect ratio to 3:7 when receipt mode is selected and restores user ratio when leaving', () => {
     // Start with 16:9 aspect ratio
     useCaptureStore.getState().setAspectRatio('16:9');
@@ -178,5 +210,25 @@ describe('filterStore, adjustment, and tone lifecycle', () => {
     useFilterStore.getState().resetFilter();
     expect(useFilterStore.getState().nightVisionPhosphor).toBe('green');
     expect(useFilterStore.getState().nightVisionMask).toBe('circle');
+  });
+
+  it('manages receipt paper fine controls (contrast, paper tone, tear amount)', () => {
+    expect(useFilterStore.getState().receiptContrast).toBe(1.20);
+    expect(useFilterStore.getState().receiptPaperTone).toBe('cream');
+    expect(useFilterStore.getState().receiptTearAmount).toBe(0.30);
+
+    useFilterStore.getState().setReceiptContrast(1.50);
+    expect(useFilterStore.getState().receiptContrast).toBe(1.50);
+
+    useFilterStore.getState().setReceiptPaperTone('aged');
+    expect(useFilterStore.getState().receiptPaperTone).toBe('aged');
+
+    useFilterStore.getState().setReceiptTearAmount(0.65);
+    expect(useFilterStore.getState().receiptTearAmount).toBe(0.65);
+
+    useFilterStore.getState().resetFilter();
+    expect(useFilterStore.getState().receiptContrast).toBe(1.20);
+    expect(useFilterStore.getState().receiptPaperTone).toBe('cream');
+    expect(useFilterStore.getState().receiptTearAmount).toBe(0.30);
   });
 });

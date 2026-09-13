@@ -448,11 +448,10 @@ export class WebGL2Renderer {
    * If photoMode is 'none', falls back to the standard tone shader program.
    */
   public setPhotoMode(id: string): void {
-    const normalizedId = id.toLowerCase().trim();
-    if (this.activePhotoModeId === normalizedId) return;
+    const mode: PhotoModeDefinition = getPhotoModeById(id);
+    if (this.activePhotoModeId === mode.id) return;
 
-    this.activePhotoModeId = normalizedId;
-    const mode: PhotoModeDefinition = getPhotoModeById(normalizedId);
+    this.activePhotoModeId = mode.id;
 
     if (mode.id === 'none' || !mode.fragmentShader) {
       this.activeProgramInfo = this.baseProgramInfo;
@@ -497,6 +496,14 @@ export class WebGL2Renderer {
 
   public getPhotoModeParameters(): PhotoModeParameters {
     return { ...this.photoModeParams };
+  }
+
+  public renderPhotoMode(source: RenderSource): void {
+    this.render(source);
+  }
+
+  public capturePhotoMode(source: RenderSource, targetWidth: number, targetHeight: number): void {
+    this.renderAtResolution(source, targetWidth, targetHeight);
   }
 
   private ensurePingPongTextures(width: number, height: number): void {

@@ -37,7 +37,7 @@ class MockCanvasRenderingContext2D {
   canvas!: HTMLCanvasElement;
   drawImage() {}
   clearRect() {}
-  getImageData(x = 0, y = 0, w = 1, h = 1) {
+  getImageData(_x = 0, _y = 0, w = 1, h = 1) {
     const width = w || (this.canvas ? this.canvas.width : 1) || 1;
     const height = h || (this.canvas ? this.canvas.height : 1) || 1;
     return {

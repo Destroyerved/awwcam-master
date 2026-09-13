@@ -271,4 +271,33 @@ describe('WebGL2Renderer with Full Shader Pipeline and Photo Modes', () => {
     expect(mockGl.deleteShader).toHaveBeenCalled();
     expect(mockGl.deleteProgram).toHaveBeenCalled();
   });
+
+  it('provides clean interface: clearPhotoMode, setPhotoModeControl, renderPhotoMode, and capturePhotoMode', () => {
+    const renderer = new WebGL2Renderer(mockCanvas);
+    renderer.setPhotoMode('crt');
+    expect(renderer.getPhotoMode()).toBe('crt');
+
+    renderer.setPhotoModeControl('crtScanlineDensity', 1.5);
+    expect(renderer.getPhotoModeParameters().crtScanlineDensity).toBe(1.5);
+
+    const mockVideo = {
+      readyState: 4,
+      videoWidth: 1280,
+      videoHeight: 720,
+    } as unknown as HTMLVideoElement;
+
+    renderer.renderPhotoMode(mockVideo);
+    expect(mockGl.drawArrays).toHaveBeenCalled();
+
+    renderer.capturePhotoMode(mockVideo, 1920, 1080);
+    expect(mockGl.viewport).toHaveBeenCalledWith(0, 0, 1920, 1080);
+
+    renderer.clearPhotoMode();
+    expect(renderer.getPhotoMode()).toBe('none');
+
+    // Invalid mode ID safely falls back to 'none' without throwing
+    renderer.setPhotoMode('invalid-nonexistent-mode');
+    expect(renderer.getPhotoMode()).toBe('none');
+  });
 });
+

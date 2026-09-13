@@ -1,5 +1,5 @@
 import { PhotoModeDefinition } from '../types';
-import { PHOTO_MODE_REGISTRY, DEFAULT_PHOTO_MODE_ID, getPhotoModeById } from '../registry';
+import { getPhotoModeById } from '../registry';
 
 /**
  * Validates a Photo Mode ID and returns the corresponding definition,

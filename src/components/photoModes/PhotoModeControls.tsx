@@ -12,6 +12,7 @@ import {
 } from '../../photoModes/nightVision';
 import { DEPTH_RAMP_OPTIONS } from '../../photoModes/depthMap';
 import { BLOB_TARGET_LIMITS } from '../../photoModes/blobTracker';
+import { RECEIPT_PAPER_OPTIONS } from '../../photoModes/receiptPaper';
 import { Slider } from '../common/Slider';
 
 export interface PhotoModeControlsProps {
@@ -74,6 +75,12 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
     setBlobMaxTargets,
     datamoshIntensity,
     setDatamoshIntensity,
+    receiptContrast,
+    setReceiptContrast,
+    receiptPaperTone,
+    setReceiptPaperTone,
+    receiptTearAmount,
+    setReceiptTearAmount,
   } = useFilterStore();
 
   const mode = getPhotoModeById(activePhotoModeId);
@@ -89,15 +96,20 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
       className={`w-full max-w-xl mx-auto p-2 bg-gray-950/90 border border-gray-800 shadow-scrim flex flex-col space-y-2 pointer-events-auto ${className}`}
     >
       {/* Active Mode Header */}
-      <div className="flex items-center justify-between border-b border-gray-800/80 pb-1 px-1">
-        <div className="flex items-center space-x-1.5">
-          <span className="w-1.5 h-1.5 rounded-full bg-accent inline-block" />
-          <span className="hud-label text-[10px] tracking-hud uppercase text-gray-200 font-bold">
-            {mode.name || mode.label} CONTROLS
+      <div className="flex items-center justify-between border-b border-gray-800/80 pb-1.5 px-1">
+        <div className="flex flex-col">
+          <span className="hud-label text-[8px] text-gray-500 font-mono tracking-widest leading-none">
+            MODE
           </span>
+          <div className="flex items-center space-x-1.5 mt-0.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-accent inline-block shadow-sm" />
+            <span className="hud-label text-xs tracking-hud uppercase text-gray-100 font-bold leading-none">
+              {mode.name || mode.label}
+            </span>
+          </div>
         </div>
-        <span className="font-mono text-[9px] text-gray-400">
-          [{mode.category.toUpperCase()}]
+        <span className="font-mono text-[9px] text-gray-400 border border-gray-800 px-1.5 py-0.5 bg-gray-900/50">
+          {mode.category.toUpperCase()}
         </span>
       </div>
 
@@ -490,18 +502,73 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
       {/* ── Receipt Paper Controls ───────────────────────────────────────── */}
       {mode.id === 'receipt' && (
-        <div data-testid="receipt-controls" className="space-y-1.5 px-1 py-1">
-          <div className="flex items-center justify-between">
+        <div data-testid="receipt-controls" className="space-y-2">
+          {/* Paper Tone Swatches */}
+          <div className="flex items-center justify-between px-1">
             <span className="hud-label text-[10px] tracking-hud uppercase text-gray-400">
-              ASPECT RATIO
+              PAPER TONE
+            </span>
+            <div className="flex items-center space-x-1">
+              {RECEIPT_PAPER_OPTIONS.map((opt) => {
+                const isSelected = receiptPaperTone === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setReceiptPaperTone(opt.id)}
+                    data-testid={`receipt-tone-${opt.id}`}
+                    aria-pressed={isSelected}
+                    className={`flex items-center space-x-1 px-2 py-0.5 text-[9px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer ${
+                      isSelected
+                        ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
+                        : 'bg-transparent text-gray-400 border-gray-800 hover:border-gray-700'
+                    }`}
+                  >
+                    <span
+                      className="w-1.5 h-1.5 rounded-full border border-gray-700"
+                      style={{ backgroundColor: opt.hex }}
+                    />
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Contrast Slider */}
+          <Slider
+            id="receipt-contrast"
+            label="THERMAL CONTRAST"
+            value={Math.round(receiptContrast * 100)}
+            min={50}
+            max={200}
+            step={5}
+            unit="%"
+            displayValue={`${(receiptContrast).toFixed(2)}x`}
+            onChange={(val) => setReceiptContrast(val / 100)}
+          />
+
+          {/* Tear Amount Slider */}
+          <Slider
+            id="receipt-tear"
+            label="TEAR AMOUNT"
+            value={Math.round(receiptTearAmount * 100)}
+            min={0}
+            max={100}
+            step={1}
+            unit="%"
+            displayValue={`${Math.round(receiptTearAmount * 100)}%`}
+            onChange={(val) => setReceiptTearAmount(val / 100)}
+          />
+
+          <div className="flex items-center justify-between px-1 pt-1 border-t border-gray-900">
+            <span className="hud-label text-[10px] tracking-hud uppercase text-gray-400">
+              ROLL ASPECT
             </span>
             <span className="px-2 py-0.5 text-[9px] font-hud tracking-hud uppercase bg-gray-200 text-gray-950 font-bold border border-gray-200">
               3:7 TALL PRINT
             </span>
           </div>
-          <p className="text-[10px] font-mono text-gray-500 leading-tight">
-            Generates high-contrast thermal receipt print on paper backing with tear perforations.
-          </p>
         </div>
       )}
 

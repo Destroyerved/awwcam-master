@@ -11,6 +11,21 @@ export const RECEIPT_INK_COLOR = '#1A1A1A';
 export const RECEIPT_PAPER_RGB: [number, number, number] = [0.941, 0.918, 0.839];
 export const RECEIPT_INK_RGB: [number, number, number] = [0.102, 0.102, 0.102];
 
+export type ReceiptPaperTone = 'cream' | 'white' | 'aged';
+
+export interface ReceiptPaperOption {
+  id: ReceiptPaperTone;
+  label: string;
+  hex: string;
+  rgb: [number, number, number];
+}
+
+export const RECEIPT_PAPER_OPTIONS: readonly ReceiptPaperOption[] = [
+  { id: 'cream', label: 'CREAM', hex: '#F0EAD6', rgb: [0.941, 0.918, 0.839] },
+  { id: 'white', label: 'WHITE', hex: '#FAFAFA', rgb: [0.980, 0.980, 0.980] },
+  { id: 'aged', label: 'AGED', hex: '#E8DCB8', rgb: [0.910, 0.863, 0.722] },
+] as const;
+
 export const DEFAULT_RECEIPT_CHROME_CONFIG: ReceiptChromeConfig = {
   paperColor: RECEIPT_PAPER_COLOR,
   inkColor: RECEIPT_INK_COLOR,

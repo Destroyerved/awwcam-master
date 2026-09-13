@@ -29,6 +29,7 @@ import {
   DEFAULT_NIGHT_VISION_PHOSPHOR,
   DEFAULT_NIGHT_VISION_MASK,
 } from '../photoModes/nightVision';
+import { ReceiptPaperTone } from '../photoModes/receiptPaper';
 import { useCaptureStore } from './captureStore';
 
 export interface FilterState {
@@ -50,6 +51,11 @@ export interface FilterState {
   blobSensitivity: number; // 10 - 60, default 25
   blobMaxTargets: number; // 3, 5, 8, default 5
   datamoshIntensity: number; // 0.0 to 1.0, default 0.50
+
+  // Receipt Paper fine options
+  receiptContrast: number; // 0.5 to 2.0, default 1.20
+  receiptPaperTone: ReceiptPaperTone; // 'cream' | 'white' | 'aged', default 'cream'
+  receiptTearAmount: number; // 0.0 to 1.0, default 0.30
 
   // CRT fine options
   crtIntensity: number; // 0.0 to 1.0, default 1.0
@@ -96,6 +102,11 @@ export interface FilterState {
   setOneBitMatrix: (matrix: OneBitMatrixType) => void;
   setOneBitPalette: (palette: OneBitPaletteType) => void;
   setOneBitIntensity: (intensity: number) => void;
+
+  // Receipt actions
+  setReceiptContrast: (contrast: number) => void;
+  setReceiptPaperTone: (tone: ReceiptPaperTone) => void;
+  setReceiptTearAmount: (amount: number) => void;
 
   setDepthRamp: (ramp: DepthRampType) => void;
   setNightVisionPhosphor: (phosphor: NightVisionPhosphorType) => void;
@@ -157,6 +168,11 @@ const initialState = {
   oneBitMatrix: ONE_BIT_DEFAULTS.matrix as OneBitMatrixType,
   oneBitPalette: ONE_BIT_DEFAULTS.palette as OneBitPaletteType,
   oneBitIntensity: ONE_BIT_DEFAULTS.intensity,
+
+  // Receipt fine options
+  receiptContrast: 1.20,
+  receiptPaperTone: 'cream' as ReceiptPaperTone,
+  receiptTearAmount: 0.30,
 
   depthRamp: 'turbo' as DepthRampType,
   nightVisionPhosphor: DEFAULT_NIGHT_VISION_PHOSPHOR,
@@ -293,7 +309,20 @@ export const useFilterStore = create<FilterState>((set) => ({
       oneBitIntensity: Math.min(1.0, Math.max(0.0, oneBitIntensity)),
     }),
 
+  setReceiptContrast: (receiptContrast) =>
+    set({
+      receiptContrast: Math.min(2.0, Math.max(0.5, receiptContrast)),
+    }),
 
+  setReceiptPaperTone: (receiptPaperTone) =>
+    set({
+      receiptPaperTone,
+    }),
+
+  setReceiptTearAmount: (receiptTearAmount) =>
+    set({
+      receiptTearAmount: Math.min(1.0, Math.max(0.0, receiptTearAmount)),
+    }),
 
   setDepthRamp: (depthRamp) =>
     set({

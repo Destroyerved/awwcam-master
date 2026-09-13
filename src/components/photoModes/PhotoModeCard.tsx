@@ -94,6 +94,30 @@ export const PhotoModeCard: FC<PhotoModeCardProps> = ({
     }
   };
 
+  // Short descriptor for the card
+  const getShortDescriptor = () => {
+    switch (mode.id) {
+      case 'none':
+        return 'STANDARD';
+      case 'crt':
+        return 'CATHODE TUBE';
+      case '1-bit':
+        return 'BINARY DITHER';
+      case 'night-vision':
+        return 'INTENSIFIER';
+      case 'receipt':
+        return 'THERMAL PRINT';
+      case 'depth-map':
+        return 'LIDAR SENSOR';
+      case 'blob-tracking':
+        return 'TARGET LOCK';
+      case 'datamosh':
+        return 'CODEC GLITCH';
+      default:
+        return mode.category.toUpperCase();
+    }
+  };
+
   return (
     <button
       type="button"
@@ -101,6 +125,7 @@ export const PhotoModeCard: FC<PhotoModeCardProps> = ({
       aria-checked={isActive}
       tabIndex={isActive ? 0 : -1}
       data-testid={`photo-mode-card-${mode.id}`}
+      data-mode-id={mode.id}
       onClick={() => onSelect(mode)}
       onKeyDown={handleKeyDown}
       className={`group relative flex flex-col justify-between w-28 sm:w-32 h-24 p-2 select-none border transition-fade-120 cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-gray-300 text-left ${
@@ -131,9 +156,10 @@ export const PhotoModeCard: FC<PhotoModeCardProps> = ({
           )}
         </div>
         <span className="text-[9px] font-mono text-gray-400 truncate leading-none">
-          {mode.category.toUpperCase()}
+          {getShortDescriptor()}
         </span>
       </div>
     </button>
   );
 };
+

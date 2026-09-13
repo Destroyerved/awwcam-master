@@ -167,13 +167,14 @@ describe('App Component', () => {
     expect(screen.getByTestId('filter-strip')).toBeInTheDocument();
   });
 
-  it('switches between LOOK, PALETTE, TONE, and MODES strips and preserves state non-destructively', async () => {
+  it('switches between LOOK, PALETTE, TONE, and MODE sections and preserves state non-destructively', async () => {
     useUIStore.setState({ currentScreen: 'camera' });
     render(<App />);
 
     await waitFor(() => {
       expect(screen.getByTestId('mode-modes-btn')).toBeInTheDocument();
     });
+    expect(screen.getByTestId('mode-modes-btn')).toHaveTextContent('MODE');
 
     // Set active filter and tint
     act(() => {
@@ -181,21 +182,25 @@ describe('App Component', () => {
       useFilterStore.getState().setActiveTintId('sepia');
     });
 
-    // Switch to MODES
+    // Switch to MODE
     const modesBtn = screen.getByTestId('mode-modes-btn');
     act(() => {
       fireEvent.click(modesBtn);
     });
 
-    expect(screen.getByTestId('mode-strip')).toBeInTheDocument();
+    expect(screen.getByTestId('photo-mode-panel')).toBeInTheDocument();
+    expect(screen.getByTestId('photo-mode-carousel')).toBeInTheDocument();
 
     // Select CRT Photo Mode
-    const crtBtn = screen.getByTestId('mode-item-crt');
+    const crtCard = screen.getByTestId('photo-mode-card-crt');
     act(() => {
-      fireEvent.click(crtBtn);
+      fireEvent.click(crtCard);
     });
 
     expect(useFilterStore.getState().activePhotoModeId).toBe('crt');
+    expect(screen.getByTestId('photo-mode-controls')).toBeInTheDocument();
+    expect(screen.getByTestId('crt-controls')).toBeInTheDocument();
+
     // Ensure underlying filter and tint state is NOT deleted
     expect(useFilterStore.getState().activeFilterId).toBe('noir');
     expect(useFilterStore.getState().activeTintId).toBe('sepia');
@@ -207,17 +212,18 @@ describe('App Component', () => {
     });
     expect(screen.getByTestId('filter-strip')).toBeInTheDocument();
 
-    // Switch back to MODES and select OFF (none)
+    // Switch back to MODE and select OFF (none)
     act(() => {
       fireEvent.click(modesBtn);
     });
-    const offBtn = screen.getByTestId('mode-item-none');
+    const noneCard = screen.getByTestId('photo-mode-card-none');
     act(() => {
-      fireEvent.click(offBtn);
+      fireEvent.click(noneCard);
     });
     expect(useFilterStore.getState().activePhotoModeId).toBe('none');
     expect(useFilterStore.getState().activeFilterId).toBe('noir');
     expect(useFilterStore.getState().activeTintId).toBe('sepia');
+    expect(screen.queryByTestId('photo-mode-controls')).not.toBeInTheDocument();
   });
 
   it('returns to terminal landing screen when clicking back-to-terminal button (>_)', async () => {

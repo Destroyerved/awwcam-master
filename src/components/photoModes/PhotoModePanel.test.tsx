@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { PhotoModeCard } from './PhotoModeCard';
 import { PhotoModeCarousel } from './PhotoModeCarousel';
@@ -26,7 +26,7 @@ describe('PhotoMode Components', () => {
       );
 
       expect(screen.getByText('CRT')).toBeInTheDocument();
-      expect(screen.getByText('RETRO')).toBeInTheDocument();
+      expect(screen.getByText('CATHODE TUBE')).toBeInTheDocument();
       expect(screen.queryByTestId('photo-mode-active-crt')).not.toBeInTheDocument();
 
       fireEvent.click(screen.getByTestId('photo-mode-card-crt'));
@@ -152,6 +152,22 @@ describe('PhotoMode Components', () => {
 
       expect(screen.getByTestId('blob-tracker-controls')).toBeInTheDocument();
       expect(screen.getByTestId('blob-targets-8')).toBeInTheDocument();
+    });
+
+    it('renders Receipt controls when Receipt is active', () => {
+      useFilterStore.getState().setActivePhotoModeId('receipt');
+      render(<PhotoModeControls />);
+
+      expect(screen.getByTestId('photo-mode-controls')).toBeInTheDocument();
+      expect(screen.getByTestId('receipt-controls')).toBeInTheDocument();
+      expect(screen.getByTestId('receipt-tone-cream')).toBeInTheDocument();
+      expect(screen.getByTestId('receipt-tone-white')).toBeInTheDocument();
+      expect(screen.getByTestId('receipt-tone-aged')).toBeInTheDocument();
+      expect(screen.getByText('3:7 TALL PRINT')).toBeInTheDocument();
+
+      // Switch paper tone
+      fireEvent.click(screen.getByTestId('receipt-tone-aged'));
+      expect(useFilterStore.getState().receiptPaperTone).toBe('aged');
     });
 
     it('renders Datamosh controls when Datamosh is active', () => {
