@@ -10,6 +10,7 @@ import { NIGHT_VISION_PHOSPHOR_COLORS } from '../../photoModes/nightVision';
 import { applyAdjustments } from '../../filters/applyAdjustments';
 import { reprocessFrame, type CaptureResult } from '../../capture/capturePipeline';
 import { photoRepository, isQuotaExceededError } from '../../storage';
+import { syncEngine } from '../../services/api/syncEngine';
 import { WebGL2Renderer } from '../../rendering/WebGL2Renderer';
 import { Canvas2DFallback } from '../../rendering/Canvas2DFallback';
 import { AdjustmentPanel } from '../controls/AdjustmentPanel';
@@ -184,7 +185,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
       activePalette,
       paletteStrength
     );
-    renderer.setToneParameters(targetParams, 0); // zero transition duration = immediate render
+    renderer.setToneParameters(targetParams, 0); // immediate render
 
     const source = rawImage || canvas;
     renderer.render(source);
@@ -247,6 +248,8 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
         if (!res.cancelled) {
           showFeedback('PHOTO SAVED');
         }
+      } else if (res.method === 'opened_in_tab') {
+        showFeedback('PHOTO OPENED');
       } else {
         showFeedback('IMAGE DOWNLOADED');
       }
@@ -259,7 +262,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     }
   }, [propOnDownload, result, showFeedback]);
 
-  // 3. SAVE: Persist photo to IndexedDB with thumbnail generation and galleryStore sync
+  // 3. SAVE TO GALLERY: Persist photo to IndexedDB with thumbnail generation and trigger background sync
   const handleSave = useCallback(async () => {
     if (propOnSave) {
       setIsSaveConfirmed(true);
@@ -301,6 +304,9 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
 
       setIsSaveConfirmed(true);
       showFeedback('SAVED TO GALLERY');
+
+      // Trigger non-blocking background synchronization
+      syncEngine.processQueue();
 
       // Seamless return to live camera after brief confirmation
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);

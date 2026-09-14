@@ -2,15 +2,22 @@ import { useState, useEffect } from 'react';
 
 export interface SavePhotoOptions {
   blob: Blob;
-  filename: string;
+  filename?: string;
   title?: string;
 }
 
 export interface SavePhotoResult {
   success: boolean;
-  method: 'shared' | 'downloaded';
+  method: 'shared' | 'downloaded' | 'opened_in_tab';
   cancelled?: boolean;
   error?: unknown;
+}
+
+/**
+ * Generates a standard photo filename: awwcam-{timestamp}.jpg
+ */
+export function formatPhotoFilename(timestamp = Date.now()): string {
+  return `awwcam-${timestamp}.jpg`;
 }
 
 /**
@@ -44,40 +51,70 @@ export function useCanShareFiles(): boolean {
 }
 
 /**
- * Executes a fallback anchor download for desktop browsers and environments
+ * Executes an anchor download for desktop browsers and environments
  * where Web Share API / File sharing is not supported.
  */
-export function triggerAnchorDownload(blob: Blob, filename: string): void {
-  const downloadUrl = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = downloadUrl;
-  a.download = filename;
-  a.style.display = 'none';
-  document.body.appendChild(a);
-  a.click();
+export function triggerAnchorDownload(blob: Blob, filename: string): boolean {
+  try {
+    const downloadUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = downloadUrl;
+    a.download = filename;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
 
-  requestAnimationFrame(() => {
-    if (document.body.contains(a)) {
-      document.body.removeChild(a);
-    }
-    URL.revokeObjectURL(downloadUrl);
-  });
+    requestAnimationFrame(() => {
+      if (document.body.contains(a)) {
+        document.body.removeChild(a);
+      }
+      URL.revokeObjectURL(downloadUrl);
+    });
+    return true;
+  } catch (err) {
+    console.warn('[triggerAnchorDownload] Anchor download failed:', err);
+    return false;
+  }
 }
 
 /**
- * Saves a photo to the device:
- * 1. Web Share API with File (on mobile with share support) -> opens native "Save Image" / "Save to Photos" sheet.
- * 2. Anchor download `<a download>` fallback (on desktop / unsupported browsers).
+ * Fallback to open the image blob in a new tab/window if direct download is blocked.
+ */
+export function openImageInNewTab(blob: Blob): boolean {
+  try {
+    const url = URL.createObjectURL(blob);
+    const win = window.open(url, '_blank');
+    if (win) {
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      return true;
+    }
+    return false;
+  } catch (err) {
+    console.warn('[openImageInNewTab] Failed to open image in new tab:', err);
+    return false;
+  }
+}
+
+/**
+ * Saves a photo to the user's device with a 3-tier fallback strategy:
+ * 1. Web Share API with File (preferred on mobile -> opens native "Save to Photos" / "Save Image" sheet).
+ * 2. Anchor download `<a download>` (preferred on desktop and fallback on unsupported browsers).
+ * 3. Open in new tab (`window.open`) if direct download is blocked.
+ * 
+ * Never uses gallery thumbnails; always uses the actual high-resolution processed image blob.
  */
 export async function savePhotoToDevice({
   blob,
   filename,
   title,
 }: SavePhotoOptions): Promise<SavePhotoResult> {
+  const safeFilename = filename
+    ? filename.endsWith('.jpg') || filename.endsWith('.jpeg')
+      ? filename
+      : `${filename}.jpg`
+    : formatPhotoFilename();
+
   const mimeType = blob.type || 'image/jpeg';
-  const safeFilename = filename.endsWith('.jpg') || filename.endsWith('.jpeg')
-    ? filename
-    : `${filename}.jpg`;
 
   let file: File | null = null;
   try {
@@ -86,7 +123,7 @@ export async function savePhotoToDevice({
     file = null;
   }
 
-  // Check if Web Share API with files is available and supports this file
+  // 1. Tier 1: Web Share API with File (Mobile / Supported browsers)
   if (file && canShareFiles()) {
     try {
       if (navigator.canShare({ files: [file] })) {
@@ -97,7 +134,7 @@ export async function savePhotoToDevice({
         return { success: true, method: 'shared', cancelled: false };
       }
     } catch (err: unknown) {
-      // If user cancelled/dismissed the share sheet, treat as cancelled rather than error
+      // If user dismissed the share sheet, treat as cancelled
       const isAbort =
         (err instanceof DOMException && (err.name === 'AbortError' || err.name === 'NotAllowedError')) ||
         (typeof err === 'object' && err !== null && 'name' in err && (err as { name?: string }).name === 'AbortError');
@@ -107,13 +144,20 @@ export async function savePhotoToDevice({
       }
 
       console.warn('[savePhotoToDevice] Web Share API failed, falling back to anchor download:', err);
-      // Fallback to anchor download on non-abort share errors
-      triggerAnchorDownload(blob, safeFilename);
-      return { success: true, method: 'downloaded', cancelled: false };
     }
   }
 
-  // Fallback for desktop / environments without Web Share file support
-  triggerAnchorDownload(blob, safeFilename);
-  return { success: true, method: 'downloaded', cancelled: false };
+  // 2. Tier 2: Standard Anchor Download
+  const downloadSuccess = triggerAnchorDownload(blob, safeFilename);
+  if (downloadSuccess) {
+    return { success: true, method: 'downloaded', cancelled: false };
+  }
+
+  // 3. Tier 3: New Tab Fallback
+  const newTabSuccess = openImageInNewTab(blob);
+  if (newTabSuccess) {
+    return { success: true, method: 'opened_in_tab', cancelled: false };
+  }
+
+  return { success: false, method: 'downloaded', cancelled: false, error: new Error('Unable to initiate save action') };
 }

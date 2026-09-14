@@ -3,6 +3,7 @@ import { photoRepository } from '../../storage/photoRepository';
 import { syncQueueRepository } from '../../storage/syncQueueRepository';
 import { SyncQueueItem } from '../../storage/db';
 import { useGalleryStore } from '../../stores/galleryStore';
+import { getFriendlyErrorMessage } from '../../utils/errorMessages';
 
 export const MAX_SYNC_RETRIES = 5;
 
@@ -232,7 +233,9 @@ export class SyncEngine {
     } else {
       const status = res.status;
       const code = res.error?.code;
-      const errorMsg = res.error?.message || `Upload failed with status ${status}`;
+      const rawErrorMsg = res.error?.message || `Upload failed with status ${status}`;
+      const friendlyErrorMsg = getFriendlyErrorMessage(code || rawErrorMsg);
+      const effectiveErrorMsg = res.error?.message || friendlyErrorMsg;
 
       if (isTransientError(status, code)) {
         // Transient network / server failure: increment retry count and schedule backoff
@@ -242,11 +245,11 @@ export class SyncEngine {
           await photoRepository.updatePhotoSyncStatus(photo.id, {
             syncStatus: 'FAILED',
             retryCount: nextRetryCount,
-            syncError: errorMsg,
+            syncError: effectiveErrorMsg,
           });
           useGalleryStore.getState().updatePhotoSyncStatus?.(photo.id, 'FAILED');
           item.retryCount = nextRetryCount;
-          item.error = errorMsg;
+          item.error = effectiveErrorMsg;
           item.nextRetryAt = Date.now() + 86_400_000; // Hold retry until manual trigger
           await syncQueueRepository.updateItem(item);
         } else {
@@ -255,11 +258,11 @@ export class SyncEngine {
           await photoRepository.updatePhotoSyncStatus(photo.id, {
             syncStatus: 'LOCAL',
             retryCount: nextRetryCount,
-            syncError: errorMsg,
+            syncError: effectiveErrorMsg,
           });
           useGalleryStore.getState().updatePhotoSyncStatus?.(photo.id, 'LOCAL');
           item.retryCount = nextRetryCount;
-          item.error = errorMsg;
+          item.error = effectiveErrorMsg;
           item.nextRetryAt = Date.now() + delay;
           await syncQueueRepository.updateItem(item);
         }
@@ -267,7 +270,7 @@ export class SyncEngine {
         // Permanent failure (400, 403, 413, invalid format) -> Mark FAILED and do not retry
         await photoRepository.updatePhotoSyncStatus(photo.id, {
           syncStatus: 'FAILED',
-          syncError: errorMsg,
+          syncError: effectiveErrorMsg,
         });
         useGalleryStore.getState().updatePhotoSyncStatus?.(photo.id, 'FAILED');
         await syncQueueRepository.removeItem(item.id);

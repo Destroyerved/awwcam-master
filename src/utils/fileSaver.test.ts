@@ -5,6 +5,8 @@ import {
   useCanShareFiles,
   savePhotoToDevice,
   triggerAnchorDownload,
+  openImageInNewTab,
+  formatPhotoFilename,
 } from './fileSaver';
 
 describe('fileSaver Utility', () => {
@@ -16,6 +18,18 @@ describe('fileSaver Utility', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  describe('formatPhotoFilename()', () => {
+    it('formats timestamp into awwcam-{timestamp}.jpg filename', () => {
+      const ts = 1789398828000;
+      expect(formatPhotoFilename(ts)).toBe('awwcam-1789398828000.jpg');
+    });
+
+    it('uses current timestamp when omitted', () => {
+      const filename = formatPhotoFilename();
+      expect(filename).toMatch(/^awwcam-\d+\.jpg$/);
+    });
   });
 
   describe('canShareFiles()', () => {
@@ -260,13 +274,26 @@ describe('fileSaver Utility', () => {
       });
 
       const sampleBlob = new Blob(['bytes'], { type: 'image/jpeg' });
-      triggerAnchorDownload(sampleBlob, 'anchor_test.jpg');
+      const success = triggerAnchorDownload(sampleBlob, 'anchor_test.jpg');
 
+      expect(success).toBe(true);
       expect(createObjectURLSpy).toHaveBeenCalledWith(sampleBlob);
       expect(clickedAnchor).not.toBeNull();
       expect(clickedAnchor!.download).toBe('anchor_test.jpg');
       expect(appendChildSpy).toHaveBeenCalledWith(clickedAnchor);
       expect(revokeObjectURLSpy).toBeDefined();
+    });
+  });
+
+  describe('openImageInNewTab()', () => {
+    it('opens blob URL in new window and returns true', () => {
+      const mockWin = {} as Window;
+      const openSpy = vi.spyOn(window, 'open').mockReturnValue(mockWin);
+      const sampleBlob = new Blob(['tab-bytes'], { type: 'image/jpeg' });
+
+      const success = openImageInNewTab(sampleBlob);
+      expect(success).toBe(true);
+      expect(openSpy).toHaveBeenCalledWith(expect.stringContaining('blob:'), '_blank');
     });
   });
 });

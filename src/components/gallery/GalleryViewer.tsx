@@ -3,8 +3,10 @@ import { PhotoMetadata } from '../../types/gallery';
 import { photoRepository } from '../../storage/photoRepository';
 import { useGalleryStore } from '../../stores/galleryStore';
 import { StoredPhotoRecord } from '../../storage/db';
+import { syncEngine } from '../../services/api/syncEngine';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useCanShareFiles, savePhotoToDevice } from '../../utils/fileSaver';
+import { getFriendlyErrorMessage } from '../../utils/errorMessages';
 
 export interface GalleryViewerProps {
   photoId: string;
@@ -27,6 +29,7 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
   const [activeRecord, setActiveRecord] = useState<StoredPhotoRecord | null>(null);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
+  const [isSyncingPhoto, setIsSyncingPhoto] = useState(false);
   const isExportingRef = useRef(false);
 
   // Capability detection once on mount
@@ -48,6 +51,7 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
 
   // ── 2. Sliding 3-Photo Preloading Window (Zero-Flash Swipes) ──────────────
   const urlCacheRef = useRef<Map<string, string>>(new Map());
+  const thumbUrlCacheRef = useRef<Map<string, string>>(new Map());
   const [, setCacheTick] = useState(0);
 
   useEffect(() => {
@@ -67,11 +71,25 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
         urlCacheRef.current.delete(cachedId);
       }
     }
+    for (const [cachedId, url] of thumbUrlCacheRef.current.entries()) {
+      if (!idsToKeep.has(cachedId)) {
+        URL.revokeObjectURL(url);
+        thumbUrlCacheRef.current.delete(cachedId);
+      }
+    }
 
-    // 2. Fetch missing full-res photos concurrently in the background
+    // 2. Fetch missing full-res photos concurrently in background
     indicesToLoad.forEach(async (idx) => {
       const p = photos[idx];
-      if (!p || urlCacheRef.current.has(p.id)) return;
+      if (!p) return;
+
+      // Preload thumbnail immediately for progressive display
+      if (p.thumbnailBlob && !thumbUrlCacheRef.current.has(p.id)) {
+        const thumbUrl = URL.createObjectURL(p.thumbnailBlob);
+        thumbUrlCacheRef.current.set(p.id, thumbUrl);
+      }
+
+      if (urlCacheRef.current.has(p.id)) return;
 
       try {
         const record = await photoRepository.getPhoto(p.id);
@@ -103,10 +121,15 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
         URL.revokeObjectURL(url);
       }
       urlCacheRef.current.clear();
+      for (const [, url] of thumbUrlCacheRef.current.entries()) {
+        URL.revokeObjectURL(url);
+      }
+      thumbUrlCacheRef.current.clear();
     };
   }, []);
 
   const currentUrl = urlCacheRef.current.get(photoId) || null;
+  const currentThumbUrl = thumbUrlCacheRef.current.get(photoId) || null;
   const prevPhoto = currentIndex > 0 ? photos[currentIndex - 1] : null;
   const nextPhoto = currentIndex < photos.length - 1 ? photos[currentIndex + 1] : null;
   const prevUrl = prevPhoto ? urlCacheRef.current.get(prevPhoto.id) || null : null;
@@ -119,7 +142,6 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
 
   useEffect(() => {
     if (sourceRect) {
-      // Trigger expand transition on next frame
       const frame = requestAnimationFrame(() => {
         setIsExpanding(false);
       });
@@ -130,7 +152,6 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
   const handleClose = useCallback(() => {
     if (isClosing) return;
 
-    // Check reduced motion safely
     const prefersReducedMotion =
       typeof window !== 'undefined' &&
       typeof window.matchMedia === 'function' &&
@@ -141,7 +162,6 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
       return;
     }
 
-    // Find thumbnail of the currently active photo in DOM
     const thumbEl = document.querySelector(
       `[data-testid="gallery-thumbnail-${photoId}"]`
     ) as HTMLElement | null;
@@ -151,7 +171,6 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
       const vw = window.innerWidth;
       const vh = window.innerHeight;
 
-      // Compute transform back into the grid thumbnail rect
       const scaleX = targetRect.width / vw;
       const scaleY = targetRect.height / vh;
       const translateX = targetRect.left - (vw - targetRect.width) / 2;
@@ -347,6 +366,8 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
         if (!res.cancelled) {
           showFeedback('PHOTO SAVED');
         }
+      } else if (res.method === 'opened_in_tab') {
+        showFeedback('PHOTO OPENED');
       } else {
         showFeedback('IMAGE DOWNLOADED');
       }
@@ -358,6 +379,22 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
       setIsExporting(false);
     }
   }, [activeRecord, currentPhotoMeta, photoId, showFeedback]);
+
+  // Sync single photo manually
+  const handleSyncPhoto = useCallback(async () => {
+    if (isSyncingPhoto) return;
+    setIsSyncingPhoto(true);
+    showFeedback('SYNCING…');
+
+    try {
+      await syncEngine.syncNow();
+      showFeedback('SYNC COMPLETED');
+    } catch (err: any) {
+      showFeedback(getFriendlyErrorMessage(err?.message));
+    } finally {
+      setIsSyncingPhoto(false);
+    }
+  }, [isSyncingPhoto, showFeedback]);
 
   // ── 6. Animated Deletion ─────────────────────────────────────────────────
   const [isDeleting, setIsDeleting] = useState(false);
@@ -383,9 +420,10 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
         setIsDeleting(false);
       }
 
-      // 3. IDB deletion in background
+      // 3. IDB deletion + deletion sync queue in background
       try {
         await photoRepository.deletePhoto(idToDelete);
+        syncEngine.processQueue();
       } catch (err) {
         console.error('[GalleryViewer] Failed to delete photo from IndexedDB:', err);
       }
@@ -404,6 +442,8 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
     hour: '2-digit',
     minute: '2-digit',
   });
+
+  const syncStatus = currentPhotoMeta?.syncStatus || 'LOCAL';
 
   return (
     <div
@@ -438,6 +478,22 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
             </span>
           )}
 
+          {/* Sync Status Badge in Header */}
+          <div
+            data-testid="viewer-sync-badge"
+            className="bg-gray-950/85 border border-gray-800 px-2.5 py-1.5 backdrop-blur-sm shadow-scrim font-mono text-xs text-gray-300 hud-label tracking-hud flex items-center space-x-1"
+          >
+            {syncStatus === 'SYNCED' ? (
+              <span className="text-emerald-400">✓ SYNCED</span>
+            ) : syncStatus === 'UPLOADING' ? (
+              <span className="text-sky-400 animate-pulse">↻ SYNCING</span>
+            ) : syncStatus === 'FAILED' ? (
+              <span className="text-rose-400">▲ FAILED</span>
+            ) : (
+              <span className="text-gray-400">● LOCAL</span>
+            )}
+          </div>
+
           {/* Photo Index Counter */}
           <div
             data-testid="viewer-index-counter"
@@ -464,7 +520,7 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
         </div>
       </header>
 
-      {/* Center Image Swipe Track */}
+      {/* Center Image Swipe Track with Progressive Loading */}
       <main
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -515,7 +571,7 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
             </div>
           )}
 
-          {/* Current Frame with Expand/Delete Animations */}
+          {/* Current Frame with Progressive Loading */}
           <div
             className={`w-full h-full flex items-center justify-center transition-all duration-180 ease-out ${
               isDeleting ? 'scale-90 opacity-0' : isExpanding ? 'scale-95 opacity-90' : 'scale-100 opacity-100'
@@ -528,6 +584,19 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
                 data-testid="viewer-main-image"
                 className="w-full h-full object-contain select-none"
               />
+            ) : currentThumbUrl ? (
+              /* Progressive thumbnail placeholder while full image is decoding */
+              <div className="relative w-full h-full flex items-center justify-center">
+                <img
+                  src={currentThumbUrl}
+                  alt={`Loading Photo ${photoId}`}
+                  className="w-full h-full object-contain filter blur-sm select-none opacity-80"
+                />
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/30">
+                  <div className="w-8 h-8 border-2 border-gray-600 border-t-gray-100 rounded-full animate-spin mb-3" />
+                  <span className="hud-label text-xs tracking-hud text-gray-300">DEVELOPING FULL RES…</span>
+                </div>
+              </div>
             ) : (
               <div className="flex flex-col items-center justify-center p-4">
                 <div className="w-8 h-8 border-2 border-gray-600 border-t-gray-100 rounded-full animate-spin mb-3" />
@@ -588,6 +657,20 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
           >
             DELETE
           </button>
+
+          {/* Optional Individual Sync Button if not synced */}
+          {syncStatus !== 'SYNCED' && (
+            <button
+              type="button"
+              onClick={handleSyncPhoto}
+              disabled={isSyncingPhoto}
+              data-testid="viewer-sync-btn"
+              aria-label="Sync photo to cloud"
+              className="px-3 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase text-sky-300 hover:text-sky-200 hover:bg-sky-950/30 border border-transparent hover:border-sky-900/50 transition-fade-120 cursor-pointer rounded-none disabled:opacity-50"
+            >
+              {isSyncingPhoto ? 'SYNCING…' : '☁ SYNC'}
+            </button>
+          )}
 
           {/* Save / Download Photo */}
           <button
