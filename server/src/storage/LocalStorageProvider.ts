@@ -14,7 +14,8 @@ export class LocalStorageProvider implements StorageProvider {
    * Resolves and verifies that key is strictly inside rootPath (prevents directory traversal).
    */
   private resolveSafePath(key: string): string {
-    if (key.includes('..') || path.isAbsolute(key)) {
+    // Prohibit null bytes, directory traversal patterns, or absolute paths
+    if (key.includes('\0') || key.includes('..') || path.isAbsolute(key)) {
       throw AppError.invalidRequest('Invalid storage key: directory traversal prohibited.');
     }
     const fullPath = path.resolve(this.rootPath, key);
@@ -39,6 +40,7 @@ export class LocalStorageProvider implements StorageProvider {
 
       return key;
     } catch (err) {
+      if (err instanceof AppError) throw err;
       throw AppError.storageError(`Failed to write file to local storage: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
@@ -68,6 +70,7 @@ export class LocalStorageProvider implements StorageProvider {
       if (err?.code === 'ENOENT') {
         return null;
       }
+      if (err instanceof AppError) throw err;
       throw AppError.storageError(`Failed to read file from local storage: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
@@ -86,6 +89,7 @@ export class LocalStorageProvider implements StorageProvider {
       if (err?.code === 'ENOENT') {
         return true;
       }
+      if (err instanceof AppError) throw err;
       throw AppError.storageError(`Failed to delete file from local storage: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
@@ -103,5 +107,40 @@ export class LocalStorageProvider implements StorageProvider {
   public async getUrl(key: string): Promise<string> {
     // For local storage, returns the relative API endpoint to stream the file
     return `/api/storage/${encodeURIComponent(key)}`;
+  }
+
+  /**
+   * Recursively lists all file keys stored under rootPath matching an optional prefix.
+   */
+  public async listKeys(prefix = ''): Promise<string[]> {
+    const keys: string[] = [];
+
+    const walk = async (dir: string) => {
+      let entries: string[] = [];
+      try {
+        entries = await fs.readdir(dir);
+      } catch {
+        return;
+      }
+
+      for (const entry of entries) {
+        if (entry.endsWith('.meta.json')) continue; // Skip metadata sidecars
+
+        const fullPath = path.join(dir, entry);
+        const stat = await fs.stat(fullPath);
+
+        if (stat.isDirectory()) {
+          await walk(fullPath);
+        } else if (stat.isFile()) {
+          const relKey = path.relative(this.rootPath, fullPath).replace(/\\/g, '/');
+          if (!prefix || relKey.startsWith(prefix)) {
+            keys.push(relKey);
+          }
+        }
+      }
+    };
+
+    await walk(this.rootPath);
+    return keys;
   }
 }

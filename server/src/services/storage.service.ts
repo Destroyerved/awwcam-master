@@ -1,4 +1,4 @@
-import { StorageProvider } from '../storage/StorageProvider.js';
+import { StorageProvider, StorageObject } from '../storage/StorageProvider.js';
 import { LocalStorageProvider } from '../storage/LocalStorageProvider.js';
 import { S3StorageProvider } from '../storage/S3StorageProvider.js';
 import { env } from '../config/env.js';
@@ -32,20 +32,21 @@ export class StorageService {
   }
 
   public generatePhotoKey(clientId: string, photoId: string, extension = 'jpg'): string {
-    return `clients/${clientId}/photos/${photoId}.${extension}`;
+    return `photos/${clientId}/${photoId}.${extension}`;
   }
 
   public generateThumbnailKey(clientId: string, photoId: string, extension = 'jpg'): string {
-    return `clients/${clientId}/thumbnails/${photoId}.${extension}`;
+    return `thumbnails/${clientId}/${photoId}.${extension}`;
   }
 
   public async savePhoto(
     clientId: string,
     photoId: string,
     imageBuffer: Buffer,
-    mimeType: string
+    mimeType: string,
+    extension = 'jpg'
   ): Promise<string> {
-    const key = this.generatePhotoKey(clientId, photoId);
+    const key = this.generatePhotoKey(clientId, photoId, extension);
     return this.provider.put(key, imageBuffer, mimeType);
   }
 
@@ -53,13 +54,14 @@ export class StorageService {
     clientId: string,
     photoId: string,
     thumbnailBuffer: Buffer,
-    mimeType: string
+    mimeType: string,
+    extension = 'jpg'
   ): Promise<string> {
-    const key = this.generateThumbnailKey(clientId, photoId);
+    const key = this.generateThumbnailKey(clientId, photoId, extension);
     return this.provider.put(key, thumbnailBuffer, mimeType);
   }
 
-  public async getObject(key: string) {
+  public async getObject(key: string): Promise<StorageObject | null> {
     return this.provider.get(key);
   }
 
@@ -67,8 +69,16 @@ export class StorageService {
     return this.provider.delete(key);
   }
 
+  public async exists(key: string): Promise<boolean> {
+    return this.provider.exists(key);
+  }
+
   public async getUrl(key: string): Promise<string> {
     return this.provider.getUrl(key);
+  }
+
+  public async listKeys(prefix = ''): Promise<string[]> {
+    return this.provider.listKeys(prefix);
   }
 }
 

@@ -13,7 +13,8 @@
     "server:dev": "npm --prefix server run dev",
     "server:build": "npm --prefix server run build",
     "server:test": "npm --prefix server run test",
-    "server:start": "npm --prefix server run start"
+    "server:cleanup": "npm --prefix server run maintenance:cleanup",
+    "server:start": "npm --prefix server start"
   },
   "dependencies": {
     "idb": "^8.0.2",

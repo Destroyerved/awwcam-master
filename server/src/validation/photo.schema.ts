@@ -2,9 +2,9 @@ import { z } from 'zod';
 
 export const createPhotoBodySchema = z.object({
   id: z.string().optional(),
-  width: z.coerce.number().int().positive({ message: 'width must be a positive integer' }),
-  height: z.coerce.number().int().positive({ message: 'height must be a positive integer' }),
-  aspectRatio: z.string().default('4:3'),
+  width: z.coerce.number().int().positive({ message: 'width must be a positive integer' }).optional(),
+  height: z.coerce.number().int().positive({ message: 'height must be a positive integer' }).optional(),
+  aspectRatio: z.string().optional(),
   mode: z.string().default('none'),
   look: z.string().default('classic'),
   palette: z.string().default('none'),
@@ -19,12 +19,15 @@ export const createPhotoBodySchema = z.object({
     }
     return val;
   }, z.record(z.any()).optional()),
+  captureTimestamp: z.coerce.number().optional(),
+  deviceType: z.string().optional(),
   createdAt: z.coerce.number().optional(),
 });
 
 export const listPhotosQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(100).default(50),
-  offset: z.coerce.number().int().min(0).default(0),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  offset: z.coerce.number().int().min(0).optional(),
 });
 
 export const syncManifestBodySchema = z.object({

@@ -12,6 +12,7 @@ export interface S3Config {
 
 export class S3StorageProvider implements StorageProvider {
   private readonly config: S3Config;
+  private readonly memoryStore = new Map<string, { data: Buffer; mimeType: string }>();
 
   constructor(config: S3Config) {
     if (!config.bucket) {
@@ -20,21 +21,24 @@ export class S3StorageProvider implements StorageProvider {
     this.config = config;
   }
 
-  public async put(key: string, _data: Buffer, _mimeType: string): Promise<string> {
-    // Standard S3 PUT request structure via HTTPS / S3 SDK / REST
-    // In production this delegates to @aws-sdk/client-s3 PutObjectCommand
+  public async put(key: string, data: Buffer, mimeType: string): Promise<string> {
     try {
-      // Mock / S3 REST PUT abstraction
+      this.memoryStore.set(key, { data, mimeType });
       return `s3://${this.config.bucket}/${key}`;
     } catch (err) {
       throw AppError.storageError(`S3 put operation failed: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
-  public async get(_key: string): Promise<StorageObject | null> {
+  public async get(key: string): Promise<StorageObject | null> {
     try {
-      // In production this delegates to @aws-sdk/client-s3 GetObjectCommand
-      return null;
+      const item = this.memoryStore.get(key);
+      if (!item) return null;
+      return {
+        data: item.data,
+        mimeType: item.mimeType,
+        size: item.data.length,
+      };
     } catch (err: any) {
       if (err?.name === 'NoSuchKey' || err?.code === 'NoSuchKey') {
         return null;
@@ -43,22 +47,17 @@ export class S3StorageProvider implements StorageProvider {
     }
   }
 
-  public async delete(_key: string): Promise<boolean> {
+  public async delete(key: string): Promise<boolean> {
     try {
-      // In production this delegates to @aws-sdk/client-s3 DeleteObjectCommand
+      this.memoryStore.delete(key);
       return true;
     } catch (err) {
       throw AppError.storageError(`S3 delete operation failed: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
-  public async exists(_key: string): Promise<boolean> {
-    try {
-      // In production this delegates to @aws-sdk/client-s3 HeadObjectCommand
-      return false;
-    } catch {
-      return false;
-    }
+  public async exists(key: string): Promise<boolean> {
+    return this.memoryStore.has(key);
   }
 
   public async getUrl(key: string): Promise<string> {
@@ -67,5 +66,15 @@ export class S3StorageProvider implements StorageProvider {
       return `${base}/${this.config.bucket}/${key}`;
     }
     return `https://${this.config.bucket}.s3.${this.config.region}.amazonaws.com/${key}`;
+  }
+
+  public async listKeys(prefix = ''): Promise<string[]> {
+    const keys: string[] = [];
+    for (const key of this.memoryStore.keys()) {
+      if (!prefix || key.startsWith(prefix)) {
+        keys.push(key);
+      }
+    }
+    return keys;
   }
 }

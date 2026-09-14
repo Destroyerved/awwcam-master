@@ -15,6 +15,8 @@ export interface PhotoRecord {
   palette: string;
   mirrorSelfie: boolean;
   adjustments?: string; // JSON string
+  captureTimestamp?: number;
+  deviceType?: string;
   createdAt: number;
   updatedAt: number;
   syncStatus: SyncStatus;
@@ -33,6 +35,8 @@ export interface PhotoMetadataDto {
   palette: string;
   mirrorSelfie: boolean;
   adjustments?: Record<string, any>;
+  captureTimestamp?: number;
+  deviceType?: string;
   createdAt: number;
   updatedAt: number;
   imageUrl?: string;
@@ -41,14 +45,16 @@ export interface PhotoMetadataDto {
 
 export interface CreatePhotoDto {
   id?: string;
-  width: number;
-  height: number;
-  aspectRatio: string;
+  width?: number;
+  height?: number;
+  aspectRatio?: string;
   mode?: string;
   look?: string;
   palette?: string;
   mirrorSelfie?: boolean;
   adjustments?: Record<string, any>;
+  captureTimestamp?: number;
+  deviceType?: string;
   createdAt?: number;
 }
 
@@ -60,4 +66,11 @@ export interface SyncManifestResponse {
   serverPhotoIds: string[];
   missingOnServer: string[];
   missingOnClient: PhotoMetadataDto[];
+}
+
+export interface PaginatedPhotosResponse {
+  items: PhotoMetadataDto[];
+  page: number;
+  limit: number;
+  total: number;
 }

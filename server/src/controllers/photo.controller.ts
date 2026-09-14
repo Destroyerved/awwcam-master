@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { photoService } from '../services/photo.service.js';
 import { syncService } from '../services/sync.service.js';
 import { quotaService } from '../services/quota.service.js';
+import { maintenanceService } from '../services/maintenance.service.js';
 import {
   createPhotoBodySchema,
   listPhotosQuerySchema,
@@ -21,15 +22,18 @@ export class PhotoController {
       let thumbnailBuffer: Buffer | undefined;
       let mimeType = 'image/jpeg';
 
-      // 1. Check multipart files
-      if (files?.image?.[0]) {
+      // 1. Check multipart files: 'file' or 'image'
+      if (files?.file?.[0]) {
+        imageBuffer = files.file[0].buffer;
+        mimeType = files.file[0].mimetype || 'image/jpeg';
+      } else if (files?.image?.[0]) {
         imageBuffer = files.image[0].buffer;
         mimeType = files.image[0].mimetype || 'image/jpeg';
       } else if (singleFile) {
         imageBuffer = singleFile.buffer;
         mimeType = singleFile.mimetype || 'image/jpeg';
       } else if (req.body.imageBase64) {
-        // Support direct JSON base64 payloads
+        // Direct Base64 payload support
         const raw = String(req.body.imageBase64);
         const match = raw.match(/^data:([^;]+);base64,(.*)$/);
         if (match) {
@@ -49,7 +53,7 @@ export class PhotoController {
       }
 
       if (!imageBuffer || imageBuffer.length === 0) {
-        throw AppError.invalidImage('Photo image file or imageBase64 is required.');
+        throw AppError.invalidImage('Photo file or image payload is required.');
       }
 
       const bodyParsed = createPhotoBodySchema.parse(req.body);
@@ -109,16 +113,13 @@ export class PhotoController {
   public async listPhotos(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const query = listPhotosQuerySchema.parse(req.query);
-      const result = await photoService.listPhotos(req.clientId!, query.limit, query.offset);
+      const result = await photoService.listPhotos(req.clientId!, query.page, query.limit);
 
       res.status(200).json({
-        data: result.items,
-        meta: {
-          total: result.total,
-          limit: result.limit,
-          offset: result.offset,
-          hasMore: result.hasMore,
-        },
+        items: result.items,
+        page: result.page,
+        limit: result.limit,
+        total: result.total,
       });
     } catch (err) {
       next(err);
@@ -156,6 +157,24 @@ export class PhotoController {
     try {
       const stats = await quotaService.getStats(req.clientId!);
       res.status(200).json({ data: stats });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  public async auditOrphans(_req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const audit = await maintenanceService.auditOrphans();
+      res.status(200).json({ data: audit });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  public async cleanupOrphans(_req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await maintenanceService.cleanupOrphans({ deleteUnreferenced: true });
+      res.status(200).json({ data: result });
     } catch (err) {
       next(err);
     }

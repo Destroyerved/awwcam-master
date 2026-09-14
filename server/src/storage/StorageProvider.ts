@@ -32,4 +32,9 @@ export interface StorageProvider {
    * Returns a URL or relative path for accessing the storage item.
    */
   getUrl(key: string): Promise<string>;
+
+  /**
+   * Lists storage keys with optional prefix filtering (for audits / maintenance).
+   */
+  listKeys(prefix?: string): Promise<string[]>;
 }

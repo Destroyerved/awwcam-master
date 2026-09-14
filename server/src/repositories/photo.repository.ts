@@ -19,6 +19,8 @@ export class PhotoRepository {
       palette: row.palette,
       mirrorSelfie: Boolean(row.mirror_selfie),
       adjustments: row.adjustments || undefined,
+      captureTimestamp: row.capture_timestamp ? Number(row.capture_timestamp) : undefined,
+      deviceType: row.device_type || undefined,
       createdAt: Number(row.created_at),
       updatedAt: Number(row.updated_at),
       syncStatus: row.sync_status || 'synced',
@@ -32,8 +34,8 @@ export class PhotoRepository {
         INSERT INTO photos (
           id, client_id, storage_key, thumbnail_key, mime_type, file_size,
           width, height, aspect_ratio, mode, look, palette,
-          mirror_selfie, adjustments, created_at, updated_at, sync_status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          mirror_selfie, adjustments, capture_timestamp, device_type, created_at, updated_at, sync_status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
 
       stmt.run(
@@ -51,6 +53,8 @@ export class PhotoRepository {
         photo.palette,
         photo.mirrorSelfie ? 1 : 0,
         photo.adjustments ?? null,
+        photo.captureTimestamp ?? null,
+        photo.deviceType ?? null,
         photo.createdAt,
         photo.updatedAt,
         photo.syncStatus
@@ -89,7 +93,7 @@ export class PhotoRepository {
    */
   public async listPhotosByClient(
     clientId: string,
-    limit = 50,
+    limit = 20,
     offset = 0
   ): Promise<{ items: PhotoRecord[]; total: number }> {
     const db = getDatabase();
@@ -138,6 +142,24 @@ export class PhotoRepository {
       return rows.map((r) => r.id);
     } catch (err) {
       throw AppError.databaseError(`Failed to get client photo IDs: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  /**
+   * Returns all storage keys (photos + thumbnails) recorded in the database (for orphan audits).
+   */
+  public async getAllRecordedStorageKeys(): Promise<{ storageKey: string; thumbnailKey: string; id: string }[]> {
+    const db = getDatabase();
+    try {
+      const stmt = db.prepare('SELECT id, storage_key, thumbnail_key FROM photos');
+      const rows = stmt.all() as { id: string; storage_key: string; thumbnail_key: string }[];
+      return rows.map((r) => ({
+        id: r.id,
+        storageKey: r.storage_key,
+        thumbnailKey: r.thumbnail_key,
+      }));
+    } catch (err) {
+      throw AppError.databaseError(`Failed to retrieve storage keys: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 }

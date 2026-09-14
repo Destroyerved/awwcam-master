@@ -68,12 +68,26 @@ export function initDatabase(dbUrl = env.DATABASE_URL): IDatabase {
         palette TEXT NOT NULL DEFAULT 'none',
         mirror_selfie INTEGER NOT NULL DEFAULT 0,
         adjustments TEXT,
+        capture_timestamp INTEGER,
+        device_type TEXT,
         created_at INTEGER NOT NULL,
         updated_at INTEGER NOT NULL,
         sync_status TEXT NOT NULL DEFAULT 'synced',
         FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE
       );
     `);
+
+    // Ensure columns exist if table was created in an earlier migration
+    try {
+      sqlite.exec(`ALTER TABLE photos ADD COLUMN capture_timestamp INTEGER;`);
+    } catch {
+      // Column already exists
+    }
+    try {
+      sqlite.exec(`ALTER TABLE photos ADD COLUMN device_type TEXT;`);
+    } catch {
+      // Column already exists
+    }
 
     // 3. Create Performance Indexes for Client Queries
     sqlite.exec(`

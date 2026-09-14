@@ -4,9 +4,10 @@ import { clientRepository } from '../repositories/client.repository.js';
 import { storageService } from './storage.service.js';
 import { quotaService } from './quota.service.js';
 import { thumbnailService } from './thumbnail.service.js';
-import { PhotoRecord, PhotoMetadataDto, CreatePhotoDto } from '../types/photo.js';
-import { PaginatedResult } from '../types/api.js';
+import { validateAndInspectImage } from '../utils/imageValidator.js';
+import { PhotoRecord, PhotoMetadataDto, CreatePhotoDto, PaginatedPhotosResponse } from '../types/photo.js';
 import { AppError } from '../utils/errors.js';
+import { logger } from '../utils/logger.js';
 
 export class PhotoService {
   private formatMetadata(record: PhotoRecord): PhotoMetadataDto {
@@ -32,19 +33,24 @@ export class PhotoService {
       palette: record.palette,
       mirrorSelfie: record.mirrorSelfie,
       adjustments: adjustmentsObj,
+      captureTimestamp: record.captureTimestamp,
+      deviceType: record.deviceType,
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
-      imageUrl: `/api/photos/${record.id}/image`,
+      imageUrl: `/api/photos/${record.id}/file`,
       thumbnailUrl: `/api/photos/${record.id}/thumbnail`,
     };
   }
 
+  /**
+   * Complete multi-step photo creation transaction with rollback on failure.
+   */
   public async createPhoto(
     clientId: string,
     dto: CreatePhotoDto,
     imageBuffer: Buffer,
     thumbnailBuffer?: Buffer,
-    mimeType = 'image/jpeg'
+    declaredMimeType?: string
   ): Promise<PhotoMetadataDto> {
     if (!imageBuffer || imageBuffer.length === 0) {
       throw AppError.invalidImage('Image buffer is empty.');
@@ -53,45 +59,90 @@ export class PhotoService {
     // 1. Ensure client exists in database
     await clientRepository.getOrCreateClient(clientId);
 
-    // 2. Enforce quota limits
-    const totalBytes = imageBuffer.length + (thumbnailBuffer?.length ?? 0);
-    await quotaService.checkQuota(clientId, totalBytes);
+    // 2. Validate & inspect image bytes (magic bytes + format + dimensions)
+    const inspected = await validateAndInspectImage(imageBuffer, declaredMimeType);
 
-    // 3. Generate IDs and timestamps
-    const photoId = dto.id && dto.id.trim() ? dto.id : randomUUID();
+    // 3. Enforce quota limits before writing files
+    const estimatedTotalBytes = imageBuffer.length + (thumbnailBuffer?.length ?? 100 * 1024);
+    await quotaService.checkQuota(clientId, estimatedTotalBytes);
+
+    // 4. Generate photo ID and timestamps
+    const photoId = dto.id && dto.id.trim() ? dto.id.trim() : randomUUID();
     const now = Date.now();
     const createdAt = dto.createdAt ?? now;
 
-    // 4. Ensure thumbnail
-    const finalThumbBuffer = await thumbnailService.ensureThumbnail(imageBuffer, thumbnailBuffer);
+    let storageKey: string | null = null;
+    let thumbnailKey: string | null = null;
 
-    // 5. Store image files in object storage
-    const storageKey = await storageService.savePhoto(clientId, photoId, imageBuffer, mimeType);
-    const thumbnailKey = await storageService.saveThumbnail(clientId, photoId, finalThumbBuffer, mimeType);
+    try {
+      // 5. Store original file in storage
+      storageKey = await storageService.savePhoto(
+        clientId,
+        photoId,
+        imageBuffer,
+        inspected.mimeType,
+        inspected.extension
+      );
 
-    // 6. Save metadata record to database
-    const record: PhotoRecord = {
-      id: photoId,
-      clientId,
-      storageKey,
-      thumbnailKey,
-      mimeType,
-      fileSize: imageBuffer.length,
-      width: dto.width,
-      height: dto.height,
-      aspectRatio: dto.aspectRatio || '4:3',
-      mode: dto.mode || 'none',
-      look: dto.look || 'classic',
-      palette: dto.palette || 'none',
-      mirrorSelfie: Boolean(dto.mirrorSelfie),
-      adjustments: dto.adjustments ? JSON.stringify(dto.adjustments) : undefined,
-      createdAt,
-      updatedAt: now,
-      syncStatus: 'synced',
-    };
+      // 6. Generate & store thumbnail (non-destructive to original)
+      const finalThumbBuffer = await thumbnailService.ensureThumbnail(
+        imageBuffer,
+        thumbnailBuffer,
+        inspected.format
+      );
 
-    const saved = await photoRepository.createPhoto(record);
-    return this.formatMetadata(saved);
+      thumbnailKey = await storageService.saveThumbnail(
+        clientId,
+        photoId,
+        finalThumbBuffer,
+        inspected.mimeType,
+        inspected.extension
+      );
+
+      // 7. Save metadata record to database
+      const record: PhotoRecord = {
+        id: photoId,
+        clientId,
+        storageKey,
+        thumbnailKey,
+        mimeType: inspected.mimeType,
+        fileSize: imageBuffer.length,
+        width: dto.width && dto.width > 0 ? dto.width : inspected.width,
+        height: dto.height && dto.height > 0 ? dto.height : inspected.height,
+        aspectRatio: dto.aspectRatio || inspected.aspectRatio,
+        mode: dto.mode || 'none',
+        look: dto.look || 'classic',
+        palette: dto.palette || 'none',
+        mirrorSelfie: Boolean(dto.mirrorSelfie),
+        adjustments: dto.adjustments ? JSON.stringify(dto.adjustments) : undefined,
+        captureTimestamp: dto.captureTimestamp,
+        deviceType: dto.deviceType,
+        createdAt,
+        updatedAt: now,
+        syncStatus: 'synced',
+      };
+
+      const saved = await photoRepository.createPhoto(record);
+      return this.formatMetadata(saved);
+    } catch (err) {
+      // Rollback on partial failure: delete stored artifacts to prevent orphaned files
+      logger.warn(`[PhotoService] Error during photo creation for ${photoId}, rolling back storage artifacts:`, err);
+      if (storageKey) {
+        try {
+          await storageService.deleteObject(storageKey);
+        } catch (delErr) {
+          logger.error(`[PhotoService] Failed to clean up original ${storageKey} during rollback:`, delErr);
+        }
+      }
+      if (thumbnailKey) {
+        try {
+          await storageService.deleteObject(thumbnailKey);
+        } catch (delErr) {
+          logger.error(`[PhotoService] Failed to clean up thumbnail ${thumbnailKey} during rollback:`, delErr);
+        }
+      }
+      throw err;
+    }
   }
 
   public async getPhoto(clientId: string, photoId: string): Promise<PhotoMetadataDto> {
@@ -139,18 +190,21 @@ export class PhotoService {
 
   public async listPhotos(
     clientId: string,
-    limit = 50,
-    offset = 0
-  ): Promise<PaginatedResult<PhotoMetadataDto>> {
+    page = 1,
+    limit = 20
+  ): Promise<PaginatedPhotosResponse> {
     await clientRepository.getOrCreateClient(clientId);
-    const { items, total } = await photoRepository.listPhotosByClient(clientId, limit, offset);
+    const safePage = Math.max(1, page);
+    const safeLimit = Math.min(50, Math.max(1, limit));
+    const offset = (safePage - 1) * safeLimit;
+
+    const { items, total } = await photoRepository.listPhotosByClient(clientId, safeLimit, offset);
 
     return {
       items: items.map((r) => this.formatMetadata(r)),
       total,
-      limit,
-      offset,
-      hasMore: offset + items.length < total,
+      page: safePage,
+      limit: safeLimit,
     };
   }
 
@@ -160,9 +214,18 @@ export class PhotoService {
       throw AppError.photoNotFound();
     }
 
-    // Delete files from storage
-    await storageService.deleteObject(record.storageKey);
-    await storageService.deleteObject(record.thumbnailKey);
+    // Delete files from storage safely (ignore missing file errors)
+    try {
+      await storageService.deleteObject(record.storageKey);
+    } catch (err) {
+      logger.warn(`[PhotoService] Warning deleting original file ${record.storageKey}:`, err);
+    }
+
+    try {
+      await storageService.deleteObject(record.thumbnailKey);
+    } catch (err) {
+      logger.warn(`[PhotoService] Warning deleting thumbnail file ${record.thumbnailKey}:`, err);
+    }
 
     // Delete record from database
     return photoRepository.deletePhoto(photoId, clientId);
