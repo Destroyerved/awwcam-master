@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { PhotoMetadata } from '../types/gallery';
+import { LocalPhotoSyncStatus } from '../storage/db';
 
 export interface GalleryState {
   photoMetadataList: PhotoMetadata[];
@@ -10,6 +11,7 @@ export interface GalleryState {
   // Actions
   setPhotoMetadataList: (list: PhotoMetadata[]) => void;
   addPhoto: (photo: PhotoMetadata) => void;
+  updatePhotoSyncStatus: (id: string, syncStatus: LocalPhotoSyncStatus, serverId?: string) => void;
   removePhoto: (id: string) => void;
   setSelectedPhotoId: (id: string | null) => void;
   setLoading: (loading: boolean) => void;
@@ -31,6 +33,18 @@ export const useGalleryStore = create<GalleryState>((set) => ({
   addPhoto: (photo) =>
     set((state) => ({
       photoMetadataList: [photo, ...state.photoMetadataList],
+    })),
+  updatePhotoSyncStatus: (id, syncStatus, serverId) =>
+    set((state) => ({
+      photoMetadataList: state.photoMetadataList.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              syncStatus,
+              serverId: serverId ?? item.serverId,
+            }
+          : item
+      ),
     })),
   removePhoto: (id) =>
     set((state) => ({

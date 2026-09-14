@@ -95,9 +95,14 @@ export class ApiClient {
     return this.request<T>(endpoint, { method: 'DELETE' });
   }
 
-  public async uploadPhoto(formData: FormData) {
-    return this.request('/api/photos', {
+  public async uploadPhoto(formData: FormData, idempotencyKey?: string) {
+    const headers: Record<string, string> = {};
+    if (idempotencyKey) {
+      headers['Idempotency-Key'] = idempotencyKey;
+    }
+    return this.request<{ id: string; [key: string]: any }>('/api/photos', {
       method: 'POST',
+      headers,
       body: formData,
     });
   }

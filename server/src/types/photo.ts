@@ -3,6 +3,7 @@ export type SyncStatus = 'synced' | 'pending' | 'failed';
 export interface PhotoRecord {
   id: string;
   clientId: string;
+  uploadId?: string; // Idempotency key from client
   storageKey: string;
   thumbnailKey: string;
   mimeType: string;
@@ -25,6 +26,7 @@ export interface PhotoRecord {
 export interface PhotoMetadataDto {
   id: string;
   clientId: string;
+  uploadId?: string;
   mimeType: string;
   fileSize: number;
   width: number;
@@ -45,6 +47,7 @@ export interface PhotoMetadataDto {
 
 export interface CreatePhotoDto {
   id?: string;
+  uploadId?: string;
   width?: number;
   height?: number;
   aspectRatio?: string;

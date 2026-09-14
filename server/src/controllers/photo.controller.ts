@@ -58,6 +58,12 @@ export class PhotoController {
 
       const bodyParsed = createPhotoBodySchema.parse(req.body);
 
+      // Support Idempotency-Key / X-Upload-ID headers as fallback if not in form body
+      const idempotencyHeader = (req.header('Idempotency-Key') || req.header('X-Upload-ID'))?.trim();
+      if (idempotencyHeader && !bodyParsed.uploadId) {
+        bodyParsed.uploadId = idempotencyHeader;
+      }
+
       const created = await photoService.createPhoto(
         clientId,
         bodyParsed,

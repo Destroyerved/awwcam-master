@@ -121,6 +121,30 @@ export const GalleryThumbnail: FC<GalleryThumbnailProps> = ({
         </div>
       )}
 
+      {/* Top Right HUD Tag: Sync Status Indicator */}
+      <div
+        className="absolute top-1.5 right-1.5 bg-gray-950/90 border border-gray-800 px-1 py-0.5 pointer-events-none shadow-scrim flex items-center space-x-1"
+        title={`Sync Status: ${photo.syncStatus || 'LOCAL'}`}
+      >
+        {photo.syncStatus === 'SYNCED' ? (
+          <span className="text-[8px] text-emerald-400 font-mono leading-none" aria-label="Synced">
+            ● SYNCED
+          </span>
+        ) : photo.syncStatus === 'UPLOADING' ? (
+          <span className="text-[8px] text-sky-400 font-mono leading-none animate-pulse" aria-label="Syncing">
+            ◌ SYNCING
+          </span>
+        ) : photo.syncStatus === 'FAILED' ? (
+          <span className="text-[8px] text-rose-400 font-mono leading-none" aria-label="Sync Failed">
+            ▲ FAILED
+          </span>
+        ) : (
+          <span className="text-[8px] text-gray-500 font-mono leading-none" aria-label="Local">
+            ○ LOCAL
+          </span>
+        )}
+      </div>
+
       {/* Bottom HUD Tag: Date / Aspect Ratio */}
       <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-gray-950/90 via-gray-950/60 to-transparent p-1.5 pt-4 flex items-end justify-between pointer-events-none opacity-80 group-hover:opacity-100 transition-opacity">
         <span className="hud-label text-[9px] tracking-hud font-tabular text-gray-300">

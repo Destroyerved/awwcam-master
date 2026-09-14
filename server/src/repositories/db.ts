@@ -56,6 +56,7 @@ export function initDatabase(dbUrl = env.DATABASE_URL): IDatabase {
       CREATE TABLE IF NOT EXISTS photos (
         id TEXT PRIMARY KEY,
         client_id TEXT NOT NULL,
+        upload_id TEXT,
         storage_key TEXT NOT NULL,
         thumbnail_key TEXT NOT NULL,
         mime_type TEXT NOT NULL,
@@ -77,7 +78,12 @@ export function initDatabase(dbUrl = env.DATABASE_URL): IDatabase {
       );
     `);
 
-    // Ensure columns exist if table was created in an earlier migration
+    // Migration helper for new columns
+    try {
+      sqlite.exec(`ALTER TABLE photos ADD COLUMN upload_id TEXT;`);
+    } catch {
+      // Column already exists
+    }
     try {
       sqlite.exec(`ALTER TABLE photos ADD COLUMN capture_timestamp INTEGER;`);
     } catch {
@@ -89,11 +95,12 @@ export function initDatabase(dbUrl = env.DATABASE_URL): IDatabase {
       // Column already exists
     }
 
-    // 3. Create Performance Indexes for Client Queries
+    // 3. Create Performance & Idempotency Indexes
     sqlite.exec(`
       CREATE INDEX IF NOT EXISTS idx_photos_client_created ON photos(client_id, created_at DESC);
       CREATE INDEX IF NOT EXISTS idx_photos_client_id ON photos(client_id, id);
       CREATE INDEX IF NOT EXISTS idx_photos_created_at ON photos(created_at DESC);
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_photos_client_upload ON photos(client_id, upload_id) WHERE upload_id IS NOT NULL;
     `);
 
     logger.info(`[DB] Database initialized successfully at ${dbPath}`);

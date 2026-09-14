@@ -1,4 +1,5 @@
-import { getDB, closeDB, StoredPhotoRecord } from './db';
+import { getDB, closeDB, StoredPhotoRecord, LocalPhotoSyncStatus } from './db';
+import { syncQueueRepository } from './syncQueueRepository';
 import { AspectRatio } from '../types/capture';
 import { AdjustmentValues } from '../types/filter';
 import { calculateCappedDimensions } from '../rendering/resolution';
@@ -38,6 +39,8 @@ export interface SavePhotoInput {
   height: number;
   filename?: string;
   id?: string;
+  uploadId?: string;
+  syncStatus?: LocalPhotoSyncStatus;
 }
 
 function loadImageFromBlob(blob: Blob): Promise<HTMLImageElement> {
@@ -121,6 +124,8 @@ export const photoRepository = {
     const id = input.id ?? `photo_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
     const timestamp = input.timestamp ?? Date.now();
     const filename = input.filename ?? generateFilename();
+    const uploadId = input.uploadId ?? `up_${id}`;
+    const syncStatus: LocalPhotoSyncStatus = input.syncStatus ?? 'LOCAL';
 
     // Generate thumbnail if not explicitly provided
     let thumbnailBlob = input.thumbnailBlob;
@@ -135,15 +140,18 @@ export const photoRepository = {
 
     const record: StoredPhotoRecord = {
       id,
+      uploadId,
       blob: input.blob,
       thumbnailBlob,
       timestamp,
+      syncStatus,
       filterId: input.filterId,
       adjustments: input.adjustments,
       aspectRatio: input.aspectRatio,
       width: input.width,
       height: input.height,
       filename,
+      retryCount: 0,
     };
 
     let attempt = 0;
@@ -151,6 +159,21 @@ export const photoRepository = {
       try {
         const db = await getDB();
         await db.put('photos', record);
+
+        // Enqueue to persistent background sync queue if it's local
+        if (syncStatus === 'LOCAL') {
+          try {
+            await syncQueueRepository.enqueue({
+              localId: id,
+              operation: 'upload',
+              retryCount: 0,
+              nextRetryAt: Date.now(),
+            });
+          } catch (qErr) {
+            console.warn('[photoRepository] Failed to enqueue upload into syncQueue:', qErr);
+          }
+        }
+
         return record;
       } catch (err) {
         if (isQuotaExceededError(err)) {
@@ -185,39 +208,91 @@ export const photoRepository = {
   },
 
   /**
-   * Retrieves all photos sorted in reverse chronological order (newest first).
-   * Includes full blobs — use getAllPhotoMetadata() when only thumbnails are needed.
+   * Updates synchronization state and serverId for a local photo.
+   */
+  async updatePhotoSyncStatus(
+    id: string,
+    updates: Partial<Pick<StoredPhotoRecord, 'syncStatus' | 'serverId' | 'lastSyncAttempt' | 'retryCount' | 'syncError'>>
+  ): Promise<void> {
+    const db = await getDB();
+    const existing = await db.get('photos', id);
+    if (!existing) return;
+
+    const updated: StoredPhotoRecord = {
+      ...existing,
+      ...updates,
+      syncStatus: updates.syncStatus ?? existing.syncStatus,
+    };
+
+    await db.put('photos', updated);
+  },
+
+  /**
+   * Retrieves all active photos sorted in reverse chronological order (newest first).
+   * Excludes photos in DELETING or DELETED state.
    */
   async getAllPhotos(): Promise<StoredPhotoRecord[]> {
     const db = await getDB();
     const photos = await db.getAllFromIndex('photos', 'by-timestamp');
-    // Index retrieves ascending, reverse for newest first
-    return photos.reverse();
+    return photos
+      .reverse()
+      .filter((p) => p.syncStatus !== 'DELETING' && p.syncStatus !== 'DELETED');
   },
 
   /**
-   * Retrieves all photo metadata with thumbnails only (no full-size blobs).
-   * Used by the gallery grid to avoid holding N full-res images in memory.
+   * Retrieves all active photo metadata with thumbnails only.
+   * Excludes photos in DELETING or DELETED state.
    */
   async getAllPhotoMetadata(): Promise<Omit<StoredPhotoRecord, 'blob'>[]> {
     const db = await getDB();
     const photos = await db.getAllFromIndex('photos', 'by-timestamp');
-    return photos.reverse().map(({ blob: _blob, ...metadata }) => metadata);
+    return photos
+      .reverse()
+      .filter((p) => p.syncStatus !== 'DELETING' && p.syncStatus !== 'DELETED')
+      .map(({ blob: _blob, ...metadata }) => metadata);
   },
 
   /**
-   * Deletes a photo record by ID.
+   * Deletes or schedules deletion of a photo record.
+   * If photo has a serverId, marks as DELETING and queues remote delete;
+   * If local only, deletes from IndexedDB immediately.
    */
   async deletePhoto(id: string): Promise<void> {
     const db = await getDB();
-    await db.delete('photos', id);
+    const photo = await db.get('photos', id);
+
+    if (photo && photo.serverId) {
+      // Mark as DELETING locally so it hides from gallery, and queue server deletion
+      await this.updatePhotoSyncStatus(id, { syncStatus: 'DELETING' });
+      await syncQueueRepository.enqueue({
+        localId: id,
+        serverId: photo.serverId,
+        operation: 'delete',
+        retryCount: 0,
+        nextRetryAt: Date.now(),
+      });
+    } else {
+      // Local only photo: delete immediately from store and queue
+      await db.delete('photos', id);
+      await syncQueueRepository.removeItemsForPhoto(id);
+    }
   },
 
   /**
-   * Clears all photos from the store.
+   * Hard removes a photo record from IndexedDB (after confirmed server deletion).
+   */
+  async purgePhoto(id: string): Promise<void> {
+    const db = await getDB();
+    await db.delete('photos', id);
+    await syncQueueRepository.removeItemsForPhoto(id);
+  },
+
+  /**
+   * Clears all photos from the store and sync queue.
    */
   async clearAllPhotos(): Promise<void> {
     const db = await getDB();
     await db.clear('photos');
+    await syncQueueRepository.clearQueue();
   },
 };

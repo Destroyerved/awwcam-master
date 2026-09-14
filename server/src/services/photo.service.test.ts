@@ -113,6 +113,49 @@ describe('PhotoService Business Logic & Storage System', () => {
     expect(webpPhoto.height).toBe(800);
   });
 
+  it('handles duplicate uploadId idempotently returning existing photo without duplicate storage', async () => {
+    const clientId = randomUUID();
+    const otherClientId = randomUUID();
+    const uploadId = 'idemp-upload-xyz-999';
+
+    const imgBuffer = await sharp({
+      create: { width: 100, height: 100, channels: 3, background: { r: 70, g: 80, b: 90 } },
+    })
+      .jpeg()
+      .toBuffer();
+
+    // 1. Initial upload
+    const initial = await photoService.createPhoto(
+      clientId,
+      { uploadId, mode: 'crt', look: 'classic' },
+      imgBuffer
+    );
+    expect(initial.id).toBeDefined();
+    expect(initial.uploadId).toBe(uploadId);
+
+    // 2. Retry upload with exact same uploadId (e.g. network dropped response)
+    const retry = await photoService.createPhoto(
+      clientId,
+      { uploadId, mode: 'crt', look: 'classic' },
+      imgBuffer
+    );
+    expect(retry.id).toBe(initial.id);
+    expect(retry.createdAt).toBe(initial.createdAt);
+
+    // 3. Verify total photos for client is 1
+    const list = await photoService.listPhotos(clientId);
+    expect(list.total).toBe(1);
+
+    // 4. Different client using same uploadId creates their own isolated photo
+    const other = await photoService.createPhoto(
+      otherClientId,
+      { uploadId, mode: 'crt' },
+      imgBuffer
+    );
+    expect(other.id).not.toBe(initial.id);
+    expect(other.clientId).toBe(otherClientId);
+  });
+
   it('paginates photos in reverse chronological order (newest first)', async () => {
     const clientId = randomUUID();
     const imgBuffer = await sharp({

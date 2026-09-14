@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export const createPhotoBodySchema = z.object({
   id: z.string().optional(),
+  uploadId: z.string().optional(),
   width: z.coerce.number().int().positive({ message: 'width must be a positive integer' }).optional(),
   height: z.coerce.number().int().positive({ message: 'height must be a positive integer' }).optional(),
   aspectRatio: z.string().optional(),

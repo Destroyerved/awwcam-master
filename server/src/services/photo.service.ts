@@ -23,6 +23,7 @@ export class PhotoService {
     return {
       id: record.id,
       clientId: record.clientId,
+      uploadId: record.uploadId,
       mimeType: record.mimeType,
       fileSize: record.fileSize,
       width: record.width,
@@ -43,7 +44,7 @@ export class PhotoService {
   }
 
   /**
-   * Complete multi-step photo creation transaction with rollback on failure.
+   * Complete multi-step photo creation transaction with idempotency and rollback on failure.
    */
   public async createPhoto(
     clientId: string,
@@ -59,14 +60,24 @@ export class PhotoService {
     // 1. Ensure client exists in database
     await clientRepository.getOrCreateClient(clientId);
 
-    // 2. Validate & inspect image bytes (magic bytes + format + dimensions)
+    // 2. Idempotency Check: if uploadId already exists for this client, return the existing photo immediately
+    const cleanUploadId = dto.uploadId?.trim();
+    if (cleanUploadId) {
+      const existing = await photoRepository.getPhotoByUploadId(clientId, cleanUploadId);
+      if (existing) {
+        logger.info(`[PhotoService] Idempotency match for client ${clientId} and uploadId ${cleanUploadId}, returning existing photo ${existing.id}`);
+        return this.formatMetadata(existing);
+      }
+    }
+
+    // 3. Validate & inspect image bytes (magic bytes + format + dimensions)
     const inspected = await validateAndInspectImage(imageBuffer, declaredMimeType);
 
-    // 3. Enforce quota limits before writing files
+    // 4. Enforce quota limits before writing files
     const estimatedTotalBytes = imageBuffer.length + (thumbnailBuffer?.length ?? 100 * 1024);
     await quotaService.checkQuota(clientId, estimatedTotalBytes);
 
-    // 4. Generate photo ID and timestamps
+    // 5. Generate photo ID and timestamps
     const photoId = dto.id && dto.id.trim() ? dto.id.trim() : randomUUID();
     const now = Date.now();
     const createdAt = dto.createdAt ?? now;
@@ -75,7 +86,7 @@ export class PhotoService {
     let thumbnailKey: string | null = null;
 
     try {
-      // 5. Store original file in storage
+      // 6. Store original file in storage
       storageKey = await storageService.savePhoto(
         clientId,
         photoId,
@@ -84,7 +95,7 @@ export class PhotoService {
         inspected.extension
       );
 
-      // 6. Generate & store thumbnail (non-destructive to original)
+      // 7. Generate & store thumbnail (non-destructive to original)
       const finalThumbBuffer = await thumbnailService.ensureThumbnail(
         imageBuffer,
         thumbnailBuffer,
@@ -99,10 +110,11 @@ export class PhotoService {
         inspected.extension
       );
 
-      // 7. Save metadata record to database
+      // 8. Save metadata record to database
       const record: PhotoRecord = {
         id: photoId,
         clientId,
+        uploadId: cleanUploadId,
         storageKey,
         thumbnailKey,
         mimeType: inspected.mimeType,

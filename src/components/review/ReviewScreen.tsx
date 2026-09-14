@@ -285,6 +285,8 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
       // Synchronize metadata with galleryStore
       useGalleryStore.getState().addPhoto({
         id: saved.id,
+        uploadId: saved.uploadId,
+        syncStatus: saved.syncStatus || 'LOCAL',
         timestamp: saved.timestamp,
         width: saved.width,
         height: saved.height,

@@ -2,6 +2,7 @@ import { useState, useEffect, type FC } from 'react';
 import { useGalleryStore } from '../../stores/galleryStore';
 import { useUIStore } from '../../stores/uiStore';
 import { photoRepository } from '../../storage/photoRepository';
+import { syncEngine, SyncEngineStatus } from '../../services/api/syncEngine';
 import { EmptyState } from './EmptyState';
 import { GalleryGrid } from './GalleryGrid';
 import { GalleryViewer } from './GalleryViewer';
@@ -26,12 +27,33 @@ export const GalleryView: FC<GalleryViewProps> = ({
   } = useGalleryStore();
   const { setActivePanel } = useUIStore();
 
+  const [syncStatus, setSyncStatus] = useState<SyncEngineStatus>({
+    isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
+    isSyncing: false,
+    pendingUploads: 0,
+    pendingDeletes: 0,
+    failedUploads: 0,
+  });
+
   const handleReturnToCamera = () => {
     if (onBackToCamera) {
       onBackToCamera();
     } else {
       setActivePanel('none');
     }
+  };
+
+  // Subscribe to sync engine status and trigger background processing
+  useEffect(() => {
+    const unsubscribe = syncEngine.subscribe((status) => {
+      setSyncStatus(status);
+    });
+    syncEngine.processQueue();
+    return unsubscribe;
+  }, []);
+
+  const handleManualSync = async () => {
+    await syncEngine.syncNow();
   };
 
   // Hydrate photo records from IndexedDB on initial mount
@@ -48,6 +70,10 @@ export const GalleryView: FC<GalleryViewProps> = ({
 
         const metadataList: PhotoMetadata[] = records.map((r) => ({
           id: r.id,
+          uploadId: r.uploadId,
+          serverId: r.serverId,
+          syncStatus: r.syncStatus || 'LOCAL',
+          syncError: r.syncError,
           timestamp: r.timestamp,
           width: r.width,
           height: r.height,
@@ -55,7 +81,7 @@ export const GalleryView: FC<GalleryViewProps> = ({
           filterId: r.filterId,
           adjustmentOverrides: r.adjustments,
           mimeType: 'image/jpeg',
-          fileSize: 0, // Not available without full blob; metadata-only
+          fileSize: 0,
           thumbnailBlob: r.thumbnailBlob,
         }));
 
@@ -121,13 +147,47 @@ export const GalleryView: FC<GalleryViewProps> = ({
           </div>
         </div>
 
-        {/* On-Device Storage Privacy Disclosure */}
-        <div
-          data-testid="gallery-disclosure-label"
-          className="hidden sm:flex items-center space-x-1.5 px-2.5 py-1 bg-gray-900/80 border border-gray-800 text-[10px] text-gray-400 font-mono tracking-hud uppercase"
-        >
-          <span aria-hidden="true">🔒</span>
-          <span>ON-DEVICE STORAGE • ZERO CLOUD SYNC</span>
+        {/* Sync Status HUD Control */}
+        <div className="flex items-center space-x-2">
+          {/* Manual Sync Button */}
+          <button
+            type="button"
+            onClick={handleManualSync}
+            disabled={syncStatus.isSyncing}
+            data-testid="gallery-sync-btn"
+            aria-label="Synchronize photos with cloud"
+            className={`px-2.5 py-1 min-h-[36px] flex items-center space-x-1.5 border font-mono text-[11px] tracking-hud uppercase cursor-pointer transition-colors ${
+              syncStatus.isSyncing
+                ? 'bg-sky-950/50 border-sky-800 text-sky-300 animate-pulse'
+                : syncStatus.failedUploads > 0
+                ? 'bg-rose-950/40 border-rose-800 text-rose-300 hover:bg-rose-900/60'
+                : syncStatus.pendingUploads > 0
+                ? 'bg-amber-950/40 border-amber-800 text-amber-300 hover:bg-amber-900/60'
+                : 'bg-gray-950 border-gray-850 text-gray-400 hover:text-gray-200 hover:border-gray-700'
+            }`}
+          >
+            <span aria-hidden="true">
+              {syncStatus.isSyncing ? '⟳' : syncStatus.failedUploads > 0 ? '▲' : '☁'}
+            </span>
+            <span>
+              {syncStatus.isSyncing
+                ? 'SYNCING…'
+                : syncStatus.failedUploads > 0
+                ? `RETRY [${syncStatus.failedUploads}]`
+                : syncStatus.pendingUploads > 0
+                ? `SYNC [${syncStatus.pendingUploads}]`
+                : 'SYNC NOW'}
+            </span>
+          </button>
+
+          {/* Local-First Disclosure Badge */}
+          <div
+            data-testid="gallery-disclosure-label"
+            className="hidden md:flex items-center space-x-1.5 px-2.5 py-1 bg-gray-900/80 border border-gray-800 text-[10px] text-gray-400 font-mono tracking-hud uppercase"
+          >
+            <span aria-hidden="true">🔒</span>
+            <span>LOCAL-FIRST • OPTIONAL SYNC</span>
+          </div>
         </div>
       </header>
 
@@ -141,7 +201,7 @@ export const GalleryView: FC<GalleryViewProps> = ({
             </span>
           </div>
         ) : photoMetadataList.length === 0 ? (
-          <EmptyState onCapture={handleReturnToCamera} className="my-auto" />
+          <EmptyState onCapture={handleReturnToCamera} />
         ) : (
           <GalleryGrid
             photos={photoMetadataList}
@@ -150,17 +210,14 @@ export const GalleryView: FC<GalleryViewProps> = ({
         )}
       </main>
 
-      {/* Full-Screen Photo Viewer Modal with Shared-Element Transition */}
+      {/* Fullscreen Photo Viewer Modal */}
       {selectedPhotoId && (
         <GalleryViewer
           photoId={selectedPhotoId}
           photos={photoMetadataList}
-          sourceRect={selectedPhotoRect}
-          onClose={() => {
-            setSelectedPhotoId(null);
-            setSelectedPhotoRect(null);
-          }}
-          onSelectPhoto={setSelectedPhotoId}
+          onClose={() => setSelectedPhotoId(null)}
+          onSelectPhoto={(id) => setSelectedPhotoId(id)}
+          sourceRect={selectedPhotoRect || undefined}
         />
       )}
     </div>

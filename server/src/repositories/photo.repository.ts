@@ -7,6 +7,7 @@ export class PhotoRepository {
     return {
       id: row.id,
       clientId: row.client_id,
+      uploadId: row.upload_id || undefined,
       storageKey: row.storage_key,
       thumbnailKey: row.thumbnail_key,
       mimeType: row.mime_type,
@@ -32,15 +33,16 @@ export class PhotoRepository {
     try {
       const stmt = db.prepare(`
         INSERT INTO photos (
-          id, client_id, storage_key, thumbnail_key, mime_type, file_size,
+          id, client_id, upload_id, storage_key, thumbnail_key, mime_type, file_size,
           width, height, aspect_ratio, mode, look, palette,
           mirror_selfie, adjustments, capture_timestamp, device_type, created_at, updated_at, sync_status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
 
       stmt.run(
         photo.id,
         photo.clientId,
+        photo.uploadId ?? null,
         photo.storageKey,
         photo.thumbnailKey,
         photo.mimeType,
@@ -85,6 +87,21 @@ export class PhotoRepository {
       }
     } catch (err) {
       throw AppError.databaseError(`Failed to get photo: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  /**
+   * Retrieves a photo by client-generated uploadId for idempotency protection.
+   */
+  public async getPhotoByUploadId(clientId: string, uploadId: string): Promise<PhotoRecord | null> {
+    const db = getDatabase();
+    try {
+      const stmt = db.prepare('SELECT * FROM photos WHERE client_id = ? AND upload_id = ?');
+      const row = stmt.get(clientId, uploadId);
+      if (!row) return null;
+      return this.mapRow(row);
+    } catch (err) {
+      throw AppError.databaseError(`Failed to get photo by uploadId: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
