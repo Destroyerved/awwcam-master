@@ -95,4 +95,35 @@ describe('PHOTO_MODE_REGISTRY', () => {
     expect(resolvePhotoModeAspectRatio('receipt', '4:3')).toBe('3:7');
     expect(resolvePhotoModeAspectRatio('crt', '4:3')).toBe('4:3');
   });
+
+  it('supports continuous switching: CRT -> 1-BIT -> NIGHT VISION -> NONE', () => {
+    const sequence = ['crt', '1-bit', 'night-vision', 'none'];
+    sequence.forEach((modeId) => {
+      const mode = getPhotoModeById(modeId);
+      expect(mode.id).toBe(modeId);
+      expect(mode.name).toBeDefined();
+      expect(mode.description).toBeDefined();
+    });
+  });
+
+  it('verifies all 7 independent photo modes + NONE have dedicated definitions', () => {
+    const expectedModes = [
+      { id: 'none', category: 'standard', rendererKind: 'shader' },
+      { id: 'crt', category: 'retro', rendererKind: 'shader' },
+      { id: '1-bit', category: 'retro', rendererKind: 'shader' },
+      { id: 'night-vision', category: 'sensor', rendererKind: 'shader-plus-overlay' },
+      { id: 'receipt', category: 'print', rendererKind: 'shader-plus-overlay' },
+      { id: 'depth-map', category: 'sensor', rendererKind: 'shader' },
+      { id: 'blob-tracking', category: 'vision', rendererKind: 'shader-plus-overlay' },
+      { id: 'datamosh', category: 'experimental', rendererKind: 'shader-multipass' },
+    ];
+
+    expectedModes.forEach(({ id, category, rendererKind }) => {
+      const mode = getPhotoModeById(id);
+      expect(mode.id).toBe(id);
+      expect(mode.category).toBe(category);
+      expect(mode.rendererKind).toBe(rendererKind);
+    });
+  });
 });
+

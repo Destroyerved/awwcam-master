@@ -2,6 +2,8 @@ import { describe, it, expect, afterEach } from 'vitest';
 import {
   calculateCappedDimensions,
   calculateScaledDimensions,
+  calculatePreviewDimensions,
+  computeCropCoverScale,
   getClampedDevicePixelRatio,
   getTrackDimensions,
   DEFAULT_MAX_EDGE,
@@ -112,6 +114,68 @@ describe('calculateScaledDimensions', () => {
   });
 });
 
+describe('calculatePreviewDimensions', () => {
+  it('returns zeros for non-positive viewport inputs', () => {
+    expect(calculatePreviewDimensions(0, 0)).toEqual({
+      logicalWidth: 0,
+      logicalHeight: 0,
+      physicalWidth: 0,
+      physicalHeight: 0,
+      dpr: 1.0,
+    });
+  });
+
+  it('sizes preview drawing buffer directly from viewport CSS dimensions * effective DPR', () => {
+    // 800x600 viewport at 2x DPR -> 1600x1200 physical buffer
+    const dims = calculatePreviewDimensions(800, 600, 2.0);
+    expect(dims.logicalWidth).toBe(800);
+    expect(dims.logicalHeight).toBe(600);
+    expect(dims.physicalWidth).toBe(1600);
+    expect(dims.physicalHeight).toBe(1200);
+    expect(dims.dpr).toBe(2.0);
+  });
+
+  it('caps 4K viewport on 2x DPR screen to maxEdge 2560px preventing GPU out-of-memory', () => {
+    // 2560x1440 viewport at 2x DPR -> 5120x2880 raw -> capped to 2560x1440
+    const dims = calculatePreviewDimensions(2560, 1440, 2.0);
+    expect(dims.physicalWidth).toBe(2560);
+    expect(dims.physicalHeight).toBe(1440);
+  });
+
+  it('clamps 3x mobile DPR to 2x for preview rendering', () => {
+    const dims = calculatePreviewDimensions(390, 844, 3.0);
+    expect(dims.dpr).toBe(2.0);
+    expect(dims.physicalWidth).toBe(780);
+    expect(dims.physicalHeight).toBe(1688);
+  });
+});
+
+describe('computeCropCoverScale', () => {
+  it('returns unit scale for matching aspect ratios', () => {
+    const scale = computeCropCoverScale(1920, 1080, 1920, 1080);
+    expect(scale).toEqual({ scaleX: 1.0, scaleY: 1.0, offsetX: 0.0, offsetY: 0.0 });
+  });
+
+  it('crops width when viewport is narrower/taller than source (e.g. mobile portrait with 16:9 feed)', () => {
+    // Viewport 9:16 (0.5625), Feed 16:9 (1.7778)
+    const scale = computeCropCoverScale(1920, 1080, 1080, 1920);
+    // targetAR / srcAR = (1080/1920) / (1920/1080) = 0.5625 / 1.7778 = 0.3164
+    expect(scale.scaleX).toBeCloseTo(0.3164, 3);
+    expect(scale.scaleY).toBe(1.0);
+    expect(scale.offsetX).toBe(0.0);
+    expect(scale.offsetY).toBe(0.0);
+  });
+
+  it('crops height when viewport is wider than source (e.g. ultrawide screen with 4:3 feed)', () => {
+    // Viewport 21:9 (2.333), Feed 4:3 (1.333)
+    const scale = computeCropCoverScale(1440, 1080, 2520, 1080);
+    expect(scale.scaleX).toBe(1.0);
+    expect(scale.scaleY).toBeCloseTo(1.3333 / 2.3333, 3);
+    expect(scale.offsetX).toBe(0.0);
+    expect(scale.offsetY).toBe(0.0);
+  });
+});
+
 describe('getTrackDimensions', () => {
   it('extracts width and height from valid MediaTrackSettings', () => {
     const trackSettings: MediaTrackSettings = {
@@ -120,6 +184,29 @@ describe('getTrackDimensions', () => {
       frameRate: 60,
     };
     expect(getTrackDimensions(trackSettings)).toEqual({ width: 1920, height: 1080 });
+  });
+
+  it('extracts width and height from HTMLVideoElement with videoWidth/videoHeight', () => {
+    const video = document.createElement('video');
+    Object.defineProperty(video, 'videoWidth', { value: 1280 });
+    Object.defineProperty(video, 'videoHeight', { value: 720 });
+    expect(getTrackDimensions(video)).toEqual({ width: 1280, height: 720 });
+  });
+
+  it('extracts width and height from HTMLVideoElement with srcObject stream track settings', () => {
+    const video = document.createElement('video');
+    Object.defineProperty(video, 'videoWidth', { value: 0 });
+    Object.defineProperty(video, 'videoHeight', { value: 0 });
+
+    const mockTrack = {
+      getSettings: () => ({ width: 3840, height: 2160 }),
+    };
+    const mockStream = {
+      getVideoTracks: () => [mockTrack],
+    } as unknown as MediaStream;
+
+    Object.defineProperty(video, 'srcObject', { value: mockStream });
+    expect(getTrackDimensions(video)).toEqual({ width: 3840, height: 2160 });
   });
 
   it('falls back to default dimensions when settings are missing or invalid', () => {

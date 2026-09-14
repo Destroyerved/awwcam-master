@@ -1,5 +1,7 @@
 import {
   calculateScaledDimensions,
+  calculatePreviewDimensions,
+  computeCropCoverScale,
   getClampedDevicePixelRatio,
   DEFAULT_MAX_EDGE,
 } from './resolution';
@@ -47,27 +49,53 @@ export class Canvas2DFallback {
     // No-op for immediate CPU render, provided for interface parity with WebGL2Renderer
   }
 
-  public render(source: RenderSource): void {
+  public render(source: RenderSource, containerWidth?: number, containerHeight?: number): void {
     if (this.isDestroyed || !this.ctx) return;
 
     const { width: srcWidth, height: srcHeight, ready } = getRenderSourceDimensions(source);
     if (!ready) return;
 
     const dpr = getClampedDevicePixelRatio();
-    const { physicalWidth: width, physicalHeight: height } = calculateScaledDimensions(
-      srcWidth,
-      srcHeight,
-      dpr,
-      this.maxEdge
-    );
+    const cssW =
+      typeof containerWidth === 'number' && containerWidth > 0
+        ? containerWidth
+        : this.canvas.clientWidth > 0
+        ? this.canvas.clientWidth
+        : (this.canvas.parentElement?.clientWidth || 0);
+    const cssH =
+      typeof containerHeight === 'number' && containerHeight > 0
+        ? containerHeight
+        : this.canvas.clientHeight > 0
+        ? this.canvas.clientHeight
+        : (this.canvas.parentElement?.clientHeight || 0);
+
+    let width: number;
+    let height: number;
+
+    if (cssW > 0 && cssH > 0) {
+      const scaled = calculatePreviewDimensions(cssW, cssH, dpr, this.maxEdge);
+      width = scaled.physicalWidth;
+      height = scaled.physicalHeight;
+    } else {
+      const scaled = calculateScaledDimensions(srcWidth, srcHeight, dpr, this.maxEdge);
+      width = scaled.physicalWidth;
+      height = scaled.physicalHeight;
+    }
 
     if (this.canvas.width !== width || this.canvas.height !== height) {
       this.canvas.width = width;
       this.canvas.height = height;
     }
 
-    // Draw source frame to 2D canvas
-    this.ctx.drawImage(source as CanvasImageSource, 0, 0, width, height);
+    // Crop-to-fill cover sampling: never stretch camera frames
+    const cover = computeCropCoverScale(srcWidth, srcHeight, width, height);
+    const sw = Math.round(srcWidth * cover.scaleX);
+    const sh = Math.round(srcHeight * cover.scaleY);
+    const sx = Math.round((srcWidth - sw) / 2);
+    const sy = Math.round((srcHeight - sh) / 2);
+
+    // Draw source frame to 2D canvas with cover crop
+    this.ctx.drawImage(source as CanvasImageSource, sx, sy, sw, sh, 0, 0, width, height);
 
     this.applyToneMapping(width, height);
   }

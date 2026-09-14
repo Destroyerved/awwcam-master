@@ -18,6 +18,7 @@ import { GalleryView } from './components/gallery';
 import { TerminalLanding } from './components/landing';
 import { useCameraStream } from './hooks/useCameraStream';
 import { usePreferencesSync } from './hooks/usePreferencesSync';
+import { useFullscreen } from './hooks/useFullscreen';
 import { useUIStore } from './stores/uiStore';
 import { useCaptureStore } from './stores/captureStore';
 import { useFilterStore } from './stores/filterStore';
@@ -59,6 +60,8 @@ export default function App() {
   const activeFilterId = useFilterStore((state) => state.activeFilterId);
   const activePhotoModeId = useFilterStore((state) => state.activePhotoModeId);
   const setActiveFilterId = useFilterStore((state) => state.setActiveFilterId);
+
+  const { isFullscreen, isSupported: isFsSupported, toggleFullscreen } = useFullscreen();
 
   const isAdjustmentsOpen = activePanel === 'adjustments';
   const isRatioOpen = activePanel === 'aspect_ratio';
@@ -143,7 +146,7 @@ export default function App() {
   // 1. Top-Level Entry Screen: Watch_Dogs Hacker Terminal Landing
   if (currentScreen === 'landing') {
     return (
-      <main className="relative w-screen h-dvh-screen min-h-dvh-screen overflow-hidden bg-black select-none">
+      <main className="fixed inset-0 w-full h-full h-dvh-screen min-h-dvh-screen overflow-hidden bg-black select-none">
         <TerminalLanding
           initialTheme={terminalTheme}
           initialAccent={terminalAccent}
@@ -161,7 +164,7 @@ export default function App() {
   }
 
   return (
-    <main className="relative w-screen h-dvh-screen min-h-dvh-screen overflow-hidden bg-background text-foreground select-none flex items-center justify-center">
+    <main className="fixed inset-0 w-full h-full h-dvh-screen min-h-dvh-screen overflow-hidden bg-background text-foreground select-none flex items-center justify-center">
       {/* Full-Frame Flash Overlay */}
       <FlashOverlay />
 
@@ -177,7 +180,7 @@ export default function App() {
           - Dims and scales subtly when Gallery Viewfinder Cover is active.
         */}
         <div
-          className={`relative w-full h-full flex items-center justify-center overflow-hidden transition-viewfinder-dim ${
+          className={`fixed inset-0 w-full h-full flex items-center justify-center overflow-hidden transition-viewfinder-dim ${
             isGalleryOpen ? 'opacity-25 scale-[0.98] pointer-events-none' : 'opacity-100 scale-100'
           }`}
         >
@@ -261,8 +264,27 @@ export default function App() {
               )}
             </div>
 
-            {/* Right Cluster: Overflow Menu (Adjust/Timer/Sound collapsed) */}
+            {/* Right Cluster: Fullscreen & Overflow Menu (Adjust/Timer/Sound collapsed) */}
             <div className="relative flex items-center space-x-2 pointer-events-auto">
+              {/* Explicit Fullscreen Button */}
+              {isFsSupported && (
+                <button
+                  type="button"
+                  onClick={toggleFullscreen}
+                  data-testid="toggle-fullscreen-btn"
+                  aria-label={isFullscreen ? 'Exit full screen' : 'Enter full screen'}
+                  aria-pressed={isFullscreen}
+                  title={isFullscreen ? 'Exit full screen (Esc)' : 'Enter full screen'}
+                  className={`px-2.5 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center justify-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
+                    isFullscreen
+                      ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
+                      : 'bg-gray-950/85 border-gray-800 text-gray-400 hover:text-gray-200 hover:bg-gray-900'
+                  }`}
+                >
+                  {isFullscreen ? 'EXIT FS' : 'FULLSCREEN'}
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => setIsOverflowOpen((prev) => !prev)}
@@ -284,6 +306,26 @@ export default function App() {
                   className="absolute top-full right-0 mt-1.5 flex flex-col space-y-1 bg-gray-950/90 border border-gray-800 p-1.5 backdrop-blur-md shadow-scrim panel-instrument-in"
                   data-testid="overflow-dropdown"
                 >
+                  {/* Fullscreen Option inside Overflow */}
+                  {isFsSupported && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        toggleFullscreen();
+                        setIsOverflowOpen(false);
+                      }}
+                      data-testid="overflow-fullscreen-btn"
+                      aria-label={isFullscreen ? 'Exit full screen' : 'Enter full screen'}
+                      className={`px-3 py-2 min-h-[44px] sm:min-h-[36px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer whitespace-nowrap ${
+                        isFullscreen
+                          ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
+                          : 'bg-transparent text-gray-300 hover:text-white border-transparent hover:border-gray-800'
+                      }`}
+                    >
+                      {isFullscreen ? 'EXIT FULLSCREEN' : 'FULLSCREEN'}
+                    </button>
+                  )}
+
                   {/* Adjustments Panel Toggle */}
                   <button
                     type="button"

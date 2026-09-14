@@ -44,7 +44,7 @@ describe('Canvas2DFallback', () => {
 
     expect(mockCanvas.width).toBe(1920);
     expect(mockCanvas.height).toBe(1080);
-    expect(mockCtx.drawImage).toHaveBeenCalledWith(mockVideo, 0, 0, 1920, 1080);
+    expect(mockCtx.drawImage).toHaveBeenCalledWith(mockVideo, 0, 0, 1920, 1080, 0, 0, 1920, 1080);
   });
 
   it('draws video frame capped to custom maxEdge when option provided', () => {
@@ -60,7 +60,7 @@ describe('Canvas2DFallback', () => {
 
     expect(mockCanvas.width).toBe(1280);
     expect(mockCanvas.height).toBe(720);
-    expect(mockCtx.drawImage).toHaveBeenCalledWith(mockVideo, 0, 0, 1280, 720);
+    expect(mockCtx.drawImage).toHaveBeenCalledWith(mockVideo, 0, 0, 1920, 1080, 0, 0, 1280, 720);
   });
 
   it('stops rendering after destroy()', () => {

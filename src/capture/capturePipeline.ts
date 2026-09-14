@@ -1,6 +1,7 @@
 import { AspectRatio } from '../types/capture';
 import { ToneParameters, WebGL2Renderer, RenderSource, PhotoModeParameters } from '../rendering/WebGL2Renderer';
 import { Canvas2DFallback } from '../rendering/Canvas2DFallback';
+import { getTrackDimensions } from '../rendering/resolution';
 import { computeCropRect, generateFilename } from './captureUtils';
 import { compositeReceiptImage } from '../photoModes/receiptPaper';
 import { renderBlobOverlay } from '../photoModes/blobTracker';
@@ -323,8 +324,9 @@ export async function captureFrame(
     );
   }
 
-  const nativeWidth = video.videoWidth;
-  const nativeHeight = video.videoHeight;
+  const streamDims = getTrackDimensions(video, video.videoWidth || 1920, video.videoHeight || 1080);
+  const nativeWidth = streamDims.width;
+  const nativeHeight = streamDims.height;
 
   // 2. Stage A: Render full-frame through WebGL2 shader at native resolution
   // Use pooled renderer when available to avoid context thrashing

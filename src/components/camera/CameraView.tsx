@@ -223,7 +223,10 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
     const updateContainerSize = useCallback(() => {
       if (containerRef.current) {
         const rect = containerRef.current.getBoundingClientRect();
-        const newSize = { width: rect.width, height: rect.height };
+        const newSize = {
+          width: Math.round(rect.width || (typeof window !== 'undefined' ? window.innerWidth : 0)),
+          height: Math.round(rect.height || (typeof window !== 'undefined' ? window.innerHeight : 0)),
+        };
         // Only trigger React re-render if size actually changed (avoids no-op renders)
         if (newSize.width !== containerSizeRef.current.width || newSize.height !== containerSizeRef.current.height) {
           containerSizeRef.current = newSize;
@@ -236,8 +239,26 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
     useEffect(() => {
       updateContainerSize();
 
-      window.addEventListener('resize', updateContainerSize);
-      window.addEventListener('orientationchange', updateContainerSize);
+      let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+      const debouncedUpdate = () => {
+        updateContainerSize();
+        if (debounceTimer) clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(updateContainerSize, 100);
+      };
+
+      window.addEventListener('resize', debouncedUpdate);
+      window.addEventListener('orientationchange', debouncedUpdate);
+
+      // Listen to Visual Viewport API if supported (handles mobile chrome slide, keyboard, browser zoom)
+      if (typeof window !== 'undefined' && window.visualViewport) {
+        window.visualViewport.addEventListener('resize', debouncedUpdate);
+        window.visualViewport.addEventListener('scroll', debouncedUpdate);
+      }
+
+      // Listen to Screen Orientation API if supported
+      if (typeof screen !== 'undefined' && screen.orientation) {
+        screen.orientation.addEventListener('change', debouncedUpdate);
+      }
 
       let observer: ResizeObserver | null = null;
       if (typeof ResizeObserver !== 'undefined') {
@@ -248,11 +269,22 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
         if (containerRef.current) {
           observer.observe(containerRef.current);
         }
+        if (document.body) {
+          observer.observe(document.body);
+        }
       }
 
       return () => {
-        window.removeEventListener('resize', updateContainerSize);
-        window.removeEventListener('orientationchange', updateContainerSize);
+        if (debounceTimer) clearTimeout(debounceTimer);
+        window.removeEventListener('resize', debouncedUpdate);
+        window.removeEventListener('orientationchange', debouncedUpdate);
+        if (typeof window !== 'undefined' && window.visualViewport) {
+          window.visualViewport.removeEventListener('resize', debouncedUpdate);
+          window.visualViewport.removeEventListener('scroll', debouncedUpdate);
+        }
+        if (typeof screen !== 'undefined' && screen.orientation) {
+          screen.orientation.removeEventListener('change', debouncedUpdate);
+        }
         if (observer) {
           observer.disconnect();
         }
@@ -398,7 +430,9 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
         }
         const video = videoRef.current;
         if (rendererRef.current && video) {
-          rendererRef.current.render(video);
+          const w = containerSizeRef.current.width;
+          const h = containerSizeRef.current.height;
+          rendererRef.current.render(video, w, h);
         }
         animationFrameIdRef.current = window.requestAnimationFrame(renderFrame);
       };
@@ -520,9 +554,15 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
         <canvas
           ref={canvasRef}
           data-testid="camera-canvas"
-          className={`w-full h-full object-cover select-none pointer-events-none transition-transform duration-150 ${
+          className={`w-full h-full block object-cover select-none pointer-events-none transition-transform duration-150 ${
             shouldMirror ? '-scale-x-100' : 'scale-x-100'
           }`}
+          style={{
+            width: '100%',
+            height: '100%',
+            display: 'block',
+            objectFit: 'cover',
+          }}
         />
 
         {/* Crop Overlay — shows active aspect ratio frame */}

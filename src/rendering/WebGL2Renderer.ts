@@ -2,6 +2,8 @@ import { baseFragmentShader } from './shaders/base.frag';
 import { baseVertexShader } from './shaders/base.vert';
 import {
   calculateScaledDimensions,
+  calculatePreviewDimensions,
+  computeCropCoverScale,
   getClampedDevicePixelRatio,
   DEFAULT_MAX_EDGE,
 } from './resolution';
@@ -263,12 +265,18 @@ export class WebGL2Renderer {
   private uniformsDirty = true;
   private programBound = false;
 
-  // Performance: cached source dimensions to avoid per-frame recalculation
+  // Performance: cached source & container dimensions to avoid per-frame recalculation
   private cachedSrcWidth = 0;
   private cachedSrcHeight = 0;
+  private cachedContainerWidth = 0;
+  private cachedContainerHeight = 0;
   private cachedDpr = 0;
   private cachedOutWidth = 0;
   private cachedOutHeight = 0;
+  private cachedScaleX = 1.0;
+  private cachedScaleY = 1.0;
+  private cachedOffsetX = 0.0;
+  private cachedOffsetY = 0.0;
 
   // Performance: track texture dimensions for texSubImage2D optimization
   private lastTexWidth = 0;
@@ -577,7 +585,13 @@ export class WebGL2Renderer {
     return { ...this.targetToneParams };
   }
 
-  private uploadUniforms(width: number, height: number, now: number): void {
+  private uploadUniforms(
+    width: number,
+    height: number,
+    now: number,
+    uvScale: [number, number] = [1.0, 1.0],
+    uvOffset: [number, number] = [0.0, 0.0]
+  ): void {
     const gl = this.gl;
     const info = this.activeProgramInfo;
     if (!info) return;
@@ -587,12 +601,16 @@ export class WebGL2Renderer {
     const uTimeLoc = this.getUniformLocation(info, 'u_time');
     const uGrainSeedLoc = this.getUniformLocation(info, 'u_grainSeed');
     const uNoiseSeedLoc = this.getUniformLocation(info, 'u_noiseSeed');
+    const uUvScaleLoc = this.getUniformLocation(info, 'u_uvScale');
+    const uUvOffsetLoc = this.getUniformLocation(info, 'u_uvOffset');
 
     if (uTexelSizeLoc) gl.uniform2f(uTexelSizeLoc, 1.0 / width, 1.0 / height);
     if (uResolutionLoc) gl.uniform2f(uResolutionLoc, width, height);
     if (uTimeLoc) gl.uniform1f(uTimeLoc, (now - this.startTime) / 1000.0);
     if (uGrainSeedLoc) gl.uniform1f(uGrainSeedLoc, this.grainSeed);
     if (uNoiseSeedLoc) gl.uniform1f(uNoiseSeedLoc, this.grainSeed + (this.photoModeParams.noiseSeed ?? 0));
+    if (uUvScaleLoc) gl.uniform2f(uUvScaleLoc, uvScale[0], uvScale[1]);
+    if (uUvOffsetLoc) gl.uniform2f(uUvOffsetLoc, uvOffset[0], uvOffset[1]);
 
     // Photo Mode / CRT specific uniforms
     const uCrtIntensityLoc = this.getUniformLocation(info, 'u_crtIntensity');
@@ -786,7 +804,7 @@ export class WebGL2Renderer {
     if (uPaletteStrengthLoc) gl.uniform1f(uPaletteStrengthLoc, p.paletteStrength);
   }
 
-  public render(source: RenderSource): void {
+  public render(source: RenderSource, containerWidth?: number, containerHeight?: number): void {
     if (this.isDestroyed || !this.activeProgramInfo || !this.gl) return;
 
     const { width: srcWidth, height: srcHeight, ready } = getRenderSourceDimensions(source);
@@ -876,27 +894,57 @@ export class WebGL2Renderer {
       this.uniformsDirty = true;
     }
 
-    // 3. Cap working resolution preserving aspect ratio and scale for High-DPI
+    // 3. Determine viewport CSS dimensions and calculate High-DPI physical render buffer
+    const currentDpr = getClampedDevicePixelRatio();
+    const cssW =
+      typeof containerWidth === 'number' && containerWidth > 0
+        ? containerWidth
+        : this.canvas.clientWidth > 0
+        ? this.canvas.clientWidth
+        : (this.canvas.parentElement?.clientWidth || 0);
+    const cssH =
+      typeof containerHeight === 'number' && containerHeight > 0
+        ? containerHeight
+        : this.canvas.clientHeight > 0
+        ? this.canvas.clientHeight
+        : (this.canvas.parentElement?.clientHeight || 0);
+
     let width: number;
     let height: number;
     let dimensionsChanged = false;
-    const currentDpr = getClampedDevicePixelRatio();
 
     if (
       srcWidth !== this.cachedSrcWidth ||
       srcHeight !== this.cachedSrcHeight ||
+      cssW !== this.cachedContainerWidth ||
+      cssH !== this.cachedContainerHeight ||
       currentDpr !== this.cachedDpr
     ) {
-      const scaled = calculateScaledDimensions(srcWidth, srcHeight, currentDpr, this.maxEdge);
-      width = scaled.physicalWidth;
-      height = scaled.physicalHeight;
+      if (cssW > 0 && cssH > 0) {
+        const scaled = calculatePreviewDimensions(cssW, cssH, currentDpr, this.maxEdge);
+        width = scaled.physicalWidth;
+        height = scaled.physicalHeight;
+      } else {
+        const scaled = calculateScaledDimensions(srcWidth, srcHeight, currentDpr, this.maxEdge);
+        width = scaled.physicalWidth;
+        height = scaled.physicalHeight;
+      }
+
+      const cover = computeCropCoverScale(srcWidth, srcHeight, width, height);
+      this.cachedScaleX = cover.scaleX;
+      this.cachedScaleY = cover.scaleY;
+      this.cachedOffsetX = cover.offsetX;
+      this.cachedOffsetY = cover.offsetY;
 
       this.cachedSrcWidth = srcWidth;
       this.cachedSrcHeight = srcHeight;
+      this.cachedContainerWidth = cssW;
+      this.cachedContainerHeight = cssH;
       this.cachedDpr = currentDpr;
       this.cachedOutWidth = width;
       this.cachedOutHeight = height;
       dimensionsChanged = true;
+      this.uniformsDirty = true;
     } else {
       width = this.cachedOutWidth;
       height = this.cachedOutHeight;
@@ -920,7 +968,13 @@ export class WebGL2Renderer {
 
     // 5. Upload Uniforms
     if (this.uniformsDirty) {
-      this.uploadUniforms(width, height, now);
+      this.uploadUniforms(
+        width,
+        height,
+        now,
+        [this.cachedScaleX, this.cachedScaleY],
+        [this.cachedOffsetX, this.cachedOffsetY]
+      );
       this.uniformsDirty = false;
     }
 
@@ -1008,7 +1062,7 @@ export class WebGL2Renderer {
     const activeInfo = this.activeProgramInfo;
     gl.useProgram(activeInfo.program);
 
-    this.uploadUniforms(width, height, now);
+    this.uploadUniforms(width, height, now, [1.0, 1.0], [0.0, 0.0]);
 
     const currentMode = getPhotoModeById(this.activePhotoModeId);
     const requiresPrev = currentMode.requiresPreviousFrame === true;
@@ -1045,11 +1099,17 @@ export class WebGL2Renderer {
   }
 
   public invalidateDimensions(): void {
+    this.cachedContainerWidth = 0;
+    this.cachedContainerHeight = 0;
     this.cachedSrcWidth = 0;
     this.cachedSrcHeight = 0;
     this.cachedDpr = 0;
     this.cachedOutWidth = 0;
     this.cachedOutHeight = 0;
+    this.cachedScaleX = 1.0;
+    this.cachedScaleY = 1.0;
+    this.cachedOffsetX = 0.0;
+    this.cachedOffsetY = 0.0;
     this.uniformsDirty = true;
   }
 

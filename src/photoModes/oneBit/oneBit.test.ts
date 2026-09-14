@@ -54,4 +54,29 @@ describe('1-BIT Photo Mode Module', () => {
     expect(ONE_BIT_CONTROL_LIMITS.contrast.min).toBe(0.5);
     expect(ONE_BIT_CONTROL_LIMITS.contrast.max).toBe(2.0);
   });
+
+  it('implements pure deterministic GPU ordered dithering pipeline without temporal noise', () => {
+    // 1. Rec.709 Luminance
+    expect(oneBitFragmentShader).toContain('dot(rawSample.rgb, vec3(0.2126, 0.7152, 0.0722))');
+
+    // 2. Pre-quantization contrast adjustment
+    expect(oneBitFragmentShader).toContain('(L - 0.5) * contrast + 0.5');
+
+    // 3. Spatial dither coordinates from gl_FragCoord (deterministic, resolution-scaled)
+    expect(oneBitFragmentShader).toContain('floor(gl_FragCoord.xy / ditherScale)');
+
+    // 4. Matrix threshold comparison
+    expect(oneBitFragmentShader).toContain('bayer4x4[by * 4 + bx]');
+    expect(oneBitFragmentShader).toContain('bayer8x8[by * 8 + bx]');
+
+    // 5. Binary step quantization
+    expect(oneBitFragmentShader).toContain('L < threshold ? 0.0 : 1.0');
+
+    // 6. Two-tonal paper/ink mapping
+    expect(oneBitFragmentShader).toContain('mix(inkCol, paperCol, bit)');
+
+    // 7. No temporal random flicker in shader (purely deterministic spatial hashing)
+    expect(oneBitFragmentShader).not.toContain('u_noiseSeed');
+    expect(oneBitFragmentShader).not.toContain('fract(sin(');
+  });
 });

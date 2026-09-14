@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import App from '../../App';
 import { useCameraStore } from '../../stores/cameraStore';
 import { useUIStore } from '../../stores/uiStore';
@@ -60,6 +60,19 @@ describe('Responsive Layout & Breakpoints System', () => {
         removeEventListener: vi.fn(),
       },
     });
+
+    Object.defineProperty(document, 'fullscreenEnabled', {
+      writable: true,
+      configurable: true,
+      value: true,
+    });
+    Object.defineProperty(document, 'fullscreenElement', {
+      writable: true,
+      configurable: true,
+      value: null,
+    });
+    document.documentElement.requestFullscreen = vi.fn().mockResolvedValue(undefined);
+    document.exitFullscreen = vi.fn().mockResolvedValue(undefined);
 
     vi.spyOn(photoRepository, 'getAllPhotos').mockResolvedValue([]);
     vi.spyOn(photoRepository, 'getAllPhotoMetadata').mockResolvedValue([]);
@@ -216,9 +229,96 @@ describe('Responsive Layout & Breakpoints System', () => {
     });
 
     // Simulate orientation change to Landscape
-    setViewport(844, 390);
-    window.dispatchEvent(new Event('orientationchange'));
+    act(() => {
+      setViewport(844, 390);
+      window.dispatchEvent(new Event('orientationchange'));
+    });
 
     expect(screen.getByTestId('camera-view-container')).toBeInTheDocument();
+  });
+
+  it('9. Desktop 1366x768 & 2560x1440: renders true full-screen camera without letterboxing margins', async () => {
+    // 1366x768 (Standard Laptop/Desktop)
+    setViewport(1366, 768);
+    const { unmount } = render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('camera-view-container')).toBeInTheDocument();
+    });
+
+    let cameraContainer = screen.getByTestId('camera-view-container');
+    expect(cameraContainer).toHaveClass('w-full');
+    expect(cameraContainer).toHaveClass('h-full');
+    expect(screen.getByTestId('camera-canvas')).toHaveClass('object-cover');
+    unmount();
+
+    // 2560x1440 (QHD High-Res Desktop)
+    setViewport(2560, 1440);
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('camera-view-container')).toBeInTheDocument();
+    });
+
+    cameraContainer = screen.getByTestId('camera-view-container');
+    expect(cameraContainer).toHaveClass('w-full');
+    expect(cameraContainer).toHaveClass('h-full');
+  });
+
+  it('10. Ultrawide 3440x1440: fills the entire viewport without artificial centered black frames', async () => {
+    setViewport(3440, 1440);
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('camera-view-container')).toBeInTheDocument();
+    });
+
+    const cameraContainer = screen.getByTestId('camera-view-container');
+    expect(cameraContainer).toHaveClass('w-full');
+    expect(cameraContainer).toHaveClass('h-full');
+    expect(screen.getByTestId('camera-canvas')).toHaveStyle({ objectFit: 'cover' });
+  });
+
+  it('11. Browser Zoom Scaling: handles DPR at 100%, 125%, 150%, and 200%', async () => {
+    const dprLevels = [1.0, 1.25, 1.5, 2.0];
+
+    for (const dpr of dprLevels) {
+      Object.defineProperty(window, 'devicePixelRatio', {
+        writable: true,
+        configurable: true,
+        value: dpr,
+      });
+
+      setViewport(1920, 1080);
+      const { unmount } = render(<App />);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('camera-view-container')).toBeInTheDocument();
+      });
+
+      expect(screen.getByTestId('camera-canvas')).toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it('12. Fullscreen API Toggle: triggers Fullscreen mode via top bar and overflow dropdown', async () => {
+    document.documentElement.requestFullscreen = vi.fn().mockResolvedValue(undefined);
+    document.exitFullscreen = vi.fn().mockResolvedValue(undefined);
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('toggle-fullscreen-btn')).toBeInTheDocument();
+    });
+
+    // 1. Click top-bar fullscreen button
+    fireEvent.click(screen.getByTestId('toggle-fullscreen-btn'));
+    expect(document.documentElement.requestFullscreen).toHaveBeenCalledTimes(1);
+
+    // 2. Open overflow and click overflow fullscreen button
+    fireEvent.click(screen.getByTestId('overflow-menu-btn'));
+    expect(screen.getByTestId('overflow-fullscreen-btn')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('overflow-fullscreen-btn'));
+    expect(document.documentElement.requestFullscreen).toHaveBeenCalledTimes(2);
   });
 });

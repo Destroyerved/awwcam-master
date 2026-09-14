@@ -299,5 +299,65 @@ describe('WebGL2Renderer with Full Shader Pipeline and Photo Modes', () => {
     renderer.setPhotoMode('invalid-nonexistent-mode');
     expect(renderer.getPhotoMode()).toBe('none');
   });
+
+  it('sizes drawing buffer and calculates u_uvScale for container viewport dimensions with crop-to-fill cover', () => {
+    const originalDpr = window.devicePixelRatio;
+    Object.defineProperty(window, 'devicePixelRatio', { value: 2.0, configurable: true });
+
+    try {
+      const renderer = new WebGL2Renderer(mockCanvas);
+      const mockVideo = {
+        readyState: 4,
+        videoWidth: 1920,
+        videoHeight: 1080, // 16:9
+      } as unknown as HTMLVideoElement;
+
+      // Render to mobile portrait container 390x844 CSS pixels (9:19.5 aspect ratio)
+      renderer.render(mockVideo, 390, 844);
+
+      // Drawing buffer at 2x DPR: 780 x 1688
+      expect(mockCanvas.width).toBe(780);
+      expect(mockCanvas.height).toBe(1688);
+      expect(mockGl.viewport).toHaveBeenCalledWith(0, 0, 780, 1688);
+
+      // u_uvScale should be calculated for cover crop (narrower viewport -> scaleX < 1.0, scaleY = 1.0)
+      expect(mockGl.uniform2f).toHaveBeenCalledWith(
+        { name: 'u_uvScale' },
+        expect.any(Number),
+        1.0
+      );
+      expect(mockGl.uniform2f).toHaveBeenCalledWith(
+        { name: 'u_uvOffset' },
+        0.0,
+        0.0
+      );
+    } finally {
+      Object.defineProperty(window, 'devicePixelRatio', { value: originalDpr, configurable: true });
+    }
+  });
+
+  it('resizes drawing buffer when container changes without recompiling shaders', () => {
+    const renderer = new WebGL2Renderer(mockCanvas);
+    const mockVideo = {
+      readyState: 4,
+      videoWidth: 1920,
+      videoHeight: 1080,
+    } as unknown as HTMLVideoElement;
+
+    // Initial render at 800x600
+    renderer.render(mockVideo, 800, 600);
+    const initialProgramCount = mockGl.createProgram.mock.calls.length;
+
+    // Resize container to 1200x800
+    renderer.render(mockVideo, 1200, 800);
+
+    // Drawing buffer updated
+    expect(mockCanvas.width).toBe(1200);
+    expect(mockCanvas.height).toBe(800);
+    expect(mockGl.viewport).toHaveBeenCalledWith(0, 0, 1200, 800);
+
+    // No new shader programs compiled
+    expect(mockGl.createProgram).toHaveBeenCalledTimes(initialProgramCount);
+  });
 });
 
