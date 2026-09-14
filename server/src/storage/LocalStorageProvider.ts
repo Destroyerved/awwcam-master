@@ -11,17 +11,41 @@ export class LocalStorageProvider implements StorageProvider {
   }
 
   /**
-   * Resolves and verifies that key is strictly inside rootPath (prevents directory traversal).
+   * Resolves and verifies that key is strictly inside rootPath.
+   * Prohibits directory traversal, null bytes, URL encoded exploits, and absolute paths.
    */
   private resolveSafePath(key: string): string {
-    // Prohibit null bytes, directory traversal patterns, or absolute paths
+    if (!key || typeof key !== 'string') {
+      throw AppError.invalidRequest('Storage key must be a non-empty string.');
+    }
+
+    // Prohibit null bytes and raw traversal sequences
     if (key.includes('\0') || key.includes('..') || path.isAbsolute(key)) {
       throw AppError.invalidRequest('Invalid storage key: directory traversal prohibited.');
     }
-    const fullPath = path.resolve(this.rootPath, key);
-    if (!fullPath.startsWith(this.rootPath)) {
-      throw AppError.invalidRequest('Invalid storage key: directory traversal prohibited.');
+
+    // Check decoded representation to prevent %2e%2e%2f tricks
+    try {
+      const decodedKey = decodeURIComponent(key);
+      if (decodedKey.includes('\0') || decodedKey.includes('..') || path.isAbsolute(decodedKey)) {
+        throw AppError.invalidRequest('Invalid storage key: encoded directory traversal prohibited.');
+      }
+    } catch {
+      throw AppError.invalidRequest('Malformed storage key encoding.');
     }
+
+    // Ensure resolved path is strictly contained within rootPath
+    const normalizedRoot = path.normalize(this.rootPath);
+    const fullPath = path.normalize(path.resolve(this.rootPath, key));
+
+    const isInsideRoot =
+      fullPath === normalizedRoot ||
+      fullPath.startsWith(normalizedRoot + path.sep);
+
+    if (!isInsideRoot) {
+      throw AppError.invalidRequest('Invalid storage key: path outside storage root prohibited.');
+    }
+
     return fullPath;
   }
 

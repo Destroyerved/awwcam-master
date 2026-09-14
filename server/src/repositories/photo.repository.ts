@@ -64,6 +64,55 @@ export class PhotoRepository {
 
       return photo;
     } catch (err) {
+      if (err instanceof AppError) throw err;
+      throw AppError.databaseError(`Failed to save photo record: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  /**
+   * Atomic check-and-insert using SQLite transaction locking (BEGIN IMMEDIATE)
+   * to guarantee race-condition-proof quota enforcement under concurrent uploads.
+   */
+  public async createPhotoWithQuotaCheck(
+    photo: PhotoRecord,
+    maxPhotos: number,
+    maxStorageBytes: number
+  ): Promise<PhotoRecord> {
+    const db = getDatabase();
+    try {
+      db.exec('BEGIN IMMEDIATE;');
+
+      const statsStmt = db.prepare(`
+        SELECT COUNT(*) as photo_count, COALESCE(SUM(file_size), 0) as total_size
+        FROM photos
+        WHERE client_id = ?
+      `);
+      const row = statsStmt.get(photo.clientId) as { photo_count: number | bigint; total_size: number | bigint } | undefined;
+      const currentCount = Number(row?.photo_count ?? 0);
+      const currentBytes = Number(row?.total_size ?? 0);
+
+      if (currentCount >= maxPhotos) {
+        db.exec('ROLLBACK;');
+        throw AppError.quotaExceeded(`Client has reached maximum photo limit (${maxPhotos} photos).`);
+      }
+
+      if (currentBytes + photo.fileSize > maxStorageBytes) {
+        db.exec('ROLLBACK;');
+        const maxMb = Math.round(maxStorageBytes / (1024 * 1024));
+        throw AppError.quotaExceeded(`Client storage quota exceeded (${maxMb} MB maximum).`);
+      }
+
+      await this.createPhoto(photo);
+
+      db.exec('COMMIT;');
+      return photo;
+    } catch (err) {
+      try {
+        db.exec('ROLLBACK;');
+      } catch {
+        // Transaction may already be closed
+      }
+      if (err instanceof AppError) throw err;
       throw AppError.databaseError(`Failed to save photo record: ${err instanceof Error ? err.message : String(err)}`);
     }
   }

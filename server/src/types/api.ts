@@ -16,6 +16,7 @@ export interface ApiErrorResponse {
     code: ErrorCode;
     message: string;
     details?: any;
+    requestId?: string;
   };
 }
 

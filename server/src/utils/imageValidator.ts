@@ -1,4 +1,5 @@
 import sharp from 'sharp';
+import { env } from '../config/env.js';
 import { AppError } from './errors.js';
 
 export interface ValidatedImageInfo {
@@ -9,7 +10,22 @@ export interface ValidatedImageInfo {
   height: number;
   aspectRatio: string;
   size: number;
+  sanitizedBuffer?: Buffer;
 }
+
+const DANGEROUS_MIME_TYPES = new Set([
+  'image/svg+xml',
+  'text/html',
+  'text/xml',
+  'application/xml',
+  'application/xhtml+xml',
+  'application/pdf',
+  'application/javascript',
+  'application/x-javascript',
+  'application/octet-stream',
+  'application/x-msdownload',
+  'application/x-sh',
+]);
 
 /**
  * Checks if the buffer starts with the magic bytes for JPEG, PNG, or WebP.
@@ -59,18 +75,28 @@ export function checkImageMagicBytes(buffer: Buffer): 'jpeg' | 'png' | 'webp' | 
 }
 
 /**
- * Validates the image buffer by inspecting its signature bytes and decoding its metadata with sharp.
- * Guarantees that the image is valid, non-corrupted, within format constraints, and extracts real dimensions.
+ * Validates the image buffer by inspecting its signature bytes, cross-checking declared MIME,
+ * and decoding its metadata with Sharp with decompression-bomb protection (pixel count limits).
+ * Guarantees that the image is valid, non-corrupted, within format & dimension constraints,
+ * and extracts real dimensions.
  */
 export async function validateAndInspectImage(
   buffer: Buffer,
-  _declaredMimeType?: string
+  declaredMimeType?: string
 ): Promise<ValidatedImageInfo> {
   if (!buffer || buffer.length === 0) {
     throw AppError.invalidImage('Image buffer is empty.');
   }
 
-  // Step 1: Magic byte verification
+  // Step 1: Reject explicitly dangerous or non-image declared MIME types
+  if (declaredMimeType) {
+    const cleanDeclared = declaredMimeType.toLowerCase().split(';')[0].trim();
+    if (DANGEROUS_MIME_TYPES.has(cleanDeclared)) {
+      throw AppError.invalidImage(`Forbidden MIME type '${declaredMimeType}'. Executables, SVGs, HTML, and PDFs are strictly prohibited.`);
+    }
+  }
+
+  // Step 2: Magic byte verification (First Line of Defense)
   const magicFormat = checkImageMagicBytes(buffer);
   if (!magicFormat) {
     throw AppError.invalidImage(
@@ -78,18 +104,49 @@ export async function validateAndInspectImage(
     );
   }
 
-  // Step 2: Decodability and metadata extraction via Sharp
+  // Step 3: Decodability, Decompression Bomb & Metadata extraction via Sharp
   try {
-    const metadata = await sharp(buffer).metadata();
+    // Sharp limitInputPixels defends against decompression bombs at the libvips level
+    const imageInstance = sharp(buffer, {
+      limitInputPixels: env.MAX_IMAGE_PIXELS,
+      failOn: 'error',
+    });
+
+    const metadata = await imageInstance.metadata();
 
     if (!metadata.format || !metadata.width || !metadata.height || metadata.width <= 0 || metadata.height <= 0) {
       throw AppError.invalidImage('Corrupted image or unable to extract image dimensions.');
+    }
+
+    // Step 4: Reject animated images (GIF/WebP multi-page) to prevent animation-based DOS
+    if (metadata.pages && metadata.pages > 1) {
+      throw AppError.invalidImage('Animated images are not supported.');
+    }
+
+    // Step 5: Pixel count validation (DOS Protection)
+    const totalPixels = metadata.width * metadata.height;
+    if (totalPixels > env.MAX_IMAGE_PIXELS) {
+      throw AppError.invalidImage(
+        `Image dimensions exceed maximum pixel budget (${totalPixels} > ${env.MAX_IMAGE_PIXELS} pixels).`
+      );
+    }
+
+    // Step 6: Single dimension limit
+    if (metadata.width > env.MAX_IMAGE_DIMENSION || metadata.height > env.MAX_IMAGE_DIMENSION) {
+      throw AppError.invalidImage(
+        `Image dimension (${metadata.width}x${metadata.height}) exceeds maximum allowed dimension (${env.MAX_IMAGE_DIMENSION}px).`
+      );
     }
 
     const formatStr = String(metadata.format || '').toLowerCase();
     const normalizedFormat = formatStr === 'jpg' ? 'jpeg' : formatStr;
     if (normalizedFormat !== 'jpeg' && normalizedFormat !== 'png' && normalizedFormat !== 'webp') {
       throw AppError.invalidImage(`Unsupported image format: ${metadata.format}. Only JPEG, PNG, and WebP are allowed.`);
+    }
+
+    // Step 7: Cross-verify with magic bytes
+    if (magicFormat !== normalizedFormat) {
+      throw AppError.invalidImage(`Image format mismatch: detected signature '${magicFormat}' does not match decoded format '${normalizedFormat}'.`);
     }
 
     // Determine MIME and extension
@@ -130,5 +187,30 @@ export async function validateAndInspectImage(
   } catch (err: any) {
     if (err instanceof AppError) throw err;
     throw AppError.invalidImage(`Failed to decode image data: ${err.message || 'Image corrupted'}`);
+  }
+}
+
+/**
+ * Strips privacy-sensitive metadata (GPS coordinates, camera device serials) from image buffer
+ * by auto-orienting and re-encoding with stripped EXIF headers.
+ */
+export async function sanitizeImageBuffer(
+  buffer: Buffer,
+  format: 'jpeg' | 'png' | 'webp' = 'jpeg'
+): Promise<Buffer> {
+  try {
+    let pipeline = sharp(buffer, { limitInputPixels: env.MAX_IMAGE_PIXELS }).rotate();
+
+    if (format === 'webp') {
+      pipeline = pipeline.webp({ quality: 90 });
+    } else if (format === 'png') {
+      pipeline = pipeline.png({ compressionLevel: 6 });
+    } else {
+      pipeline = pipeline.jpeg({ quality: 90, mozjpeg: true });
+    }
+
+    return await pipeline.toBuffer();
+  } catch (err: any) {
+    throw AppError.invalidImage(`Failed to sanitize image metadata: ${err.message || String(err)}`);
   }
 }

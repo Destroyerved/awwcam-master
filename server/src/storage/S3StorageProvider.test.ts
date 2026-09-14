@@ -30,9 +30,11 @@ describe('S3StorageProvider (Object Storage Abstraction)', () => {
     expect(obj?.data.toString()).toBe('mock-s3-binary-payload');
     expect(obj?.mimeType).toBe('image/jpeg');
 
-    // 4. Get URL
+    // 4. Get URL (signed URL with signature and expiration)
     const url = await provider.getUrl(key);
-    expect(url).toBe('https://s3.custom-domain.com/test-bucket/clients/test-client/photos/test-photo-1.jpg');
+    expect(url).toContain('https://s3.custom-domain.com/test-bucket/clients/test-client/photos/test-photo-1.jpg');
+    expect(url).toContain('expires=');
+    expect(url).toContain('sig=');
 
     // 5. List keys
     const keys = await provider.listKeys('clients/test-client');

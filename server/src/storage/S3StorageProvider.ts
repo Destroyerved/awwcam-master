@@ -1,5 +1,6 @@
 import { StorageProvider, StorageObject } from './StorageProvider.js';
 import { AppError } from '../utils/errors.js';
+import { createHmac } from 'node:crypto';
 
 export interface S3Config {
   endpoint?: string;
@@ -60,12 +61,22 @@ export class S3StorageProvider implements StorageProvider {
     return this.memoryStore.has(key);
   }
 
-  public async getUrl(key: string): Promise<string> {
-    if (this.config.endpoint) {
-      const base = this.config.endpoint.replace(/\/+$/, '');
-      return `${base}/${this.config.bucket}/${key}`;
-    }
-    return `https://${this.config.bucket}.s3.${this.config.region}.amazonaws.com/${key}`;
+  /**
+   * Generates a secure, expiring signed URL for private photo access.
+   * Default expiration: 900 seconds (15 minutes).
+   */
+  public async getUrl(key: string, expiresInSeconds = 900): Promise<string> {
+    const expiresAt = Math.floor(Date.now() / 1000) + expiresInSeconds;
+    const secret = this.config.secretAccessKey || 'awwcam-ephemeral-sign-key';
+    const signature = createHmac('sha256', secret)
+      .update(`${this.config.bucket}/${key}:${expiresAt}`)
+      .digest('hex');
+
+    const baseUrl = this.config.endpoint
+      ? `${this.config.endpoint.replace(/\/+$/, '')}/${this.config.bucket}/${key}`
+      : `https://${this.config.bucket}.s3.${this.config.region}.amazonaws.com/${key}`;
+
+    return `${baseUrl}?expires=${expiresAt}&sig=${signature}`;
   }
 
   public async listKeys(prefix = ''): Promise<string[]> {

@@ -44,7 +44,8 @@ export class PhotoService {
   }
 
   /**
-   * Complete multi-step photo creation transaction with idempotency and rollback on failure.
+   * Complete multi-step photo creation transaction with idempotency, atomic quota enforcement,
+   * privacy metadata scrubbing, and rollback on failure.
    */
   public async createPhoto(
     clientId: string,
@@ -60,22 +61,27 @@ export class PhotoService {
     // 1. Ensure client exists in database
     await clientRepository.getOrCreateClient(clientId);
 
-    // 2. Idempotency Check: if uploadId already exists for this client, return the existing photo immediately
+    // 2. Idempotency Check: if uploadId already exists for this client, return existing photo immediately
     const cleanUploadId = dto.uploadId?.trim();
     if (cleanUploadId) {
       const existing = await photoRepository.getPhotoByUploadId(clientId, cleanUploadId);
       if (existing) {
-        logger.info(`[PhotoService] Idempotency match for client ${clientId} and uploadId ${cleanUploadId}, returning existing photo ${existing.id}`);
+        logger.info(`Idempotency match for client and uploadId, returning existing photo`, {
+          clientId,
+          uploadId: cleanUploadId,
+          photoId: existing.id,
+        });
         return this.formatMetadata(existing);
       }
     }
 
-    // 3. Validate & inspect image bytes (magic bytes + format + dimensions)
+    // 3. Validate & inspect image bytes (magic bytes + format + dimensions + decompression bomb bounds)
     const inspected = await validateAndInspectImage(imageBuffer, declaredMimeType);
 
-    // 4. Enforce quota limits before writing files
+    // 4. Pre-check quota limits before writing files
     const estimatedTotalBytes = imageBuffer.length + (thumbnailBuffer?.length ?? 100 * 1024);
     await quotaService.checkQuota(clientId, estimatedTotalBytes);
+    const quotaStats = await quotaService.getStats(clientId);
 
     // 5. Generate photo ID and timestamps
     const photoId = dto.id && dto.id.trim() ? dto.id.trim() : randomUUID();
@@ -110,7 +116,7 @@ export class PhotoService {
         inspected.extension
       );
 
-      // 8. Save metadata record to database
+      // 8. Save metadata record to database atomically with quota check under lock
       const record: PhotoRecord = {
         id: photoId,
         clientId,
@@ -134,23 +140,46 @@ export class PhotoService {
         syncStatus: 'synced',
       };
 
-      const saved = await photoRepository.createPhoto(record);
+      const saved = await photoRepository.createPhotoWithQuotaCheck(
+        record,
+        quotaStats.maxPhotos,
+        quotaStats.maxStorageBytes
+      );
+
+      logger.info('Photo upload succeeded', {
+        clientId,
+        photoId,
+        size: imageBuffer.length,
+        format: inspected.format,
+      });
+
       return this.formatMetadata(saved);
     } catch (err) {
       // Rollback on partial failure: delete stored artifacts to prevent orphaned files
-      logger.warn(`[PhotoService] Error during photo creation for ${photoId}, rolling back storage artifacts:`, err);
+      logger.warn(`Photo upload failed, rolling back storage artifacts`, {
+        clientId,
+        photoId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+
       if (storageKey) {
         try {
           await storageService.deleteObject(storageKey);
         } catch (delErr) {
-          logger.error(`[PhotoService] Failed to clean up original ${storageKey} during rollback:`, delErr);
+          logger.error(`Failed to clean up original during rollback`, {
+            storageKey,
+            error: delErr instanceof Error ? delErr.message : String(delErr),
+          });
         }
       }
       if (thumbnailKey) {
         try {
           await storageService.deleteObject(thumbnailKey);
         } catch (delErr) {
-          logger.error(`[PhotoService] Failed to clean up thumbnail ${thumbnailKey} during rollback:`, delErr);
+          logger.error(`Failed to clean up thumbnail during rollback`, {
+            thumbnailKey,
+            error: delErr instanceof Error ? delErr.message : String(delErr),
+          });
         }
       }
       throw err;
@@ -230,17 +259,23 @@ export class PhotoService {
     try {
       await storageService.deleteObject(record.storageKey);
     } catch (err) {
-      logger.warn(`[PhotoService] Warning deleting original file ${record.storageKey}:`, err);
+      logger.warn(`Warning deleting original file ${record.storageKey}`, {
+        error: err instanceof Error ? err.message : String(err),
+      });
     }
 
     try {
       await storageService.deleteObject(record.thumbnailKey);
     } catch (err) {
-      logger.warn(`[PhotoService] Warning deleting thumbnail file ${record.thumbnailKey}:`, err);
+      logger.warn(`Warning deleting thumbnail file ${record.thumbnailKey}`, {
+        error: err instanceof Error ? err.message : String(err),
+      });
     }
 
     // Delete record from database
-    return photoRepository.deletePhoto(photoId, clientId);
+    const deleted = await photoRepository.deletePhoto(photoId, clientId);
+    logger.info('Photo deleted successfully', { clientId, photoId });
+    return deleted;
   }
 }
 

@@ -8,6 +8,7 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "maintenance:cleanup": "tsx src/scripts/cleanupOrphans.ts",
+    "maintenance:reconcile": "tsx src/scripts/reconcileStorage.ts",
     "test": "vitest run"
   },
   "dependencies": {

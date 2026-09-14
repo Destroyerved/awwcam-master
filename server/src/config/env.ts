@@ -27,10 +27,21 @@ const envSchema = z.object({
   MAX_UPLOAD_MB: z.coerce.number().positive().default(25),
   MAX_PHOTOS_PER_CLIENT: z.coerce.number().int().positive().default(500),
   MAX_STORAGE_MB_PER_CLIENT: z.coerce.number().positive().default(250),
+  MAX_IMAGE_PIXELS: z.coerce.number().int().positive().default(50000000), // 50 MP decompression bomb limit
+  MAX_IMAGE_DIMENSION: z.coerce.number().int().positive().default(12000), // Max single dimension (width/height)
 
-  // Rate Limiting
+  // Rate Limiting (Configurable Sliding Window)
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60000),
-  RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive().default(60),
+  RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive().default(120),
+  RATE_LIMIT_UPLOADS_PER_MIN: z.coerce.number().int().positive().default(30),
+  RATE_LIMIT_DELETES_PER_MIN: z.coerce.number().int().positive().default(30),
+  RATE_LIMIT_LIST_PER_MIN: z.coerce.number().int().positive().default(60),
+
+  // Timeouts
+  REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().default(30000),
+
+  // Admin & Maintenance
+  ADMIN_API_KEY: z.string().optional(),
 
   // CORS
   CORS_ORIGIN: z.string().default('http://localhost:5173,http://localhost:5174,http://127.0.0.1:5173'),

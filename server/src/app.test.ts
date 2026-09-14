@@ -29,7 +29,7 @@ describe('Awwcam Backend API - End to End Integration Tests', () => {
     it('rejects photo operations without X-Client-ID header with 401 UNAUTHORIZED', async () => {
       const res = await request(app).get('/api/photos');
       expect(res.status).toBe(401);
-      expect(res.body.error).toEqual({
+      expect(res.body.error).toMatchObject({
         code: 'UNAUTHORIZED',
         message: expect.stringContaining('X-Client-ID header is required'),
       });

@@ -107,7 +107,7 @@ export function initDatabase(dbUrl = env.DATABASE_URL): IDatabase {
     dbInstance = sqlite;
     return sqlite;
   } catch (err) {
-    logger.error('[DB] Failed to initialize database:', err);
+    logger.error('[DB] Failed to initialize database', { error: err instanceof Error ? err.message : String(err) });
     throw AppError.databaseError(`Failed to initialize database: ${err instanceof Error ? err.message : String(err)}`);
   }
 }
