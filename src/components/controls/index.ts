@@ -7,4 +7,6 @@ export * from './AspectRatioControl';
 export * from './TimerControl';
 export * from './ShutterButton';
 export * from './ModeStrip';
+export * from './ToneControlStrip';
 export * from './PhotoModeOptionsPanel';
+

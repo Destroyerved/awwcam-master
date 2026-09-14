@@ -4,6 +4,7 @@ import { UIPanel, AppScreen, TerminalTheme, TerminalAccent } from '../types/ui';
 export interface UIState {
   hudVisible: boolean;
   activePanel: UIPanel;
+  activeCameraSection: 'look' | 'mode' | 'tone';
   showGrid: boolean;
   showLevel: boolean;
   soundEnabled: boolean;
@@ -21,6 +22,7 @@ export interface UIState {
   toggleHud: () => void;
   setActivePanel: (panel: UIPanel) => void;
   togglePanel: (panel: UIPanel) => void;
+  setActiveCameraSection: (section: 'look' | 'mode' | 'tone') => void;
   setShowGrid: (show: boolean) => void;
   toggleGrid: () => void;
   setShowLevel: (show: boolean) => void;
@@ -43,6 +45,7 @@ export interface UIState {
 const initialState = {
   hudVisible: true,
   activePanel: 'none' as UIPanel,
+  activeCameraSection: 'look' as 'look' | 'mode' | 'tone',
   showGrid: false,
   showLevel: false,
   soundEnabled: false,
@@ -66,6 +69,7 @@ export const useUIStore = create<UIState>((set) => ({
     set((state) => ({
       activePanel: state.activePanel === panel ? 'none' : panel,
     })),
+  setActiveCameraSection: (activeCameraSection) => set({ activeCameraSection }),
   setShowGrid: (showGrid) => set({ showGrid }),
   toggleGrid: () => set((state) => ({ showGrid: !state.showGrid })),
   setShowLevel: (showLevel) => set({ showLevel }),

@@ -11,6 +11,7 @@ import {
   TimerControl,
   ShutterButton,
   PhotoModeOptionsPanel,
+  ToneControlStrip,
 } from './components/controls';
 import { PhotoModePanel } from './components/photoModes';
 import { ReviewScreen } from './components/review';
@@ -55,6 +56,8 @@ export default function App() {
     terminalAccent,
     setTerminalTheme,
     setTerminalAccent,
+    activeCameraSection,
+    setActiveCameraSection,
   } = useUIStore();
   const { timerMode, flowState, lastCapturedResult } = useCaptureStore();
   const activeFilterId = useFilterStore((state) => state.activeFilterId);
@@ -73,19 +76,13 @@ export default function App() {
   const activeFilter = getFilterById(activeFilterId);
   const isMonochrome = activeFilter.monochrome !== false;
 
-  const [stripMode, setStripMode] = useState<'look' | 'palette' | 'tone' | 'modes'>('look');
   const [isOverflowOpen, setIsOverflowOpen] = useState(false);
   const [isHudVisible, setIsHudVisible] = useState(true);
 
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const handleSelectMode = (mode: 'look' | 'palette' | 'tone' | 'modes') => {
-    if (mode === 'palette' && isMonochrome) {
-      setActiveFilterId('none');
-    } else if (mode === 'tone' && !isMonochrome) {
-      setActiveFilterId('classic');
-    }
-    setStripMode(mode);
+  const handleSelectSection = (section: 'look' | 'mode' | 'tone') => {
+    setActiveCameraSection(section);
   };
 
   const cameraViewRef = useRef<CameraViewHandle>(null);
@@ -461,68 +458,70 @@ export default function App() {
             <FirstTimeHint className="mb-2 pointer-events-auto" />
             <DatamoshHint className="mb-2 pointer-events-auto" />
 
-            {/* Segmented Control: LOOK / PALETTE / TONE / MODES */}
+            {/* Primary Navigation Hierarchy: LOOK | MODE | TONE */}
             {(() => {
-              const modes = ['look', 'palette', 'tone', 'modes'] as const;
-              const activeIdx = modes.indexOf(stripMode);
+              const sections = ['look', 'mode', 'tone'] as const;
+              const activeIdx = sections.indexOf(activeCameraSection);
 
               return (
                 <div
                   className="pointer-events-auto relative flex items-center mb-1.5 bg-gray-950/85 backdrop-blur-md p-0.5 border border-gray-800 shadow-scrim"
                   data-testid="mode-switcher"
+                  aria-label="Primary Camera Adjustment Navigation"
                 >
                   {/* Sliding active indicator */}
                   <span
                     className="absolute top-0.5 bottom-0.5 bg-gray-200 shadow-sm transition-all duration-150 ease-out pointer-events-none"
                     style={{
-                      width: `${100 / modes.length}%`,
-                      left: `${(activeIdx * 100) / modes.length}%`,
+                      width: `${100 / sections.length}%`,
+                      left: `${(activeIdx * 100) / sections.length}%`,
                     }}
                     aria-hidden="true"
                   />
-                  {modes.map((mode) => (
+                  {sections.map((section) => (
                     <button
-                      key={mode}
+                      key={section}
                       type="button"
-                      onClick={() => handleSelectMode(mode)}
-                      data-testid={`mode-${mode}-btn`}
-                      className={`relative z-[1] px-3 sm:px-3.5 py-1.5 min-h-[36px] text-[10px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
-                        stripMode === mode
+                      onClick={() => handleSelectSection(section)}
+                      data-testid={`mode-${section === 'mode' ? 'modes' : section}-btn`}
+                      className={`relative z-[1] px-4 sm:px-5 py-1.5 min-h-[36px] text-[10px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
+                        activeCameraSection === section
                           ? 'text-gray-950 font-bold'
                           : 'text-gray-400 hover:text-gray-200'
                       }`}
                     >
-                      {mode === 'modes' ? 'MODE' : mode.toUpperCase()}
+                      {section.toUpperCase()}
                     </button>
                   ))}
                 </div>
               );
             })()}
 
-            {/* Filter Strip / Palette Strip / Tint Strip / Photo Mode Panel */}
-            <div className="pointer-events-auto w-full mb-2 sm:mb-3">
-              {stripMode === 'look' && (
-                <FilterStrip
-                  rendererPush={(params, durationMs) => {
-                    cameraViewRef.current?.setToneParametersDirect(params, durationMs);
-                  }}
-                />
+            {/* Dynamic Center Control Zone: LOOK / MODE / TONE */}
+            <div className="pointer-events-auto w-full mb-2 sm:mb-3 transition-all duration-200 ease-out">
+              {activeCameraSection === 'look' && (
+                <div className="w-full panel-instrument-in animate-fade-in" data-testid="look-panel-container">
+                  <FilterStrip
+                    rendererPush={(params, durationMs) => {
+                      cameraViewRef.current?.setToneParametersDirect(params, durationMs);
+                    }}
+                  />
+                </div>
               )}
-              {stripMode === 'palette' && (
-                <PaletteStrip
-                  rendererPush={(params, durationMs) => {
-                    cameraViewRef.current?.setToneParametersDirect(params, durationMs);
-                  }}
-                />
+              {activeCameraSection === 'mode' && (
+                <div className="w-full panel-instrument-in animate-fade-in" data-testid="mode-panel-container">
+                  <PhotoModePanel />
+                </div>
               )}
-              {stripMode === 'tone' && (
-                <TintStrip
-                  rendererPush={(params, durationMs) => {
-                    cameraViewRef.current?.setToneParametersDirect(params, durationMs);
-                  }}
-                />
+              {activeCameraSection === 'tone' && (
+                <div className="w-full panel-instrument-in animate-fade-in" data-testid="tone-panel-container">
+                  <ToneControlStrip
+                    rendererPush={(params, durationMs) => {
+                      cameraViewRef.current?.setToneParametersDirect(params, durationMs);
+                    }}
+                  />
+                </div>
               )}
-              {stripMode === 'modes' && <PhotoModePanel />}
             </div>
 
             {/* Dominant Thumb-Reachable Shutter Button */}

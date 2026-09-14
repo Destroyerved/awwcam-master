@@ -85,13 +85,13 @@ export function applyAdjustments(
 
   // 10. Darkroom Duotone Tone Colors & Intensity (Used when monochrome = 1.0)
   const isNeutralTint = !tint || tint.id === 'neutral' || tint.id === 'none';
-  const shadowColor: [number, number, number] = tint
+  const shadowColor: [number, number, number] = tint && tint.shadowColor
     ? [tint.shadowColor[0], tint.shadowColor[1], tint.shadowColor[2]]
     : [0.0, 0.0, 0.0];
-  const highlightColor: [number, number, number] = tint
+  const highlightColor: [number, number, number] = tint && tint.highlightColor
     ? [tint.highlightColor[0], tint.highlightColor[1], tint.highlightColor[2]]
     : [1.0, 1.0, 1.0];
-  const midtoneColor: [number, number, number] = tint?.midtoneColor
+  const midtoneColor: [number, number, number] = tint && tint.midtoneColor
     ? [tint.midtoneColor[0], tint.midtoneColor[1], tint.midtoneColor[2]]
     : [
         (shadowColor[0] + highlightColor[0]) * 0.5,
@@ -105,13 +105,13 @@ export function applyAdjustments(
   // 11. 3-Way Color Balance Palette Colors & Strength (Applied to color images)
   const effectivePalette = palette || (tint && 'midtoneHex' in tint && tint.id !== 'neutral' ? (tint as PaletteDefinition) : null);
   const isNonePalette = !effectivePalette || effectivePalette.id === 'none';
-  const shadowTintColor: [number, number, number] = effectivePalette
+  const shadowTintColor: [number, number, number] = effectivePalette && effectivePalette.shadowColor
     ? [effectivePalette.shadowColor[0], effectivePalette.shadowColor[1], effectivePalette.shadowColor[2]]
     : [0.0, 0.0, 0.0];
-  const midtoneTintColor: [number, number, number] = effectivePalette
+  const midtoneTintColor: [number, number, number] = effectivePalette && effectivePalette.midtoneColor
     ? [effectivePalette.midtoneColor[0], effectivePalette.midtoneColor[1], effectivePalette.midtoneColor[2]]
     : [0.5, 0.5, 0.5];
-  const highlightTintColor: [number, number, number] = effectivePalette
+  const highlightTintColor: [number, number, number] = effectivePalette && effectivePalette.highlightColor
     ? [effectivePalette.highlightColor[0], effectivePalette.highlightColor[1], effectivePalette.highlightColor[2]]
     : [1.0, 1.0, 1.0];
   const clampedPaletteStrength = isNonePalette
