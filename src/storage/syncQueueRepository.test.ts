@@ -17,7 +17,7 @@ describe('syncQueueRepository', () => {
     const now = Date.now();
 
     // 1. Enqueue item ready now
-    const item1 = await syncQueueRepository.enqueue({
+    await syncQueueRepository.enqueue({
       localId: 'photo-1',
       operation: 'upload',
       retryCount: 0,

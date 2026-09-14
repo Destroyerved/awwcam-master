@@ -63,6 +63,7 @@ describe('GalleryViewer Component', () => {
         blob: new Blob([`full-blob-${id}`]),
         thumbnailBlob: new Blob([`thumb-blob-${id}`]),
         timestamp: match.timestamp,
+        syncStatus: 'LOCAL' as const,
         filterId: match.filterId || 'normal',
         adjustments: DEFAULT_ADJUSTMENT_VALUES,
         aspectRatio: match.aspectRatio,
