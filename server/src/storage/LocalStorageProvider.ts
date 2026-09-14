@@ -14,8 +14,10 @@ export class LocalStorageProvider implements StorageProvider {
    * Resolves and verifies that key is strictly inside rootPath (prevents directory traversal).
    */
   private resolveSafePath(key: string): string {
-    const normalized = path.normalize(key).replace(/^(\.\.(\/|\\|$))+/, '');
-    const fullPath = path.resolve(this.rootPath, normalized);
+    if (key.includes('..') || path.isAbsolute(key)) {
+      throw AppError.invalidRequest('Invalid storage key: directory traversal prohibited.');
+    }
+    const fullPath = path.resolve(this.rootPath, key);
     if (!fullPath.startsWith(this.rootPath)) {
       throw AppError.invalidRequest('Invalid storage key: directory traversal prohibited.');
     }

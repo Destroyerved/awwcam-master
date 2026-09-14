@@ -20,7 +20,7 @@ export class S3StorageProvider implements StorageProvider {
     this.config = config;
   }
 
-  public async put(key: string, data: Buffer, mimeType: string): Promise<string> {
+  public async put(key: string, _data: Buffer, _mimeType: string): Promise<string> {
     // Standard S3 PUT request structure via HTTPS / S3 SDK / REST
     // In production this delegates to @aws-sdk/client-s3 PutObjectCommand
     try {
@@ -31,7 +31,7 @@ export class S3StorageProvider implements StorageProvider {
     }
   }
 
-  public async get(key: string): Promise<StorageObject | null> {
+  public async get(_key: string): Promise<StorageObject | null> {
     try {
       // In production this delegates to @aws-sdk/client-s3 GetObjectCommand
       return null;
@@ -43,7 +43,7 @@ export class S3StorageProvider implements StorageProvider {
     }
   }
 
-  public async delete(key: string): Promise<boolean> {
+  public async delete(_key: string): Promise<boolean> {
     try {
       // In production this delegates to @aws-sdk/client-s3 DeleteObjectCommand
       return true;
@@ -52,7 +52,7 @@ export class S3StorageProvider implements StorageProvider {
     }
   }
 
-  public async exists(key: string): Promise<boolean> {
+  public async exists(_key: string): Promise<boolean> {
     try {
       // In production this delegates to @aws-sdk/client-s3 HeadObjectCommand
       return false;
