@@ -45,16 +45,22 @@ export interface PhotoModeParameters {
 
   noiseSeed?: number;
   depthRampColors?: number[];
+  depthStrength?: number;
+  depthEdge?: number;
+  depthInvert?: number;
   depthContourDensity?: number;
   trackedBlobs?: TrackedBlob[];
   datamoshIntensity?: number;
+  datamoshMotion?: number;
+  datamoshBands?: number;
+  datamoshChannels?: number;
+  datamoshPersistence?: number;
   glitchSeed?: number;
   nvColor?: [number, number, number];
   nvGain?: number;
   nvNoise?: number;
   nvBloom?: number;
   nvGoggleMask?: number;
-
   nvHexGrid?: number;
 }
 

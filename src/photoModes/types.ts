@@ -32,7 +32,9 @@ export interface PhotoModeDefinition {
   id: string;
   name: string;
   label: string;
+  shortLabel?: string;
   description: string;
+  microDescription?: string;
   category: PhotoModeCategory;
   icon?: string;
   processingType: PhotoModeProcessingType;

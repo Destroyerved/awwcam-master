@@ -4,8 +4,6 @@ import type { CameraViewHandle } from './components/camera';
 import {
   DeviceSwitcher,
   FilterStrip,
-  TintStrip,
-  PaletteStrip,
   AdjustmentPanel,
   AspectRatioControl,
   TimerControl,
@@ -14,6 +12,7 @@ import {
   ToneControlStrip,
 } from './components/controls';
 import { PhotoModePanel } from './components/photoModes';
+import { getPhotoModeById } from './photoModes';
 import { ReviewScreen } from './components/review';
 import { GalleryView } from './components/gallery';
 import { TerminalLanding } from './components/landing';
@@ -23,7 +22,6 @@ import { useFullscreen } from './hooks/useFullscreen';
 import { useUIStore } from './stores/uiStore';
 import { useCaptureStore } from './stores/captureStore';
 import { useFilterStore } from './stores/filterStore';
-import { getFilterById } from './filters/registry';
 
 const IDLE_TIMEOUT_MS = 3000;
 
@@ -60,9 +58,7 @@ export default function App() {
     setActiveCameraSection,
   } = useUIStore();
   const { timerMode, flowState, lastCapturedResult } = useCaptureStore();
-  const activeFilterId = useFilterStore((state) => state.activeFilterId);
   const activePhotoModeId = useFilterStore((state) => state.activePhotoModeId);
-  const setActiveFilterId = useFilterStore((state) => state.setActiveFilterId);
 
   const { isFullscreen, isSupported: isFsSupported, toggleFullscreen } = useFullscreen();
 
@@ -72,9 +68,7 @@ export default function App() {
   const isGalleryOpen = activePanel === 'gallery';
   const isModeOptionsOpen = activePanel === 'photo_mode_options';
   const isPhotoModeActive = activePhotoModeId !== 'none';
-
-  const activeFilter = getFilterById(activeFilterId);
-  const isMonochrome = activeFilter.monochrome !== false;
+  const activePhotoMode = getPhotoModeById(activePhotoModeId);
 
   const [isOverflowOpen, setIsOverflowOpen] = useState(false);
   const [isHudVisible, setIsHudVisible] = useState(true);
@@ -458,6 +452,20 @@ export default function App() {
             <FirstTimeHint className="mb-2 pointer-events-auto" />
             <DatamoshHint className="mb-2 pointer-events-auto" />
 
+            {/* Active Photo Mode Minimal HUD Indicator (when not 'none') */}
+            {isPhotoModeActive && (
+              <button
+                type="button"
+                onClick={() => handleSelectSection('mode')}
+                data-testid="active-mode-indicator"
+                aria-label={`Active photo mode: ${activePhotoMode.name}. Click to open drawer.`}
+                className="mb-1 pointer-events-auto flex items-center space-x-1.5 px-2.5 py-0.5 bg-gray-950/85 backdrop-blur-md border border-gray-800 hover:border-gray-600 hover:bg-gray-900 text-[9px] font-mono tracking-hud uppercase text-gray-300 shadow-sm cursor-pointer transition-colors"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" aria-hidden="true" />
+                <span>MODE · {activePhotoMode.shortLabel || activePhotoMode.name || activePhotoMode.label}</span>
+              </button>
+            )}
+
             {/* Primary Navigation Hierarchy: LOOK | MODE | TONE */}
             {(() => {
               const sections = ['look', 'mode', 'tone'] as const;
@@ -484,13 +492,21 @@ export default function App() {
                       type="button"
                       onClick={() => handleSelectSection(section)}
                       data-testid={`mode-${section === 'mode' ? 'modes' : section}-btn`}
-                      className={`relative z-[1] px-4 sm:px-5 py-1.5 min-h-[36px] text-[10px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
+                      className={`relative z-[1] px-4 sm:px-5 py-1.5 min-h-[36px] text-[10px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer flex items-center space-x-1 ${
                         activeCameraSection === section
                           ? 'text-gray-950 font-bold'
                           : 'text-gray-400 hover:text-gray-200'
                       }`}
                     >
-                      {section.toUpperCase()}
+                      <span>{section.toUpperCase()}</span>
+                      {section === 'mode' && isPhotoModeActive && (
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            activeCameraSection === 'mode' ? 'bg-gray-950' : 'bg-accent'
+                          }`}
+                          aria-label="Active photo mode engaged"
+                        />
+                      )}
                     </button>
                   ))}
                 </div>
@@ -509,8 +525,8 @@ export default function App() {
                 </div>
               )}
               {activeCameraSection === 'mode' && (
-                <div className="w-full panel-instrument-in animate-fade-in" data-testid="mode-panel-container">
-                  <PhotoModePanel />
+                <div className="w-full drawer-overlay-in animate-fade-in" data-testid="mode-panel-container">
+                  <PhotoModePanel onClose={() => handleSelectSection('look')} />
                 </div>
               )}
               {activeCameraSection === 'tone' && (

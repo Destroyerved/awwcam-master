@@ -50,12 +50,23 @@ export interface FilterState {
 
   blobSensitivity: number; // 10 - 60, default 25
   blobMaxTargets: number; // 3, 5, 8, default 5
+  blobShowReticle: boolean; // default true
+  blobShowTrails: boolean; // default true
   datamoshIntensity: number; // 0.0 to 1.0, default 0.50
+  datamoshMotion: number; // 0.0 to 1.0, default 0.60
+  datamoshBands: number; // 0.0 to 1.0, default 0.40
+  datamoshChannels: boolean; // default true
+  datamoshPersistence: number; // 0.0 to 1.0, default 0.70
 
   // Receipt Paper fine options
   receiptContrast: number; // 0.5 to 2.0, default 1.20
   receiptPaperTone: ReceiptPaperTone; // 'cream' | 'white' | 'aged', default 'cream'
   receiptTearAmount: number; // 0.0 to 1.0, default 0.30
+
+  // Depth Map fine options
+  depthStrength: number; // 0.0 to 1.0, default 1.0
+  depthEdge: number; // 0.0 to 1.0, default 0.40
+  depthInvert: boolean; // default false
 
   // CRT fine options
   crtIntensity: number; // 0.0 to 1.0, default 1.0
@@ -108,16 +119,43 @@ export interface FilterState {
   setReceiptPaperTone: (tone: ReceiptPaperTone) => void;
   setReceiptTearAmount: (amount: number) => void;
 
+  // Depth actions
   setDepthRamp: (ramp: DepthRampType) => void;
+  setDepthStrength: (strength: number) => void;
+  setDepthEdge: (edge: number) => void;
+  setDepthInvert: (invert: boolean) => void;
+
+  // Night Vision actions
   setNightVisionPhosphor: (phosphor: NightVisionPhosphorType) => void;
   setNightVisionMask: (mask: NightVisionMaskType) => void;
   setNightVisionGain: (gain: number) => void;
   setNightVisionNoise: (noise: number) => void;
   setNightVisionBloom: (bloom: boolean) => void;
   setNightVisionHexGrid: (hexGrid: boolean) => void;
+
+  // Blob Tracker actions
   setBlobSensitivity: (sensitivity: number) => void;
   setBlobMaxTargets: (maxTargets: number) => void;
+  setBlobShowReticle: (show: boolean) => void;
+  setBlobShowTrails: (show: boolean) => void;
+
+  // Datamosh actions
   setDatamoshIntensity: (intensity: number) => void;
+  setDatamoshMotion: (motion: number) => void;
+  setDatamoshBands: (bands: number) => void;
+  setDatamoshChannels: (channels: boolean) => void;
+  setDatamoshPersistence: (persistence: number) => void;
+
+  // Per-Mode Reset Actions (does NOT reset LOOK, PALETTE, or TONE)
+  resetCrtSettings: () => void;
+  resetOneBitSettings: () => void;
+  resetNightVisionSettings: () => void;
+  resetReceiptSettings: () => void;
+  resetDepthSettings: () => void;
+  resetBlobSettings: () => void;
+  resetDatamoshSettings: () => void;
+  resetCurrentPhotoModeSettings: () => void;
+
   setToneMode: (mode: 'tint' | 'palette') => void;
   setActiveTintId: (id: string) => void;
   setActivePaletteId: (id: string) => void;
@@ -175,12 +213,17 @@ const initialState = {
   receiptTearAmount: 0.30,
 
   depthRamp: 'turbo' as DepthRampType,
+  depthStrength: 1.0,
+  depthEdge: 0.40,
+  depthInvert: false,
+
   nightVisionPhosphor: DEFAULT_NIGHT_VISION_PHOSPHOR,
   nightVisionMask: DEFAULT_NIGHT_VISION_MASK,
   nightVisionGain: 0.75,
   nightVisionNoise: 0.18,
   nightVisionBloom: true,
   nightVisionHexGrid: true,
+
   adjustmentOverrides: { ...DEFAULT_ADJUSTMENT_VALUES },
   toneMode: 'tint' as 'tint' | 'palette',
   activeTintId: DEFAULT_TINT_ID,
@@ -189,12 +232,20 @@ const initialState = {
   paletteStrength: 1.0,
   customTint: { ...DEFAULT_CUSTOM_TINT },
   customPalette: { ...DEFAULT_CUSTOM_PALETTE },
+
   blobSensitivity: 25,
   blobMaxTargets: 5,
+  blobShowReticle: true,
+  blobShowTrails: true,
+
   datamoshIntensity: 0.50,
+  datamoshMotion: 0.60,
+  datamoshBands: 0.40,
+  datamoshChannels: true,
+  datamoshPersistence: 0.70,
 };
 
-export const useFilterStore = create<FilterState>((set) => ({
+export const useFilterStore = create<FilterState>((set, get) => ({
   ...initialState,
 
   setActivePhotoMode: (activePhotoModeId) => {
@@ -329,6 +380,21 @@ export const useFilterStore = create<FilterState>((set) => ({
       depthRamp,
     }),
 
+  setDepthStrength: (depthStrength) =>
+    set({
+      depthStrength: Math.min(1.0, Math.max(0.0, depthStrength)),
+    }),
+
+  setDepthEdge: (depthEdge) =>
+    set({
+      depthEdge: Math.min(1.0, Math.max(0.0, depthEdge)),
+    }),
+
+  setDepthInvert: (depthInvert) =>
+    set({
+      depthInvert,
+    }),
+
   setNightVisionPhosphor: (nightVisionPhosphor) =>
     set({
       nightVisionPhosphor,
@@ -369,10 +435,138 @@ export const useFilterStore = create<FilterState>((set) => ({
       blobMaxTargets,
     }),
 
+  setBlobShowReticle: (blobShowReticle) =>
+    set({
+      blobShowReticle,
+    }),
+
+  setBlobShowTrails: (blobShowTrails) =>
+    set({
+      blobShowTrails,
+    }),
+
   setDatamoshIntensity: (datamoshIntensity) =>
     set({
       datamoshIntensity: Math.min(1.0, Math.max(0.0, datamoshIntensity)),
     }),
+
+  setDatamoshMotion: (datamoshMotion) =>
+    set({
+      datamoshMotion: Math.min(1.0, Math.max(0.0, datamoshMotion)),
+    }),
+
+  setDatamoshBands: (datamoshBands) =>
+    set({
+      datamoshBands: Math.min(1.0, Math.max(0.0, datamoshBands)),
+    }),
+
+  setDatamoshChannels: (datamoshChannels) =>
+    set({
+      datamoshChannels,
+    }),
+
+  setDatamoshPersistence: (datamoshPersistence) =>
+    set({
+      datamoshPersistence: Math.min(1.0, Math.max(0.0, datamoshPersistence)),
+    }),
+
+  // Per-Mode Resets: Reset ONLY that mode's options to defaults without resetting LOOK/PALETTE/TONE
+  resetCrtSettings: () =>
+    set({
+      crtPhosphor: CRT_DEFAULTS.phosphor as CrtPhosphorType,
+      crtIntensity: CRT_DEFAULTS.intensity,
+      crtBarrelDistortion: CRT_DEFAULTS.barrelDistortion,
+      crtScanlineStrength: CRT_DEFAULTS.scanlineStrength,
+      crtScanlineDensity: CRT_DEFAULTS.scanlineDensity,
+      crtAberration: CRT_DEFAULTS.chromaticAberration,
+      crtBloom: CRT_DEFAULTS.bloom,
+      crtJitter: CRT_DEFAULTS.jitter,
+      crtEnableBloom: CRT_DEFAULTS.bloom > 0,
+      crtEnableAberration: CRT_DEFAULTS.chromaticAberration > 0,
+    }),
+
+  resetOneBitSettings: () =>
+    set({
+      oneBitThreshold: ONE_BIT_DEFAULTS.threshold,
+      oneBitContrast: ONE_BIT_DEFAULTS.contrast,
+      oneBitDitherSize: ONE_BIT_DEFAULTS.ditherSize,
+      oneBitMatrix: ONE_BIT_DEFAULTS.matrix as OneBitMatrixType,
+      oneBitPalette: ONE_BIT_DEFAULTS.palette as OneBitPaletteType,
+      oneBitIntensity: ONE_BIT_DEFAULTS.intensity,
+    }),
+
+  resetNightVisionSettings: () =>
+    set({
+      nightVisionPhosphor: DEFAULT_NIGHT_VISION_PHOSPHOR,
+      nightVisionMask: DEFAULT_NIGHT_VISION_MASK,
+      nightVisionGain: 0.75,
+      nightVisionNoise: 0.18,
+      nightVisionBloom: true,
+      nightVisionHexGrid: true,
+    }),
+
+  resetReceiptSettings: () =>
+    set({
+      receiptContrast: 1.20,
+      receiptPaperTone: 'cream' as ReceiptPaperTone,
+      receiptTearAmount: 0.30,
+    }),
+
+  resetDepthSettings: () =>
+    set({
+      depthRamp: 'turbo' as DepthRampType,
+      depthStrength: 1.0,
+      depthEdge: 0.40,
+      depthInvert: false,
+    }),
+
+  resetBlobSettings: () =>
+    set({
+      blobSensitivity: 25,
+      blobMaxTargets: 5,
+      blobShowReticle: true,
+      blobShowTrails: true,
+    }),
+
+  resetDatamoshSettings: () =>
+    set({
+      datamoshIntensity: 0.50,
+      datamoshMotion: 0.60,
+      datamoshBands: 0.40,
+      datamoshChannels: true,
+      datamoshPersistence: 0.70,
+    }),
+
+  resetCurrentPhotoModeSettings: () => {
+    const mode = get().activePhotoModeId;
+    switch (mode) {
+      case 'crt':
+        get().resetCrtSettings();
+        break;
+      case '1-bit':
+        get().resetOneBitSettings();
+        break;
+      case 'night-vision':
+      case 'night_vision':
+        get().resetNightVisionSettings();
+        break;
+      case 'receipt':
+        get().resetReceiptSettings();
+        break;
+      case 'depth-map':
+        get().resetDepthSettings();
+        break;
+      case 'blob-tracking':
+      case 'blob_tracking':
+        get().resetBlobSettings();
+        break;
+      case 'datamosh':
+        get().resetDatamoshSettings();
+        break;
+      default:
+        break;
+    }
+  },
 
   // Switching filters resets adjustments to defaults while preserving independent tint/palette
   setActiveFilterId: (activeFilterId) =>

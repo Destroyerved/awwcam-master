@@ -177,8 +177,9 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       oneBitPalette,
       oneBitIntensity,
       depthRamp,
-
-
+      depthStrength,
+      depthEdge,
+      depthInvert,
       nightVisionPhosphor,
       nightVisionMask,
       nightVisionGain,
@@ -188,6 +189,10 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       blobSensitivity,
       blobMaxTargets,
       datamoshIntensity,
+      datamoshMotion,
+      datamoshBands,
+      datamoshChannels,
+      datamoshPersistence,
       adjustmentOverrides,
       activeTintId,
       activePaletteId,
@@ -319,23 +324,23 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       };
     }, [onRendererType]);
 
-    // 2. Drive Shader Tone Parameters from Active Filter, Adjustments, Darkroom Tint & Palette
+    // 2a. Sync Photographic Filter + Tonal Adjustments with WebGL2 Renderer
     useEffect(() => {
       if (!rendererRef.current) return;
-
-      const activeFilter = getFilterById(activeFilterId);
-      const activeTone = getTintById(activeTintId, customTint);
-      const activePalette = getPaletteById(activePaletteId, customPalette);
-      const targetParams = applyAdjustments(
-        activeFilter,
+      const baseFilter = getFilterById(activeFilterId);
+      const isPalette = activePaletteId && activePaletteId !== 'none';
+      const tintDef = isPalette
+        ? getPaletteById(activePaletteId, customPalette)
+        : getTintById(activeTintId, customTint);
+      const params = applyAdjustments(
+        baseFilter,
         adjustmentOverrides,
-        activeTone,
+        tintDef,
         tintIntensity,
-        activePalette,
+        isPalette ? (tintDef as any) : null,
         paletteStrength
       );
-
-      rendererRef.current.setToneParameters(targetParams, 150);
+      rendererRef.current.setToneParameters(params, 0);
     }, [
       activeFilterId,
       adjustmentOverrides,
@@ -380,7 +385,14 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
           oneBitInkColor: ONE_BIT_PALETTES[oneBitPalette]?.ink ?? [0.04, 0.04, 0.04],
           oneBitPaperColor: ONE_BIT_PALETTES[oneBitPalette]?.paper ?? [0.96, 0.96, 0.94],
           depthRampColors: getDepthRampFloats(depthRamp),
+          depthStrength,
+          depthEdge,
+          depthInvert: depthInvert ? 1.0 : 0.0,
           datamoshIntensity,
+          datamoshMotion,
+          datamoshBands,
+          datamoshChannels: datamoshChannels ? 1.0 : 0.0,
+          datamoshPersistence,
           nvColor,
           nvGain: nightVisionGain,
           nvNoise: nightVisionNoise,
@@ -408,7 +420,14 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       oneBitPalette,
       oneBitIntensity,
       depthRamp,
+      depthStrength,
+      depthEdge,
+      depthInvert,
       datamoshIntensity,
+      datamoshMotion,
+      datamoshBands,
+      datamoshChannels,
+      datamoshPersistence,
       nightVisionPhosphor,
       nightVisionMask,
       nightVisionGain,

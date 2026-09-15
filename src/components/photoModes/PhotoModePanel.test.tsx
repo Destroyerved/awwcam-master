@@ -13,7 +13,7 @@ describe('PhotoMode Components', () => {
   });
 
   describe('PhotoModeCard', () => {
-    it('renders mode name, category descriptor, and visual motif', () => {
+    it('renders mode name, title description, and visual motif', () => {
       const crtMode = getPhotoModeById('crt');
       const onSelect = vi.fn();
 
@@ -26,7 +26,7 @@ describe('PhotoMode Components', () => {
       );
 
       expect(screen.getByText('CRT')).toBeInTheDocument();
-      expect(screen.getByText('CATHODE TUBE')).toBeInTheDocument();
+      expect(screen.getByTestId('photo-mode-card-crt')).toHaveAttribute('title', crtMode.description);
       expect(screen.queryByTestId('photo-mode-active-crt')).not.toBeInTheDocument();
 
       fireEvent.click(screen.getByTestId('photo-mode-card-crt'));
@@ -50,12 +50,29 @@ describe('PhotoMode Components', () => {
   });
 
   describe('PhotoModeCarousel', () => {
-    it('renders cards for all 8 photo modes in registry', () => {
+    it('renders concise labels for all 8 photo modes in registry', () => {
       render(<PhotoModeCarousel />);
 
       PHOTO_MODE_REGISTRY.forEach((mode) => {
         expect(screen.getByTestId(`photo-mode-card-${mode.id}`)).toBeInTheDocument();
       });
+
+      expect(screen.getByText('NONE')).toBeInTheDocument();
+      expect(screen.getByText('CRT')).toBeInTheDocument();
+      expect(screen.getByText('1-BIT')).toBeInTheDocument();
+      expect(screen.getByText('NIGHT')).toBeInTheDocument();
+      expect(screen.getByText('RECEIPT')).toBeInTheDocument();
+      expect(screen.getByText('DEPTH')).toBeInTheDocument();
+      expect(screen.getByText('BLOB')).toBeInTheDocument();
+      expect(screen.getByText('MOSH')).toBeInTheDocument();
+    });
+
+    it('renders micro description readout when active mode is not none', () => {
+      useFilterStore.getState().setActivePhotoModeId('crt');
+      render(<PhotoModeCarousel />);
+
+      expect(screen.getByTestId('photo-mode-description-readout')).toBeInTheDocument();
+      expect(screen.getByText(/Curved cathode ray tube/i)).toBeInTheDocument();
     });
 
     it('changes active photo mode on card click', () => {
@@ -200,6 +217,85 @@ describe('PhotoMode Components', () => {
       expect(useFilterStore.getState().activeFilterId).toBe('street');
       expect(useFilterStore.getState().activePaletteId).toBe('cyberpunk');
       expect(useFilterStore.getState().adjustmentOverrides.exposure).toBe(0.2);
+    });
+
+    it('resets only current mode settings on RESET click without resetting Look or Tone', () => {
+      useFilterStore.getState().setActiveFilterId('noir');
+      useFilterStore.getState().setAdjustmentOverride('contrast', 15);
+      useFilterStore.getState().setActivePhotoModeId('crt');
+      useFilterStore.getState().setCrtIntensity(0.42);
+
+      render(<PhotoModePanel />);
+
+      expect(useFilterStore.getState().crtIntensity).toBe(0.42);
+
+      const resetBtn = screen.getByTestId('mode-reset-btn');
+      fireEvent.click(resetBtn);
+
+      // CRT intensity restored to default 1.0
+      expect(useFilterStore.getState().crtIntensity).toBe(1.0);
+
+      // Look and Tone untouched
+      expect(useFilterStore.getState().activeFilterId).toBe('noir');
+      expect(useFilterStore.getState().adjustmentOverrides.contrast).toBe(15);
+    });
+
+    it('persists mode settings when switching between different modes', () => {
+      // 1. Configure CRT
+      useFilterStore.getState().setActivePhotoModeId('crt');
+      useFilterStore.getState().setCrtIntensity(0.72);
+
+      // 2. Switch to 1-BIT and configure
+      useFilterStore.getState().setActivePhotoModeId('1-bit');
+      useFilterStore.getState().setOneBitThreshold(0.85);
+
+      // 3. Switch back to CRT
+      useFilterStore.getState().setActivePhotoModeId('crt');
+      expect(useFilterStore.getState().crtIntensity).toBe(0.72);
+
+      // 4. Switch back to 1-BIT
+      useFilterStore.getState().setActivePhotoModeId('1-bit');
+      expect(useFilterStore.getState().oneBitThreshold).toBe(0.85);
+    });
+
+    it('renders drawer header with current mode indicator and supports close button callback', () => {
+      const onClose = vi.fn();
+      useFilterStore.getState().setActivePhotoModeId('crt');
+
+      render(<PhotoModePanel onClose={onClose} />);
+
+      expect(screen.getByRole('region', { name: /Photo Mode Drawer/i })).toBeInTheDocument();
+      expect(screen.getByText('MODE')).toBeInTheDocument();
+      expect(screen.getByTestId('close-photo-mode-drawer-btn')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByTestId('close-photo-mode-drawer-btn'));
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('displays micro-descriptions on hover and focus for each photo mode', () => {
+      render(<PhotoModePanel />);
+
+      const modesToTest = [
+        { id: 'crt', micro: 'analog display' },
+        { id: '1-bit', micro: 'dithered monochrome' },
+        { id: 'night-vision', micro: 'phosphor vision' },
+        { id: 'receipt', micro: 'thermal print' },
+        { id: 'depth-map', micro: 'pseudo depth' },
+        { id: 'blob-tracking', micro: 'target tracking' },
+        { id: 'datamosh', micro: 'codec glitch' },
+        { id: 'none', micro: 'standard' },
+      ];
+
+      modesToTest.forEach(({ id, micro }) => {
+        const card = screen.getByTestId(`photo-mode-card-${id}`);
+
+        // Pointer Enter -> displays micro description
+        fireEvent.pointerEnter(card);
+        expect(screen.getByTestId('photo-mode-description-readout')).toHaveTextContent(micro);
+
+        // Pointer Leave
+        fireEvent.pointerLeave(card);
+      });
     });
   });
 });

@@ -5,6 +5,9 @@ export interface PhotoModeCardProps {
   mode: PhotoModeDefinition;
   isActive: boolean;
   onSelect: (mode: PhotoModeDefinition) => void;
+  onHover?: (mode: PhotoModeDefinition | null) => void;
+  onFocus?: (mode: PhotoModeDefinition) => void;
+  onBlur?: () => void;
   className?: string;
 }
 
@@ -12,6 +15,9 @@ export const PhotoModeCard: FC<PhotoModeCardProps> = ({
   mode,
   isActive,
   onSelect,
+  onHover,
+  onFocus,
+  onBlur,
   className = '',
 }) => {
   const handleKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
@@ -21,100 +27,88 @@ export const PhotoModeCard: FC<PhotoModeCardProps> = ({
     }
   };
 
-  // Render visual motif icon for the mode card
+  // Concise display label (e.g. NONE, CRT, 1-BIT, NIGHT, RECEIPT, DEPTH, BLOB, MOSH)
+  const displayLabel = mode.shortLabel || mode.name || mode.label;
+
+  // Lightweight visual motif icon (minimal micro-graphic for representative preview without GPU waste)
   const renderVisualMotif = () => {
     switch (mode.id) {
       case 'none':
         return (
-          <div className="w-full h-8 flex items-center justify-center bg-gray-950 border border-gray-800/80">
-            <span className="w-3 h-3 rounded-full border border-gray-600 border-dashed" />
-          </div>
+          <span
+            className={`w-2.5 h-2.5 rounded-full border border-dashed flex-shrink-0 ${
+              isActive ? 'border-gray-950' : 'border-gray-500'
+            }`}
+          />
         );
       case 'crt':
         return (
-          <div className="w-full h-8 flex flex-col justify-between p-1 bg-gray-950 border border-gray-800/80 relative overflow-hidden">
-            <div className="w-full h-[1px] bg-cyan-400/40" />
-            <div className="w-full h-[1px] bg-magenta-400/40" />
-            <div className="w-full h-[1px] bg-green-400/40" />
-            <span className="absolute inset-0 bg-gradient-to-b from-transparent via-white/5 to-transparent pointer-events-none" />
-          </div>
+          <span
+            className={`w-2.5 h-2.5 flex flex-col justify-between p-[1px] border flex-shrink-0 ${
+              isActive ? 'border-gray-950 bg-gray-200' : 'border-gray-700 bg-gray-900'
+            }`}
+          >
+            <span className="w-full h-[1px] bg-cyan-400" />
+            <span className="w-full h-[1px] bg-magenta-400" />
+          </span>
         );
       case '1-bit':
         return (
-          <div className="w-full h-8 grid grid-cols-4 gap-0.5 p-1 bg-gray-950 border border-gray-800/80">
-            <div className="bg-white/90" />
-            <div className="bg-black" />
-            <div className="bg-white/90" />
-            <div className="bg-white/90" />
-            <div className="bg-black" />
-            <div className="bg-white/90" />
-            <div className="bg-black" />
-            <div className="bg-white/90" />
-          </div>
-        );
-      case 'receipt':
-        return (
-          <div className="w-full h-8 flex flex-col justify-between p-1 bg-[#F5F2EB] text-gray-900 border border-gray-800/80">
-            <div className="border-b border-dashed border-gray-500 w-full" />
-            <div className="space-y-0.5">
-              <div className="h-[2px] w-3/4 bg-gray-900" />
-              <div className="h-[2px] w-1/2 bg-gray-900" />
-            </div>
-          </div>
-        );
-      case 'depth-map':
-        return (
-          <div className="w-full h-8 bg-gradient-to-r from-blue-600 via-green-500 to-red-500 border border-gray-800/80" />
-        );
-      case 'blob-tracking':
-        return (
-          <div className="w-full h-8 flex items-center justify-center bg-gray-950 border border-gray-800/80 relative">
-            <span className="w-4 h-4 border border-accent relative">
-              <span className="absolute -top-1 -left-1 w-1 h-1 bg-accent" />
-            </span>
-          </div>
-        );
-      case 'datamosh':
-        return (
-          <div className="w-full h-8 flex flex-col justify-center space-y-1 p-1 bg-gray-950 border border-gray-800/80">
-            <div className="w-full h-1 bg-purple-500/80 -translate-x-1" />
-            <div className="w-full h-1 bg-cyan-400/80 translate-x-1" />
-          </div>
+          <span
+            className={`w-2.5 h-2.5 grid grid-cols-2 gap-[1px] p-[1px] border flex-shrink-0 ${
+              isActive ? 'border-gray-950 bg-gray-200' : 'border-gray-700 bg-gray-900'
+            }`}
+          >
+            <span className={isActive ? 'bg-black' : 'bg-white'} />
+            <span className={isActive ? 'bg-white' : 'bg-black'} />
+            <span className={isActive ? 'bg-white' : 'bg-black'} />
+            <span className={isActive ? 'bg-black' : 'bg-white'} />
+          </span>
         );
       case 'night-vision':
         return (
-          <div className="w-full h-8 flex items-center justify-center bg-[#051A08] border border-green-800/60 text-green-400 font-mono text-[8px]">
-            <span>P43·NVG</span>
-          </div>
+          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 border border-emerald-400/80 flex-shrink-0 shadow-sm" />
+        );
+      case 'receipt':
+        return (
+          <span
+            className={`w-2.5 h-2.5 flex flex-col justify-between p-[1px] border flex-shrink-0 ${
+              isActive ? 'border-gray-950 bg-[#F5F2EB]' : 'border-gray-700 bg-[#E8E4D9]'
+            }`}
+          >
+            <span className="w-full h-[1px] bg-gray-900" />
+            <span className="w-2/3 h-[1px] bg-gray-900" />
+          </span>
+        );
+      case 'depth-map':
+        return (
+          <span className="w-2.5 h-2.5 rounded-[1px] bg-gradient-to-r from-blue-500 via-green-400 to-amber-500 border border-gray-700 flex-shrink-0" />
+        );
+      case 'blob-tracking':
+        return (
+          <span
+            className={`w-2.5 h-2.5 flex items-center justify-center border flex-shrink-0 ${
+              isActive ? 'border-gray-950' : 'border-accent'
+            }`}
+          >
+            <span className={`w-1 h-1 ${isActive ? 'bg-gray-950' : 'bg-accent'}`} />
+          </span>
+        );
+      case 'datamosh':
+        return (
+          <span className="w-2.5 h-2.5 flex flex-col justify-center space-y-[1px] border border-gray-700 flex-shrink-0">
+            <span className="w-full h-[1px] bg-purple-500" />
+            <span className="w-full h-[1px] bg-cyan-400" />
+          </span>
         );
       default:
         return (
-          <div className="w-full h-8 bg-gray-950 border border-gray-800/80" />
+          <span
+            className={`w-2.5 h-2.5 border flex-shrink-0 ${
+              isActive ? 'border-gray-950' : 'border-gray-700'
+            }`}
+          />
         );
-    }
-  };
-
-  // Short descriptor for the card
-  const getShortDescriptor = () => {
-    switch (mode.id) {
-      case 'none':
-        return 'STANDARD';
-      case 'crt':
-        return 'CATHODE TUBE';
-      case '1-bit':
-        return 'BINARY DITHER';
-      case 'night-vision':
-        return 'INTENSIFIER';
-      case 'receipt':
-        return 'THERMAL PRINT';
-      case 'depth-map':
-        return 'LIDAR SENSOR';
-      case 'blob-tracking':
-        return 'TARGET LOCK';
-      case 'datamosh':
-        return 'CODEC GLITCH';
-      default:
-        return mode.category.toUpperCase();
     }
   };
 
@@ -126,40 +120,38 @@ export const PhotoModeCard: FC<PhotoModeCardProps> = ({
       tabIndex={isActive ? 0 : -1}
       data-testid={`photo-mode-card-${mode.id}`}
       data-mode-id={mode.id}
+      aria-label={`Photo mode: ${mode.name || mode.label}`}
+      title={mode.description}
       onClick={() => onSelect(mode)}
       onKeyDown={handleKeyDown}
-      className={`group relative flex flex-col justify-between w-28 sm:w-32 h-24 p-2 select-none border transition-fade-120 cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-gray-300 text-left ${
+      onPointerEnter={() => onHover?.(mode)}
+      onPointerLeave={() => onHover?.(null)}
+      onFocus={() => onFocus?.(mode)}
+      onBlur={() => onBlur?.()}
+      className={`group relative flex items-center space-x-1.5 px-2.5 sm:px-3 py-1.5 min-h-[34px] sm:min-h-[36px] select-none border transition-all duration-150 cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-gray-300 whitespace-nowrap ${
         isActive
-          ? 'bg-gray-900/90 border-gray-300 shadow-scrim'
-          : 'bg-gray-950/70 border-gray-800/90 hover:border-gray-700 hover:bg-gray-900/40'
+          ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold shadow-sm'
+          : 'bg-gray-950/85 text-gray-400 border-gray-800 hover:text-gray-100 hover:border-gray-600 hover:bg-gray-900/90'
       } ${className}`}
     >
-      {/* Visual Preview Motif */}
-      <div className="w-full">{renderVisualMotif()}</div>
+      {/* Micro Visual Preview Motif */}
+      {renderVisualMotif()}
 
-      {/* Label and Short Descriptor */}
-      <div className="mt-1 flex flex-col space-y-0.5">
-        <div className="flex items-center justify-between">
-          <span
-            className={`hud-label text-[11px] tracking-hud uppercase font-bold truncate ${
-              isActive ? 'text-gray-100' : 'text-gray-300 group-hover:text-gray-100'
-            }`}
-          >
-            {mode.name || mode.label}
-          </span>
-          {isActive && (
-            <span
-              data-testid={`photo-mode-active-${mode.id}`}
-              className="w-1.5 h-1.5 rounded-full bg-accent inline-block shadow-sm"
-              aria-label="Active"
-            />
-          )}
-        </div>
-        <span className="text-[9px] font-mono text-gray-400 truncate leading-none">
-          {getShortDescriptor()}
-        </span>
-      </div>
+      {/* Mode Label with Sharp Bracket Treatment for Active State */}
+      <span className="hud-label text-[10px] sm:text-[11px] tracking-hud uppercase font-bold flex items-center">
+        {isActive && <span className="opacity-40 font-mono text-[9px] mr-0.5" aria-hidden="true">[</span>}
+        <span>{displayLabel}</span>
+        {isActive && <span className="opacity-40 font-mono text-[9px] ml-0.5" aria-hidden="true">]</span>}
+      </span>
+
+      {/* Active Dot / Indicator */}
+      {isActive && (
+        <span
+          data-testid={`photo-mode-active-${mode.id}`}
+          className="w-1.5 h-1.5 rounded-full bg-accent inline-block shadow-sm ml-0.5"
+          aria-label="Active"
+        />
+      )}
     </button>
   );
 };
-

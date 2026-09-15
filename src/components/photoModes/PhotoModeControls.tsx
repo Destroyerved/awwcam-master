@@ -13,11 +13,51 @@ import {
 import { DEPTH_RAMP_OPTIONS } from '../../photoModes/depthMap';
 import { BLOB_TARGET_LIMITS } from '../../photoModes/blobTracker';
 import { RECEIPT_PAPER_OPTIONS } from '../../photoModes/receiptPaper';
-import { Slider } from '../common/Slider';
 
 export interface PhotoModeControlsProps {
   className?: string;
 }
+
+interface InstrumentSliderProps {
+  id: string;
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  displayValue: string;
+  onChange: (val: number) => void;
+}
+
+const InstrumentSlider: FC<InstrumentSliderProps> = ({
+  id,
+  label,
+  value,
+  min,
+  max,
+  step = 1,
+  displayValue,
+  onChange,
+}) => {
+  return (
+    <div className="w-full flex items-center justify-between text-[9px] font-mono tracking-hud gap-2 py-0.5">
+      <span className="text-gray-400 font-bold uppercase w-20 sm:w-24 truncate">{label}</span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        id={id}
+        data-testid={id}
+        aria-label={label}
+        className="flex-1 h-1 bg-gray-800 rounded-none appearance-none cursor-pointer accent-gray-200 outline-none focus-visible:ring-1 focus-visible:ring-gray-300"
+      />
+      <span className="text-accent font-bold tabular-nums w-10 sm:w-12 text-right">{displayValue}</span>
+    </div>
+  );
+};
 
 export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }) => {
   const {
@@ -30,8 +70,6 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
     setCrtBarrelDistortion,
     crtScanlineStrength,
     setCrtScanlineStrength,
-    crtScanlineDensity,
-    setCrtScanlineDensity,
     crtAberration,
     setCrtAberration,
     crtBloom,
@@ -42,6 +80,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
     setCrtEnableBloom,
     crtEnableAberration,
     setCrtEnableAberration,
+
     oneBitThreshold,
     setOneBitThreshold,
     oneBitContrast,
@@ -54,8 +93,8 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
     setOneBitPalette,
     oneBitIntensity,
     setOneBitIntensity,
-    nightVisionPhosphor,
 
+    nightVisionPhosphor,
     setNightVisionPhosphor,
     nightVisionMask,
     setNightVisionMask,
@@ -67,25 +106,49 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
     setNightVisionBloom,
     nightVisionHexGrid,
     setNightVisionHexGrid,
+
     depthRamp,
     setDepthRamp,
+    depthStrength,
+    setDepthStrength,
+    depthEdge,
+    setDepthEdge,
+    depthInvert,
+    setDepthInvert,
+
     blobSensitivity,
     setBlobSensitivity,
     blobMaxTargets,
     setBlobMaxTargets,
+    blobShowReticle,
+    setBlobShowReticle,
+    blobShowTrails,
+    setBlobShowTrails,
+
     datamoshIntensity,
     setDatamoshIntensity,
+    datamoshMotion,
+    setDatamoshMotion,
+    datamoshBands,
+    setDatamoshBands,
+    datamoshChannels,
+    setDatamoshChannels,
+    datamoshPersistence,
+    setDatamoshPersistence,
+
     receiptContrast,
     setReceiptContrast,
     receiptPaperTone,
     setReceiptPaperTone,
     receiptTearAmount,
     setReceiptTearAmount,
+
+    resetCurrentPhotoModeSettings,
   } = useFilterStore();
 
   const mode = getPhotoModeById(activePhotoModeId);
 
-  // If mode is 'none', no controls are shown
+  // If mode is 'none', hide all controls completely (zero empty box)
   if (mode.id === 'none') {
     return null;
   }
@@ -93,33 +156,38 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
   return (
     <div
       data-testid="photo-mode-controls"
-      className={`w-full max-w-xl mx-auto p-2 bg-gray-950/90 border border-gray-800 shadow-scrim flex flex-col space-y-2 pointer-events-auto ${className}`}
+      className={`w-full max-w-lg mx-auto p-2 sm:p-2.5 bg-gray-950/85 backdrop-blur-md border border-gray-800 shadow-scrim flex flex-col space-y-1.5 pointer-events-auto select-none ${className}`}
     >
-      {/* Active Mode Header */}
-      <div className="flex items-center justify-between border-b border-gray-800/80 pb-1.5 px-1">
-        <div className="flex flex-col">
-          <span className="hud-label text-[8px] text-gray-500 font-mono tracking-widest leading-none">
-            MODE
+      {/* Active Mode Header & Reset Action */}
+      <div className="flex items-center justify-between border-b border-gray-800/80 pb-1 px-0.5">
+        <div className="flex items-center space-x-1.5">
+          <span className="w-1.5 h-1.5 rounded-full bg-accent inline-block shadow-sm" aria-hidden="true" />
+          <span className="hud-label text-[11px] sm:text-xs tracking-hud uppercase text-gray-100 font-bold leading-none">
+            {mode.shortLabel || mode.name || mode.label}
           </span>
-          <div className="flex items-center space-x-1.5 mt-0.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-accent inline-block shadow-sm" />
-            <span className="hud-label text-xs tracking-hud uppercase text-gray-100 font-bold leading-none">
-              {mode.name || mode.label}
-            </span>
-          </div>
+          <span className="text-[8px] font-mono text-gray-500 uppercase px-1 py-0.2 bg-gray-900 border border-gray-800">
+            {mode.category}
+          </span>
         </div>
-        <span className="font-mono text-[9px] text-gray-400 border border-gray-800 px-1.5 py-0.5 bg-gray-900/50">
-          {mode.category.toUpperCase()}
-        </span>
+
+        <button
+          type="button"
+          onClick={resetCurrentPhotoModeSettings}
+          data-testid="mode-reset-btn"
+          title={`Reset ${mode.name || mode.label} mode settings`}
+          className="px-1.5 py-0.5 text-[8px] font-mono text-gray-400 hover:text-white border border-gray-800 hover:border-gray-600 bg-gray-900 transition-fade-120 uppercase cursor-pointer"
+        >
+          RESET
+        </button>
       </div>
 
-      {/* ── CRT Controls ─────────────────────────────────────────────────── */}
+      {/* ── 1. CRT Controls ───────────────────────────────────────────────── */}
       {mode.id === 'crt' && (
-        <div data-testid="crt-controls" className="space-y-2">
+        <div data-testid="crt-controls" className="space-y-1">
           {/* Phosphor Swatch Selector */}
-          <div className="flex items-center justify-between px-1">
-            <span className="hud-label text-[10px] tracking-hud uppercase text-gray-400">
-              PHOSPHOR TUBE
+          <div className="flex items-center justify-between px-0.5 py-0.5">
+            <span className="hud-label text-[9px] tracking-hud uppercase text-gray-400 font-bold">
+              PHOSPHOR
             </span>
             <div className="flex items-center space-x-1">
               {CRT_PHOSPHOR_OPTIONS.map((opt) => {
@@ -131,7 +199,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
                     onClick={() => setCrtPhosphor(opt.id)}
                     data-testid={`crt-phosphor-${opt.id}`}
                     aria-pressed={isSelected}
-                    className={`flex items-center space-x-1 px-2 py-0.5 text-[9px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer ${
+                    className={`flex items-center space-x-1 px-1.5 py-0.5 text-[8px] sm:text-[9px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer ${
                       isSelected
                         ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
                         : 'bg-transparent text-gray-400 border-gray-800 hover:border-gray-700'
@@ -148,129 +216,104 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
             </div>
           </div>
 
-          <Slider
+          <InstrumentSlider
             id="crt-intensity"
-            label="CRT INTENSITY"
+            label="INTENSITY"
             value={Math.round(crtIntensity * 100)}
             min={0}
             max={100}
-            step={1}
-            unit="%"
             displayValue={`${Math.round(crtIntensity * 100)}%`}
             onChange={(val) => setCrtIntensity(val / 100)}
           />
 
-          <Slider
+          <InstrumentSlider
             id="crt-barrel-distortion"
-            label="BARREL CURVATURE"
+            label="BARREL"
             value={Math.round(crtBarrelDistortion * 500)}
             min={0}
             max={100}
-            step={1}
-            unit="%"
             displayValue={`${(crtBarrelDistortion * 100).toFixed(1)}%`}
             onChange={(val) => setCrtBarrelDistortion(val / 500)}
           />
 
-          <Slider
+          <InstrumentSlider
             id="crt-scanline-strength"
-            label="SCANLINE STRENGTH"
+            label="SCAN"
             value={Math.round(crtScanlineStrength * 100)}
             min={0}
             max={100}
-            step={1}
-            unit="%"
             displayValue={`${Math.round(crtScanlineStrength * 100)}%`}
             onChange={(val) => setCrtScanlineStrength(val / 100)}
           />
 
-          <Slider
-            id="crt-scanlines"
-            label="SCANLINE DENSITY"
-            value={Math.round(crtScanlineDensity * 50)}
-            min={10}
-            max={100}
-            step={1}
-            unit="%"
-            displayValue={`${Math.round(crtScanlineDensity * 100)}%`}
-            onChange={(val) => setCrtScanlineDensity(val / 50)}
-          />
-
-          <Slider
+          <InstrumentSlider
             id="crt-aberration"
-            label="RGB ABERRATION"
+            label="CHROMA"
             value={Math.round(crtAberration * 5000)}
             min={0}
             max={100}
-            step={1}
-            unit="%"
             displayValue={`${(crtAberration * 1000).toFixed(1)}px`}
             onChange={(val) => setCrtAberration(val / 5000)}
           />
 
-          <Slider
+          <InstrumentSlider
             id="crt-bloom"
-            label="PHOSPHOR BLOOM"
+            label="GLOW"
             value={Math.round(crtBloom * 100)}
             min={0}
             max={100}
-            step={1}
-            unit="%"
             displayValue={`${Math.round(crtBloom * 100)}%`}
             onChange={(val) => setCrtBloom(val / 100)}
           />
 
-          <Slider
+          <InstrumentSlider
             id="crt-jitter"
-            label="SIGNAL JITTER"
+            label="JITTER"
             value={Math.round(crtJitter * 2000)}
             min={0}
             max={100}
-            step={1}
-            unit="%"
             displayValue={`${(crtJitter * 1000).toFixed(1)}`}
             onChange={(val) => setCrtJitter(val / 2000)}
           />
 
-          <div className="flex items-center space-x-2 pt-1 border-t border-gray-900 px-1">
+          <div className="flex items-center space-x-1.5 pt-1 border-t border-gray-900">
             <button
               type="button"
               onClick={() => setCrtEnableBloom(!crtEnableBloom)}
               data-testid="crt-toggle-bloom"
               aria-pressed={crtEnableBloom}
-              className={`flex-1 py-1 text-[9px] font-hud tracking-hud uppercase border transition-fade-120 ${
+              className={`flex-1 py-1 text-[8px] sm:text-[9px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer ${
                 crtEnableBloom
-                  ? 'bg-gray-200 text-gray-950 border-gray-200 font-bold'
-                  : 'bg-transparent text-gray-500 border-gray-800'
+                  ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
+                  : 'bg-transparent text-gray-500 border-gray-800 hover:text-gray-400'
               }`}
             >
-              BLOOM: {crtEnableBloom ? 'ON' : 'OFF'}
+              GLOW: {crtEnableBloom ? 'ON' : 'OFF'}
             </button>
             <button
               type="button"
               onClick={() => setCrtEnableAberration(!crtEnableAberration)}
               data-testid="crt-toggle-aberration"
               aria-pressed={crtEnableAberration}
-              className={`flex-1 py-1 text-[9px] font-hud tracking-hud uppercase border transition-fade-120 ${
+              className={`flex-1 py-1 text-[8px] sm:text-[9px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer ${
                 crtEnableAberration
-                  ? 'bg-gray-200 text-gray-950 border-gray-200 font-bold'
-                  : 'bg-transparent text-gray-500 border-gray-800'
+                  ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
+                  : 'bg-transparent text-gray-500 border-gray-800 hover:text-gray-400'
               }`}
             >
-              ABERRATION: {crtEnableAberration ? 'ON' : 'OFF'}
+              CHROMA: {crtEnableAberration ? 'ON' : 'OFF'}
             </button>
           </div>
         </div>
       )}
 
-
-      {/* ── 1-BIT Controls ───────────────────────────────────────────────── */}
+      {/* ── 2. 1-BIT Controls ─────────────────────────────────────────────── */}
       {mode.id === '1-bit' && (
-        <div data-testid="onebit-controls" className="space-y-2">
+        <div data-testid="onebit-controls" className="space-y-1">
           {/* Palette Swatch Selector */}
-          <div className="flex items-center justify-between px-1">
-            <span className="hud-label text-[10px] tracking-hud uppercase text-gray-400">
-              PAPER & INK TINT
+          <div className="flex items-center justify-between px-0.5 py-0.5">
+            <span className="hud-label text-[9px] tracking-hud uppercase text-gray-400 font-bold">
+              PALETTE
             </span>
             <div className="flex items-center space-x-1">
               {ONE_BIT_PALETTE_OPTIONS.map((opt) => {
@@ -282,7 +325,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
                     onClick={() => setOneBitPalette(opt.id)}
                     data-testid={`onebit-palette-${opt.id}`}
                     aria-pressed={isSelected}
-                    className={`flex items-center space-x-1 px-1.5 py-0.5 text-[9px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer ${
+                    className={`flex items-center space-x-1 px-1.5 py-0.5 text-[8px] sm:text-[9px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer ${
                       isSelected
                         ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
                         : 'bg-transparent text-gray-400 border-gray-800 hover:border-gray-700'
@@ -300,9 +343,9 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
           </div>
 
           {/* Dither Matrix Size Switcher */}
-          <div className="flex items-center justify-between px-1">
-            <span className="hud-label text-[10px] tracking-hud uppercase text-gray-400">
-              BAYER MATRIX
+          <div className="flex items-center justify-between px-0.5 py-0.5">
+            <span className="hud-label text-[9px] tracking-hud uppercase text-gray-400 font-bold">
+              PATTERN
             </span>
             <div className="flex items-center space-x-1">
               {ONE_BIT_MATRIX_OPTIONS.map((opt) => {
@@ -314,7 +357,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
                     onClick={() => setOneBitMatrix(opt.id)}
                     data-testid={`onebit-matrix-${opt.id}`}
                     aria-pressed={isSelected}
-                    className={`px-2 py-0.5 text-[9px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer ${
+                    className={`px-2 py-0.5 text-[8px] sm:text-[9px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer ${
                       isSelected
                         ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
                         : 'bg-transparent text-gray-400 border-gray-800 hover:border-gray-700'
@@ -327,67 +370,55 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
             </div>
           </div>
 
-          {/* Threshold Bias */}
-          <Slider
+          <InstrumentSlider
             id="onebit-threshold"
-            label="THRESHOLD BIAS"
+            label="THRESH"
             value={Math.round(oneBitThreshold * 100)}
             min={0}
             max={100}
-            step={1}
-            unit="%"
             displayValue={`${Math.round(oneBitThreshold * 100)}%`}
             onChange={(val) => setOneBitThreshold(val / 100)}
           />
 
-          {/* Contrast */}
-          <Slider
+          <InstrumentSlider
             id="onebit-contrast"
-            label="CONTRAST MULTIPLIER"
+            label="CONTRAST"
             value={Math.round(oneBitContrast * 100)}
             min={50}
             max={200}
             step={5}
-            unit="%"
-            displayValue={`${(oneBitContrast).toFixed(2)}x`}
+            displayValue={`${oneBitContrast.toFixed(2)}x`}
             onChange={(val) => setOneBitContrast(val / 100)}
           />
 
-          {/* Dither Cell Size */}
-          <Slider
+          <InstrumentSlider
             id="onebit-dither-size"
-            label="DITHER CELL SIZE"
+            label="DITHER"
             value={oneBitDitherSize}
             min={1}
             max={8}
-            step={1}
-            unit="px"
             displayValue={`${oneBitDitherSize}px`}
             onChange={(val) => setOneBitDitherSize(val)}
           />
 
-          {/* Intensity */}
-          <Slider
+          <InstrumentSlider
             id="onebit-intensity"
-            label="1-BIT INTENSITY"
+            label="INTENSITY"
             value={Math.round(oneBitIntensity * 100)}
             min={0}
             max={100}
-            step={1}
-            unit="%"
             displayValue={`${Math.round(oneBitIntensity * 100)}%`}
             onChange={(val) => setOneBitIntensity(val / 100)}
           />
         </div>
       )}
 
-
-      {/* ── Night Vision Controls ────────────────────────────────────────── */}
+      {/* ── 3. Night Vision Controls ─────────────────────────────────────── */}
       {(mode.id === 'night-vision' || mode.id === 'night_vision') && (
-        <div data-testid="night-vision-controls" className="space-y-2">
+        <div data-testid="night-vision-controls" className="space-y-1">
           {/* Phosphor Swatches */}
-          <div className="flex items-center justify-between px-1">
-            <span className="hud-label text-[10px] tracking-hud uppercase text-gray-400">
+          <div className="flex items-center justify-between px-0.5 py-0.5">
+            <span className="hud-label text-[9px] tracking-hud uppercase text-gray-400 font-bold">
               PHOSPHOR
             </span>
             <div className="flex items-center space-x-1">
@@ -400,7 +431,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
                     onClick={() => setNightVisionPhosphor(opt.id)}
                     data-testid={`nv-phosphor-${opt.id}`}
                     aria-pressed={isSelected}
-                    className={`flex items-center space-x-1 px-2 py-0.5 text-[9px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer ${
+                    className={`flex items-center space-x-1 px-1.5 py-0.5 text-[8px] sm:text-[9px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer ${
                       isSelected
                         ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
                         : 'bg-transparent text-gray-400 border-gray-800 hover:border-gray-700'
@@ -418,9 +449,9 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
           </div>
 
           {/* Goggle Mask Mode */}
-          <div className="flex items-center justify-between px-1">
-            <span className="hud-label text-[10px] tracking-hud uppercase text-gray-400">
-              GOGGLE MASK
+          <div className="flex items-center justify-between px-0.5 py-0.5">
+            <span className="hud-label text-[9px] tracking-hud uppercase text-gray-400 font-bold">
+              MASK
             </span>
             <div className="flex items-center space-x-1">
               {NIGHT_VISION_MASK_OPTIONS.map((opt) => {
@@ -432,7 +463,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
                     onClick={() => setNightVisionMask(opt.id)}
                     data-testid={`nv-mask-${opt.id}`}
                     aria-pressed={isSelected}
-                    className={`px-2 py-0.5 text-[9px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer ${
+                    className={`px-1.5 py-0.5 text-[8px] sm:text-[9px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer ${
                       isSelected
                         ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
                         : 'bg-transparent text-gray-400 border-gray-800 hover:border-gray-700'
@@ -445,68 +476,64 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
             </div>
           </div>
 
-          <Slider
+          <InstrumentSlider
             id="nv-gain"
-            label="SENSOR GAIN"
+            label="GAIN"
             value={Math.round(nightVisionGain * 100)}
             min={0}
             max={100}
-            step={1}
-            unit="%"
             displayValue={`${Math.round(nightVisionGain * 100)}%`}
             onChange={(val) => setNightVisionGain(val / 100)}
           />
 
-          <Slider
+          <InstrumentSlider
             id="nv-noise"
-            label="TUBE NOISE"
+            label="GRAIN"
             value={Math.round(nightVisionNoise * 100)}
             min={0}
             max={50}
-            step={1}
-            unit="%"
             displayValue={`${Math.round(nightVisionNoise * 100)}%`}
             onChange={(val) => setNightVisionNoise(val / 100)}
           />
 
-          <div className="flex items-center space-x-2 pt-1 border-t border-gray-900 px-1">
+          <div className="flex items-center space-x-1.5 pt-1 border-t border-gray-900">
             <button
               type="button"
               onClick={() => setNightVisionBloom(!nightVisionBloom)}
               data-testid="nv-toggle-bloom"
               aria-pressed={nightVisionBloom}
-              className={`flex-1 py-1 text-[9px] font-hud tracking-hud uppercase border transition-fade-120 ${
+              className={`flex-1 py-1 text-[8px] sm:text-[9px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer ${
                 nightVisionBloom
-                  ? 'bg-gray-200 text-gray-950 border-gray-200 font-bold'
-                  : 'bg-transparent text-gray-500 border-gray-800'
+                  ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
+                  : 'bg-transparent text-gray-500 border-gray-800 hover:text-gray-400'
               }`}
             >
-              BLOOM: {nightVisionBloom ? 'ON' : 'OFF'}
+              GLOW: {nightVisionBloom ? 'ON' : 'OFF'}
             </button>
             <button
               type="button"
               onClick={() => setNightVisionHexGrid(!nightVisionHexGrid)}
               data-testid="nv-toggle-hexgrid"
               aria-pressed={nightVisionHexGrid}
-              className={`flex-1 py-1 text-[9px] font-hud tracking-hud uppercase border transition-fade-120 ${
+              className={`flex-1 py-1 text-[8px] sm:text-[9px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer ${
                 nightVisionHexGrid
-                  ? 'bg-gray-200 text-gray-950 border-gray-200 font-bold'
-                  : 'bg-transparent text-gray-500 border-gray-800'
+                  ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
+                  : 'bg-transparent text-gray-500 border-gray-800 hover:text-gray-400'
               }`}
             >
-              MCP GRID: {nightVisionHexGrid ? 'ON' : 'OFF'}
+              HUD: {nightVisionHexGrid ? 'ON' : 'OFF'}
             </button>
           </div>
         </div>
       )}
 
-      {/* ── Receipt Paper Controls ───────────────────────────────────────── */}
+      {/* ── 4. Receipt Paper Controls ─────────────────────────────────────── */}
       {mode.id === 'receipt' && (
-        <div data-testid="receipt-controls" className="space-y-2">
+        <div data-testid="receipt-controls" className="space-y-1">
           {/* Paper Tone Swatches */}
-          <div className="flex items-center justify-between px-1">
-            <span className="hud-label text-[10px] tracking-hud uppercase text-gray-400">
-              PAPER TONE
+          <div className="flex items-center justify-between px-0.5 py-0.5">
+            <span className="hud-label text-[9px] tracking-hud uppercase text-gray-400 font-bold">
+              PAPER
             </span>
             <div className="flex items-center space-x-1">
               {RECEIPT_PAPER_OPTIONS.map((opt) => {
@@ -518,7 +545,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
                     onClick={() => setReceiptPaperTone(opt.id)}
                     data-testid={`receipt-tone-${opt.id}`}
                     aria-pressed={isSelected}
-                    className={`flex items-center space-x-1 px-2 py-0.5 text-[9px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer ${
+                    className={`flex items-center space-x-1 px-1.5 py-0.5 text-[8px] sm:text-[9px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer ${
                       isSelected
                         ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
                         : 'bg-transparent text-gray-400 border-gray-800 hover:border-gray-700'
@@ -535,51 +562,46 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
             </div>
           </div>
 
-          {/* Contrast Slider */}
-          <Slider
+          <InstrumentSlider
             id="receipt-contrast"
-            label="THERMAL CONTRAST"
+            label="INK"
             value={Math.round(receiptContrast * 100)}
             min={50}
             max={200}
             step={5}
-            unit="%"
-            displayValue={`${(receiptContrast).toFixed(2)}x`}
+            displayValue={`${receiptContrast.toFixed(2)}x`}
             onChange={(val) => setReceiptContrast(val / 100)}
           />
 
-          {/* Tear Amount Slider */}
-          <Slider
+          <InstrumentSlider
             id="receipt-tear"
-            label="TEAR AMOUNT"
+            label="TEAR"
             value={Math.round(receiptTearAmount * 100)}
             min={0}
             max={100}
-            step={1}
-            unit="%"
             displayValue={`${Math.round(receiptTearAmount * 100)}%`}
             onChange={(val) => setReceiptTearAmount(val / 100)}
           />
 
-          <div className="flex items-center justify-between px-1 pt-1 border-t border-gray-900">
-            <span className="hud-label text-[10px] tracking-hud uppercase text-gray-400">
-              ROLL ASPECT
+          <div className="flex items-center justify-between px-0.5 pt-1 border-t border-gray-900">
+            <span className="hud-label text-[9px] tracking-hud uppercase text-gray-400 font-bold">
+              STAMP
             </span>
-            <span className="px-2 py-0.5 text-[9px] font-hud tracking-hud uppercase bg-gray-200 text-gray-950 font-bold border border-gray-200">
+            <span className="px-1.5 py-0.5 text-[8px] sm:text-[9px] font-hud tracking-hud uppercase bg-gray-100 text-gray-950 font-bold border border-gray-100">
               3:7 TALL PRINT
             </span>
           </div>
         </div>
       )}
 
-      {/* ── Depth Map Controls ───────────────────────────────────────────── */}
+      {/* ── 5. Depth Map Controls ─────────────────────────────────────────── */}
       {mode.id === 'depth-map' && (
-        <div data-testid="depth-map-controls" className="space-y-2 px-1">
-          <div className="flex items-center justify-between">
-            <span className="hud-label text-[10px] tracking-hud uppercase text-gray-400">
-              COLOR RAMP
+        <div data-testid="depth-map-controls" className="space-y-1">
+          <div className="flex items-center justify-between px-0.5 py-0.5">
+            <span className="hud-label text-[9px] tracking-hud uppercase text-gray-400 font-bold">
+              RAMP
             </span>
-            <div className="flex items-center space-x-1">
+            <div className="flex items-center space-x-1 overflow-x-auto no-scrollbar">
               {DEPTH_RAMP_OPTIONS.map((opt) => {
                 const isSelected = depthRamp === opt.id;
                 return (
@@ -589,7 +611,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
                     onClick={() => setDepthRamp(opt.id)}
                     data-testid={`depth-ramp-${opt.id}`}
                     aria-pressed={isSelected}
-                    className={`px-2 py-0.5 text-[9px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer ${
+                    className={`px-1.5 py-0.5 text-[8px] sm:text-[9px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer whitespace-nowrap ${
                       isSelected
                         ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
                         : 'bg-transparent text-gray-400 border-gray-800 hover:border-gray-700'
@@ -601,26 +623,64 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
               })}
             </div>
           </div>
+
+          <InstrumentSlider
+            id="depth-strength"
+            label="DEPTH"
+            value={Math.round(depthStrength * 100)}
+            min={0}
+            max={100}
+            displayValue={`${Math.round(depthStrength * 100)}%`}
+            onChange={(val) => setDepthStrength(val / 100)}
+          />
+
+          <InstrumentSlider
+            id="depth-edge"
+            label="EDGE"
+            value={Math.round(depthEdge * 100)}
+            min={0}
+            max={100}
+            displayValue={`${Math.round(depthEdge * 100)}%`}
+            onChange={(val) => setDepthEdge(val / 100)}
+          />
+
+          <div className="flex items-center justify-between px-0.5 pt-1 border-t border-gray-900">
+            <span className="hud-label text-[9px] tracking-hud uppercase text-gray-400 font-bold">
+              INVERT
+            </span>
+            <button
+              type="button"
+              onClick={() => setDepthInvert(!depthInvert)}
+              data-testid="depth-toggle-invert"
+              aria-pressed={depthInvert}
+              className={`px-2 py-0.5 text-[8px] sm:text-[9px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer ${
+                depthInvert
+                  ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
+                  : 'bg-transparent text-gray-500 border-gray-800 hover:text-gray-400'
+              }`}
+            >
+              {depthInvert ? 'INVERTED' : 'STANDARD'}
+            </button>
+          </div>
         </div>
       )}
 
-      {/* ── Blob Tracking Controls ───────────────────────────────────────── */}
+      {/* ── 6. Blob Tracking Controls ─────────────────────────────────────── */}
       {(mode.id === 'blob-tracking' || mode.id === 'blob_tracking') && (
-        <div data-testid="blob-tracker-controls" className="space-y-2 px-1">
-          <Slider
+        <div data-testid="blob-tracker-controls" className="space-y-1">
+          <InstrumentSlider
             id="blob-sensitivity"
-            label="MOTION SENSITIVITY"
+            label="SENSITIVITY"
             value={blobSensitivity}
             min={10}
             max={60}
-            step={1}
             displayValue={`${blobSensitivity}`}
             onChange={(val) => setBlobSensitivity(val)}
           />
 
-          <div className="flex items-center justify-between">
-            <span className="hud-label text-[10px] tracking-hud uppercase text-gray-400">
-              MAX TARGETS
+          <div className="flex items-center justify-between px-0.5 py-0.5">
+            <span className="hud-label text-[9px] tracking-hud uppercase text-gray-400 font-bold">
+              TRACKING
             </span>
             <div className="flex items-center space-x-1">
               {BLOB_TARGET_LIMITS.map((limit) => {
@@ -632,7 +692,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
                     onClick={() => setBlobMaxTargets(limit)}
                     data-testid={`blob-targets-${limit}`}
                     aria-pressed={isSelected}
-                    className={`px-2 py-0.5 text-[9px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer ${
+                    className={`px-2 py-0.5 text-[8px] sm:text-[9px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer ${
                       isSelected
                         ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
                         : 'bg-transparent text-gray-400 border-gray-800 hover:border-gray-700'
@@ -644,23 +704,99 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
               })}
             </div>
           </div>
+
+          <div className="flex items-center space-x-1.5 pt-1 border-t border-gray-900">
+            <button
+              type="button"
+              onClick={() => setBlobShowReticle(!blobShowReticle)}
+              data-testid="blob-toggle-reticle"
+              aria-pressed={blobShowReticle}
+              className={`flex-1 py-1 text-[8px] sm:text-[9px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer ${
+                blobShowReticle
+                  ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
+                  : 'bg-transparent text-gray-500 border-gray-800 hover:text-gray-400'
+              }`}
+            >
+              RETICLE: {blobShowReticle ? 'ON' : 'OFF'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setBlobShowTrails(!blobShowTrails)}
+              data-testid="blob-toggle-trails"
+              aria-pressed={blobShowTrails}
+              className={`flex-1 py-1 text-[8px] sm:text-[9px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer ${
+                blobShowTrails
+                  ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
+                  : 'bg-transparent text-gray-500 border-gray-800 hover:text-gray-400'
+              }`}
+            >
+              TRAILS: {blobShowTrails ? 'ON' : 'OFF'}
+            </button>
+          </div>
         </div>
       )}
 
-      {/* ── Datamosh Controls ────────────────────────────────────────────── */}
+      {/* ── 7. Datamosh Controls ─────────────────────────────────────────── */}
       {mode.id === 'datamosh' && (
-        <div data-testid="datamosh-controls" className="space-y-2 px-1">
-          <Slider
+        <div data-testid="datamosh-controls" className="space-y-1">
+          <InstrumentSlider
             id="datamosh-intensity"
-            label="GLITCH INTENSITY"
+            label="DISTORT"
             value={Math.round(datamoshIntensity * 100)}
             min={0}
             max={100}
-            step={1}
-            unit="%"
             displayValue={`${Math.round(datamoshIntensity * 100)}%`}
             onChange={(val) => setDatamoshIntensity(val / 100)}
           />
+
+          <InstrumentSlider
+            id="datamosh-motion"
+            label="MOTION"
+            value={Math.round(datamoshMotion * 100)}
+            min={0}
+            max={100}
+            displayValue={`${Math.round(datamoshMotion * 100)}%`}
+            onChange={(val) => setDatamoshMotion(val / 100)}
+          />
+
+          <InstrumentSlider
+            id="datamosh-bands"
+            label="BANDS"
+            value={Math.round(datamoshBands * 100)}
+            min={0}
+            max={100}
+            displayValue={`${Math.round(datamoshBands * 100)}%`}
+            onChange={(val) => setDatamoshBands(val / 100)}
+          />
+
+          <InstrumentSlider
+            id="datamosh-persistence"
+            label="PERSIST"
+            value={Math.round(datamoshPersistence * 100)}
+            min={0}
+            max={100}
+            displayValue={`${Math.round(datamoshPersistence * 100)}%`}
+            onChange={(val) => setDatamoshPersistence(val / 100)}
+          />
+
+          <div className="flex items-center justify-between px-0.5 pt-1 border-t border-gray-900">
+            <span className="hud-label text-[9px] tracking-hud uppercase text-gray-400 font-bold">
+              CHANNELS
+            </span>
+            <button
+              type="button"
+              onClick={() => setDatamoshChannels(!datamoshChannels)}
+              data-testid="datamosh-toggle-channels"
+              aria-pressed={datamoshChannels}
+              className={`px-2 py-0.5 text-[8px] sm:text-[9px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer ${
+                datamoshChannels
+                  ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
+                  : 'bg-transparent text-gray-500 border-gray-800 hover:text-gray-400'
+              }`}
+            >
+              RGB: {datamoshChannels ? 'SPLIT' : 'SYNC'}
+            </button>
+          </div>
         </div>
       )}
     </div>

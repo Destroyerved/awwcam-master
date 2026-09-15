@@ -94,11 +94,14 @@ export const ToneControlStrip: FC<ToneControlStripProps> = ({
         ? getPaletteById(activePaletteId, customPalette)
         : getTintById(activeTintId, customTint);
 
-      const params = applyAdjustments(baseFilter, combined, {
-        tint: tintDef,
+      const params = applyAdjustments(
+        baseFilter,
+        combined,
+        tintDef,
         tintIntensity,
-        paletteStrength,
-      });
+        isPalette ? (tintDef as any) : null,
+        paletteStrength
+      );
 
       rendererPush(params, 0);
     },
@@ -144,11 +147,14 @@ export const ToneControlStrip: FC<ToneControlStripProps> = ({
       const tintDef = isPalette
         ? getPaletteById(activePaletteId, customPalette)
         : getTintById(activeTintId, customTint);
-      const params = applyAdjustments(baseFilter, DEFAULT_ADJUSTMENT_VALUES, {
-        tint: tintDef,
+      const params = applyAdjustments(
+        baseFilter,
+        DEFAULT_ADJUSTMENT_VALUES,
+        tintDef,
         tintIntensity,
-        paletteStrength,
-      });
+        isPalette ? (tintDef as any) : null,
+        paletteStrength
+      );
       rendererPush(params, 0);
     }
   };
@@ -190,6 +196,18 @@ export const ToneControlStrip: FC<ToneControlStripProps> = ({
             </button>
           );
         })}
+
+        {Object.values(adjustmentOverrides).some((v) => v !== 0 && v !== undefined) && (
+          <button
+            type="button"
+            onClick={handleResetAll}
+            data-testid="tone-reset-all-btn"
+            title="Reset all tonal adjustments"
+            className="px-2 py-1 min-h-[32px] text-[9px] sm:text-[10px] font-mono tracking-hud uppercase whitespace-nowrap border bg-gray-900 text-gray-400 hover:text-white border-gray-800 hover:border-gray-600 transition-fade-120 cursor-pointer outline-none"
+          >
+            RESET ALL
+          </button>
+        )}
       </div>
 
       {/* 2. Active Parameter Control Zone */}

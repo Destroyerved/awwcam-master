@@ -138,33 +138,39 @@ describe('App Component', () => {
     });
   });
 
-  it('switches between LOOK, PALETTE, and TONE strips with mutual exclusivity', async () => {
+  it('switches between LOOK, MODE, and TONE sections with mutual exclusivity', async () => {
     useUIStore.setState({ currentScreen: 'camera' });
     render(<App />);
 
     await waitFor(() => {
       expect(screen.getByTestId('mode-look-btn')).toBeInTheDocument();
+      expect(screen.getByTestId('mode-modes-btn')).toBeInTheDocument();
+      expect(screen.getByTestId('mode-tone-btn')).toBeInTheDocument();
     });
 
+    // Default LOOK is active
     expect(screen.getByTestId('filter-strip')).toBeInTheDocument();
 
-    // Switch to PALETTE
-    const paletteBtn = screen.getByTestId('mode-palette-btn');
-    fireEvent.click(paletteBtn);
+    // Switch to MODE
+    const modeBtn = screen.getByTestId('mode-modes-btn');
+    fireEvent.click(modeBtn);
 
-    expect(screen.getByTestId('palette-strip-container')).toBeInTheDocument();
+    expect(screen.getByTestId('photo-mode-panel')).toBeInTheDocument();
+    expect(screen.queryByTestId('filter-strip')).not.toBeInTheDocument();
 
     // Switch to TONE
     const toneBtn = screen.getByTestId('mode-tone-btn');
     fireEvent.click(toneBtn);
 
-    expect(screen.getByTestId('tint-strip-container')).toBeInTheDocument();
+    expect(screen.getByTestId('tone-control-strip')).toBeInTheDocument();
+    expect(screen.queryByTestId('photo-mode-panel')).not.toBeInTheDocument();
 
     // Switch back to LOOK
     const lookBtn = screen.getByTestId('mode-look-btn');
     fireEvent.click(lookBtn);
 
     expect(screen.getByTestId('filter-strip')).toBeInTheDocument();
+    expect(screen.queryByTestId('tone-control-strip')).not.toBeInTheDocument();
   });
 
   it('switches between LOOK, PALETTE, TONE, and MODE sections and preserves state non-destructively', async () => {
@@ -287,6 +293,37 @@ describe('App Component', () => {
     fireEvent.click(closeBtn);
 
     expect(screen.queryByTestId('mode-options-container')).not.toBeInTheDocument();
+  });
+
+  it('renders MODE · <NAME> HUD indicator pill when active and clicking it opens Photo Mode drawer', async () => {
+    useUIStore.setState({ currentScreen: 'camera' });
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('mode-look-btn')).toBeInTheDocument();
+    });
+
+    // When mode is none, indicator is not visible
+    expect(screen.queryByTestId('active-mode-indicator')).not.toBeInTheDocument();
+
+    // Set active mode to CRT
+    act(() => {
+      useFilterStore.getState().setActivePhotoModeId('crt');
+    });
+
+    const indicator = screen.getByTestId('active-mode-indicator');
+    expect(indicator).toBeInTheDocument();
+    expect(indicator).toHaveTextContent('MODE · CRT');
+
+    // Click indicator pill -> opens MODE drawer
+    fireEvent.click(indicator);
+    expect(useUIStore.getState().activeCameraSection).toBe('mode');
+    expect(screen.getByTestId('photo-mode-panel')).toBeInTheDocument();
+
+    // Close drawer via close button -> switches back to look
+    const closeDrawerBtn = screen.getByTestId('close-photo-mode-drawer-btn');
+    fireEvent.click(closeDrawerBtn);
+    expect(useUIStore.getState().activeCameraSection).toBe('look');
   });
 });
 
