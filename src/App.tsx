@@ -76,7 +76,11 @@ export default function App() {
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleSelectSection = (section: 'look' | 'mode' | 'tone') => {
-    setActiveCameraSection(section);
+    if (section === 'mode' && activeCameraSection === 'mode') {
+      setActiveCameraSection('look');
+    } else {
+      setActiveCameraSection(section);
+    }
   };
 
   const cameraViewRef = useRef<CameraViewHandle>(null);
