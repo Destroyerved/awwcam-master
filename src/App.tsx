@@ -15,7 +15,7 @@ import { PhotoModePanel } from './components/photoModes';
 import { getPhotoModeById } from './photoModes';
 import { ReviewScreen } from './components/review';
 import { GalleryView } from './components/gallery';
-import { TerminalLanding } from './components/landing';
+import { LandingView } from './components/landing';
 import { useCameraStream } from './hooks/useCameraStream';
 import { usePreferencesSync } from './hooks/usePreferencesSync';
 import { useFullscreen } from './hooks/useFullscreen';
@@ -28,6 +28,8 @@ const IDLE_TIMEOUT_MS = 3000;
 export default function App() {
   usePreferencesSync();
 
+  const currentScreen = useUIStore((state) => state.currentScreen);
+
   const {
     stream,
     status,
@@ -39,7 +41,7 @@ export default function App() {
     useVirtualCamera,
     switchDevice,
     toggleFacing,
-  } = useCameraStream();
+  } = useCameraStream({ enabled: currentScreen === 'camera' });
 
   const {
     activePanel,
@@ -47,13 +49,8 @@ export default function App() {
     closeAllPanels,
     soundEnabled,
     toggleSound,
-    currentScreen,
     setCurrentScreen,
     setSkipLanding,
-    terminalTheme,
-    terminalAccent,
-    setTerminalTheme,
-    setTerminalAccent,
     activeCameraSection,
     setActiveCameraSection,
   } = useUIStore();
@@ -138,18 +135,17 @@ export default function App() {
     };
   }, [currentScreen, activePanel, lastCapturedResult, isOverflowOpen, closeAllPanels, setCurrentScreen]);
 
-  // 1. Top-Level Entry Screen: Watch_Dogs Hacker Terminal Landing
+  // 1. Top-Level Entry Screen: Cinematic Awakening & World Landing
   if (currentScreen === 'landing') {
     return (
-      <main className="fixed inset-0 w-full h-full h-dvh-screen min-h-dvh-screen overflow-hidden bg-black select-none">
-        <TerminalLanding
-          initialTheme={terminalTheme}
-          initialAccent={terminalAccent}
-          onThemeChange={setTerminalTheme}
-          onAccentChange={setTerminalAccent}
-          onEnterCamera={({ dontShowAgain } = {}) => {
+      <main className="fixed inset-0 w-full h-full h-dvh-screen min-h-dvh-screen overflow-y-auto bg-[#0A0A0A] select-none">
+        <LandingView
+          onEnterCamera={({ modeId, dontShowAgain } = {}) => {
             if (dontShowAgain) {
               setSkipLanding(true);
+            }
+            if (modeId) {
+              useFilterStore.getState().setActivePhotoModeId(modeId as any);
             }
             setCurrentScreen('camera');
           }}
@@ -198,26 +194,28 @@ export default function App() {
               transition: 'opacity 300ms linear',
             }}
           >
-            {/* Left Cluster: Terminal, Gallery & Aspect Ratio */}
-            <div className="flex items-center space-x-2 pointer-events-auto">
-              {/* Back to Terminal Button */}
+            {/* Left Cluster: Back to World, Gallery & Aspect Ratio */}
+            <div className="flex items-center space-x-1 sm:space-x-2 pointer-events-auto">
+              {/* Back to World Button */}
               <button
                 type="button"
                 onClick={() => setCurrentScreen('landing')}
-                data-testid="back-to-terminal-btn"
-                aria-label="Return to Terminal Boot Screen"
-                className="px-2.5 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center justify-center font-mono text-xs tracking-hud uppercase border bg-gray-950/85 border-gray-800 text-gray-400 hover:text-gray-200 hover:border-gray-600 hover:bg-gray-900 transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300"
+                data-testid="back-to-world-btn"
+                aria-label="Return to World"
+                className="px-2 py-1 sm:px-2.5 sm:py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center space-x-1 justify-center font-mono text-xs tracking-hud uppercase border bg-gray-950/85 border-gray-800 text-gray-400 hover:text-gray-200 hover:border-gray-600 hover:bg-gray-900 transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300"
               >
-                <span className="font-bold text-xs leading-none">&gt;_</span>
+                <span>←</span>
+                <span>WORLD</span>
               </button>
 
+              {/* Gallery Button */}
               <button
                 type="button"
                 onClick={() => togglePanel('gallery')}
                 data-testid="toggle-gallery-btn"
                 aria-label="Toggle photo gallery"
                 aria-expanded={isGalleryOpen}
-                className={`px-3 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
+                className={`px-2.5 sm:px-3 py-1 sm:py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center hud-label text-[11px] sm:text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
                   isGalleryOpen
                     ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
                     : 'bg-gray-950/85 border-gray-800 text-gray-200 hover:bg-gray-900 hover:text-white'
@@ -226,12 +224,13 @@ export default function App() {
                 GALLERY
               </button>
 
+              {/* Aspect Ratio Button */}
               <button
                 type="button"
                 onClick={() => togglePanel('aspect_ratio')}
                 data-testid="toggle-ratio-btn"
                 aria-label="Change aspect ratio"
-                className={`px-2.5 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
+                className={`px-2 sm:px-2.5 py-1 sm:py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center hud-label text-[11px] sm:text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
                   isRatioOpen
                     ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
                     : 'bg-gray-950/85 border-gray-800 text-gray-400 hover:text-gray-200 hover:bg-gray-900'
@@ -240,18 +239,18 @@ export default function App() {
                 {useCaptureStore.getState().aspectRatio}
               </button>
 
-              {/* Photo Mode Options Button (active whenever a photo mode is selected) */}
+              {/* Photo Mode Contextual Options Button */}
               {isPhotoModeActive && (
                 <button
                   type="button"
                   onClick={() => togglePanel('photo_mode_options')}
                   data-testid="toggle-mode-options-btn"
-                  aria-label="Open photo mode options"
+                  aria-label="Toggle photo mode options"
                   aria-expanded={isModeOptionsOpen}
-                  className={`px-2.5 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
+                  className={`px-2 sm:px-2.5 py-1 sm:py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center hud-label text-[11px] sm:text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
                     isModeOptionsOpen
                       ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
-                      : 'bg-gray-950/85 border-gray-800 text-accent hover:border-gray-600 hover:bg-gray-900'
+                      : 'bg-gray-950/85 border-gray-800 text-gray-300 hover:text-white hover:bg-gray-900'
                   }`}
                 >
                   MODE OPTS
@@ -259,9 +258,56 @@ export default function App() {
               )}
             </div>
 
-            {/* Right Cluster: Fullscreen & Overflow Menu (Adjust/Timer/Sound collapsed) */}
-            <div className="relative flex items-center space-x-2 pointer-events-auto">
-              {/* Explicit Fullscreen Button */}
+            {/* Right Cluster: Adjust, Timer, Sound, Lens, and Overflow */}
+            <div className="relative flex items-center space-x-1 sm:space-x-1.5 pointer-events-auto">
+              {/* Adjustments Button */}
+              <button
+                type="button"
+                onClick={() => togglePanel('adjustments')}
+                data-testid="top-adjustments-btn"
+                aria-label="Toggle image adjustments"
+                aria-expanded={isAdjustmentsOpen}
+                className={`hidden md:flex px-2 sm:px-2.5 py-1 sm:py-1.5 min-h-[44px] sm:min-h-[36px] items-center hud-label text-[11px] sm:text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
+                  isAdjustmentsOpen
+                    ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
+                    : 'bg-gray-950/85 border-gray-800 text-gray-300 hover:text-white hover:bg-gray-900'
+                }`}
+              >
+                ADJUST
+              </button>
+
+              {/* Timer Button */}
+              <button
+                type="button"
+                onClick={() => togglePanel('timer')}
+                data-testid="top-timer-btn"
+                aria-label="Toggle capture timer mode"
+                aria-expanded={isTimerOpen}
+                className={`hidden sm:flex px-2 sm:px-2.5 py-1 sm:py-1.5 min-h-[44px] sm:min-h-[36px] items-center hud-label text-[11px] sm:text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
+                  isTimerOpen || timerMode > 0
+                    ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
+                    : 'bg-gray-950/85 border-gray-800 text-gray-400 hover:text-gray-200 hover:bg-gray-900'
+                }`}
+              >
+                {timerMode > 0 ? `${timerMode}S` : 'TIMER'}
+              </button>
+
+              {/* Sound Toggle Button */}
+              <button
+                type="button"
+                onClick={toggleSound}
+                data-testid="top-sound-btn"
+                aria-label={`Toggle shutter sound (currently ${soundEnabled ? 'on' : 'off'})`}
+                className={`hidden lg:flex px-2 sm:px-2.5 py-1 sm:py-1.5 min-h-[44px] sm:min-h-[36px] items-center hud-label text-[11px] sm:text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
+                  soundEnabled
+                    ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
+                    : 'bg-gray-950/85 border-gray-800 text-gray-400 hover:text-gray-200 hover:bg-gray-900'
+                }`}
+              >
+                {soundEnabled ? 'SND: ON' : 'SND: OFF'}
+              </button>
+
+              {/* Fullscreen Button */}
               {isFsSupported && (
                 <button
                   type="button"
@@ -270,7 +316,7 @@ export default function App() {
                   aria-label={isFullscreen ? 'Exit full screen' : 'Enter full screen'}
                   aria-pressed={isFullscreen}
                   title={isFullscreen ? 'Exit full screen (Esc)' : 'Enter full screen'}
-                  className={`px-2.5 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center justify-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
+                  className={`hidden xl:flex px-2.5 py-1.5 min-h-[44px] sm:min-h-[36px] items-center justify-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
                     isFullscreen
                       ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
                       : 'bg-gray-950/85 border-gray-800 text-gray-400 hover:text-gray-200 hover:bg-gray-900'
@@ -280,13 +326,23 @@ export default function App() {
                 </button>
               )}
 
+              {/* Device Switcher / Lens */}
+              <DeviceSwitcher
+                devices={devices}
+                activeDeviceId={activeDeviceId}
+                facingMode={facingMode}
+                onSwitchDevice={switchDevice}
+                onToggleFacing={toggleFacing}
+              />
+
+              {/* Overflow Menu Button */}
               <button
                 type="button"
                 onClick={() => setIsOverflowOpen((prev) => !prev)}
                 data-testid="overflow-menu-btn"
-                aria-label="More controls"
+                aria-label="More camera controls"
                 aria-expanded={isOverflowOpen}
-                className={`px-2.5 py-1.5 min-h-[44px] sm:min-h-[36px] min-w-[44px] sm:min-w-[36px] flex items-center justify-center hud-label text-sm border transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
+                className={`px-2.5 py-1 sm:py-1.5 min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center hud-label text-sm border transition-fade-120 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
                   isOverflowOpen || isAdjustmentsOpen || isTimerOpen || isModeOptionsOpen
                     ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
                     : 'bg-gray-950/85 border-gray-800 text-gray-400 hover:text-gray-200 hover:bg-gray-900'
@@ -298,7 +354,7 @@ export default function App() {
               {/* Overflow Dropdown */}
               {isOverflowOpen && (
                 <div
-                  className="absolute top-full right-0 mt-1.5 flex flex-col space-y-1 bg-gray-950/90 border border-gray-800 p-1.5 backdrop-blur-md shadow-scrim panel-instrument-in"
+                  className="absolute top-full right-0 mt-1.5 flex flex-col space-y-1 bg-gray-950/90 border border-gray-800 p-1.5 backdrop-blur-md shadow-scrim panel-instrument-in z-30"
                   data-testid="overflow-dropdown"
                 >
                   {/* Fullscreen Option inside Overflow */}
@@ -373,15 +429,6 @@ export default function App() {
                   </button>
                 </div>
               )}
-
-              {/* Device Switcher (only shown if >1 input) */}
-              <DeviceSwitcher
-                devices={devices}
-                activeDeviceId={activeDeviceId}
-                facingMode={facingMode}
-                onSwitchDevice={switchDevice}
-                onToggleFacing={toggleFacing}
-              />
             </div>
           </div>
 

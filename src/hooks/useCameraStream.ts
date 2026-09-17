@@ -59,7 +59,12 @@ export function mapCameraErrorToStatus(error: unknown): {
   };
 }
 
-export function useCameraStream() {
+export interface UseCameraStreamOptions {
+  enabled?: boolean;
+}
+
+export function useCameraStream(options: UseCameraStreamOptions = {}) {
+  const { enabled = true } = options;
   const [stream, setStream] = useState<MediaStream | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const isMountedRef = useRef<boolean>(true);
@@ -300,10 +305,19 @@ export function useCameraStream() {
     };
   }, [enumerateVideoDevices]);
 
-  // Initial mount trigger
+  // Initial mount and enabled status trigger
   useEffect(() => {
     isMountedRef.current = true;
-    requestCamera();
+    if (enabled) {
+      requestCamera();
+    } else {
+      if (streamRef.current) {
+        stopTracks(streamRef.current);
+        streamRef.current = null;
+        activeDeviceTrackRef.current = null;
+        setStream(null);
+      }
+    }
 
     return () => {
       isMountedRef.current = false;
@@ -315,7 +329,7 @@ export function useCameraStream() {
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [enabled]);
 
   return {
     stream,

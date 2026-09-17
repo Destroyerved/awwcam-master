@@ -1,4 +1,5 @@
 import {
+  useState,
   useRef,
   useEffect,
   useCallback,
@@ -11,6 +12,7 @@ import { FILTER_REGISTRY, FilterDefinition } from '../../filters/registry';
 import { useFilterStore } from '../../stores/filterStore';
 import { applyAdjustments, blendToneParameters } from '../../filters/applyAdjustments';
 import type { ToneParameters } from '../../rendering/WebGL2Renderer';
+import { PaletteStrip } from './PaletteStrip';
 
 export interface FilterStripProps {
   className?: string;
@@ -28,6 +30,7 @@ export const FilterStrip: FC<FilterStripProps> = ({
   rendererPush,
 }) => {
   const { activeFilterId, setActiveFilterId, adjustmentOverrides } = useFilterStore();
+  const [lookSubTab, setLookSubTab] = useState<'presets' | 'palettes'>('presets');
   const containerRef = useRef<HTMLDivElement>(null);
   const itemsRef = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -450,66 +453,107 @@ export const FilterStrip: FC<FilterStripProps> = ({
   };
 
   return (
-    <nav
-      aria-label="Filter Presets"
-      tabIndex={0}
-      onKeyDown={handleKeyDown}
-      data-testid="filter-strip"
-      className={`w-full max-w-xl mx-auto select-none outline-none focus-visible:ring-1 focus-visible:ring-gray-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background ${className}`}
-    >
+    <div className={`w-full max-w-xl mx-auto flex flex-col items-center select-none ${className}`}>
+      {/* Compact Look Sub-Navigation: PRESETS | PALETTES */}
       <div
-        ref={containerRef}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        onWheel={handleWheel}
-        className="flex items-center overflow-x-auto no-scrollbar py-2 px-[40vw] md:px-48 space-x-6 cursor-grab active:cursor-grabbing touch-pan-x"
-        style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+        data-testid="look-subnav"
+        className="flex items-center justify-center space-x-1 mb-1 bg-gray-950/80 backdrop-blur-md p-0.5 border border-gray-800 shadow-sm"
       >
-        {FILTER_REGISTRY.map((filter, index) => {
-          const isActive = filter.id === activeFilterId;
-
-          return (
-            <button
-              key={filter.id}
-              ref={(el) => {
-                itemsRef.current[index] = el;
-              }}
-              type="button"
-              onClick={() => {
-                if (!hasMovedRef.current) {
-                  selectFilter(filter);
-                  centerItem(index, true);
-                }
-              }}
-              data-testid={`filter-item-${filter.id}`}
-              data-active={isActive ? 'true' : 'false'}
-              aria-pressed={isActive}
-              className={`relative flex-shrink-0 px-2.5 py-1.5 transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
-                isActive
-                  ? 'text-gray-50 font-bold'
-                  : 'text-gray-400 hover:text-gray-200 font-medium'
-              }`}
-              style={{
-                willChange: 'transform, opacity',
-              }}
-            >
-              <span className="hud-label text-sm tracking-hud uppercase">
-                {filter.label}
-              </span>
-
-              {/* Minimal HUD active underline */}
-              {isActive && (
-                <span
-                  data-testid="filter-active-indicator"
-                  className="absolute bottom-0 left-2 right-2 h-[2px] bg-gray-100 shadow-scrim"
-                />
-              )}
-            </button>
-          );
-        })}
+        <button
+          type="button"
+          onClick={() => setLookSubTab('presets')}
+          data-testid="look-subnav-presets"
+          aria-pressed={lookSubTab === 'presets'}
+          className={`px-3 py-0.5 text-[9px] font-mono tracking-hud uppercase transition-colors cursor-pointer ${
+            lookSubTab === 'presets'
+              ? 'bg-gray-100 text-gray-950 font-bold shadow-sm'
+              : 'text-gray-400 hover:text-gray-200'
+          }`}
+        >
+          LOOKS
+        </button>
+        <button
+          type="button"
+          onClick={() => setLookSubTab('palettes')}
+          data-testid="look-subnav-palettes"
+          aria-pressed={lookSubTab === 'palettes'}
+          className={`px-3 py-0.5 text-[9px] font-mono tracking-hud uppercase transition-colors cursor-pointer ${
+            lookSubTab === 'palettes'
+              ? 'bg-gray-100 text-gray-950 font-bold shadow-sm'
+              : 'text-gray-400 hover:text-gray-200'
+          }`}
+        >
+          PALETTES
+        </button>
       </div>
-    </nav>
+
+      {lookSubTab === 'palettes' ? (
+        <div className="w-full animate-fade-in" data-testid="look-palette-wrapper">
+          <PaletteStrip rendererPush={rendererPush} />
+        </div>
+      ) : (
+        <nav
+          aria-label="Filter Presets"
+          tabIndex={0}
+          onKeyDown={handleKeyDown}
+          data-testid="filter-strip"
+          className="w-full select-none outline-none focus-visible:ring-1 focus-visible:ring-gray-400 animate-fade-in"
+        >
+          <div
+            ref={containerRef}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+            onWheel={handleWheel}
+            className="flex items-center overflow-x-auto no-scrollbar py-2 px-[40vw] md:px-48 space-x-6 cursor-grab active:cursor-grabbing touch-pan-x"
+            style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+          >
+            {FILTER_REGISTRY.map((filter, index) => {
+              const isActive = filter.id === activeFilterId;
+
+              return (
+                <button
+                  key={filter.id}
+                  ref={(el) => {
+                    itemsRef.current[index] = el;
+                  }}
+                  type="button"
+                  onClick={() => {
+                    if (!hasMovedRef.current) {
+                      selectFilter(filter);
+                      centerItem(index, true);
+                    }
+                  }}
+                  data-testid={`filter-item-${filter.id}`}
+                  data-active={isActive ? 'true' : 'false'}
+                  aria-pressed={isActive}
+                  className={`relative flex-shrink-0 px-2.5 py-1.5 transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
+                    isActive
+                      ? 'text-gray-50 font-bold'
+                      : 'text-gray-400 hover:text-gray-200 font-medium'
+                  }`}
+                  style={{
+                    willChange: 'transform, opacity',
+                  }}
+                >
+                  <span className="hud-label text-sm tracking-hud uppercase">
+                    {filter.label}
+                  </span>
+
+                  {/* Minimal HUD active underline */}
+                  {isActive && (
+                    <span
+                      data-testid="filter-active-indicator"
+                      className="absolute bottom-0 left-2 right-2 h-[2px] bg-gray-100 shadow-scrim"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+    </div>
   );
 };

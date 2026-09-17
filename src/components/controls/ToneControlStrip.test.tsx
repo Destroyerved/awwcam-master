@@ -72,13 +72,27 @@ describe('ToneControlStrip Component', () => {
     expect(screen.queryByTestId('tone-param-reset-btn')).not.toBeInTheDocument();
   });
 
-  it('renders TintStrip preset selector when PRESETS tab is selected', () => {
-    render(<ToneControlStrip />);
+  it('renders RESET ALL button and resets all adjustments when clicked', () => {
+    useFilterStore.setState({
+      adjustmentOverrides: {
+        ...DEFAULT_ADJUSTMENT_VALUES,
+        exposure: 25,
+        contrast: 15,
+        vignette: 50,
+      },
+    });
 
-    const presetsChip = screen.getByTestId('tone-param-presets');
-    fireEvent.click(presetsChip);
+    const rendererPushMock = vi.fn();
+    render(<ToneControlStrip rendererPush={rendererPushMock} />);
 
-    expect(screen.getByTestId('tint-strip-container')).toBeInTheDocument();
-    expect(screen.getByTestId('submode-tones-btn')).toBeInTheDocument();
+    const resetAllBtn = screen.getByTestId('tone-reset-all-btn');
+    expect(resetAllBtn).toBeInTheDocument();
+
+    fireEvent.click(resetAllBtn);
+
+    expect(useFilterStore.getState().adjustmentOverrides.exposure).toBe(0);
+    expect(useFilterStore.getState().adjustmentOverrides.contrast).toBe(0);
+    expect(useFilterStore.getState().adjustmentOverrides.vignette).toBe(100);
+    expect(rendererPushMock).toHaveBeenCalled();
   });
 });

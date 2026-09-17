@@ -46,18 +46,18 @@ describe('App Component', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders Watch_Dogs TerminalLanding first when currentScreen is landing and transitions to camera', async () => {
+  it('renders LandingView awakening sequence first when currentScreen is landing and transitions to camera', async () => {
     render(<App />);
 
-    expect(screen.getByTestId('terminal-landing')).toBeInTheDocument();
+    expect(screen.getByTestId('landing-view')).toBeInTheDocument();
 
-    // Skip boot sequence
-    const skipBtn = screen.getByTestId('terminal-skip-btn');
+    // Skip awakening intro
+    const skipBtn = screen.getByTestId('awakening-skip-btn');
     fireEvent.click(skipBtn);
 
-    // Proceed to camera
-    const terminal = screen.getByTestId('terminal-landing');
-    fireEvent.keyDown(terminal, { key: 'Enter' });
+    // Enter camera
+    const enterBtn = screen.getByTestId('hero-enter-camera-btn');
+    fireEvent.click(enterBtn);
 
     // Transitions to camera
     await waitFor(() => {
@@ -232,21 +232,21 @@ describe('App Component', () => {
     expect(screen.queryByTestId('photo-mode-controls')).not.toBeInTheDocument();
   });
 
-  it('returns to terminal landing screen when clicking back-to-terminal button (>_)', async () => {
+  it('returns to landing screen when clicking back-to-world button (← WORLD)', async () => {
     useUIStore.setState({ currentScreen: 'camera' });
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByTestId('back-to-terminal-btn')).toBeInTheDocument();
+      expect(screen.getByTestId('back-to-world-btn')).toBeInTheDocument();
     });
 
-    // Click back to terminal button
-    fireEvent.click(screen.getByTestId('back-to-terminal-btn'));
+    // Click back to world button
+    fireEvent.click(screen.getByTestId('back-to-world-btn'));
 
-    expect(screen.getByTestId('terminal-landing')).toBeInTheDocument();
+    expect(screen.getByTestId('landing-view')).toBeInTheDocument();
   });
 
-  it('returns to terminal landing screen when pressing Escape in camera view', async () => {
+  it('returns to landing screen when pressing Escape in camera view', async () => {
     useUIStore.setState({ currentScreen: 'camera' });
     render(<App />);
 
@@ -257,7 +257,7 @@ describe('App Component', () => {
     // Press Escape
     fireEvent.keyDown(window, { key: 'Escape' });
 
-    expect(screen.getByTestId('terminal-landing')).toBeInTheDocument();
+    expect(screen.getByTestId('landing-view')).toBeInTheDocument();
   });
 
   it('displays MODE OPTS button when a photo mode is active and opens photo mode options panel', async () => {

@@ -5,7 +5,6 @@ import { getFilterById } from '../../filters/registry';
 import { getTintById, getPaletteById } from '../../filters/tints';
 import { applyAdjustments } from '../../filters/applyAdjustments';
 import type { ToneParameters } from '../../rendering/WebGL2Renderer';
-import { TintStrip } from './TintStrip';
 
 export type ToneParamKey =
   | 'exposure'
@@ -15,8 +14,7 @@ export type ToneParamKey =
   | 'blacks'
   | 'whites'
   | 'sharpness'
-  | 'vignette'
-  | 'presets';
+  | 'vignette';
 
 export interface ToneParamConfig {
   key: ToneParamKey;
@@ -37,7 +35,6 @@ export const TONE_PARAMS: readonly ToneParamConfig[] = [
   { key: 'whites', label: 'WHITE POINT', shortLabel: 'WHITES', min: -100, max: 100, step: 1, defaultVal: 0 },
   { key: 'sharpness', label: 'SHARPNESS', shortLabel: 'SHARP', min: 0, max: 100, step: 1, defaultVal: 0 },
   { key: 'vignette', label: 'VIGNETTE', shortLabel: 'VIGNETTE', min: 0, max: 100, step: 1, defaultVal: 0 },
-  { key: 'presets', label: 'TONE PRESETS', shortLabel: 'PRESETS', min: 0, max: 0, step: 0, defaultVal: 0 },
 ];
 
 export interface ToneControlStripProps {
@@ -68,14 +65,13 @@ export const ToneControlStrip: FC<ToneControlStripProps> = ({
   const liveValuesRef = useRef<AdjustmentValues>({ ...adjustmentOverrides });
 
   const paramConfig = TONE_PARAMS.find((p) => p.key === activeParam) ?? TONE_PARAMS[0];
-  const isPresetTab = activeParam === 'presets';
 
   const currentValue =
-    !isPresetTab && activeParam in adjustmentOverrides
+    activeParam in adjustmentOverrides
       ? (adjustmentOverrides[activeParam as keyof AdjustmentValues] ?? paramConfig.defaultVal)
       : paramConfig.defaultVal;
 
-  const isCurrentParamModified = !isPresetTab && currentValue !== paramConfig.defaultVal;
+  const isCurrentParamModified = currentValue !== paramConfig.defaultVal;
 
   // Real-time direct WebGL shader push
   const pushShaderUpdate = useCallback(
@@ -120,21 +116,18 @@ export const ToneControlStrip: FC<ToneControlStripProps> = ({
   );
 
   const handleSliderChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (isPresetTab) return;
     const num = Number(e.target.value);
     isDraggingRef.current = true;
     pushShaderUpdate({ [activeParam]: num });
   };
 
   const handleSliderPointerUp = (e: React.PointerEvent<HTMLInputElement>) => {
-    if (isPresetTab) return;
     const num = Number((e.target as HTMLInputElement).value);
     isDraggingRef.current = false;
     setAdjustmentOverride(activeParam as keyof AdjustmentValues, num);
   };
 
   const handleResetCurrentParam = () => {
-    if (isPresetTab) return;
     setAdjustmentOverride(activeParam as keyof AdjustmentValues, paramConfig.defaultVal);
     pushShaderUpdate({ [activeParam]: paramConfig.defaultVal });
   };
@@ -172,7 +165,6 @@ export const ToneControlStrip: FC<ToneControlStripProps> = ({
         {TONE_PARAMS.map((p) => {
           const isSelected = activeParam === p.key;
           const isModified =
-            p.key !== 'presets' &&
             adjustmentOverrides[p.key as keyof AdjustmentValues] !== 0 &&
             adjustmentOverrides[p.key as keyof AdjustmentValues] !== undefined;
 
@@ -211,65 +203,59 @@ export const ToneControlStrip: FC<ToneControlStripProps> = ({
       </div>
 
       {/* 2. Active Parameter Control Zone */}
-      {isPresetTab ? (
-        <div className="w-full" data-testid="tone-presets-wrapper">
-          <TintStrip rendererPush={rendererPush} />
-        </div>
-      ) : (
-        <div
-          className="w-full max-w-md flex flex-col items-center bg-gray-950/85 backdrop-blur-md border border-gray-800 p-2 sm:p-2.5 shadow-scrim"
-          data-testid="tone-slider-container"
-        >
-          {/* Header readout & reset */}
-          <div className="w-full flex items-center justify-between text-[10px] font-mono tracking-hud mb-1.5 px-1">
-            <span className="text-gray-300 font-bold uppercase">{paramConfig.label}</span>
-            <div className="flex items-center space-x-2">
-              <span
-                className={`font-bold tabular-nums ${
-                  currentValue !== 0 ? 'text-accent' : 'text-gray-400'
-                }`}
-                data-testid="tone-value-readout"
+      <div
+        className="w-full max-w-md flex flex-col items-center bg-gray-950/85 backdrop-blur-md border border-gray-800 p-2 sm:p-2.5 shadow-scrim"
+        data-testid="tone-slider-container"
+      >
+        {/* Header readout & reset */}
+        <div className="w-full flex items-center justify-between text-[10px] font-mono tracking-hud mb-1.5 px-1">
+          <span className="text-gray-300 font-bold uppercase">{paramConfig.label}</span>
+          <div className="flex items-center space-x-2">
+            <span
+              className={`font-bold tabular-nums ${
+                currentValue !== 0 ? 'text-accent' : 'text-gray-400'
+              }`}
+              data-testid="tone-value-readout"
+            >
+              {currentValue > 0 ? `+${currentValue}` : currentValue}
+            </span>
+            {isCurrentParamModified && (
+              <button
+                type="button"
+                onClick={handleResetCurrentParam}
+                data-testid="tone-param-reset-btn"
+                title={`Reset ${paramConfig.label}`}
+                className="px-1.5 py-0.5 text-[8px] text-gray-400 hover:text-white border border-gray-800 hover:border-gray-600 bg-gray-900 transition-fade-120 uppercase"
               >
-                {currentValue > 0 ? `+${currentValue}` : currentValue}
-              </span>
-              {isCurrentParamModified && (
-                <button
-                  type="button"
-                  onClick={handleResetCurrentParam}
-                  data-testid="tone-param-reset-btn"
-                  title={`Reset ${paramConfig.label}`}
-                  className="px-1.5 py-0.5 text-[8px] text-gray-400 hover:text-white border border-gray-800 hover:border-gray-600 bg-gray-900 transition-fade-120 uppercase"
-                >
-                  RESET
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Precision Slider Bar */}
-          <div className="w-full flex items-center space-x-2 px-1">
-            <span className="text-[9px] font-mono text-gray-500 tabular-nums">
-              {paramConfig.min}
-            </span>
-            <input
-              type="range"
-              min={paramConfig.min}
-              max={paramConfig.max}
-              step={paramConfig.step}
-              defaultValue={currentValue}
-              key={`${activeParam}_${currentValue}`}
-              onChange={handleSliderChange}
-              onPointerUp={handleSliderPointerUp}
-              data-testid={`tone-slider-${activeParam}`}
-              aria-label={`Adjust ${paramConfig.label}`}
-              className="flex-1 h-1 bg-gray-800 rounded-none appearance-none cursor-pointer accent-gray-200 outline-none focus-visible:ring-1 focus-visible:ring-gray-300"
-            />
-            <span className="text-[9px] font-mono text-gray-500 tabular-nums">
-              {paramConfig.max}
-            </span>
+                RESET
+              </button>
+            )}
           </div>
         </div>
-      )}
+
+        {/* Precision Slider Bar */}
+        <div className="w-full flex items-center space-x-2 px-1">
+          <span className="text-[9px] font-mono text-gray-500 tabular-nums">
+            {paramConfig.min}
+          </span>
+          <input
+            type="range"
+            min={paramConfig.min}
+            max={paramConfig.max}
+            step={paramConfig.step}
+            defaultValue={currentValue}
+            key={`${activeParam}_${currentValue}`}
+            onChange={handleSliderChange}
+            onPointerUp={handleSliderPointerUp}
+            data-testid={`tone-slider-${activeParam}`}
+            aria-label={`Adjust ${paramConfig.label}`}
+            className="flex-1 h-1 bg-gray-800 rounded-none appearance-none cursor-pointer accent-gray-200 outline-none focus-visible:ring-1 focus-visible:ring-gray-300"
+          />
+          <span className="text-[9px] font-mono text-gray-500 tabular-nums">
+            {paramConfig.max}
+          </span>
+        </div>
+      </div>
     </div>
   );
 };
