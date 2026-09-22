@@ -11,3 +11,5 @@ export * from './ToneControlStrip';
 export * from './PhotoModeOptionsPanel';
 export * from './CameraSelector';
 export * from './CameraSettingsSheet';
+export * from './PrimaryImageControls';
+export * from './CameraStateSummary';

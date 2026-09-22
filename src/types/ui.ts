@@ -1,4 +1,16 @@
-export type UIPanel = 'none' | 'filters' | 'adjustments' | 'gallery' | 'settings' | 'aspect_ratio' | 'timer' | 'photo_mode_options';
+export type UIPanel =
+  | 'none'
+  | 'filters'
+  | 'adjustments'
+  | 'gallery'
+  | 'settings'
+  | 'aspect_ratio'
+  | 'timer'
+  | 'photo_mode_options'
+  | 'photo_mode_sidebar'
+  | 'look'
+  | 'palette'
+  | 'tone';
 
 export type AppScreen = 'landing' | 'camera';
 

@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect, useCallback } from 'react';
+import { useRef, useEffect, useCallback } from 'react';
 import { CameraView, PermissionGate, CountdownOverlay, FlashOverlay, FirstTimeHint, DatamoshHint } from './components/camera';
 import type { CameraViewHandle } from './components/camera';
 import {
@@ -6,9 +6,13 @@ import {
   AspectRatioControl,
   TimerControl,
   ShutterButton,
-  CameraSelector,
-  CameraSettingsSheet,
+  PrimaryImageControls,
+  CameraStateSummary,
 } from './components/controls';
+import {
+  PhotoModeTrigger,
+  PhotoModeSidebar,
+} from './components/photoModes';
 import { ReviewScreen } from './components/review';
 import { GalleryView } from './components/gallery';
 import { LandingView } from './components/landing';
@@ -17,10 +21,8 @@ import { usePreferencesSync } from './hooks/usePreferencesSync';
 import { useFullscreen } from './hooks/useFullscreen';
 import { useUIStore } from './stores/uiStore';
 import { useCaptureStore } from './stores/captureStore';
-import { useFilterStore } from './stores/filterStore';
-import { CAMERA_REGISTRY } from './components/common/cameraRegistry';
 
-const IDLE_TIMEOUT_MS = 3000;
+const IDLE_TIMEOUT_MS = 3500;
 
 export default function App() {
   usePreferencesSync();
@@ -46,42 +48,42 @@ export default function App() {
     closeAllPanels,
     setCurrentScreen,
     setSkipLanding,
+    isPhotoModeSidebarOpen,
   } = useUIStore();
   const { timerMode, flowState, lastCapturedResult, aspectRatio } = useCaptureStore();
-  
-  // For getting the current active camera details
-  const activeFilterId = useFilterStore((state) => state.activeFilterId);
-  const activePhotoModeId = useFilterStore((state) => state.activePhotoModeId);
 
   const { isFullscreen, isSupported: isFsSupported, toggleFullscreen } = useFullscreen();
 
-  const isAdjustmentsOpen = activePanel === 'adjustments';
   const isRatioOpen = activePanel === 'aspect_ratio';
   const isTimerOpen = activePanel === 'timer';
   const isGalleryOpen = activePanel === 'gallery';
-
-  const [isSettingsSheetOpen, setIsSettingsSheetOpen] = useState(false);
-  const [isHudVisible, setIsHudVisible] = useState(true);
 
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cameraViewRef = useRef<CameraViewHandle>(null);
 
   // ── Idle-Fade "Clean View" ──────────────────────────────────────────
   const resetIdleTimer = useCallback(() => {
-    setIsHudVisible(true);
+    useUIStore.getState().setHudVisible(true);
     if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
     idleTimerRef.current = setTimeout(() => {
-      setIsHudVisible(false);
+      useUIStore.getState().setHudVisible(false);
     }, IDLE_TIMEOUT_MS);
   }, []);
+
+  const isHudVisible = useUIStore((state) => state.hudVisible);
 
   useEffect(() => {
     if (currentScreen !== 'camera') return;
 
-    // Don't fade while panels/overlays/settings are open
-    const hasOverlay = activePanel !== 'none' || isSettingsSheetOpen || flowState === 'reviewing' || isGalleryOpen;
+    // Don't fade while panels, overlays, or sidebars are open
+    const hasOverlay =
+      activePanel !== 'none' ||
+      isPhotoModeSidebarOpen ||
+      flowState === 'reviewing' ||
+      isGalleryOpen;
+
     if (hasOverlay) {
-      setIsHudVisible(true);
+      useUIStore.getState().setHudVisible(true);
       if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
       return;
     }
@@ -95,16 +97,16 @@ export default function App() {
       events.forEach((evt) => window.removeEventListener(evt, resetIdleTimer));
       if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
     };
-  }, [currentScreen, activePanel, isSettingsSheetOpen, flowState, isGalleryOpen, resetIdleTimer]);
+  }, [currentScreen, activePanel, isPhotoModeSidebarOpen, flowState, isGalleryOpen, resetIdleTimer]);
 
-  // Global Escape keydown handler to return to landing cabinet when inside camera view
+  // Global Escape keydown handler
   useEffect(() => {
     if (currentScreen !== 'camera') return;
 
     const handleGlobalKeyDown = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (isSettingsSheetOpen) {
-          setIsSettingsSheetOpen(false);
+        if (isPhotoModeSidebarOpen) {
+          useUIStore.getState().setPhotoModeSidebarOpen(false);
         } else if (activePanel !== 'none') {
           closeAllPanels();
         } else if (!lastCapturedResult) {
@@ -117,21 +119,7 @@ export default function App() {
     return () => {
       window.removeEventListener('keydown', handleGlobalKeyDown);
     };
-  }, [currentScreen, activePanel, isSettingsSheetOpen, lastCapturedResult, closeAllPanels, setCurrentScreen]);
-
-  // Derive active camera name
-  let activeCameraName = 'CLASSIC';
-  if (activePhotoModeId && activePhotoModeId !== 'none') {
-    const matchedMode = CAMERA_REGISTRY.find((c) => c.type === 'mode' && c.engineId === activePhotoModeId);
-    if (matchedMode) {
-      activeCameraName = matchedMode.name;
-    }
-  } else if (activeFilterId && activeFilterId !== 'none') {
-    const matchedLook = CAMERA_REGISTRY.find((c) => c.type === 'look' && c.engineId === activeFilterId);
-    if (matchedLook) {
-      activeCameraName = matchedLook.name;
-    }
-  }
+  }, [currentScreen, activePanel, isPhotoModeSidebarOpen, lastCapturedResult, closeAllPanels, setCurrentScreen]);
 
   // 1. Top-Level Entry Screen: Art-Directed Camera Cabinet
   if (currentScreen === 'landing') {
@@ -160,7 +148,7 @@ export default function App() {
         onRetry={retry}
         onUseDemoSensor={useVirtualCamera}
       >
-        {/* Active Viewport Container: Full-bleed edge-to-edge camera */}
+        {/* Active Viewport Container: Edge-to-Edge live camera stream */}
         <div
           className={`fixed inset-0 w-full h-full flex items-center justify-center overflow-hidden transition-all duration-300 ${
             isGalleryOpen ? 'opacity-25 scale-[0.98] pointer-events-none' : 'opacity-100 scale-100'
@@ -177,15 +165,15 @@ export default function App() {
           {/* Countdown Numerals Overlay */}
           <CountdownOverlay />
 
-          {/* ── TOP CONTROL BAR (Minimal & Quiet) ────────────────── */}
+          {/* ── TOP CONTROL BAR (Minimal & Structural) ────────────────── */}
           <div
             className="absolute top-0 left-0 right-0 pt-[max(0.75rem,env(safe-area-inset-top))] px-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] flex items-center justify-between pointer-events-none z-20"
             style={{
-              opacity: isHudVisible ? 1 : 0.08,
+              opacity: isHudVisible ? 1 : 0.1,
               transition: 'opacity 300ms linear',
             }}
           >
-            {/* Left Cluster: Return to Collection & Brand */}
+            {/* Left Cluster: Back to Cabinet & Brand */}
             <div className="flex items-center space-x-2 pointer-events-auto">
               <button
                 type="button"
@@ -198,12 +186,12 @@ export default function App() {
                 <span>CAMERAS</span>
               </button>
 
-              <span className="hidden sm:inline-block font-mono text-[10px] tracking-widest text-gray-500 uppercase">
+              <span className="hidden sm:inline-block font-mono text-[10px] tracking-widest text-gray-400 uppercase">
                 AWWCAM
               </span>
             </div>
 
-            {/* Right Cluster: Compact Controls (Ratio, Lens, Timer, Gallery) */}
+            {/* Right Cluster: Aspect Ratio, Timer, Lens Switcher, Gallery, Fullscreen */}
             <div className="flex items-center space-x-1.5 pointer-events-auto">
               {/* Aspect Ratio Button */}
               <button
@@ -274,6 +262,20 @@ export default function App() {
             </div>
           </div>
 
+          {/* ── DEDICATED PHOTO MODE TRIGGER (Floating side entry) ─────── */}
+          <div
+            className="absolute top-20 left-3 sm:left-4 z-20 pointer-events-auto"
+            style={{
+              opacity: isHudVisible ? 1 : 0.1,
+              transition: 'opacity 300ms linear',
+            }}
+          >
+            <PhotoModeTrigger />
+          </div>
+
+          {/* ── DEDICATED PHOTO MODE SIDEBAR OVERLAY ──────────────────── */}
+          <PhotoModeSidebar />
+
           {/* Aspect Ratio Quick Panel */}
           {isRatioOpen && (
             <div
@@ -294,19 +296,6 @@ export default function App() {
             </div>
           )}
 
-          {/* Contextual Camera Settings Sheet */}
-          {(isSettingsSheetOpen || isAdjustmentsOpen) && (
-            <CameraSettingsSheet
-              onClose={() => {
-                setIsSettingsSheetOpen(false);
-                closeAllPanels();
-              }}
-              rendererPush={(params, durationMs) => {
-                cameraViewRef.current?.setToneParametersDirect(params, durationMs);
-              }}
-            />
-          )}
-
           {/* Dedicated Full-Bleed ReviewScreen */}
           {flowState === 'reviewing' && lastCapturedResult && (
             <ReviewScreen />
@@ -320,11 +309,11 @@ export default function App() {
             />
           )}
 
-          {/* ── BOTTOM CONTROLS & HUD AREA ────────────────────────── */}
+          {/* ── BOTTOM HUD & PRIMARY IMAGE CONTROLS (LOOK, PALETTE, TONE) ─ */}
           <div
             className="absolute bottom-0 left-0 right-0 pb-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col items-center pointer-events-none z-20"
             style={{
-              opacity: isHudVisible ? 1 : 0.08,
+              opacity: isHudVisible ? 1 : 0.1,
               transition: 'opacity 300ms linear',
             }}
           >
@@ -332,31 +321,21 @@ export default function App() {
             <FirstTimeHint className="mb-2 pointer-events-auto" />
             <DatamoshHint className="mb-2 pointer-events-auto" />
 
-            {/* Current Camera Indicator & Settings Trigger */}
-            <div className="flex items-center gap-2 mb-3 pointer-events-auto">
-              <div className="px-3 py-1 bg-black/80 border border-gray-800 font-mono text-[10px] tracking-widest text-[#F5F5F0] uppercase flex items-center gap-1.5 shadow-sm">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#E8492A]" />
-                <span className="font-bold">{activeCameraName}</span>
-                <span className="text-gray-500">· 01</span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setIsSettingsSheetOpen(true)}
-                data-testid="open-camera-settings-btn"
-                aria-label="Open Camera Settings"
-                className="px-2.5 py-1 bg-black/80 border border-gray-800 text-gray-400 hover:text-white hover:border-gray-600 font-mono text-[10px] tracking-hud uppercase transition-colors cursor-pointer"
-              >
-                SETTINGS →
-              </button>
+            {/* Compact Camera State Summary (LOOK · PALETTE · MODE) */}
+            <div className="pointer-events-auto mb-3">
+              <CameraStateSummary />
             </div>
 
-            {/* Horizontal Camera Rail Selector */}
-            <div className="pointer-events-auto w-full mb-4 sm:mb-6">
-              <CameraSelector />
+            {/* Primary Image Controls: [ LOOK ] [ PALETTE ] [ TONE ] */}
+            <div className="pointer-events-auto w-full max-w-lg mb-4 px-2">
+              <PrimaryImageControls
+                rendererPush={(params, durationMs) => {
+                  cameraViewRef.current?.setToneParametersDirect(params, durationMs);
+                }}
+              />
             </div>
 
-            {/* Large Shutter Button */}
+            {/* Dominant Shutter Button */}
             <div className="pointer-events-auto mb-2 sm:mb-4">
               <ShutterButton videoRef={cameraViewRef} />
             </div>

@@ -54,7 +54,7 @@ export const LandingView: FC<LandingViewProps> = ({
       useFilterStore.getState().setActivePhotoModeId('none' as any);
     } else if (camera.type === 'mode') {
       useFilterStore.getState().setActivePhotoModeId(camera.engineId as any);
-      useFilterStore.getState().setActiveFilterId('none' as any);
+      useFilterStore.getState().setActiveFilterId('classic' as any);
     }
 
     setTimeout(() => {

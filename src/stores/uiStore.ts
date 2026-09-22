@@ -4,7 +4,8 @@ import { UIPanel, AppScreen, TerminalTheme, TerminalAccent } from '../types/ui';
 export interface UIState {
   hudVisible: boolean;
   activePanel: UIPanel;
-  activeCameraSection: 'look' | 'mode' | 'tone';
+  activeCameraSection: 'look' | 'mode' | 'tone' | 'palette';
+  isPhotoModeSidebarOpen: boolean;
   showGrid: boolean;
   showLevel: boolean;
   soundEnabled: boolean;
@@ -22,7 +23,9 @@ export interface UIState {
   toggleHud: () => void;
   setActivePanel: (panel: UIPanel) => void;
   togglePanel: (panel: UIPanel) => void;
-  setActiveCameraSection: (section: 'look' | 'mode' | 'tone') => void;
+  setActiveCameraSection: (section: 'look' | 'mode' | 'tone' | 'palette') => void;
+  setPhotoModeSidebarOpen: (open: boolean) => void;
+  togglePhotoModeSidebar: () => void;
   setShowGrid: (show: boolean) => void;
   toggleGrid: () => void;
   setShowLevel: (show: boolean) => void;
@@ -45,7 +48,8 @@ export interface UIState {
 const initialState = {
   hudVisible: true,
   activePanel: 'none' as UIPanel,
-  activeCameraSection: 'look' as 'look' | 'mode' | 'tone',
+  activeCameraSection: 'look' as 'look' | 'mode' | 'tone' | 'palette',
+  isPhotoModeSidebarOpen: false,
   showGrid: false,
   showLevel: false,
   soundEnabled: false,
@@ -70,6 +74,9 @@ export const useUIStore = create<UIState>((set) => ({
       activePanel: state.activePanel === panel ? 'none' : panel,
     })),
   setActiveCameraSection: (activeCameraSection) => set({ activeCameraSection }),
+  setPhotoModeSidebarOpen: (isPhotoModeSidebarOpen) => set({ isPhotoModeSidebarOpen }),
+  togglePhotoModeSidebar: () =>
+    set((state) => ({ isPhotoModeSidebarOpen: !state.isPhotoModeSidebarOpen })),
   setShowGrid: (showGrid) => set({ showGrid }),
   toggleGrid: () => set((state) => ({ showGrid: !state.showGrid })),
   setShowLevel: (showLevel) => set({ showLevel }),
@@ -92,6 +99,6 @@ export const useUIStore = create<UIState>((set) => ({
   },
   setTerminalAccent: (terminalAccent) => set({ terminalAccent, terminalTheme: terminalAccent }),
   setHasBooted: (hasBooted) => set({ hasBooted }),
-  closeAllPanels: () => set({ activePanel: 'none' }),
+  closeAllPanels: () => set({ activePanel: 'none', isPhotoModeSidebarOpen: false }),
   resetUI: () => set(initialState),
 }));

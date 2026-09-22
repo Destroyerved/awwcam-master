@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import App from './App';
 import { useUIStore } from './stores/uiStore';
 import { useGalleryStore } from './stores/galleryStore';
@@ -65,7 +65,7 @@ describe('App Component', () => {
     });
   });
 
-  it('renders minimal top HUD controls and camera rail in camera screen', async () => {
+  it('renders minimal top HUD controls, photo mode trigger, and primary image controls in camera screen', async () => {
     useUIStore.setState({ currentScreen: 'camera' });
     render(<App />);
 
@@ -76,53 +76,57 @@ describe('App Component', () => {
     expect(screen.getByTestId('toggle-ratio-btn')).toBeInTheDocument();
     expect(screen.getByTestId('top-timer-btn')).toBeInTheDocument();
     expect(screen.getByTestId('back-to-world-btn')).toBeInTheDocument();
-    expect(screen.getByTestId('camera-selector-rail')).toBeInTheDocument();
+    expect(screen.getByTestId('photo-mode-trigger')).toBeInTheDocument();
+    expect(screen.getByTestId('primary-image-controls')).toBeInTheDocument();
+    expect(screen.getByTestId('camera-state-summary')).toBeInTheDocument();
   });
 
-  it('switches cameras dynamically using the Camera Selector rail', async () => {
+  it('opens and closes dedicated Photo Mode sidebar via PhotoModeTrigger', async () => {
     useUIStore.setState({ currentScreen: 'camera' });
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByTestId('camera-selector-rail')).toBeInTheDocument();
+      expect(screen.getByTestId('photo-mode-trigger')).toBeInTheDocument();
     });
 
-    // Switch to CRT camera via rail
-    const crtBtn = screen.getByTestId('camera-select-btn-cam-crt');
-    act(() => {
-      fireEvent.click(crtBtn);
-    });
+    // Click PHOTO MODE trigger
+    fireEvent.click(screen.getByTestId('photo-mode-trigger'));
+
+    expect(screen.getByTestId('photo-mode-sidebar')).toBeInTheDocument();
+    expect(screen.getByTestId('photo-mode-list')).toBeInTheDocument();
+
+    // Select CRT mode
+    const crtCard = screen.getByTestId('photo-mode-card-crt');
+    fireEvent.click(crtCard);
 
     expect(useFilterStore.getState().activePhotoModeId).toBe('crt');
+    expect(screen.getByTestId('photo-mode-controls')).toBeInTheDocument();
 
-    // Switch to NOIR look via rail
-    const noirBtn = screen.getByTestId('camera-select-btn-cam-noir');
-    act(() => {
-      fireEvent.click(noirBtn);
-    });
+    // Close sidebar
+    const closeBtn = screen.getByTestId('close-photo-mode-sidebar-btn');
+    fireEvent.click(closeBtn);
 
-    expect(useFilterStore.getState().activeFilterId).toBe('noir');
-    expect(useFilterStore.getState().activePhotoModeId).toBe('none');
+    expect(screen.queryByTestId('photo-mode-sidebar')).not.toBeInTheDocument();
   });
 
-  it('opens and closes the contextual Camera Settings Sheet', async () => {
+  it('switches between LOOK, PALETTE, and TONE in primary image controls', async () => {
     useUIStore.setState({ currentScreen: 'camera' });
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByTestId('open-camera-settings-btn')).toBeInTheDocument();
+      expect(screen.getByTestId('primary-image-controls')).toBeInTheDocument();
     });
 
-    // Click SETTINGS →
-    fireEvent.click(screen.getByTestId('open-camera-settings-btn'));
+    // LOOK is active by default
+    expect(screen.getByTestId('look-section-container')).toBeInTheDocument();
 
-    expect(screen.getByTestId('camera-settings-sheet')).toBeInTheDocument();
+    // Switch to PALETTE
+    fireEvent.click(screen.getByTestId('tab-palette-btn'));
+    expect(screen.getByTestId('palette-section-container')).toBeInTheDocument();
 
-    // Close settings
-    const closeBtn = screen.getByTestId('close-settings-sheet-btn');
-    fireEvent.click(closeBtn);
-
-    expect(screen.queryByTestId('camera-settings-sheet')).not.toBeInTheDocument();
+    // Switch to TONE
+    fireEvent.click(screen.getByTestId('tab-tone-btn'));
+    expect(screen.getByTestId('tone-section-container')).toBeInTheDocument();
   });
 
   it('toggles GalleryView when GALLERY button is clicked and returns on CAMERA click', async () => {

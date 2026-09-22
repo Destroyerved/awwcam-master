@@ -97,7 +97,8 @@ describe('Responsive Layout & Breakpoints System', () => {
 
     expect(screen.getByRole('main')).toHaveClass('h-dvh-screen');
     expect(screen.getByTestId('shutter-button')).toBeInTheDocument();
-    expect(screen.getByTestId('camera-selector-rail')).toBeInTheDocument();
+    expect(screen.getByTestId('photo-mode-trigger')).toBeInTheDocument();
+    expect(screen.getByTestId('primary-image-controls')).toBeInTheDocument();
     expect(screen.getByTestId('toggle-ratio-btn')).toBeInTheDocument();
     expect(screen.getByTestId('top-timer-btn')).toBeInTheDocument();
   });
@@ -111,7 +112,7 @@ describe('Responsive Layout & Breakpoints System', () => {
     });
 
     expect(screen.getByTestId('camera-view-container')).toBeInTheDocument();
-    expect(screen.getByTestId('camera-selector-rail')).toBeInTheDocument();
+    expect(screen.getByTestId('photo-mode-trigger')).toBeInTheDocument();
   });
 
   it('3. Tablet Portrait (768px x 1024px): renders middle-ground instrument layout', async () => {
@@ -122,7 +123,7 @@ describe('Responsive Layout & Breakpoints System', () => {
       expect(screen.getByTestId('camera-view-container')).toBeInTheDocument();
     });
 
-    expect(screen.getByTestId('camera-selector-rail')).toBeInTheDocument();
+    expect(screen.getByTestId('primary-image-controls')).toBeInTheDocument();
     expect(screen.getByTestId('shutter-button')).toBeInTheDocument();
   });
 
@@ -163,29 +164,29 @@ describe('Responsive Layout & Breakpoints System', () => {
     const galleryBtn = screen.getByTestId('toggle-gallery-btn');
     const ratioBtn = screen.getByTestId('toggle-ratio-btn');
     const shutterBtn = screen.getByTestId('shutter-button');
-    const settingsBtn = screen.getByTestId('open-camera-settings-btn');
+    const triggerBtn = screen.getByTestId('photo-mode-trigger');
 
     expect(galleryBtn).toHaveClass('min-h-[38px]');
     expect(ratioBtn).toHaveClass('min-h-[38px]');
     expect(shutterBtn).toHaveClass('w-20');
     expect(shutterBtn).toHaveClass('h-20');
-    expect(settingsBtn).toBeInTheDocument();
+    expect(triggerBtn).toHaveClass('min-h-[38px]');
   });
 
   it('7. Non-Hover Affordance Parity: all HUD buttons and actions are directly clickable/touchable without hover state', async () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByTestId('open-camera-settings-btn')).toBeInTheDocument();
+      expect(screen.getByTestId('photo-mode-trigger')).toBeInTheDocument();
     });
 
-    // Toggle settings panel directly
-    fireEvent.click(screen.getByTestId('open-camera-settings-btn'));
-    expect(screen.getByTestId('camera-settings-sheet')).toBeInTheDocument();
+    // Toggle photo mode sidebar directly
+    fireEvent.click(screen.getByTestId('photo-mode-trigger'));
+    expect(screen.getByTestId('photo-mode-sidebar')).toBeInTheDocument();
 
-    // Close settings panel
-    fireEvent.click(screen.getByTestId('close-settings-sheet-btn'));
-    expect(screen.queryByTestId('camera-settings-sheet')).not.toBeInTheDocument();
+    // Close photo mode sidebar
+    fireEvent.click(screen.getByTestId('close-photo-mode-sidebar-btn'));
+    expect(screen.queryByTestId('photo-mode-sidebar')).not.toBeInTheDocument();
 
     // Toggle aspect ratio directly
     fireEvent.click(screen.getByTestId('toggle-ratio-btn'));
