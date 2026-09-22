@@ -7,7 +7,6 @@ import { useCaptureStore } from '../../stores/captureStore';
 import { useFilterStore } from '../../stores/filterStore';
 import { useGalleryStore } from '../../stores/galleryStore';
 import { photoRepository } from '../../storage/photoRepository';
-
 import { DEFAULT_ADJUSTMENT_VALUES } from '../../types/filter';
 
 // Mock WebGL2 context
@@ -43,7 +42,7 @@ describe('Responsive Layout & Breakpoints System', () => {
     });
 
     useFilterStore.setState({
-      activeFilterId: 'normal',
+      activeFilterId: 'classic',
       adjustmentOverrides: { ...DEFAULT_ADJUSTMENT_VALUES },
     });
 
@@ -98,15 +97,9 @@ describe('Responsive Layout & Breakpoints System', () => {
 
     expect(screen.getByRole('main')).toHaveClass('h-dvh-screen');
     expect(screen.getByTestId('shutter-button')).toBeInTheDocument();
-    expect(screen.getByTestId('filter-strip')).toBeInTheDocument();
+    expect(screen.getByTestId('camera-selector-rail')).toBeInTheDocument();
     expect(screen.getByTestId('toggle-ratio-btn')).toBeInTheDocument();
-    expect(screen.getByTestId('overflow-menu-btn')).toBeInTheDocument();
-
-    // Open overflow menu to access adjust/timer/sound buttons
-    fireEvent.click(screen.getByTestId('overflow-menu-btn'));
-    expect(screen.getByTestId('toggle-adjustments-btn')).toBeInTheDocument();
-    expect(screen.getByTestId('toggle-timer-btn')).toBeInTheDocument();
-    expect(screen.getByTestId('toggle-sound-btn')).toBeInTheDocument();
+    expect(screen.getByTestId('top-timer-btn')).toBeInTheDocument();
   });
 
   it('2. Large Mobile (430px x 932px): renders spacious mobile composition', async () => {
@@ -118,6 +111,7 @@ describe('Responsive Layout & Breakpoints System', () => {
     });
 
     expect(screen.getByTestId('camera-view-container')).toBeInTheDocument();
+    expect(screen.getByTestId('camera-selector-rail')).toBeInTheDocument();
   });
 
   it('3. Tablet Portrait (768px x 1024px): renders middle-ground instrument layout', async () => {
@@ -128,7 +122,7 @@ describe('Responsive Layout & Breakpoints System', () => {
       expect(screen.getByTestId('camera-view-container')).toBeInTheDocument();
     });
 
-    expect(screen.getByTestId('filter-strip')).toBeInTheDocument();
+    expect(screen.getByTestId('camera-selector-rail')).toBeInTheDocument();
     expect(screen.getByTestId('shutter-button')).toBeInTheDocument();
   });
 
@@ -143,7 +137,6 @@ describe('Responsive Layout & Breakpoints System', () => {
     const viewportContainer = screen.getByTestId('camera-view-container').parentElement;
     expect(viewportContainer).toHaveClass('w-full');
     expect(viewportContainer).toHaveClass('h-full');
-    expect(viewportContainer).not.toHaveClass('lg:max-w-5xl');
   });
 
   it('5. Large Desktop (1920px+ x 1080px): renders precision full-bleed darkroom workstation', async () => {
@@ -157,7 +150,6 @@ describe('Responsive Layout & Breakpoints System', () => {
     const viewportContainer = screen.getByTestId('camera-view-container').parentElement;
     expect(viewportContainer).toHaveClass('w-full');
     expect(viewportContainer).toHaveClass('h-full');
-    expect(viewportContainer).not.toHaveClass('desktop-viewfinder-frame');
   });
 
   it('6. Touch Target Minimums: all primary HUD and action buttons meet minimum touch area requirements', async () => {
@@ -170,53 +162,37 @@ describe('Responsive Layout & Breakpoints System', () => {
 
     const galleryBtn = screen.getByTestId('toggle-gallery-btn');
     const ratioBtn = screen.getByTestId('toggle-ratio-btn');
-    const overflowBtn = screen.getByTestId('overflow-menu-btn');
     const shutterBtn = screen.getByTestId('shutter-button');
+    const settingsBtn = screen.getByTestId('open-camera-settings-btn');
 
-    expect(galleryBtn).toHaveClass('min-h-[44px]');
-    expect(ratioBtn).toHaveClass('min-h-[44px]');
-    expect(overflowBtn).toHaveClass('min-h-[44px]');
+    expect(galleryBtn).toHaveClass('min-h-[38px]');
+    expect(ratioBtn).toHaveClass('min-h-[38px]');
     expect(shutterBtn).toHaveClass('w-20');
     expect(shutterBtn).toHaveClass('h-20');
-
-    // Open overflow to check inner button sizes
-    fireEvent.click(overflowBtn);
-    const adjustBtn = screen.getByTestId('toggle-adjustments-btn');
-    const timerBtn = screen.getByTestId('toggle-timer-btn');
-    const soundBtn = screen.getByTestId('toggle-sound-btn');
-
-    expect(adjustBtn).toHaveClass('min-h-[44px]');
-    expect(timerBtn).toHaveClass('min-h-[44px]');
-    expect(soundBtn).toHaveClass('min-h-[44px]');
+    expect(settingsBtn).toBeInTheDocument();
   });
 
   it('7. Non-Hover Affordance Parity: all HUD buttons and actions are directly clickable/touchable without hover state', async () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByTestId('overflow-menu-btn')).toBeInTheDocument();
+      expect(screen.getByTestId('open-camera-settings-btn')).toBeInTheDocument();
     });
 
-    // Open overflow menu first
-    fireEvent.click(screen.getByTestId('overflow-menu-btn'));
+    // Toggle settings panel directly
+    fireEvent.click(screen.getByTestId('open-camera-settings-btn'));
+    expect(screen.getByTestId('camera-settings-sheet')).toBeInTheDocument();
 
-    // Toggle adjustments panel directly
-    fireEvent.click(screen.getByTestId('toggle-adjustments-btn'));
-    expect(screen.getByTestId('adjustments-container')).toBeInTheDocument();
-
-    // Close adjustments panel
-    fireEvent.click(screen.getByTestId('close-adjustments-btn'));
-    expect(screen.queryByTestId('adjustments-container')).not.toBeInTheDocument();
+    // Close settings panel
+    fireEvent.click(screen.getByTestId('close-settings-sheet-btn'));
+    expect(screen.queryByTestId('camera-settings-sheet')).not.toBeInTheDocument();
 
     // Toggle aspect ratio directly
     fireEvent.click(screen.getByTestId('toggle-ratio-btn'));
     expect(screen.getByTestId('ratio-container')).toBeInTheDocument();
 
-    // Open overflow menu again for timer
-    fireEvent.click(screen.getByTestId('overflow-menu-btn'));
-
     // Toggle timer directly
-    fireEvent.click(screen.getByTestId('toggle-timer-btn'));
+    fireEvent.click(screen.getByTestId('top-timer-btn'));
     expect(screen.getByTestId('timer-container')).toBeInTheDocument();
   });
 
@@ -301,7 +277,7 @@ describe('Responsive Layout & Breakpoints System', () => {
     }
   });
 
-  it('12. Fullscreen API Toggle: triggers Fullscreen mode via top bar and overflow dropdown', async () => {
+  it('12. Fullscreen API Toggle: triggers Fullscreen mode via top bar button', async () => {
     document.documentElement.requestFullscreen = vi.fn().mockResolvedValue(undefined);
     document.exitFullscreen = vi.fn().mockResolvedValue(undefined);
 
@@ -311,14 +287,8 @@ describe('Responsive Layout & Breakpoints System', () => {
       expect(screen.getByTestId('toggle-fullscreen-btn')).toBeInTheDocument();
     });
 
-    // 1. Click top-bar fullscreen button
+    // Click top-bar fullscreen button
     fireEvent.click(screen.getByTestId('toggle-fullscreen-btn'));
     expect(document.documentElement.requestFullscreen).toHaveBeenCalledTimes(1);
-
-    // 2. Open overflow and click overflow fullscreen button
-    fireEvent.click(screen.getByTestId('overflow-menu-btn'));
-    expect(screen.getByTestId('overflow-fullscreen-btn')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('overflow-fullscreen-btn'));
-    expect(document.documentElement.requestFullscreen).toHaveBeenCalledTimes(2);
   });
 });

@@ -9,4 +9,5 @@ export * from './ShutterButton';
 export * from './ModeStrip';
 export * from './ToneControlStrip';
 export * from './PhotoModeOptionsPanel';
-
+export * from './CameraSelector';
+export * from './CameraSettingsSheet';
