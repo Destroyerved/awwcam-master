@@ -22,10 +22,10 @@ export const PhotoModeItem: FC<PhotoModeItemProps> = ({
       role="radio"
       aria-checked={isSelected}
       aria-label={`${mode.name}: ${mode.description}`}
-      className={`w-full p-2.5 flex items-center justify-between border transition-all duration-150 cursor-pointer text-left outline-none ${
+      className={`w-full py-3 px-1 flex items-center justify-between border-b transition-all duration-150 cursor-pointer text-left outline-none ${
         isSelected
-          ? 'bg-gray-900 border-[#F5F5F0] text-[#F5F5F0] shadow-sm'
-          : 'bg-transparent border-gray-900/60 text-gray-400 hover:text-gray-200 hover:border-gray-800 hover:bg-gray-950/60'
+          ? 'border-[#F5F5F0] text-[#F5F5F0] shadow-sm'
+          : 'border-gray-900 text-gray-400 hover:text-gray-200 hover:border-gray-800'
       }`}
     >
       <div className="flex items-center gap-3 min-w-0">

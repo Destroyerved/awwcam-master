@@ -6,6 +6,7 @@ export interface UIState {
   activePanel: UIPanel;
   activeCameraSection: 'look' | 'mode' | 'tone' | 'palette';
   isPhotoModeSidebarOpen: boolean;
+  isAdjustOpen: boolean;
   showGrid: boolean;
   showLevel: boolean;
   soundEnabled: boolean;
@@ -26,6 +27,8 @@ export interface UIState {
   setActiveCameraSection: (section: 'look' | 'mode' | 'tone' | 'palette') => void;
   setPhotoModeSidebarOpen: (open: boolean) => void;
   togglePhotoModeSidebar: () => void;
+  setAdjustOpen: (open: boolean) => void;
+  toggleAdjustOpen: () => void;
   setShowGrid: (show: boolean) => void;
   toggleGrid: () => void;
   setShowLevel: (show: boolean) => void;
@@ -50,6 +53,7 @@ const initialState = {
   activePanel: 'none' as UIPanel,
   activeCameraSection: 'look' as 'look' | 'mode' | 'tone' | 'palette',
   isPhotoModeSidebarOpen: false,
+  isAdjustOpen: false,
   showGrid: false,
   showLevel: false,
   soundEnabled: false,
@@ -77,6 +81,9 @@ export const useUIStore = create<UIState>((set) => ({
   setPhotoModeSidebarOpen: (isPhotoModeSidebarOpen) => set({ isPhotoModeSidebarOpen }),
   togglePhotoModeSidebar: () =>
     set((state) => ({ isPhotoModeSidebarOpen: !state.isPhotoModeSidebarOpen })),
+  setAdjustOpen: (isAdjustOpen) => set({ isAdjustOpen }),
+  toggleAdjustOpen: () =>
+    set((state) => ({ isAdjustOpen: !state.isAdjustOpen })),
   setShowGrid: (showGrid) => set({ showGrid }),
   toggleGrid: () => set((state) => ({ showGrid: !state.showGrid })),
   setShowLevel: (showLevel) => set({ showLevel }),
@@ -99,6 +106,6 @@ export const useUIStore = create<UIState>((set) => ({
   },
   setTerminalAccent: (terminalAccent) => set({ terminalAccent, terminalTheme: terminalAccent }),
   setHasBooted: (hasBooted) => set({ hasBooted }),
-  closeAllPanels: () => set({ activePanel: 'none', isPhotoModeSidebarOpen: false }),
+  closeAllPanels: () => set({ activePanel: 'none', isPhotoModeSidebarOpen: false, isAdjustOpen: false }),
   resetUI: () => set(initialState),
 }));

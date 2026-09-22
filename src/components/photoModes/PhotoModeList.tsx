@@ -46,7 +46,7 @@ export const PhotoModeList: FC<PhotoModeListProps> = ({
       role="radiogroup"
       aria-label="Photo Modes List"
       data-testid="photo-mode-list"
-      className={`flex flex-col gap-1.5 ${className}`}
+      className={`flex flex-col ${className}`}
     >
       {PHOTO_MODE_REGISTRY.map((mode) => {
         const isSelected = (activePhotoModeId || 'none') === mode.id;
