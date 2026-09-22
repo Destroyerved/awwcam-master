@@ -45,7 +45,7 @@ export const PhotoModeSidebar: FC<PhotoModeSidebarProps> = ({ className = '' }) 
         }
       }}
     >
-      {/* ── SIDEBAR DRAWER (Slides in from LEFT on desktop / bottom-side on mobile) ── */}
+      {/* ── SIDEBAR DRAWER (Slides in from RIGHT) ── */}
       <aside
         ref={sidebarRef}
         role="dialog"
@@ -53,7 +53,7 @@ export const PhotoModeSidebar: FC<PhotoModeSidebarProps> = ({ className = '' }) 
         aria-label="Photo Mode Instrument Sidebar"
         data-testid="photo-mode-sidebar"
         onClick={(e) => e.stopPropagation()}
-        className={`w-[85vw] max-w-[360px] sm:w-[320px] md:w-[360px] h-full bg-[#0A0A0A] border-r border-gray-800 text-[#F5F5F0] flex flex-col shadow-2xl z-50 overflow-hidden select-none animate-in slide-in-from-left duration-250 ${className}`}
+        className={`absolute right-0 w-[85vw] max-w-[360px] sm:w-[320px] md:w-[360px] h-full bg-[#0A0A0A] border-l border-gray-800 text-[#F5F5F0] flex flex-col shadow-2xl z-50 overflow-hidden select-none animate-in slide-in-from-right duration-250 ${className}`}
       >
         {/* Header */}
         <div className="p-4 border-b border-gray-800 flex items-center justify-between shrink-0 bg-[#0A0A0A]">

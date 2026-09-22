@@ -584,12 +584,6 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
           }}
         />
 
-        {/* Crop Overlay — shows active aspect ratio frame */}
-        <CropOverlay
-          aspectRatio={aspectRatio}
-          containerWidth={containerSize.width}
-          containerHeight={containerSize.height}
-        />
       </div>
     );
   }

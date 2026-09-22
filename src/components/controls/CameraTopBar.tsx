@@ -3,7 +3,8 @@ import { DeviceSwitcher } from './DeviceSwitcher';
 import { useUIStore } from '../../stores/uiStore';
 import { useCaptureStore } from '../../stores/captureStore';
 import { useCameraStream } from '../../hooks/useCameraStream';
-
+import { useFilterStore } from '../../stores/filterStore';
+import { CAMERA_REGISTRY } from '../common/cameraRegistry';
 export interface CameraTopBarProps {
   className?: string;
 }
@@ -15,6 +16,13 @@ export const CameraTopBar: FC<CameraTopBarProps> = ({ className = '' }) => {
   
   const isTimerOpen = activePanel === 'timer';
   const isGalleryOpen = activePanel === 'gallery';
+  const { activeFilterId, activePhotoModeId } = useFilterStore();
+
+  const activeCameraId = activePhotoModeId && activePhotoModeId !== 'none'
+    ? CAMERA_REGISTRY.find(c => c.engineId === activePhotoModeId)?.id
+    : CAMERA_REGISTRY.find(c => c.engineId === activeFilterId)?.id || CAMERA_REGISTRY[0].id;
+
+  const activeCamera = CAMERA_REGISTRY.find(c => c.id === activeCameraId);
 
   return (
     <div
@@ -37,9 +45,14 @@ export const CameraTopBar: FC<CameraTopBarProps> = ({ className = '' }) => {
           <span>CAMERAS</span>
         </button>
 
-        <span className="hidden sm:inline-block font-mono text-[10px] tracking-widest text-gray-400 uppercase">
-          AWWCAM
-        </span>
+        <div className="hidden sm:flex flex-col ml-2">
+          <span className="font-mono text-[10px] tracking-widest text-gray-400 uppercase leading-none">
+            AWWCAM
+          </span>
+          <span className="font-mono text-[9px] tracking-widest text-[#E8492A] uppercase leading-none mt-1 font-bold">
+            CAMERA / {activeCamera?.shortLabel || 'CLASSIC'}
+          </span>
+        </div>
       </div>
 
       {/* Right Cluster: Timer, Device Switcher, Gallery */}

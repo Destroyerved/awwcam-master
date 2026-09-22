@@ -31,7 +31,7 @@ export const AdjustmentSheet: FC<AdjustmentSheetProps> = ({ className = '', rend
   return (
     <div
       data-testid="adjustment-sheet-backdrop"
-      className="fixed inset-0 z-40 flex bg-black/40 backdrop-blur-[2px] transition-opacity duration-200 justify-end"
+      className="fixed inset-0 z-40 flex bg-black/40 backdrop-blur-[2px] transition-opacity duration-200 justify-start"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           setAdjustOpen(false);
@@ -45,7 +45,7 @@ export const AdjustmentSheet: FC<AdjustmentSheetProps> = ({ className = '', rend
         aria-label="Image Adjustments"
         data-testid="adjustment-sheet"
         onClick={(e) => e.stopPropagation()}
-        className={`w-[85vw] max-w-[360px] sm:w-[320px] md:w-[360px] h-full bg-[#0A0A0A] border-l border-gray-800 text-[#F5F5F0] flex flex-col shadow-2xl z-50 overflow-hidden select-none animate-in slide-in-from-right duration-250 ${className}`}
+        className={`w-[85vw] max-w-[360px] sm:w-[320px] md:w-[360px] h-full bg-[#0A0A0A] border-r border-gray-800 text-[#F5F5F0] flex flex-col shadow-2xl z-50 overflow-hidden select-none animate-in slide-in-from-left duration-250 ${className}`}
       >
         {/* Header */}
         <div className="p-4 border-b border-gray-800 flex items-center justify-between shrink-0 bg-[#0A0A0A]">

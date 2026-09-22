@@ -164,41 +164,40 @@ export default function App() {
 
           {/* ── SIDE TRIGGERS ──────────────────── */}
           <div
-            className="absolute left-0 top-1/2 -translate-y-1/2 z-20 pointer-events-auto"
-            style={{
-              opacity: isHudVisible ? 1 : 0.1,
-              transition: 'opacity 300ms linear',
-            }}
-          >
-            <PhotoModeTrigger className="rounded-r-md" />
-          </div>
-
-          <div
             className="absolute right-0 top-1/2 -translate-y-1/2 z-20 pointer-events-auto"
             style={{
               opacity: isHudVisible ? 1 : 0.1,
               transition: 'opacity 300ms linear',
             }}
           >
-            <AdjustmentTrigger className="rounded-l-md" />
+            <PhotoModeTrigger className="rounded-l-md" />
           </div>
 
-          {/* ── BOTTOM CAMERA AREA ─────────────── */}
           <div
-            className="absolute bottom-0 left-0 right-0 pb-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col items-center pointer-events-none z-20"
+            className="absolute left-0 bottom-32 z-20 pointer-events-auto"
             style={{
               opacity: isHudVisible ? 1 : 0.1,
               transition: 'opacity 300ms linear',
             }}
           >
-            <FirstTimeHint className="mb-2 pointer-events-auto" />
-            <DatamoshHint className="mb-2 pointer-events-auto" />
+            <AdjustmentTrigger className="rounded-r-md" />
+          </div>
 
-            <div className="pointer-events-auto w-full mb-4 sm:mb-6">
+          {/* ── BOTTOM CAMERA AREA ─────────────── */}
+          <div
+            className="absolute bottom-0 left-0 right-0 px-4 sm:px-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] flex items-end justify-between pointer-events-none z-20"
+            style={{
+              opacity: isHudVisible ? 1 : 0.1,
+              transition: 'opacity 300ms linear',
+            }}
+          >
+            <div className="flex-1 flex flex-col items-start pointer-events-auto">
+              <FirstTimeHint className="mb-2" />
+              <DatamoshHint className="mb-2" />
               <CameraRail />
             </div>
 
-            <div className="pointer-events-auto">
+            <div className="shrink-0 pl-4 pointer-events-auto flex items-center justify-center">
               <ShutterControl videoRef={cameraViewRef} />
             </div>
           </div>
