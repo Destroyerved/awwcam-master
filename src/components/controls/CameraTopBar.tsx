@@ -93,7 +93,7 @@ export const CameraTopBar: FC<CameraTopBarProps> = ({ className = '' }) => {
               : 'bg-black/80 border-gray-800 text-gray-200 hover:bg-gray-900 hover:text-white hover:border-gray-600'
           }`}
         >
-          GALLERY
+          AWWCAM_RENDER_TEST
         </button>
       </div>
     </div>
