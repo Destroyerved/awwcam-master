@@ -8,6 +8,8 @@ import { ShutterControl } from './components/controls/ShutterControl';
 import { PhotoModeTrigger, PhotoModeSidebar } from './components/photoModes';
 import { AdjustmentTrigger } from './components/controls/AdjustmentTrigger';
 import { AdjustmentSheet } from './components/controls/AdjustmentSheet';
+import { DigicamSidebar } from './components/digicams/DigicamSidebar';
+import { DigicamTrigger } from './components/digicams/DigicamTrigger';
 import { ReviewScreen } from './components/review';
 import { GalleryView } from './components/gallery';
 import { LandingView } from './components/landing';
@@ -174,6 +176,16 @@ export default function App() {
           </div>
 
           <div
+            className="absolute left-0 top-1/2 -translate-y-1/2 z-20 pointer-events-auto"
+            style={{
+              opacity: isHudVisible ? 1 : 0.1,
+              transition: 'opacity 300ms linear',
+            }}
+          >
+            <DigicamTrigger className="rounded-r-md" />
+          </div>
+
+          <div
             className="absolute left-0 bottom-32 z-20 pointer-events-auto"
             style={{
               opacity: isHudVisible ? 1 : 0.1,
@@ -203,6 +215,7 @@ export default function App() {
           </div>
 
           {/* ── DRAWER MENUS ──────────────────── */}
+          <DigicamSidebar />
           <PhotoModeSidebar />
           
           <AdjustmentSheet rendererPush={(params, durationMs) => {

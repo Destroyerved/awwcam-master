@@ -13,6 +13,8 @@ import {
   PhotoModeDefinition,
 } from '../photoModes';
 import { TrackedBlob } from '../photoModes/blobTracker';
+import { getDigicamById } from '../digicams/registry';
+import { DigicamProfile } from '../digicams/types';
 
 export interface RendererOptions {
   /** Set true for capture-mode renderers that need readback via toBlob/toDataURL */
@@ -232,6 +234,7 @@ export class WebGL2Renderer {
   private activeProgramInfo: ProgramInfo | null = null;
   private programCache = new Map<string, ProgramInfo>();
   private activePhotoModeId: string = DEFAULT_PHOTO_MODE_ID;
+  private activeDigicamId: string | null = 'ccd-03';
 
   // Previous-Frame Ping-Pong Framebuffer / Textures for temporal shaders (Datamosh, feedback)
   private pingPongTextures: [WebGLTexture | null, WebGLTexture | null] = [null, null];
@@ -500,6 +503,17 @@ export class WebGL2Renderer {
     this.setPhotoModeParameters({ [id]: value } as Partial<PhotoModeParameters>);
   }
 
+  public setDigicamProfile(id: string | null): void {
+    if (this.activeDigicamId !== id) {
+      this.activeDigicamId = id;
+      this.uniformsDirty = true;
+    }
+  }
+
+  public getDigicamProfile(): string | null {
+    return this.activeDigicamId;
+  }
+
   public setPhotoModeParameters(params: Partial<PhotoModeParameters>): void {
     this.photoModeParams = {
       ...this.photoModeParams,
@@ -617,6 +631,47 @@ export class WebGL2Renderer {
     if (uNoiseSeedLoc) gl.uniform1f(uNoiseSeedLoc, this.grainSeed + (this.photoModeParams.noiseSeed ?? 0));
     if (uUvScaleLoc) gl.uniform2f(uUvScaleLoc, uvScale[0], uvScale[1]);
     if (uUvOffsetLoc) gl.uniform2f(uUvOffsetLoc, uvOffset[0], uvOffset[1]);
+
+    // Digicam Uniforms
+    const uDigicamEnableLoc = this.getUniformLocation(info, 'u_digicamEnable');
+    if (uDigicamEnableLoc) {
+      if (this.activeDigicamId && this.activeDigicamId !== 'none') {
+        const digicam = getDigicamById(this.activeDigicamId);
+        gl.uniform1f(uDigicamEnableLoc, 1.0);
+        
+        const uDigicamColorMatrixLoc = this.getUniformLocation(info, 'u_digicamColorMatrix');
+        if (uDigicamColorMatrixLoc) gl.uniformMatrix3fv(uDigicamColorMatrixLoc, false, new Float32Array(digicam.colorMatrix));
+        
+        const uDigicamWhiteBalanceLoc = this.getUniformLocation(info, 'u_digicamWhiteBalance');
+        if (uDigicamWhiteBalanceLoc) gl.uniform3f(uDigicamWhiteBalanceLoc, digicam.whiteBalance[0], digicam.whiteBalance[1], digicam.whiteBalance[2]);
+        
+        const uDigicamContrastLoc = this.getUniformLocation(info, 'u_digicamContrast');
+        if (uDigicamContrastLoc) gl.uniform1f(uDigicamContrastLoc, digicam.contrast);
+        
+        const uDigicamSaturationLoc = this.getUniformLocation(info, 'u_digicamSaturation');
+        if (uDigicamSaturationLoc) gl.uniform1f(uDigicamSaturationLoc, digicam.saturation);
+        
+        const uDigicamHighlightClipLoc = this.getUniformLocation(info, 'u_digicamHighlightClip');
+        if (uDigicamHighlightClipLoc) gl.uniform1f(uDigicamHighlightClipLoc, digicam.highlightResponse);
+        
+        const uDigicamShadowClipLoc = this.getUniformLocation(info, 'u_digicamShadowClip');
+        if (uDigicamShadowClipLoc) gl.uniform1f(uDigicamShadowClipLoc, digicam.shadowResponse);
+        
+        const uDigicamSharpeningLoc = this.getUniformLocation(info, 'u_digicamSharpening');
+        if (uDigicamSharpeningLoc) gl.uniform1f(uDigicamSharpeningLoc, digicam.sharpening);
+        
+        const uDigicamNoiseLoc = this.getUniformLocation(info, 'u_digicamNoise');
+        if (uDigicamNoiseLoc) gl.uniform1f(uDigicamNoiseLoc, digicam.noise);
+        
+        const uDigicamJpegStrengthLoc = this.getUniformLocation(info, 'u_digicamJpegStrength');
+        if (uDigicamJpegStrengthLoc) gl.uniform1f(uDigicamJpegStrengthLoc, digicam.jpegStrength);
+        
+        const uDigicamFlashLoc = this.getUniformLocation(info, 'u_digicamFlash');
+        if (uDigicamFlashLoc) gl.uniform1f(uDigicamFlashLoc, digicam.flashProfile);
+      } else {
+        gl.uniform1f(uDigicamEnableLoc, 0.0);
+      }
+    }
 
     // Photo Mode / CRT specific uniforms
     const uCrtIntensityLoc = this.getUniformLocation(info, 'u_crtIntensity');

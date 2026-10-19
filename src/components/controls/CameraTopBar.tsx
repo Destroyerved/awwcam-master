@@ -4,6 +4,8 @@ import { useUIStore } from '../../stores/uiStore';
 import { useCaptureStore } from '../../stores/captureStore';
 import { useCameraStream } from '../../hooks/useCameraStream';
 import { useFilterStore } from '../../stores/filterStore';
+import { useDigicamStore } from '../../stores/digicamStore';
+import { getDigicamById } from '../../digicams/registry';
 import { CAMERA_REGISTRY } from '../common/cameraRegistry';
 export interface CameraTopBarProps {
   className?: string;
@@ -23,6 +25,8 @@ export const CameraTopBar: FC<CameraTopBarProps> = ({ className = '' }) => {
     : CAMERA_REGISTRY.find(c => c.engineId === activeFilterId)?.id || CAMERA_REGISTRY[0].id;
 
   const activeCamera = CAMERA_REGISTRY.find(c => c.id === activeCameraId);
+  const { activeDigicamId } = useDigicamStore();
+  const activeDigicam = activeDigicamId ? getDigicamById(activeDigicamId) : null;
 
   return (
     <div
@@ -47,10 +51,10 @@ export const CameraTopBar: FC<CameraTopBarProps> = ({ className = '' }) => {
 
         <div className="hidden sm:flex flex-col ml-2">
           <span className="font-mono text-[10px] tracking-widest text-gray-400 uppercase leading-none">
-            AWWCAM
+            AWWCAM_RENDER_TEST
           </span>
           <span className="font-mono text-[9px] tracking-widest text-[#E8492A] uppercase leading-none mt-1 font-bold">
-            CAMERA / {activeCamera?.shortLabel || 'CLASSIC'}
+            LOOK / {activeCamera?.shortLabel || 'CLASSIC'}
           </span>
         </div>
       </div>
@@ -93,7 +97,7 @@ export const CameraTopBar: FC<CameraTopBarProps> = ({ className = '' }) => {
               : 'bg-black/80 border-gray-800 text-gray-200 hover:bg-gray-900 hover:text-white hover:border-gray-600'
           }`}
         >
-          AWWCAM_RENDER_TEST
+          GALLERY
         </button>
       </div>
     </div>

@@ -7,6 +7,7 @@ import { Canvas2DFallback } from '../../rendering/Canvas2DFallback';
 import { useFilterStore } from '../../stores/filterStore';
 import { useCaptureStore } from '../../stores/captureStore';
 import { useCameraStore } from '../../stores/cameraStore';
+import { useDigicamStore } from '../../stores/digicamStore';
 import { getFilterById } from '../../filters/registry';
 import { getTintById, getPaletteById } from '../../filters/tints';
 import { CRT_PHOSPHOR_COLORS } from '../../photoModes/crt';
@@ -203,6 +204,7 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
     } = useFilterStore();
     const { aspectRatio } = useCaptureStore();
     const { mirrorSelfies } = useCameraStore();
+    const { activeDigicamId } = useDigicamStore();
     const isFrontFacing = facingMode === 'user';
     const shouldMirror = isFrontFacing && mirrorSelfies;
 
@@ -436,7 +438,14 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       nightVisionHexGrid,
     ]);
 
-
+    // 2c. Sync Active Digicam Profile with WebGL2 Renderer
+    useEffect(() => {
+      if (!rendererRef.current) return;
+      if ('setDigicamProfile' in rendererRef.current) {
+        const glRenderer = rendererRef.current as WebGL2Renderer;
+        glRenderer.setDigicamProfile(activeDigicamId);
+      }
+    }, [activeDigicamId]);
 
     // Helper functions to manage the requestAnimationFrame render loop
     const startRenderLoop = useCallback(() => {

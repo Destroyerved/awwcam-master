@@ -46,6 +46,19 @@ uniform float u_monochrome;
 // Ordered Dithering mode (0.0 = none, 1.0 = bayer4x4, 2.0 = bayer8x8)
 uniform float u_ditherMode;
 
+// --- DIGICAM UNIFORMS ---
+uniform float u_digicamEnable;
+uniform mat3 u_digicamColorMatrix;
+uniform vec3 u_digicamWhiteBalance;
+uniform float u_digicamContrast;
+uniform float u_digicamSaturation;
+uniform float u_digicamHighlightClip;
+uniform float u_digicamShadowClip;
+uniform float u_digicamSharpening;
+uniform float u_digicamNoise;
+uniform float u_digicamJpegStrength;
+uniform float u_digicamFlash;
+
 in vec2 v_texCoord;
 out vec4 fragColor;
 
@@ -70,8 +83,65 @@ const float bayer8x8[64] = float[64](
 );
 
 void main() {
-  // 1. Source Camera Sample
-  vec4 color = texture(u_videoTexture, v_texCoord);
+  // 1. Source Camera Sample (with basic JPEG simulation if enabled)
+  vec2 tc = v_texCoord;
+  if (u_digicamEnable > 0.5 && u_digicamJpegStrength > 0.0) {
+      // Simulate jpeg blockiness slightly by snapping UVs in an 8x8 block grid, scaled by resolution
+      vec2 gridRes = u_resolution / (1.0 + (u_digicamJpegStrength * 3.0));
+      tc = floor(tc * gridRes) / gridRes;
+  }
+  vec4 color = texture(u_videoTexture, tc);
+
+  // --- DIGICAM PIPELINE ---
+  if (u_digicamEnable > 0.5) {
+      // White Balance
+      color.rgb *= u_digicamWhiteBalance;
+
+      // Color Matrix
+      color.rgb = clamp(u_digicamColorMatrix * color.rgb, 0.0, 1.0);
+
+      // Saturation
+      float lum = dot(color.rgb, vec3(0.2126, 0.7152, 0.0722));
+      color.rgb = mix(vec3(lum), color.rgb, u_digicamSaturation);
+
+      // Flash Profile (radial overlay)
+      if (u_digicamFlash > 0.0) {
+          float dist = length(v_texCoord - vec2(0.5, 0.5));
+          // Bright center, dark edges
+          float flashMask = 1.0 - smoothstep(0.1, 0.7, dist);
+          color.rgb += flashMask * u_digicamFlash * 0.4; // Lighten center
+          color.rgb -= smoothstep(0.4, 0.9, dist) * u_digicamFlash * 0.3; // Darken edges
+      }
+
+      // Digicam Contrast
+      color.rgb = (color.rgb - 0.5) * u_digicamContrast + 0.5;
+
+      // Highlight/Shadow Clip
+      color.rgb = clamp(color.rgb, max(0.0, u_digicamShadowClip), min(1.0, u_digicamHighlightClip));
+
+      // Digicam Sharpening (Simple Unsharp Mask)
+      if (u_digicamSharpening > 0.0) {
+          vec3 s0 = texture(u_videoTexture, v_texCoord + vec2(u_texelSize.x, 0.0)).rgb;
+          vec3 s1 = texture(u_videoTexture, v_texCoord - vec2(u_texelSize.x, 0.0)).rgb;
+          vec3 s2 = texture(u_videoTexture, v_texCoord + vec2(0.0, u_texelSize.y)).rgb;
+          vec3 s3 = texture(u_videoTexture, v_texCoord - vec2(0.0, u_texelSize.y)).rgb;
+          vec3 blur = (s0 + s1 + s2 + s3) * 0.25;
+          color.rgb += (color.rgb - blur) * u_digicamSharpening * 2.0;
+      }
+      
+      // Digicam Noise (chromatic and luminance)
+      if (u_digicamNoise > 0.0) {
+          float n1 = fract(sin(dot(v_texCoord + u_grainSeed, vec2(12.9898, 78.233))) * 43758.5453) * 2.0 - 1.0;
+          float n2 = fract(sin(dot(v_texCoord + u_grainSeed * 1.5, vec2(39.346, 11.135))) * 43758.5453) * 2.0 - 1.0;
+          float n3 = fract(sin(dot(v_texCoord + u_grainSeed * 2.0, vec2(73.156, 52.235))) * 43758.5453) * 2.0 - 1.0;
+          // More noise in dark areas
+          float noiseMask = 1.0 - smoothstep(0.1, 0.8, lum);
+          color.rgb += vec3(n1, n2, n3) * u_digicamNoise * (0.5 + noiseMask * 0.5);
+      }
+
+      color.rgb = clamp(color.rgb, 0.0, 1.0);
+  }
+  // --- END DIGICAM PIPELINE ---
 
   // 2. Rec.709 Neutral Luminance
   float baseL = dot(color.rgb, vec3(0.2126, 0.7152, 0.0722));
