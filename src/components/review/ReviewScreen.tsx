@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef, type FC } from 'react';
 import { useCaptureStore } from '../../stores/captureStore';
 import { useFilterStore } from '../../stores/filterStore';
 import { useGalleryStore } from '../../stores/galleryStore';
+import { useDigicamStore } from '../../stores/digicamStore';
 import { getFilterById } from '../../filters/registry';
 import { getTintById, DEFAULT_CUSTOM_TINT, getPaletteById, DEFAULT_CUSTOM_PALETTE } from '../../filters/tints';
 import { CRT_PHOSPHOR_COLORS } from '../../photoModes/crt';
@@ -403,6 +404,8 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
         throw new Error('Retained raw source frame is not available.');
       }
 
+      const { activeDigicamId, digicamSettings } = useDigicamStore.getState();
+
       const newBlob = await reprocessFrame(
         source,
         result.width,
@@ -422,7 +425,9 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
           nvBloom: nightVisionBloom ? 1.0 : 0.0,
           nvGoggleMask: nightVisionMask === 'binocular' ? 2.0 : nightVisionMask === 'full' ? 0.0 : 1.0,
           nvHexGrid: nightVisionHexGrid ? 1.0 : 0.0,
-        }
+        },
+        activeDigicamId,
+        digicamSettings
       );
 
       const updatedResult: CaptureResult = {

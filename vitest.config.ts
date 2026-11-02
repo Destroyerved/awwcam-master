@@ -8,7 +8,7 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
-    exclude: ['**/node_modules/**', '**/dist/**', '**/server/**'],
+    exclude: ['**/node_modules/**', '**/dist/**', '**/server/**', '**/.kilo/**'],
   },
   resolve: {
     alias: {

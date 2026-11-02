@@ -139,20 +139,24 @@ export const LandingView: FC<LandingViewProps> = ({
         </nav>
       </header>
 
-      {/* ── CENTER: ART-DIRECTED SELECTED CAMERA DISPLAY ────────── */}
-      <main className="flex-1 w-full max-w-4xl mx-auto px-4 py-4 sm:py-6 flex flex-col items-center justify-center z-10">
-        {/* Visual Frame */}
-        <div
-          className="relative w-full max-w-[280px] sm:max-w-[340px] aspect-[4/5] bg-black border border-gray-800 shadow-2xl overflow-hidden transition-all duration-300"
-          style={{
-            borderColor: selectedCamera.type === 'mode' ? 'rgba(232, 73, 42, 0.4)' : '#3f3f46',
-          }}
-        >
-          <CameraPreviewVisual camera={selectedCamera} isHero={true} />
-        </div>
+      {/* ── FULLSCREEN HERO CAMERA VISUAL BACKGROUND ─────────────── */}
+      <div
+        className="camera-viewport-fullscreen pointer-events-none -z-0 overflow-hidden"
+        style={{
+          position: 'fixed',
+          inset: 0,
+          width: '100%',
+          height: '100dvh',
+        }}
+      >
+        <CameraPreviewVisual camera={selectedCamera} isHero={true} className="w-full h-full object-cover" />
+        <div className="absolute inset-0 bg-black/40 backdrop-blur-[1px]" />
+      </div>
 
+      {/* ── CENTER: ART-DIRECTED SELECTED CAMERA METADATA & ACTION ── */}
+      <main className="flex-1 w-full max-w-lg mx-auto px-4 py-4 flex flex-col items-center justify-center z-10">
         {/* Selected Camera Metadata & Action */}
-        <div className="mt-4 sm:mt-6 flex flex-col items-center text-center max-w-md">
+        <div className="flex flex-col items-center text-center max-w-md">
           <div className="flex items-center gap-2 mb-1">
             <span
               className={`w-1.5 h-1.5 rounded-full ${

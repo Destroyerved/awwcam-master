@@ -6,6 +6,7 @@ import { computeCropRect, generateFilename } from './captureUtils';
 import { compositeReceiptImage } from '../photoModes/receiptPaper';
 import { renderBlobOverlay } from '../photoModes/blobTracker';
 import { renderNightVisionHUD } from '../photoModes/nightVision';
+import type { DigicamSettings } from '../stores/digicamStore';
 
 export interface CaptureResult {
   blob: Blob;
@@ -173,7 +174,9 @@ function acquirePooledRenderer(
   width: number,
   height: number,
   photoModeId?: string,
-  photoModeParams?: Partial<PhotoModeParameters>
+  photoModeParams?: Partial<PhotoModeParameters>,
+  digicamId?: string | null,
+  digicamSettings?: Partial<DigicamSettings>
 ): { canvas: HTMLCanvasElement; renderer: WebGL2Renderer } | null {
   if (poolInUse) return null; // Already in use, caller must create a fresh one
 
@@ -194,6 +197,7 @@ function acquirePooledRenderer(
     pooledCanvas.height = height;
 
     pooledRenderer.setToneParameters(toneParams, 0);
+    pooledRenderer.setDigicamProfile(digicamId ?? null, digicamSettings);
     if (photoModeId) {
       pooledRenderer.setPhotoMode(photoModeId);
       if (photoModeParams) {
@@ -229,10 +233,12 @@ export async function reprocessFrame(
   height: number,
   toneParams: ToneParameters,
   photoModeId?: string,
-  photoModeParams?: Partial<PhotoModeParameters>
+  photoModeParams?: Partial<PhotoModeParameters>,
+  digicamId?: string | null,
+  digicamSettings?: Partial<DigicamSettings>
 ): Promise<Blob> {
   // Try pooled renderer first
-  const pooled = acquirePooledRenderer(toneParams, width, height, photoModeId, photoModeParams);
+  const pooled = acquirePooledRenderer(toneParams, width, height, photoModeId, photoModeParams, digicamId, digicamSettings);
 
   if (pooled) {
     try {
@@ -261,6 +267,7 @@ export async function reprocessFrame(
         maxEdge: Infinity,
       });
       glRenderer.setToneParameters(toneParams, 0);
+      glRenderer.setDigicamProfile(digicamId ?? null, digicamSettings);
       if (photoModeId) {
         glRenderer.setPhotoMode(photoModeId);
         if (photoModeParams) {
@@ -309,7 +316,9 @@ export async function captureFrame(
   onFrameGrab?: () => void,
   photoModeId?: string,
   photoModeParams?: Partial<PhotoModeParameters>,
-  mirror = false
+  mirror = false,
+  digicamId?: string | null,
+  digicamSettings?: Partial<DigicamSettings>
 ): Promise<CaptureResult> {
   // 1. Validate video readiness
   if (
@@ -335,7 +344,7 @@ export async function captureFrame(
   let usingPool = false;
 
   try {
-    const pooled = acquirePooledRenderer(toneParams, nativeWidth, nativeHeight, photoModeId, photoModeParams);
+    const pooled = acquirePooledRenderer(toneParams, nativeWidth, nativeHeight, photoModeId, photoModeParams, digicamId, digicamSettings);
     if (pooled) {
       offscreenGLCanvas = pooled.canvas;
       offscreenRenderer = pooled.renderer;
@@ -350,6 +359,7 @@ export async function captureFrame(
           maxEdge: Infinity,
         });
         glRenderer.setToneParameters(toneParams, 0);
+        glRenderer.setDigicamProfile(digicamId ?? null, digicamSettings);
         if (photoModeId) {
           glRenderer.setPhotoMode(photoModeId);
           if (photoModeParams) {

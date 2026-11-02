@@ -3,7 +3,10 @@ import { DigicamProfile } from './types';
 // Shared base profiles
 export const CCD_01_COOL: DigicamProfile = {
   id: 'ccd-01',
+  code: '01',
   name: 'COOL CCD',
+  title: '01 — COOL CCD',
+  mark: 'cool-ccd',
   description: 'Cooler white balance, cyan skies, hard highlights.',
   icon: 'CCD 01',
   preview: '/previews/ccd01.jpg',
@@ -29,7 +32,10 @@ export const CCD_01_COOL: DigicamProfile = {
 
 export const CCD_02_FLASH: DigicamProfile = {
   id: 'ccd-02',
+  code: '02',
   name: 'DIRECT FLASH',
+  title: '02 — DIRECT FLASH',
+  mark: 'direct-flash',
   description: 'Strong direct flash look for close subjects.',
   icon: 'CCD 02',
   preview: '/previews/ccd02.jpg',
@@ -55,7 +61,10 @@ export const CCD_02_FLASH: DigicamProfile = {
 
 export const CCD_03_POCKET: DigicamProfile = {
   id: 'ccd-03',
+  code: '03',
   name: 'POCKET COLOR',
+  title: '03 — POCKET COLOR',
+  mark: 'pocket-color',
   description: 'General consumer compact camera profile.',
   icon: 'CCD 03',
   preview: '/previews/ccd03.jpg',
@@ -81,7 +90,10 @@ export const CCD_03_POCKET: DigicamProfile = {
 
 export const CCD_04_LOWLIGHT: DigicamProfile = {
   id: 'ccd-04',
+  code: '04',
   name: 'LOW LIGHT',
+  title: '04 — LOW LIGHT',
+  mark: 'low-light',
   description: 'Struggling small sensor indoors.',
   icon: 'CCD 04',
   preview: '/previews/ccd04.jpg',
@@ -107,7 +119,10 @@ export const CCD_04_LOWLIGHT: DigicamProfile = {
 
 export const CCD_05_SUNNY: DigicamProfile = {
   id: 'ccd-05',
+  code: '05',
   name: 'SUNNY COMPACT',
+  title: '05 — SUNNY COMPACT',
+  mark: 'sunny-compact',
   description: 'Strong daylight response, saturated greens.',
   icon: 'CCD 05',
   preview: '/previews/ccd05.jpg',
@@ -133,7 +148,10 @@ export const CCD_05_SUNNY: DigicamProfile = {
 
 export const CCD_06_SNAP: DigicamProfile = {
   id: 'ccd-06',
+  code: '06',
   name: 'SNAP JPEG',
+  title: '06 — SNAP JPEG',
+  mark: 'snap-jpeg',
   description: 'Aggressive sharpening and visible compression.',
   icon: 'CCD 06',
   preview: '/previews/ccd06.jpg',

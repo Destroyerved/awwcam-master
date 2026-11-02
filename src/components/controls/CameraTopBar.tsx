@@ -1,89 +1,164 @@
-import { type FC } from 'react';
-import { DeviceSwitcher } from './DeviceSwitcher';
+import { useState, type FC } from 'react';
 import { useUIStore } from '../../stores/uiStore';
 import { useCaptureStore } from '../../stores/captureStore';
-import { useCameraStream } from '../../hooks/useCameraStream';
-import { useFilterStore } from '../../stores/filterStore';
+import { useCameraStore } from '../../stores/cameraStore';
 import { useDigicamStore } from '../../stores/digicamStore';
+import { useFilterStore } from '../../stores/filterStore';
+import { useFullscreen } from '../../hooks/useFullscreen';
 import { getDigicamById } from '../../digicams/registry';
-import { CAMERA_REGISTRY } from '../common/cameraRegistry';
+import { getPhotoModeById } from '../../photoModes';
+
 export interface CameraTopBarProps {
   className?: string;
+  onToggleFacing?: () => void | Promise<void>;
 }
 
-export const CameraTopBar: FC<CameraTopBarProps> = ({ className = '' }) => {
-  const { setCurrentScreen, togglePanel, activePanel, isHudVisible } = useUIStore();
-  const { timerMode } = useCaptureStore();
-  const { devices, activeDeviceId, facingMode, switchDevice, toggleFacing } = useCameraStream({ enabled: false }); // Already managed by App.tsx, just reading state
-  
-  const isTimerOpen = activePanel === 'timer';
-  const isGalleryOpen = activePanel === 'gallery';
-  const { activeFilterId, activePhotoModeId } = useFilterStore();
+export const CameraTopBar: FC<CameraTopBarProps> = ({ className = '', onToggleFacing }) => {
+  const { togglePanel, activePanel, hudVisible, setCurrentScreen, isPhotoModeSidebarOpen, isAdjustOpen } = useUIStore();
+  const { timerMode, setTimerMode } = useCaptureStore();
+  const { facingMode, toggleFacingMode } = useCameraStore();
+  const { activeDigicamId, isDigicamSidebarOpen } = useDigicamStore();
+  const { activePhotoModeId } = useFilterStore();
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
 
-  const activeCameraId = activePhotoModeId && activePhotoModeId !== 'none'
-    ? CAMERA_REGISTRY.find(c => c.engineId === activePhotoModeId)?.id
-    : CAMERA_REGISTRY.find(c => c.engineId === activeFilterId)?.id || CAMERA_REGISTRY[0].id;
+  const [flashMode, setFlashMode] = useState<'off' | 'auto' | 'on'>('auto');
 
-  const activeCamera = CAMERA_REGISTRY.find(c => c.id === activeCameraId);
-  const { activeDigicamId } = useDigicamStore();
+  const isSidebarOpen = isDigicamSidebarOpen || isPhotoModeSidebarOpen || isAdjustOpen;
   const activeDigicam = activeDigicamId ? getDigicamById(activeDigicamId) : null;
+  const isPhotoModeActive = Boolean(activePhotoModeId && activePhotoModeId !== 'none');
+  const activePhotoMode = isPhotoModeActive ? getPhotoModeById(activePhotoModeId) : null;
+
+  const modeBadge = isPhotoModeActive
+    ? `MODE · ${activePhotoMode?.shortLabel || activePhotoMode?.name || 'CUSTOM'}`
+    : `CAMERA · ${activeDigicam?.icon || 'CCD 01'}`;
+
+  const handleCycleTimer = () => {
+    if (timerMode === 0) setTimerMode(3);
+    else if (timerMode === 3) setTimerMode(10);
+    else setTimerMode(0);
+    togglePanel('timer');
+  };
+
+  const handleCycleFlash = () => {
+    if (flashMode === 'auto') setFlashMode('on');
+    else if (flashMode === 'on') setFlashMode('off');
+    else setFlashMode('auto');
+  };
+
+  const handleToggleLens = () => {
+    if (onToggleFacing) {
+      onToggleFacing();
+    } else {
+      toggleFacingMode();
+    }
+  };
+
+  const isGalleryOpen = activePanel === 'gallery';
+  const isFront = facingMode === 'user';
 
   return (
-    <div
-      className={`absolute top-0 left-0 right-0 pt-[max(0.75rem,env(safe-area-inset-top))] px-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] flex items-center justify-between pointer-events-none z-20 ${className}`}
+    <header
+      className={`fixed top-0 left-0 right-0 z-30 pt-[max(0.6rem,env(safe-area-inset-top))] px-3 sm:px-6 pb-2.5 flex items-center justify-between pointer-events-none transition-all duration-200 select-none ${
+        isSidebarOpen ? 'sm:mr-[320px] md:mr-[340px] lg:mr-[360px]' : ''
+      } ${className}`}
       style={{
-        opacity: isHudVisible ? 1 : 0.1,
-        transition: 'opacity 300ms linear',
+        opacity: hudVisible ? 1 : 0.15,
       }}
     >
-      {/* Left Cluster: Back to Cabinet & Brand */}
-      <div className="flex items-center space-x-2 pointer-events-auto">
+      {/* ── LEFT CLUSTER: Brand & Optical Profile Readout ── */}
+      <div className="flex items-center gap-2 sm:gap-3 pointer-events-auto">
         <button
           type="button"
           onClick={() => setCurrentScreen('landing')}
           data-testid="back-to-world-btn"
-          aria-label="Return to Camera Collection"
-          className="px-2.5 py-1 sm:px-3 sm:py-1.5 min-h-[38px] flex items-center space-x-1.5 justify-center font-mono text-xs tracking-hud uppercase border bg-black/80 border-gray-800 text-gray-300 hover:text-white hover:border-gray-600 hover:bg-gray-900 transition-all cursor-pointer outline-none shadow-sm"
+          aria-label="Back to cameras collection"
+          className="flex items-center gap-2 px-2 py-1 -ml-2 rounded-lg hover:bg-white/10 transition-colors group cursor-pointer text-left"
         >
-          <span>←</span>
-          <span>CAMERAS</span>
+          <span className="w-1.5 h-1.5 rounded-full bg-[#E8492A] animate-pulse" aria-hidden="true" />
+          <div className="flex flex-col">
+            <h1 className="font-mono text-xs sm:text-base font-black tracking-[0.2em] sm:tracking-[0.25em] text-[#F5F5F0] uppercase group-hover:text-amber-300 transition-colors">
+              AWWCAM
+            </h1>
+            <span
+              data-testid="camera-state-summary"
+              className="font-mono text-[8px] sm:text-[10px] tracking-widest text-gray-400 uppercase mt-0.5"
+            >
+              {modeBadge}
+            </span>
+          </div>
         </button>
-
-        <div className="hidden sm:flex flex-col ml-2">
-          <span className="font-mono text-[10px] tracking-widest text-gray-400 uppercase leading-none">
-            AWWCAM_RENDER_TEST
-          </span>
-          <span className="font-mono text-[9px] tracking-widest text-[#E8492A] uppercase leading-none mt-1 font-bold">
-            LOOK / {activeCamera?.shortLabel || 'CLASSIC'}
-          </span>
-        </div>
       </div>
 
-      {/* Right Cluster: Timer, Device Switcher, Gallery */}
-      <div className="flex items-center space-x-1.5 pointer-events-auto">
-        {/* Timer Button */}
+      {/* ── RIGHT CLUSTER: Minimal Camera Function Controls ── */}
+      <div className="flex items-center gap-1 sm:gap-2 pointer-events-auto">
+        {/* Flash Toggle */}
         <button
           type="button"
-          onClick={() => togglePanel('timer')}
-          data-testid="top-timer-btn"
-          aria-label="Capture Timer"
-          className={`px-2.5 py-1 min-h-[38px] flex items-center font-mono text-xs tracking-hud uppercase border transition-all cursor-pointer ${
-            isTimerOpen || timerMode > 0
-              ? 'bg-[#F5F5F0] text-black border-[#F5F5F0] font-bold'
-              : 'bg-black/80 border-gray-800 text-gray-400 hover:text-gray-200 hover:border-gray-600'
+          onClick={handleCycleFlash}
+          data-testid="top-flash-btn"
+          aria-label={`Flash mode: ${flashMode.toUpperCase()}`}
+          className={`flex items-center justify-center gap-1 w-9 h-9 sm:w-auto sm:px-2.5 sm:py-1.5 rounded-full font-mono text-[10px] tracking-widest uppercase transition-all duration-150 border cursor-pointer min-h-[38px] ${
+            flashMode === 'on'
+              ? 'bg-[#E8492A] text-white border-[#E8492A] shadow-md shadow-[#E8492A]/20'
+              : flashMode === 'auto'
+              ? 'bg-black/50 text-amber-300 border-amber-400/40 hover:bg-black/80'
+              : 'bg-black/40 text-gray-400 border-white/10 hover:text-gray-200 hover:border-white/20'
           }`}
         >
-          {timerMode > 0 ? `${timerMode}S` : 'TIMER'}
+          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M7 2v11h3v9l7-12h-4l4-8z" />
+          </svg>
+          <span className="hidden sm:inline text-[9px]">{flashMode}</span>
         </button>
 
-        {/* Device Switcher / Lens */}
-        <DeviceSwitcher
-          devices={devices}
-          activeDeviceId={activeDeviceId}
-          facingMode={facingMode}
-          onSwitchDevice={switchDevice}
-          onToggleFacing={toggleFacing}
-        />
+        {/* Timer Toggle */}
+        <button
+          type="button"
+          onClick={handleCycleTimer}
+          data-testid="top-timer-btn"
+          aria-label={`Timer mode: ${timerMode > 0 ? `${timerMode} seconds` : 'OFF'}`}
+          className={`flex items-center justify-center gap-1 w-9 h-9 sm:w-auto sm:px-2.5 sm:py-1.5 rounded-full font-mono text-[10px] tracking-widest uppercase transition-all duration-150 border cursor-pointer min-h-[38px] ${
+            timerMode > 0
+              ? 'bg-[#F5F5F0] text-black border-[#F5F5F0] font-bold shadow-md'
+              : 'bg-black/40 text-gray-400 border-white/10 hover:text-gray-200 hover:border-white/20'
+          }`}
+        >
+          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <circle cx="12" cy="13" r="8" />
+            <path d="M12 9v4l2.5 2.5M12 2v3M9 2h6" />
+          </svg>
+          {timerMode > 0 ? (
+            <span className="text-[9px] font-bold">{timerMode}S</span>
+          ) : (
+            <span className="hidden sm:inline text-[9px]">TIMER</span>
+          )}
+        </button>
+
+        {/* Lens Switcher */}
+        <button
+          type="button"
+          onClick={handleToggleLens}
+          data-testid="top-lens-btn"
+          aria-label={`Switch camera. Currently ${isFront ? 'Front' : 'Rear'}`}
+          className="flex items-center justify-center gap-1 w-9 h-9 sm:w-auto sm:px-2.5 sm:py-1.5 rounded-full font-mono text-[10px] tracking-widest uppercase bg-black/40 text-gray-300 border border-white/10 hover:text-white hover:border-white/20 hover:bg-black/60 transition-all duration-150 cursor-pointer min-h-[38px]"
+        >
+          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M20 16v4h-4M4 8V4h4" />
+            <path d="M4 16c1.5 2.5 4.5 4 8 4 4.5 0 8-3.5 8-8M20 8c-1.5-2.5-4.5-4-8-4-4.5 0-8 3.5-8 8" />
+          </svg>
+          <span className="hidden sm:inline text-[9px]">{isFront ? 'FRONT' : 'REAR'}</span>
+        </button>
+
+        {/* Fullscreen Button */}
+        <button
+          type="button"
+          onClick={toggleFullscreen}
+          data-testid="toggle-fullscreen-btn"
+          aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+          className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-full font-mono text-[10px] tracking-widest uppercase bg-black/40 text-gray-300 border border-white/10 hover:text-white hover:border-white/20 hover:bg-black/60 transition-all duration-150 cursor-pointer min-h-[38px]"
+        >
+          <span>{isFullscreen ? 'EXIT' : 'FS'}</span>
+        </button>
 
         {/* Gallery Button */}
         <button
@@ -91,15 +166,20 @@ export const CameraTopBar: FC<CameraTopBarProps> = ({ className = '' }) => {
           onClick={() => togglePanel('gallery')}
           data-testid="toggle-gallery-btn"
           aria-label="Open photo gallery"
-          className={`px-3 py-1 min-h-[38px] flex items-center font-mono text-xs tracking-hud uppercase border transition-all cursor-pointer ${
+          className={`flex items-center justify-center gap-1.5 w-9 h-9 sm:w-auto sm:px-3 sm:py-1.5 min-h-[38px] rounded-full font-mono text-[10px] sm:text-xs tracking-widest uppercase transition-all duration-150 border cursor-pointer ${
             isGalleryOpen
-              ? 'bg-[#F5F5F0] text-black border-[#F5F5F0] font-bold'
-              : 'bg-black/80 border-gray-800 text-gray-200 hover:bg-gray-900 hover:text-white hover:border-gray-600'
+              ? 'bg-[#F5F5F0] text-black border-[#F5F5F0] font-bold shadow-md'
+              : 'bg-black/50 text-[#F5F5F0] border-white/15 hover:border-white/30 hover:bg-black/80'
           }`}
         >
-          GALLERY
+          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <circle cx="8.5" cy="8.5" r="1.5" />
+            <path d="M21 15l-5-5L5 21" />
+          </svg>
+          <span className="hidden sm:inline">GALLERY</span>
         </button>
       </div>
-    </div>
+    </header>
   );
 };

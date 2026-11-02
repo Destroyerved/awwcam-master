@@ -14,7 +14,7 @@ import {
 } from '../photoModes';
 import { TrackedBlob } from '../photoModes/blobTracker';
 import { getDigicamById } from '../digicams/registry';
-import { DigicamProfile } from '../digicams/types';
+import type { DigicamSettings } from '../stores/digicamStore';
 
 export interface RendererOptions {
   /** Set true for capture-mode renderers that need readback via toBlob/toDataURL */
@@ -235,6 +235,13 @@ export class WebGL2Renderer {
   private programCache = new Map<string, ProgramInfo>();
   private activePhotoModeId: string = DEFAULT_PHOTO_MODE_ID;
   private activeDigicamId: string | null = 'ccd-03';
+  private digicamSettings: Partial<DigicamSettings> | null = null;
+
+  // Intermediate Framebuffer & Texture for Multi-Pass Pipelining (Base Pass -> Photo Mode Pass)
+  private intermediateFbo: WebGLFramebuffer | null = null;
+  private intermediateTexture: WebGLTexture | null = null;
+  private intermediateAllocatedWidth = 0;
+  private intermediateAllocatedHeight = 0;
 
   // Previous-Frame Ping-Pong Framebuffer / Textures for temporal shaders (Datamosh, feedback)
   private pingPongTextures: [WebGLTexture | null, WebGLTexture | null] = [null, null];
@@ -273,6 +280,10 @@ export class WebGL2Renderer {
   // Performance: dirty-flag uniform uploads
   private uniformsDirty = true;
   private programBound = false;
+
+  public get isDirty(): boolean {
+    return this.uniformsDirty || !this.programBound;
+  }
 
   // Performance: cached source & container dimensions to avoid per-frame recalculation
   private cachedSrcWidth = 0;
@@ -503,11 +514,24 @@ export class WebGL2Renderer {
     this.setPhotoModeParameters({ [id]: value } as Partial<PhotoModeParameters>);
   }
 
-  public setDigicamProfile(id: string | null): void {
+  public setDigicamProfile(id: string | null, settings?: Partial<DigicamSettings>): void {
+    let changed = false;
     if (this.activeDigicamId !== id) {
       this.activeDigicamId = id;
+      changed = true;
+    }
+    if (settings) {
+      this.digicamSettings = { ...this.digicamSettings, ...settings };
+      changed = true;
+    }
+    if (changed) {
       this.uniformsDirty = true;
     }
+  }
+
+  public setDigicamSettings(settings: Partial<DigicamSettings>): void {
+    this.digicamSettings = { ...this.digicamSettings, ...settings };
+    this.uniformsDirty = true;
   }
 
   public getDigicamProfile(): string | null {
@@ -532,6 +556,70 @@ export class WebGL2Renderer {
 
   public capturePhotoMode(source: RenderSource, targetWidth: number, targetHeight: number): void {
     this.renderAtResolution(source, targetWidth, targetHeight);
+  }
+
+  private ensureIntermediateFbo(width: number, height: number): boolean {
+    const gl = this.gl;
+    if (
+      !gl ||
+      typeof gl.createFramebuffer !== 'function' ||
+      typeof gl.bindFramebuffer !== 'function' ||
+      typeof gl.framebufferTexture2D !== 'function'
+    ) {
+      return false;
+    }
+
+    if (
+      !this.intermediateFbo ||
+      !this.intermediateTexture ||
+      this.intermediateAllocatedWidth !== width ||
+      this.intermediateAllocatedHeight !== height
+    ) {
+      if (this.intermediateTexture) {
+        gl.deleteTexture(this.intermediateTexture);
+        this.intermediateTexture = null;
+      }
+      if (!this.intermediateFbo) {
+        this.intermediateFbo = gl.createFramebuffer();
+      }
+
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA,
+        width,
+        height,
+        0,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        null
+      );
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.intermediateFbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+
+      const completeConst = gl.FRAMEBUFFER_COMPLETE ?? 36053;
+      const status = gl.checkFramebufferStatus ? gl.checkFramebufferStatus(gl.FRAMEBUFFER) : completeConst;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+
+      if (status !== completeConst && status !== undefined && status !== 0) {
+        console.warn('[WebGL2Renderer] Intermediate framebuffer incomplete:', status);
+        return false;
+      }
+
+      this.intermediateTexture = tex;
+      this.intermediateAllocatedWidth = width;
+      this.intermediateAllocatedHeight = height;
+    }
+
+    return true;
   }
 
   private ensurePingPongTextures(width: number, height: number): void {
@@ -605,7 +693,8 @@ export class WebGL2Renderer {
     return { ...this.targetToneParams };
   }
 
-  private uploadUniforms(
+  private uploadBaseUniforms(
+    info: ProgramInfo,
     width: number,
     height: number,
     now: number,
@@ -613,8 +702,7 @@ export class WebGL2Renderer {
     uvOffset: [number, number] = [0.0, 0.0]
   ): void {
     const gl = this.gl;
-    const info = this.activeProgramInfo;
-    if (!info) return;
+    if (!info || !gl) return;
 
     const uTexelSizeLoc = this.getUniformLocation(info, 'u_texelSize');
     const uResolutionLoc = this.getUniformLocation(info, 'u_resolution');
@@ -638,6 +726,17 @@ export class WebGL2Renderer {
       if (this.activeDigicamId && this.activeDigicamId !== 'none') {
         const digicam = getDigicamById(this.activeDigicamId);
         gl.uniform1f(uDigicamEnableLoc, 1.0);
+
+        const custom = this.digicamSettings;
+        const colorMult = custom?.color ?? 1.0;
+        const saturation = digicam.saturation * colorMult;
+        const contrast = digicam.contrast * (custom?.exposureResponse ?? 1.0);
+        const sharpening = custom?.sharpness !== undefined ? custom.sharpness : digicam.sharpening;
+        const noise = custom?.noise !== undefined ? custom.noise : digicam.noise;
+        const flash = custom?.flashSimulation !== undefined ? custom.flashSimulation : digicam.flashProfile;
+        const jpeg = custom?.jpegStrength !== undefined ? custom.jpegStrength : digicam.jpegStrength;
+        const lensDist = digicam.lensDistortion ?? 0.0;
+        const chromAberr = digicam.chromaticAberration ?? 0.0;
         
         const uDigicamColorMatrixLoc = this.getUniformLocation(info, 'u_digicamColorMatrix');
         if (uDigicamColorMatrixLoc) gl.uniformMatrix3fv(uDigicamColorMatrixLoc, false, new Float32Array(digicam.colorMatrix));
@@ -646,10 +745,10 @@ export class WebGL2Renderer {
         if (uDigicamWhiteBalanceLoc) gl.uniform3f(uDigicamWhiteBalanceLoc, digicam.whiteBalance[0], digicam.whiteBalance[1], digicam.whiteBalance[2]);
         
         const uDigicamContrastLoc = this.getUniformLocation(info, 'u_digicamContrast');
-        if (uDigicamContrastLoc) gl.uniform1f(uDigicamContrastLoc, digicam.contrast);
+        if (uDigicamContrastLoc) gl.uniform1f(uDigicamContrastLoc, contrast);
         
         const uDigicamSaturationLoc = this.getUniformLocation(info, 'u_digicamSaturation');
-        if (uDigicamSaturationLoc) gl.uniform1f(uDigicamSaturationLoc, digicam.saturation);
+        if (uDigicamSaturationLoc) gl.uniform1f(uDigicamSaturationLoc, saturation);
         
         const uDigicamHighlightClipLoc = this.getUniformLocation(info, 'u_digicamHighlightClip');
         if (uDigicamHighlightClipLoc) gl.uniform1f(uDigicamHighlightClipLoc, digicam.highlightResponse);
@@ -658,22 +757,112 @@ export class WebGL2Renderer {
         if (uDigicamShadowClipLoc) gl.uniform1f(uDigicamShadowClipLoc, digicam.shadowResponse);
         
         const uDigicamSharpeningLoc = this.getUniformLocation(info, 'u_digicamSharpening');
-        if (uDigicamSharpeningLoc) gl.uniform1f(uDigicamSharpeningLoc, digicam.sharpening);
+        if (uDigicamSharpeningLoc) gl.uniform1f(uDigicamSharpeningLoc, sharpening);
         
         const uDigicamNoiseLoc = this.getUniformLocation(info, 'u_digicamNoise');
-        if (uDigicamNoiseLoc) gl.uniform1f(uDigicamNoiseLoc, digicam.noise);
+        if (uDigicamNoiseLoc) gl.uniform1f(uDigicamNoiseLoc, noise);
         
         const uDigicamJpegStrengthLoc = this.getUniformLocation(info, 'u_digicamJpegStrength');
-        if (uDigicamJpegStrengthLoc) gl.uniform1f(uDigicamJpegStrengthLoc, digicam.jpegStrength);
+        if (uDigicamJpegStrengthLoc) gl.uniform1f(uDigicamJpegStrengthLoc, jpeg);
         
         const uDigicamFlashLoc = this.getUniformLocation(info, 'u_digicamFlash');
-        if (uDigicamFlashLoc) gl.uniform1f(uDigicamFlashLoc, digicam.flashProfile);
+        if (uDigicamFlashLoc) gl.uniform1f(uDigicamFlashLoc, flash);
+
+        const uDigicamLensDistortionLoc = this.getUniformLocation(info, 'u_digicamLensDistortion');
+        if (uDigicamLensDistortionLoc) gl.uniform1f(uDigicamLensDistortionLoc, lensDist);
+
+        const uDigicamChromaticAberrationLoc = this.getUniformLocation(info, 'u_digicamChromaticAberration');
+        if (uDigicamChromaticAberrationLoc) gl.uniform1f(uDigicamChromaticAberrationLoc, chromAberr);
       } else {
         gl.uniform1f(uDigicamEnableLoc, 0.0);
       }
     }
 
-    // Photo Mode / CRT specific uniforms
+    // Tone & Look & Palette Uniforms
+    const p = this.currentToneParams;
+    const uIntensityLoc = this.getUniformLocation(info, 'u_intensity');
+    const uExposureLoc = this.getUniformLocation(info, 'u_exposure');
+    const uBlackPointLoc = this.getUniformLocation(info, 'u_blackPoint');
+    const uWhitePointLoc = this.getUniformLocation(info, 'u_whitePoint');
+    const uGammaLoc = this.getUniformLocation(info, 'u_gamma');
+    const uContrastLoc = this.getUniformLocation(info, 'u_contrast');
+    const uShadowsLoc = this.getUniformLocation(info, 'u_shadows');
+    const uHighlightsLoc = this.getUniformLocation(info, 'u_highlights');
+    const uBlacksTrimLoc = this.getUniformLocation(info, 'u_blacksTrim');
+    const uWhitesTrimLoc = this.getUniformLocation(info, 'u_whitesTrim');
+    const uVignetteStrengthLoc = this.getUniformLocation(info, 'u_vignetteStrength');
+    const uGrainAmountLoc = this.getUniformLocation(info, 'u_grainAmount');
+    const uGrainSizeLoc = this.getUniformLocation(info, 'u_grainSize');
+    const uSharpnessLoc = this.getUniformLocation(info, 'u_sharpness');
+    const uMonochromeLoc = this.getUniformLocation(info, 'u_monochrome');
+    const uDitherModeLoc = this.getUniformLocation(info, 'u_ditherMode');
+
+    if (uIntensityLoc) gl.uniform1f(uIntensityLoc, p.intensity);
+    if (uExposureLoc) gl.uniform1f(uExposureLoc, p.exposure);
+    if (uBlackPointLoc) gl.uniform1f(uBlackPointLoc, p.blackPoint);
+    if (uWhitePointLoc) gl.uniform1f(uWhitePointLoc, p.whitePoint);
+    if (uGammaLoc) gl.uniform1f(uGammaLoc, p.gamma);
+    if (uContrastLoc) gl.uniform1f(uContrastLoc, p.contrast);
+    if (uShadowsLoc) gl.uniform1f(uShadowsLoc, p.shadows);
+    if (uHighlightsLoc) gl.uniform1f(uHighlightsLoc, p.highlights);
+    if (uBlacksTrimLoc) gl.uniform1f(uBlacksTrimLoc, p.blacksTrim);
+    if (uWhitesTrimLoc) gl.uniform1f(uWhitesTrimLoc, p.whitesTrim);
+    if (uVignetteStrengthLoc) gl.uniform1f(uVignetteStrengthLoc, p.vignetteStrength);
+    if (uGrainAmountLoc) gl.uniform1f(uGrainAmountLoc, p.grainAmount);
+    if (uGrainSizeLoc) gl.uniform1f(uGrainSizeLoc, p.grainSize);
+    if (uSharpnessLoc) gl.uniform1f(uSharpnessLoc, p.sharpness);
+    if (uMonochromeLoc) gl.uniform1f(uMonochromeLoc, p.monochrome);
+    if (uDitherModeLoc) gl.uniform1f(uDitherModeLoc, p.ditherMode);
+
+    const uShadowColorLoc = this.getUniformLocation(info, 'u_shadowColor');
+    const uMidtoneColorLoc = this.getUniformLocation(info, 'u_midtoneColor');
+    const uHighlightColorLoc = this.getUniformLocation(info, 'u_highlightColor');
+    const uTintIntensityLoc = this.getUniformLocation(info, 'u_tintIntensity');
+
+    if (uShadowColorLoc) gl.uniform3f(uShadowColorLoc, p.shadowColor[0], p.shadowColor[1], p.shadowColor[2]);
+    if (uMidtoneColorLoc) gl.uniform3f(uMidtoneColorLoc, p.midtoneColor[0], p.midtoneColor[1], p.midtoneColor[2]);
+    if (uHighlightColorLoc) gl.uniform3f(uHighlightColorLoc, p.highlightColor[0], p.highlightColor[1], p.highlightColor[2]);
+    if (uTintIntensityLoc) gl.uniform1f(uTintIntensityLoc, p.tintIntensity);
+
+    const uShadowTintColorLoc = this.getUniformLocation(info, 'u_shadowTintColor');
+    const uMidtoneTintColorLoc = this.getUniformLocation(info, 'u_midtoneTintColor');
+    const uHighlightTintColorLoc = this.getUniformLocation(info, 'u_highlightTintColor');
+    const uPaletteStrengthLoc = this.getUniformLocation(info, 'u_paletteStrength');
+
+    if (uShadowTintColorLoc) gl.uniform3f(uShadowTintColorLoc, p.shadowTintColor[0], p.shadowTintColor[1], p.shadowTintColor[2]);
+    if (uMidtoneTintColorLoc) gl.uniform3f(uMidtoneTintColorLoc, p.midtoneTintColor[0], p.midtoneTintColor[1], p.midtoneTintColor[2]);
+    if (uHighlightTintColorLoc) gl.uniform3f(uHighlightTintColorLoc, p.highlightTintColor[0], p.highlightTintColor[1], p.highlightTintColor[2]);
+    if (uPaletteStrengthLoc) gl.uniform1f(uPaletteStrengthLoc, p.paletteStrength);
+  }
+
+  private uploadPhotoModeUniforms(
+    info: ProgramInfo,
+    width: number,
+    height: number,
+    now: number
+  ): void {
+    const gl = this.gl;
+    if (!info || !gl) return;
+
+    const uTexelSizeLoc = this.getUniformLocation(info, 'u_texelSize');
+    const uResolutionLoc = this.getUniformLocation(info, 'u_resolution');
+    const uTimeLoc = this.getUniformLocation(info, 'u_time');
+    const uGrainSeedLoc = this.getUniformLocation(info, 'u_grainSeed');
+    const uNoiseSeedLoc = this.getUniformLocation(info, 'u_noiseSeed');
+    const uUvScaleLoc = this.getUniformLocation(info, 'u_uvScale');
+    const uUvOffsetLoc = this.getUniformLocation(info, 'u_uvOffset');
+    const uIntensityLoc = this.getUniformLocation(info, 'u_intensity');
+
+    if (uTexelSizeLoc) gl.uniform2f(uTexelSizeLoc, 1.0 / width, 1.0 / height);
+    if (uResolutionLoc) gl.uniform2f(uResolutionLoc, width, height);
+    if (uTimeLoc) gl.uniform1f(uTimeLoc, (now - this.startTime) / 1000.0);
+    if (uGrainSeedLoc) gl.uniform1f(uGrainSeedLoc, this.grainSeed);
+    if (uNoiseSeedLoc) gl.uniform1f(uNoiseSeedLoc, this.grainSeed + (this.photoModeParams.noiseSeed ?? 0));
+    if (uUvScaleLoc) gl.uniform2f(uUvScaleLoc, 1.0, 1.0);
+    if (uUvOffsetLoc) gl.uniform2f(uUvOffsetLoc, 0.0, 0.0);
+    if (uIntensityLoc) gl.uniform1f(uIntensityLoc, this.currentToneParams.intensity);
+
+    // CRT specific uniforms
     const uCrtIntensityLoc = this.getUniformLocation(info, 'u_crtIntensity');
     const uCrtBarrelDistortionLoc = this.getUniformLocation(info, 'u_crtBarrelDistortion');
     const uCrtScanlineStrengthLoc = this.getUniformLocation(info, 'u_crtScanlineStrength');
@@ -736,7 +925,6 @@ export class WebGL2Renderer {
     }
 
     // Depth Map uniforms
-
     const uDepthRampColorsLoc =
       this.getUniformLocation(info, 'u_depthRampColors[0]') ??
       this.getUniformLocation(info, 'u_depthRampColors');
@@ -808,61 +996,6 @@ export class WebGL2Renderer {
           : 1.0
       );
     }
-
-    const p = this.currentToneParams;
-    const uIntensityLoc = this.getUniformLocation(info, 'u_intensity');
-    const uExposureLoc = this.getUniformLocation(info, 'u_exposure');
-    const uBlackPointLoc = this.getUniformLocation(info, 'u_blackPoint');
-    const uWhitePointLoc = this.getUniformLocation(info, 'u_whitePoint');
-    const uGammaLoc = this.getUniformLocation(info, 'u_gamma');
-    const uContrastLoc = this.getUniformLocation(info, 'u_contrast');
-    const uShadowsLoc = this.getUniformLocation(info, 'u_shadows');
-    const uHighlightsLoc = this.getUniformLocation(info, 'u_highlights');
-    const uBlacksTrimLoc = this.getUniformLocation(info, 'u_blacksTrim');
-    const uWhitesTrimLoc = this.getUniformLocation(info, 'u_whitesTrim');
-    const uVignetteStrengthLoc = this.getUniformLocation(info, 'u_vignetteStrength');
-    const uGrainAmountLoc = this.getUniformLocation(info, 'u_grainAmount');
-    const uGrainSizeLoc = this.getUniformLocation(info, 'u_grainSize');
-    const uSharpnessLoc = this.getUniformLocation(info, 'u_sharpness');
-    const uMonochromeLoc = this.getUniformLocation(info, 'u_monochrome');
-    const uDitherModeLoc = this.getUniformLocation(info, 'u_ditherMode');
-
-    if (uIntensityLoc) gl.uniform1f(uIntensityLoc, p.intensity);
-    if (uExposureLoc) gl.uniform1f(uExposureLoc, p.exposure);
-    if (uBlackPointLoc) gl.uniform1f(uBlackPointLoc, p.blackPoint);
-    if (uWhitePointLoc) gl.uniform1f(uWhitePointLoc, p.whitePoint);
-    if (uGammaLoc) gl.uniform1f(uGammaLoc, p.gamma);
-    if (uContrastLoc) gl.uniform1f(uContrastLoc, p.contrast);
-    if (uShadowsLoc) gl.uniform1f(uShadowsLoc, p.shadows);
-    if (uHighlightsLoc) gl.uniform1f(uHighlightsLoc, p.highlights);
-    if (uBlacksTrimLoc) gl.uniform1f(uBlacksTrimLoc, p.blacksTrim);
-    if (uWhitesTrimLoc) gl.uniform1f(uWhitesTrimLoc, p.whitesTrim);
-    if (uVignetteStrengthLoc) gl.uniform1f(uVignetteStrengthLoc, p.vignetteStrength);
-    if (uGrainAmountLoc) gl.uniform1f(uGrainAmountLoc, p.grainAmount);
-    if (uGrainSizeLoc) gl.uniform1f(uGrainSizeLoc, p.grainSize);
-    if (uSharpnessLoc) gl.uniform1f(uSharpnessLoc, p.sharpness);
-    if (uMonochromeLoc) gl.uniform1f(uMonochromeLoc, p.monochrome);
-    if (uDitherModeLoc) gl.uniform1f(uDitherModeLoc, p.ditherMode);
-
-    const uShadowColorLoc = this.getUniformLocation(info, 'u_shadowColor');
-    const uMidtoneColorLoc = this.getUniformLocation(info, 'u_midtoneColor');
-    const uHighlightColorLoc = this.getUniformLocation(info, 'u_highlightColor');
-    const uTintIntensityLoc = this.getUniformLocation(info, 'u_tintIntensity');
-
-    if (uShadowColorLoc) gl.uniform3f(uShadowColorLoc, p.shadowColor[0], p.shadowColor[1], p.shadowColor[2]);
-    if (uMidtoneColorLoc) gl.uniform3f(uMidtoneColorLoc, p.midtoneColor[0], p.midtoneColor[1], p.midtoneColor[2]);
-    if (uHighlightColorLoc) gl.uniform3f(uHighlightColorLoc, p.highlightColor[0], p.highlightColor[1], p.highlightColor[2]);
-    if (uTintIntensityLoc) gl.uniform1f(uTintIntensityLoc, p.tintIntensity);
-
-    const uShadowTintColorLoc = this.getUniformLocation(info, 'u_shadowTintColor');
-    const uMidtoneTintColorLoc = this.getUniformLocation(info, 'u_midtoneTintColor');
-    const uHighlightTintColorLoc = this.getUniformLocation(info, 'u_highlightTintColor');
-    const uPaletteStrengthLoc = this.getUniformLocation(info, 'u_paletteStrength');
-
-    if (uShadowTintColorLoc) gl.uniform3f(uShadowTintColorLoc, p.shadowTintColor[0], p.shadowTintColor[1], p.shadowTintColor[2]);
-    if (uMidtoneTintColorLoc) gl.uniform3f(uMidtoneTintColorLoc, p.midtoneTintColor[0], p.midtoneTintColor[1], p.midtoneTintColor[2]);
-    if (uHighlightTintColorLoc) gl.uniform3f(uHighlightTintColorLoc, p.highlightTintColor[0], p.highlightTintColor[1], p.highlightTintColor[2]);
-    if (uPaletteStrengthLoc) gl.uniform1f(uPaletteStrengthLoc, p.paletteStrength);
   }
 
   public render(source: RenderSource, containerWidth?: number, containerHeight?: number): void {
@@ -1019,40 +1152,41 @@ export class WebGL2Renderer {
 
     gl.viewport(0, 0, width, height);
 
-    // 4. Bind Shader Program
-    const activeInfo = this.activeProgramInfo;
-    if (!this.programBound) {
-      gl.useProgram(activeInfo.program);
-      this.programBound = true;
-      this.uniformsDirty = true;
-    }
+    // 4. Determine Multi-Pass Execution vs Single Pass
+    const currentMode = getPhotoModeById(this.activePhotoModeId);
+    const requiresPrev = currentMode.requiresPreviousFrame === true;
+    const isMultiPass =
+      this.activePhotoModeId !== 'none' &&
+      this.activeProgramInfo !== null &&
+      this.activeProgramInfo !== this.baseProgramInfo &&
+      Boolean(currentMode.fragmentShader);
 
-    // 5. Upload Uniforms
-    if (this.uniformsDirty) {
-      this.uploadUniforms(
+    const fboReady = isMultiPass ? this.ensureIntermediateFbo(width, height) : false;
+
+    // --- PASS 1: Base Pass (Camera Input -> Digicam Simulation -> LOOK -> PALETTE -> TONE) ---
+    const pass1Fbo = fboReady ? this.intermediateFbo : null;
+    if (fboReady && typeof gl.bindFramebuffer === 'function') {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, pass1Fbo);
+    }
+    gl.viewport(0, 0, width, height);
+
+    const pass1Program = (fboReady || !isMultiPass) ? this.baseProgramInfo! : this.activeProgramInfo!;
+    gl.useProgram(pass1Program.program);
+
+    if (fboReady || !isMultiPass) {
+      this.uploadBaseUniforms(
+        pass1Program,
         width,
         height,
         now,
         [this.cachedScaleX, this.cachedScaleY],
         [this.cachedOffsetX, this.cachedOffsetY]
       );
-      this.uniformsDirty = false;
+    } else {
+      this.uploadPhotoModeUniforms(pass1Program, width, height, now);
     }
 
-    // 6. Handle Previous-Frame Feedback if required
-    const currentMode = getPhotoModeById(this.activePhotoModeId);
-    const requiresPrev = currentMode.requiresPreviousFrame === true;
-
-    if (requiresPrev) {
-      this.ensurePingPongTextures(width, height);
-      const prevTex = this.pingPongTextures[1 - this.pingPongIndex];
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, prevTex);
-      const uPrevLoc = this.getUniformLocation(activeInfo, 'u_previousFrameTexture');
-      if (uPrevLoc) gl.uniform1i(uPrevLoc, 1);
-    }
-
-    // 7. Upload source frame to videoTexture (Texture Unit 0)
+    // Upload source frame to videoTexture (Texture Unit 0)
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.videoTexture);
 
@@ -1064,23 +1198,53 @@ export class WebGL2Renderer {
       this.lastTexHeight = srcHeight;
     }
 
-    const uVideoLoc = this.getUniformLocation(activeInfo, 'u_videoTexture');
+    const uVideoLoc = this.getUniformLocation(pass1Program, 'u_videoTexture');
     if (uVideoLoc) gl.uniform1i(uVideoLoc, 0);
 
-    // 8. Draw full-screen textured quad
+    // Draw full-screen textured quad for Pass 1
     gl.bindVertexArray(this.vao);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
     gl.bindVertexArray(null);
 
-    // 9. Copy rendered output to ping-pong write texture for subsequent frame feedback
-    if (requiresPrev) {
-      const writeTex = this.pingPongTextures[this.pingPongIndex];
-      gl.bindTexture(gl.TEXTURE_2D, writeTex);
-      if (typeof gl.copyTexSubImage2D === 'function') {
-        gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+    // --- PASS 2: Photo Mode Pass (Pass 1 Output -> PHOTO MODE -> Canvas/Screen) ---
+    if (fboReady && this.activeProgramInfo && this.activeProgramInfo !== this.baseProgramInfo) {
+      if (typeof gl.bindFramebuffer === 'function') {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       }
-      gl.bindTexture(gl.TEXTURE_2D, null);
-      this.pingPongIndex = 1 - this.pingPongIndex;
+      gl.viewport(0, 0, width, height);
+
+      gl.useProgram(this.activeProgramInfo.program);
+      this.uploadPhotoModeUniforms(this.activeProgramInfo, width, height, now);
+
+      if (requiresPrev) {
+        this.ensurePingPongTextures(width, height);
+        const prevTex = this.pingPongTextures[1 - this.pingPongIndex];
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, prevTex);
+        const uPrevLoc = this.getUniformLocation(this.activeProgramInfo, 'u_previousFrameTexture');
+        if (uPrevLoc) gl.uniform1i(uPrevLoc, 1);
+      }
+
+      // Bind intermediate FBO texture as input videoTexture (Texture Unit 0)
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.intermediateTexture);
+      const uPass2VideoLoc = this.getUniformLocation(this.activeProgramInfo, 'u_videoTexture');
+      if (uPass2VideoLoc) gl.uniform1i(uPass2VideoLoc, 0);
+
+      gl.bindVertexArray(this.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      gl.bindVertexArray(null);
+
+      // Copy rendered output to ping-pong write texture for subsequent frame feedback
+      if (requiresPrev) {
+        const writeTex = this.pingPongTextures[this.pingPongIndex];
+        gl.bindTexture(gl.TEXTURE_2D, writeTex);
+        if (typeof gl.copyTexSubImage2D === 'function') {
+          gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+        }
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        this.pingPongIndex = 1 - this.pingPongIndex;
+      }
     }
   }
 
@@ -1118,44 +1282,81 @@ export class WebGL2Renderer {
       this.canvas.width = width;
       this.canvas.height = height;
     }
-    gl.viewport(0, 0, width, height);
-
-    const activeInfo = this.activeProgramInfo;
-    gl.useProgram(activeInfo.program);
-
-    this.uploadUniforms(width, height, now, [1.0, 1.0], [0.0, 0.0]);
 
     const currentMode = getPhotoModeById(this.activePhotoModeId);
     const requiresPrev = currentMode.requiresPreviousFrame === true;
+    const isMultiPass =
+      this.activePhotoModeId !== 'none' &&
+      this.activeProgramInfo !== null &&
+      this.activeProgramInfo !== this.baseProgramInfo &&
+      Boolean(currentMode.fragmentShader);
 
-    if (requiresPrev) {
-      this.ensurePingPongTextures(width, height);
-      const prevTex = this.pingPongTextures[1 - this.pingPongIndex];
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, prevTex);
-      const uPrevLoc = this.getUniformLocation(activeInfo, 'u_previousFrameTexture');
-      if (uPrevLoc) gl.uniform1i(uPrevLoc, 1);
+    const fboReady = isMultiPass ? this.ensureIntermediateFbo(width, height) : false;
+
+    // --- PASS 1: Base Pass at Target Resolution ---
+    const pass1Fbo = fboReady ? this.intermediateFbo : null;
+    if (fboReady && typeof gl.bindFramebuffer === 'function') {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, pass1Fbo);
+    }
+    gl.viewport(0, 0, width, height);
+
+    const pass1Program = (fboReady || !isMultiPass) ? this.baseProgramInfo! : this.activeProgramInfo!;
+    gl.useProgram(pass1Program.program);
+
+    if (fboReady || !isMultiPass) {
+      this.uploadBaseUniforms(pass1Program, width, height, now, [1.0, 1.0], [0.0, 0.0]);
+    } else {
+      this.uploadPhotoModeUniforms(pass1Program, width, height, now);
     }
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.videoTexture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
 
-    const uVideoLoc = this.getUniformLocation(activeInfo, 'u_videoTexture');
+    const uVideoLoc = this.getUniformLocation(pass1Program, 'u_videoTexture');
     if (uVideoLoc) gl.uniform1i(uVideoLoc, 0);
 
     gl.bindVertexArray(this.vao);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
     gl.bindVertexArray(null);
 
-    if (requiresPrev) {
-      const writeTex = this.pingPongTextures[this.pingPongIndex];
-      gl.bindTexture(gl.TEXTURE_2D, writeTex);
-      if (typeof gl.copyTexSubImage2D === 'function') {
-        gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+    // --- PASS 2: Photo Mode Pass at Target Resolution ---
+    if (fboReady && this.activeProgramInfo && this.activeProgramInfo !== this.baseProgramInfo) {
+      if (typeof gl.bindFramebuffer === 'function') {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       }
-      gl.bindTexture(gl.TEXTURE_2D, null);
-      this.pingPongIndex = 1 - this.pingPongIndex;
+      gl.viewport(0, 0, width, height);
+
+      gl.useProgram(this.activeProgramInfo.program);
+      this.uploadPhotoModeUniforms(this.activeProgramInfo, width, height, now);
+
+      if (requiresPrev) {
+        this.ensurePingPongTextures(width, height);
+        const prevTex = this.pingPongTextures[1 - this.pingPongIndex];
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, prevTex);
+        const uPrevLoc = this.getUniformLocation(this.activeProgramInfo, 'u_previousFrameTexture');
+        if (uPrevLoc) gl.uniform1i(uPrevLoc, 1);
+      }
+
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.intermediateTexture);
+      const uPass2VideoLoc = this.getUniformLocation(this.activeProgramInfo, 'u_videoTexture');
+      if (uPass2VideoLoc) gl.uniform1i(uPass2VideoLoc, 0);
+
+      gl.bindVertexArray(this.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      gl.bindVertexArray(null);
+
+      if (requiresPrev) {
+        const writeTex = this.pingPongTextures[this.pingPongIndex];
+        gl.bindTexture(gl.TEXTURE_2D, writeTex);
+        if (typeof gl.copyTexSubImage2D === 'function') {
+          gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+        }
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        this.pingPongIndex = 1 - this.pingPongIndex;
+      }
     }
   }
 
@@ -1181,6 +1382,14 @@ export class WebGL2Renderer {
 
     const gl = this.gl;
     if (gl) {
+      if (this.intermediateFbo && typeof gl.deleteFramebuffer === 'function') {
+        gl.deleteFramebuffer(this.intermediateFbo);
+        this.intermediateFbo = null;
+      }
+      if (this.intermediateTexture) {
+        gl.deleteTexture(this.intermediateTexture);
+        this.intermediateTexture = null;
+      }
       if (this.videoTexture) {
         gl.deleteTexture(this.videoTexture);
         this.videoTexture = null;

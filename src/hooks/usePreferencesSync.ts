@@ -60,13 +60,13 @@ export function usePreferencesSync() {
         useUIStore.getState().setSoundEnabled(prefs.sound);
         useUIStore.getState().setHasSeenFirstTimeHint(prefs.hasSeenFirstTimeHint ?? false);
         useUIStore.getState().setHasSeenDatamoshHint(prefs.hasSeenDatamoshHint ?? false);
-        useUIStore.getState().setSkipLanding(prefs.skipLanding ?? false);
+        useUIStore.getState().setSkipLanding(prefs.skipLanding ?? true);
         if (prefs.terminalAccent) {
           useUIStore.getState().setTerminalAccent(prefs.terminalAccent);
         } else if (prefs.terminalTheme) {
           useUIStore.getState().setTerminalTheme(prefs.terminalTheme);
         }
-        if (prefs.skipLanding) {
+        if (prefs.skipLanding ?? true) {
           useUIStore.getState().setCurrentScreen('camera');
         }
         useCameraStore.getState().setMirrorSelfies(prefs.mirrorSelfies);

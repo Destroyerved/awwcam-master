@@ -52,6 +52,13 @@ export function applyAdjustments(
   const contrastDelta = (Math.min(Math.max(merged.contrast, -50), 50) / 50.0) * 0.4;
   const contrast = Math.max(filter.contrast + contrastDelta, 0.1);
 
+  // Gamma: 0.5 to 1.5 or ±50
+  const baseGamma = filter.gamma ?? 1.0;
+  const gammaDelta = merged.gamma !== undefined && merged.gamma !== 1.0 && merged.gamma !== 0
+    ? (merged.gamma >= 0.2 && merged.gamma <= 3.0 ? (merged.gamma - 1.0) : (merged.gamma / 50.0) * 0.4)
+    : 0.0;
+  const gamma = Math.max(baseGamma + gammaDelta, 0.1);
+
   // 4. Highlights & Shadows: ±50
   const highlightsDelta = Math.min(Math.max(merged.highlights, -50), 50) / 50.0;
   const highlights = (filter.highlights ?? 0.0) + highlightsDelta;
@@ -131,7 +138,7 @@ export function applyAdjustments(
     exposure,
     blackPoint: filter.blackPoint,
     whitePoint: filter.whitePoint,
-    gamma: filter.gamma,
+    gamma,
     contrast,
     shadows,
     highlights,

@@ -1,0 +1,127 @@
+import { type FC } from 'react';
+import { useUIStore } from '../../stores/uiStore';
+import { useDigicamStore } from '../../stores/digicamStore';
+import { useFilterStore } from '../../stores/filterStore';
+
+export type SidebarSection = 'none' | 'digicam' | 'photo-mode' | 'adjust';
+
+export interface CameraNavigationRailProps {
+  activeSidebar: SidebarSection;
+  onToggleSidebar: (section: SidebarSection) => void;
+  className?: string;
+}
+
+export const CameraNavigationRail: FC<CameraNavigationRailProps> = ({
+  activeSidebar,
+  onToggleSidebar,
+  className = '',
+}) => {
+  const { hudVisible } = useUIStore();
+  const { activeDigicamId } = useDigicamStore();
+  const { activePhotoModeId } = useFilterStore();
+
+  const isPhotoModeActive = Boolean(activePhotoModeId && activePhotoModeId !== 'none');
+  const isDigicamActive = Boolean(activeDigicamId && activeDigicamId !== 'none');
+
+  return (
+    <nav
+      aria-label="Camera Tools Navigation"
+      className={`fixed left-2 sm:left-4 md:left-6 top-1/2 -translate-y-1/2 z-30 flex flex-col gap-1.5 sm:gap-2 p-1 sm:p-2 bg-black/60 backdrop-blur-2xl border border-white/10 rounded-2xl shadow-2xl pointer-events-auto transition-all duration-200 select-none ${
+        activeSidebar !== 'none' ? 'max-sm:hidden' : ''
+      } ${className}`}
+      style={{
+        opacity: hudVisible ? 1 : 0.15,
+      }}
+    >
+      {/* ── DIGICAM BUTTON ── */}
+      <button
+        type="button"
+        onClick={() => onToggleSidebar('digicam')}
+        data-testid="rail-digicam-btn"
+        aria-label="Open Digicam Profiles"
+        aria-expanded={activeSidebar === 'digicam'}
+        className={`group relative flex flex-col items-center justify-center w-11 h-13 sm:w-13 sm:h-15 md:w-14 md:h-16 min-h-[38px] rounded-xl transition-all duration-200 cursor-pointer ${
+          activeSidebar === 'digicam'
+            ? 'bg-white/15 text-white shadow-inner border border-white/20'
+            : 'text-gray-400 hover:text-white hover:bg-white/5 border border-transparent'
+        }`}
+      >
+        {isDigicamActive && (
+          <span
+            className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#E8492A]"
+            aria-hidden="true"
+          />
+        )}
+        {/* Custom Retro Digicam Icon */}
+        <svg className="w-4.5 h-4.5 sm:w-5 sm:h-5 mb-0.5 sm:mb-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+          <rect x="2" y="6" width="20" height="14" rx="3" />
+          <circle cx="12" cy="13" r="4" />
+          <path d="M7 6V4a1 1 0 0 1 1-1h3l1 2h4a1 1 0 0 1 1 1v0" />
+          <circle cx="18" cy="9" r="0.75" fill="currentColor" />
+        </svg>
+        <span className="font-mono text-[7px] sm:text-[9px] tracking-wider font-semibold uppercase leading-none">
+          DIGICAM
+        </span>
+      </button>
+
+      {/* ── PHOTO MODE BUTTON ── */}
+      <button
+        type="button"
+        onClick={() => onToggleSidebar('photo-mode')}
+        data-testid="photo-mode-trigger"
+        aria-label="Open Optical Photo Modes"
+        aria-expanded={activeSidebar === 'photo-mode'}
+        className={`group relative flex flex-col items-center justify-center w-11 h-13 sm:w-13 sm:h-15 md:w-14 md:h-16 min-h-[38px] rounded-xl transition-all duration-200 cursor-pointer ${
+          activeSidebar === 'photo-mode'
+            ? 'bg-white/15 text-white shadow-inner border border-white/20'
+            : 'text-gray-400 hover:text-white hover:bg-white/5 border border-transparent'
+        }`}
+      >
+        {isPhotoModeActive && (
+          <span
+            className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"
+            aria-hidden="true"
+          />
+        )}
+        {/* Custom Aperture / Optical Sensor Icon */}
+        <svg className="w-4.5 h-4.5 sm:w-5 sm:h-5 mb-0.5 sm:mb-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 3l4 6M20.5 8l-6 4M19 18l-6-4M9 21l-4-6M3.5 16l6-4M5 6l6 4" strokeLinecap="round" />
+        </svg>
+        <span className="font-mono text-[6.5px] sm:text-[8px] tracking-wider font-semibold uppercase leading-tight text-center">
+          PHOTO MODE
+        </span>
+      </button>
+
+      {/* ── ADJUST BUTTON ── */}
+      <button
+        type="button"
+        onClick={() => onToggleSidebar('adjust')}
+        data-testid="adjustment-trigger-btn"
+        aria-label="Open Darkroom Adjustments"
+        aria-expanded={activeSidebar === 'adjust'}
+        className={`group relative flex flex-col items-center justify-center w-11 h-13 sm:w-13 sm:h-15 md:w-14 md:h-16 min-h-[38px] rounded-xl transition-all duration-200 cursor-pointer ${
+          activeSidebar === 'adjust'
+            ? 'bg-white/15 text-white shadow-inner border border-white/20'
+            : 'text-gray-400 hover:text-white hover:bg-white/5 border border-transparent'
+        }`}
+      >
+        {/* Custom Darkroom Tuning Sliders Icon */}
+        <svg className="w-4.5 h-4.5 sm:w-5 sm:h-5 mb-0.5 sm:mb-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+          <line x1="4" y1="21" x2="4" y2="14" />
+          <line x1="4" y1="10" x2="4" y2="3" />
+          <line x1="12" y1="21" x2="12" y2="12" />
+          <line x1="12" y1="8" x2="12" y2="3" />
+          <line x1="20" y1="21" x2="20" y2="16" />
+          <line x1="20" y1="12" x2="20" y2="3" />
+          <circle cx="4" cy="12" r="2" fill="currentColor" />
+          <circle cx="12" cy="10" r="2" fill="currentColor" />
+          <circle cx="20" cy="14" r="2" fill="currentColor" />
+        </svg>
+        <span className="font-mono text-[7px] sm:text-[9px] tracking-wider font-semibold uppercase leading-none">
+          ADJUST
+        </span>
+      </button>
+    </nav>
+  );
+};

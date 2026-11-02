@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { WebGL2Renderer, CLASSIC_PRESET, NONE_PRESET } from './WebGL2Renderer';
 
 describe('WebGL2Renderer with Full Shader Pipeline and Photo Modes', () => {
-  let mockGl: Record<string, ReturnType<typeof vi.fn>>;
+  let mockGl: Record<string, any>;
   let mockCanvas: HTMLCanvasElement;
 
   beforeEach(() => {
@@ -48,8 +48,17 @@ describe('WebGL2Renderer with Full Shader Pipeline and Photo Modes', () => {
       uniform2f: vi.fn(),
       uniform3f: vi.fn(),
       uniform3fv: vi.fn(),
+      uniformMatrix3fv: vi.fn(),
       drawArrays: vi.fn(),
       viewport: vi.fn(),
+      createFramebuffer: vi.fn().mockReturnValue({}),
+      bindFramebuffer: vi.fn(),
+      framebufferTexture2D: vi.fn(),
+      checkFramebufferStatus: vi.fn().mockReturnValue(36053),
+      deleteFramebuffer: vi.fn(),
+      FRAMEBUFFER_COMPLETE: 36053,
+      FRAMEBUFFER: 36160,
+      COLOR_ATTACHMENT0: 36064,
     };
 
     mockCanvas = document.createElement('canvas');

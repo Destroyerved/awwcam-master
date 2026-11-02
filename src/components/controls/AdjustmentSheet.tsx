@@ -1,6 +1,6 @@
 import { type FC, useEffect, useRef } from 'react';
 import { useUIStore } from '../../stores/uiStore';
-import { PrimaryImageControls } from './PrimaryImageControls';
+import { AdjustPanel } from '../adjust';
 import type { ToneParameters } from '../../rendering/WebGL2Renderer';
 
 export interface AdjustmentSheetProps {
@@ -73,7 +73,7 @@ export const AdjustmentSheet: FC<AdjustmentSheetProps> = ({ className = '', rend
             Modify the foundational Look, Tone, and Palette mapping.
           </p>
           
-          <PrimaryImageControls rendererPush={rendererPush} />
+          <AdjustPanel rendererPush={rendererPush} />
         </div>
       </aside>
 

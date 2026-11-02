@@ -32,6 +32,14 @@ export const PhotoModeTrigger: FC<PhotoModeTriggerProps> = ({ className = '' }) 
       style={{ writingMode: 'vertical-rl', textOrientation: 'mixed', transform: 'rotate(180deg)' }}
     >
       PHOTO MODE
+      {isModeActive && (
+        <span
+          data-testid="trigger-active-indicator"
+          className="mt-1 px-1 py-0.5 text-[8px] bg-[#E8492A] text-white rounded font-mono"
+        >
+          {mode.shortLabel || mode.name}
+        </span>
+      )}
     </button>
   );
 };

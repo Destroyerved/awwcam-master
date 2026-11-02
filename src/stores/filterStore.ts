@@ -62,6 +62,8 @@ export interface FilterState {
   receiptContrast: number; // 0.5 to 2.0, default 1.20
   receiptPaperTone: ReceiptPaperTone; // 'cream' | 'white' | 'aged', default 'cream'
   receiptTearAmount: number; // 0.0 to 1.0, default 0.30
+  receiptDither: number; // 1 to 4, default 1
+  receiptStamp: boolean; // default true
 
   // Depth Map fine options
   depthStrength: number; // 0.0 to 1.0, default 1.0
@@ -118,6 +120,8 @@ export interface FilterState {
   setReceiptContrast: (contrast: number) => void;
   setReceiptPaperTone: (tone: ReceiptPaperTone) => void;
   setReceiptTearAmount: (amount: number) => void;
+  setReceiptDither: (dither: number) => void;
+  setReceiptStamp: (stamp: boolean) => void;
 
   // Depth actions
   setDepthRamp: (ramp: DepthRampType) => void;
@@ -178,6 +182,10 @@ export interface FilterState {
     key: K,
     value: AdjustmentValues[K]
   ) => void;
+  setAdjustment: <K extends keyof AdjustmentValues>(
+    key: K,
+    value: AdjustmentValues[K]
+  ) => void;
   setAdjustmentOverrides: (overrides: Partial<AdjustmentValues>) => void;
   resetAdjustments: () => void;
   resetTint: () => void;
@@ -211,6 +219,8 @@ const initialState = {
   receiptContrast: 1.20,
   receiptPaperTone: 'cream' as ReceiptPaperTone,
   receiptTearAmount: 0.30,
+  receiptDither: 1,
+  receiptStamp: true,
 
   depthRamp: 'turbo' as DepthRampType,
   depthStrength: 1.0,
@@ -375,6 +385,16 @@ export const useFilterStore = create<FilterState>((set, get) => ({
       receiptTearAmount: Math.min(1.0, Math.max(0.0, receiptTearAmount)),
     }),
 
+  setReceiptDither: (receiptDither) =>
+    set({
+      receiptDither: Math.min(4, Math.max(1, receiptDither)),
+    }),
+
+  setReceiptStamp: (receiptStamp) =>
+    set({
+      receiptStamp,
+    }),
+
   setDepthRamp: (depthRamp) =>
     set({
       depthRamp,
@@ -510,6 +530,8 @@ export const useFilterStore = create<FilterState>((set, get) => ({
       receiptContrast: 1.20,
       receiptPaperTone: 'cream' as ReceiptPaperTone,
       receiptTearAmount: 0.30,
+      receiptDither: 1,
+      receiptStamp: true,
     }),
 
   resetDepthSettings: () =>
@@ -676,6 +698,14 @@ export const useFilterStore = create<FilterState>((set, get) => ({
   },
 
   setAdjustmentOverride: (key, value) =>
+    set((state) => ({
+      adjustmentOverrides: {
+        ...state.adjustmentOverrides,
+        [key]: value,
+      },
+    })),
+
+  setAdjustment: (key, value) =>
     set((state) => ({
       adjustmentOverrides: {
         ...state.adjustmentOverrides,

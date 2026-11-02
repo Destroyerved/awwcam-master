@@ -72,8 +72,8 @@ export const PHOTO_MODE_REGISTRY: readonly PhotoModeDefinition[] = [
   },
   {
     id: 'receipt',
-    name: 'RECEIPT',
-    label: 'RECEIPT',
+    name: 'RECEIPT PAPER',
+    label: 'RECEIPT PAPER',
     shortLabel: 'RECEIPT',
     description: '1-bit Bayer dithered thermal print on textured paper with perforated tear',
     microDescription: 'thermal print',
@@ -101,8 +101,8 @@ export const PHOTO_MODE_REGISTRY: readonly PhotoModeDefinition[] = [
   },
   {
     id: 'blob-tracking',
-    name: 'BLOB TRACK',
-    label: 'BLOB TRACK',
+    name: 'BLOB TRACKING',
+    label: 'BLOB TRACKING',
     shortLabel: 'BLOB',
     description: 'Real-time computer vision motion and color blob analysis',
     microDescription: 'target tracking',
@@ -147,8 +147,8 @@ export function getPhotoModeById(id?: string | null): PhotoModeDefinition {
       m.name.toLowerCase() === normalizedId ||
       m.label.toLowerCase() === normalizedId ||
       (m.id === '1-bit' && (normalizedId === '1bit' || normalizedId === 'onebit' || normalizedId === 'one-bit')) ||
-      (m.id === 'blob-tracking' && (normalizedId === 'blob-track' || normalizedId === 'blobtrack' || normalizedId === 'blob_tracking')) ||
-      (m.id === 'receipt' && (normalizedId === 'receipt-paper' || normalizedId === 'receipt_paper' || normalizedId === 'receipt paper'))
+      (m.id === 'blob-tracking' && (normalizedId === 'blob-track' || normalizedId === 'blob track' || normalizedId === 'blobtrack' || normalizedId === 'blob_tracking' || normalizedId === 'blob tracking')) ||
+      (m.id === 'receipt' && (normalizedId === 'receipt' || normalizedId === 'receipt-paper' || normalizedId === 'receipt_paper' || normalizedId === 'receipt paper'))
   );
   return mode || PHOTO_MODE_REGISTRY[0];
 }

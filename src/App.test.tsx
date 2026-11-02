@@ -47,6 +47,7 @@ describe('App Component', () => {
   });
 
   it('renders LandingView camera collection first and transitions to camera on USE CAMERA', async () => {
+    useUIStore.setState({ currentScreen: 'landing', skipLanding: false });
     render(<App />);
 
     expect(screen.getByTestId('landing-view')).toBeInTheDocument();
@@ -65,7 +66,7 @@ describe('App Component', () => {
     });
   });
 
-  it('renders minimal top HUD controls, photo mode trigger, and primary image controls in camera screen', async () => {
+  it('renders minimal top HUD controls, photo mode trigger, and adjustment trigger in camera screen', async () => {
     useUIStore.setState({ currentScreen: 'camera' });
     render(<App />);
 
@@ -73,12 +74,10 @@ describe('App Component', () => {
       expect(screen.getByTestId('toggle-gallery-btn')).toBeInTheDocument();
     });
 
-    expect(screen.getByTestId('toggle-ratio-btn')).toBeInTheDocument();
     expect(screen.getByTestId('top-timer-btn')).toBeInTheDocument();
     expect(screen.getByTestId('back-to-world-btn')).toBeInTheDocument();
     expect(screen.getByTestId('photo-mode-trigger')).toBeInTheDocument();
-    expect(screen.getByTestId('primary-image-controls')).toBeInTheDocument();
-    expect(screen.getByTestId('camera-state-summary')).toBeInTheDocument();
+    expect(screen.getByTestId('adjustment-trigger-btn')).toBeInTheDocument();
   });
 
   it('opens and closes dedicated Photo Mode sidebar via PhotoModeTrigger', async () => {
@@ -110,7 +109,7 @@ describe('App Component', () => {
   });
 
   it('switches between LOOK, PALETTE, and TONE in primary image controls', async () => {
-    useUIStore.setState({ currentScreen: 'camera' });
+    useUIStore.setState({ currentScreen: 'camera', isAdjustOpen: true });
     render(<App />);
 
     await waitFor(() => {

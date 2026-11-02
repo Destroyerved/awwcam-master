@@ -58,6 +58,8 @@ uniform float u_digicamSharpening;
 uniform float u_digicamNoise;
 uniform float u_digicamJpegStrength;
 uniform float u_digicamFlash;
+uniform float u_digicamLensDistortion;
+uniform float u_digicamChromaticAberration;
 
 in vec2 v_texCoord;
 out vec4 fragColor;
@@ -83,63 +85,95 @@ const float bayer8x8[64] = float[64](
 );
 
 void main() {
-  // 1. Source Camera Sample (with basic JPEG simulation if enabled)
   vec2 tc = v_texCoord;
-  if (u_digicamEnable > 0.5 && u_digicamJpegStrength > 0.0) {
-      // Simulate jpeg blockiness slightly by snapping UVs in an 8x8 block grid, scaled by resolution
+
+  // Digicam Lens Geometry: Barrel distortion & JPEG coordinate blockiness
+  if (u_digicamEnable > 0.5) {
+    if (u_digicamLensDistortion > 0.0001) {
+      vec2 cc = tc - 0.5;
+      float distSq = dot(cc, cc);
+      tc = tc + cc * distSq * (u_digicamLensDistortion * 0.8);
+    }
+    if (u_digicamJpegStrength > 0.0001) {
       vec2 gridRes = u_resolution / (1.0 + (u_digicamJpegStrength * 3.0));
       tc = floor(tc * gridRes) / gridRes;
+    }
   }
-  vec4 color = texture(u_videoTexture, tc);
 
-  // --- DIGICAM PIPELINE ---
+  // Digicam Lens Chromatic Aberration & Texture Sampling
+  vec4 color;
+  if (u_digicamEnable > 0.5 && u_digicamChromaticAberration > 0.0001) {
+    vec2 cc = tc - 0.5;
+    vec2 aberrDir = normalize(cc + vec2(0.0001));
+    float dist = length(cc);
+    vec2 offset = aberrDir * (dist * u_digicamChromaticAberration * 2.0);
+    float r = texture(u_videoTexture, clamp(tc + offset, 0.0, 1.0)).r;
+    float g = texture(u_videoTexture, clamp(tc, 0.0, 1.0)).g;
+    float b = texture(u_videoTexture, clamp(tc - offset, 0.0, 1.0)).b;
+    color = vec4(r, g, b, 1.0);
+  } else {
+    color = texture(u_videoTexture, clamp(tc, 0.0, 1.0));
+  }
+
+  // --- DIGICAM SENSOR & COLOR PIPELINE ---
   if (u_digicamEnable > 0.5) {
-      // White Balance
-      color.rgb *= u_digicamWhiteBalance;
+    // 1. White Balance
+    color.rgb *= u_digicamWhiteBalance;
 
-      // Color Matrix
-      color.rgb = clamp(u_digicamColorMatrix * color.rgb, 0.0, 1.0);
+    // 2. Color Matrix
+    color.rgb = clamp(u_digicamColorMatrix * color.rgb, 0.0, 1.0);
 
-      // Saturation
-      float lum = dot(color.rgb, vec3(0.2126, 0.7152, 0.0722));
-      color.rgb = mix(vec3(lum), color.rgb, u_digicamSaturation);
+    // 3. Saturation
+    float lum = dot(color.rgb, vec3(0.2126, 0.7152, 0.0722));
+    color.rgb = mix(vec3(lum), color.rgb, u_digicamSaturation);
 
-      // Flash Profile (radial overlay)
-      if (u_digicamFlash > 0.0) {
-          float dist = length(v_texCoord - vec2(0.5, 0.5));
-          // Bright center, dark edges
-          float flashMask = 1.0 - smoothstep(0.1, 0.7, dist);
-          color.rgb += flashMask * u_digicamFlash * 0.4; // Lighten center
-          color.rgb -= smoothstep(0.4, 0.9, dist) * u_digicamFlash * 0.3; // Darken edges
-      }
+    // 4. Direct Flash Radial Falloff & Center Intensity
+    if (u_digicamFlash > 0.0) {
+      float dist = length(v_texCoord - vec2(0.5, 0.5));
+      float flashMask = 1.0 - smoothstep(0.1, 0.7, dist);
+      color.rgb += flashMask * u_digicamFlash * 0.4;
+      color.rgb -= smoothstep(0.4, 0.9, dist) * u_digicamFlash * 0.3;
+    }
 
-      // Digicam Contrast
-      color.rgb = (color.rgb - 0.5) * u_digicamContrast + 0.5;
+    // 5. Digicam Contrast
+    color.rgb = (color.rgb - 0.5) * u_digicamContrast + 0.5;
 
-      // Highlight/Shadow Clip
-      color.rgb = clamp(color.rgb, max(0.0, u_digicamShadowClip), min(1.0, u_digicamHighlightClip));
+    // 6. Highlight & Shadow Clipping / Response
+    color.rgb = clamp(color.rgb, max(0.0, u_digicamShadowClip), min(1.0, u_digicamHighlightClip));
 
-      // Digicam Sharpening (Simple Unsharp Mask)
-      if (u_digicamSharpening > 0.0) {
-          vec3 s0 = texture(u_videoTexture, v_texCoord + vec2(u_texelSize.x, 0.0)).rgb;
-          vec3 s1 = texture(u_videoTexture, v_texCoord - vec2(u_texelSize.x, 0.0)).rgb;
-          vec3 s2 = texture(u_videoTexture, v_texCoord + vec2(0.0, u_texelSize.y)).rgb;
-          vec3 s3 = texture(u_videoTexture, v_texCoord - vec2(0.0, u_texelSize.y)).rgb;
-          vec3 blur = (s0 + s1 + s2 + s3) * 0.25;
-          color.rgb += (color.rgb - blur) * u_digicamSharpening * 2.0;
-      }
-      
-      // Digicam Noise (chromatic and luminance)
-      if (u_digicamNoise > 0.0) {
-          float n1 = fract(sin(dot(v_texCoord + u_grainSeed, vec2(12.9898, 78.233))) * 43758.5453) * 2.0 - 1.0;
-          float n2 = fract(sin(dot(v_texCoord + u_grainSeed * 1.5, vec2(39.346, 11.135))) * 43758.5453) * 2.0 - 1.0;
-          float n3 = fract(sin(dot(v_texCoord + u_grainSeed * 2.0, vec2(73.156, 52.235))) * 43758.5453) * 2.0 - 1.0;
-          // More noise in dark areas
-          float noiseMask = 1.0 - smoothstep(0.1, 0.8, lum);
-          color.rgb += vec3(n1, n2, n3) * u_digicamNoise * (0.5 + noiseMask * 0.5);
-      }
+    // 7. Unsharp Mask Sharpening
+    if (u_digicamSharpening > 0.0) {
+      vec3 s0 = texture(u_videoTexture, clamp(v_texCoord + vec2(u_texelSize.x, 0.0), 0.0, 1.0)).rgb;
+      vec3 s1 = texture(u_videoTexture, clamp(v_texCoord - vec2(u_texelSize.x, 0.0), 0.0, 1.0)).rgb;
+      vec3 s2 = texture(u_videoTexture, clamp(v_texCoord + vec2(0.0, u_texelSize.y), 0.0, 1.0)).rgb;
+      vec3 s3 = texture(u_videoTexture, clamp(v_texCoord - vec2(0.0, u_texelSize.y), 0.0, 1.0)).rgb;
+      vec3 blur = (s0 + s1 + s2 + s3) * 0.25;
+      color.rgb += (color.rgb - blur) * u_digicamSharpening * 2.0;
+    }
 
-      color.rgb = clamp(color.rgb, 0.0, 1.0);
+    // 8. Digicam Sensor Noise
+    if (u_digicamNoise > 0.0) {
+      float n1 = fract(sin(dot(v_texCoord + u_grainSeed, vec2(12.9898, 78.233))) * 43758.5453) * 2.0 - 1.0;
+      float n2 = fract(sin(dot(v_texCoord + u_grainSeed * 1.5, vec2(39.346, 11.135))) * 43758.5453) * 2.0 - 1.0;
+      float n3 = fract(sin(dot(v_texCoord + u_grainSeed * 2.0, vec2(73.156, 52.235))) * 43758.5453) * 2.0 - 1.0;
+      float noiseMask = 1.0 - smoothstep(0.1, 0.8, lum);
+      color.rgb += vec3(n1, n2, n3) * u_digicamNoise * (0.5 + noiseMask * 0.5);
+    }
+
+    // 9. JPEG Artifacts (Quantization)
+    if (u_digicamJpegStrength > 0.0001) {
+      float quantLevels = mix(256.0, 32.0, u_digicamJpegStrength);
+      color.rgb = floor(color.rgb * quantLevels) / quantLevels;
+    }
+
+    // 10. Lens Optical Vignette Falloff
+    if (u_digicamLensDistortion > 0.0001) {
+      float cornerDist = length(tc - 0.5);
+      float lensFalloff = 1.0 - smoothstep(0.35, 0.85, cornerDist) * (u_digicamLensDistortion * 2.2);
+      color.rgb *= clamp(lensFalloff, 0.0, 1.0);
+    }
+
+    color.rgb = clamp(color.rgb, 0.0, 1.0);
   }
   // --- END DIGICAM PIPELINE ---
 

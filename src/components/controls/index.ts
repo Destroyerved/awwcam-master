@@ -13,3 +13,8 @@ export * from './CameraSelector';
 export * from './CameraSettingsSheet';
 export * from './PrimaryImageControls';
 export * from './CameraStateSummary';
+export * from './CameraTopBar';
+export * from './CameraNavigationRail';
+export * from './CameraBottomDock';
+export * from './CameraSidebarContainer';
+export * from './ShutterControl';

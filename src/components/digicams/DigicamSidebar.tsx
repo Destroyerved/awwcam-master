@@ -1,80 +1,169 @@
-import { type FC, useEffect } from 'react';
+import { useEffect, useRef, type FC } from 'react';
 import { useDigicamStore } from '../../stores/digicamStore';
 import { DIGICAM_REGISTRY } from '../../digicams/registry';
-import { useUIStore } from '../../stores/uiStore';
+import { DigicamMark } from './DigicamMarks';
+import { DigicamPreview } from './DigicamPreviews';
+import { DigicamSettingsPanel } from './DigicamSettingsPanel';
 
 export interface DigicamSidebarProps {
   className?: string;
+  onClose?: () => void;
 }
 
-export const DigicamSidebar: FC<DigicamSidebarProps> = ({ className = '' }) => {
-  const { isDigicamSidebarOpen, setDigicamSidebarOpen, activeDigicamId, setActiveDigicamId } = useDigicamStore();
-  const { hudVisible } = useUIStore();
+export const DigicamSidebar: FC<DigicamSidebarProps> = ({ className = '', onClose }) => {
+  const {
+    isDigicamSidebarOpen,
+    setDigicamSidebarOpen,
+    activeDigicamId,
+    setActiveDigicamId,
+  } = useDigicamStore();
 
+  const sidebarRef = useRef<HTMLDivElement>(null);
+
+  const handleClose = () => {
+    if (onClose) {
+      onClose();
+    } else {
+      setDigicamSidebarOpen(false);
+    }
+  };
+
+  // Keyboard Escape listener
   useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isDigicamSidebarOpen) {
-        setDigicamSidebarOpen(false);
+    if (!isDigicamSidebarOpen) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        handleClose();
       }
     };
-    window.addEventListener('keydown', handleEscape);
-    return () => window.removeEventListener('keydown', handleEscape);
-  }, [isDigicamSidebarOpen, setDigicamSidebarOpen]);
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isDigicamSidebarOpen]);
 
   if (!isDigicamSidebarOpen) return null;
 
   return (
-    <div
-      className={`absolute top-0 bottom-0 left-0 w-[320px] bg-black border-r border-gray-800 z-40 flex flex-col pointer-events-auto transform transition-transform duration-300 ease-in-out ${className}`}
-      style={{ opacity: hudVisible ? 1 : 0.1, transform: 'translateX(0)' }}
+    <aside
+      ref={sidebarRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Digicam Camera Collection"
+      data-testid="digicam-sidebar"
+      className={`fixed right-0 top-0 bottom-0 w-[85vw] max-w-[360px] sm:w-[360px] z-40 bg-[#0A0A0A]/95 backdrop-blur-2xl border-l border-white/10 text-[#F5F5F0] flex flex-col shadow-2xl pointer-events-auto select-none animate-in slide-in-from-right duration-250 ${className}`}
     >
-      <div className="flex items-center justify-between p-4 border-b border-gray-900">
-        <h2 className="font-mono text-xs tracking-widest text-gray-300 uppercase">AWWCAM / CAMERAS</h2>
+      {/* ── 1. HEADER: DIGICAM / CAMERA COLLECTION ── */}
+      <div className="p-4 border-b border-white/10 flex items-center justify-between shrink-0 bg-black/60">
+        <div className="flex items-center gap-2.5">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#E8492A] animate-pulse" aria-hidden="true" />
+          <div className="flex flex-col">
+            <h2 className="font-mono text-xs font-black tracking-widest uppercase text-[#F5F5F0]">
+              DIGICAM
+            </h2>
+            <span className="font-mono text-[8px] tracking-[0.2em] text-gray-400 uppercase">
+              CAMERA COLLECTION
+            </span>
+          </div>
+        </div>
+
         <button
-          onClick={() => setDigicamSidebarOpen(false)}
-          className="text-gray-500 hover:text-white font-mono text-sm leading-none"
+          type="button"
+          onClick={handleClose}
+          data-testid="close-digicam-sidebar-btn"
+          aria-label="Close Digicam Sidebar"
+          className="w-7 h-7 flex items-center justify-center font-mono text-xs border border-white/10 rounded-sm text-gray-400 hover:text-white hover:border-white/30 hover:bg-white/5 transition-colors cursor-pointer"
         >
-          ×
+          ✕
         </button>
       </div>
-      
-      <div className="p-4 border-b border-gray-900">
-        <h3 className="font-mono text-[10px] tracking-hud text-[#E8492A] font-bold">DIGICAM</h3>
+
+      {/* ── 2. VERTICALLY ORGANIZED PROFILE LIST ── */}
+      <div
+        data-testid="digicam-profile-list"
+        className="flex-1 overflow-y-auto p-3 space-y-2 hide-scrollbar"
+      >
+        <p className="font-mono text-[9px] text-gray-400 px-1 pb-1 border-b border-white/5">
+          Original CCD sensor response, early-2000s color science, and optical flash simulation.
+        </p>
+
+        <div className="space-y-1.5">
+          {DIGICAM_REGISTRY.map((profile) => {
+            const isSelected = activeDigicamId === profile.id;
+            const displayName = profile.title || `${profile.code || '00'} — ${profile.name}`;
+
+            return (
+              <div
+                key={profile.id}
+                data-testid={`digicam-card-container-${profile.id}`}
+                className={`rounded-sm border transition-all duration-150 overflow-hidden ${
+                  isSelected
+                    ? 'bg-neutral-900/80 border-[#E8492A]/60 shadow-lg'
+                    : 'bg-black/40 border-white/5 hover:border-white/20 hover:bg-neutral-900/40'
+                }`}
+              >
+                {/* Profile Header Button */}
+                <button
+                  type="button"
+                  onClick={() => setActiveDigicamId(profile.id)}
+                  data-testid={`digicam-card-${profile.id}`}
+                  aria-pressed={isSelected}
+                  aria-label={`Select ${displayName}`}
+                  className="w-full p-2.5 flex items-center gap-3 text-left transition-colors cursor-pointer group"
+                >
+                  {/* Small Representative Preview */}
+                  <DigicamPreview id={profile.id} isSelected={isSelected} />
+
+                  {/* Profile Info */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5 mb-0.5">
+                      {/* Original Awwcam Camera Mark */}
+                      <DigicamMark id={profile.id} isSelected={isSelected} className="w-4 h-4" />
+                      <h3
+                        className={`font-mono text-[11px] font-bold tracking-wider truncate uppercase ${
+                          isSelected ? 'text-[#F5F5F0]' : 'text-gray-300 group-hover:text-white'
+                        }`}
+                      >
+                        {displayName}
+                      </h3>
+                    </div>
+
+                    <p className="font-mono text-[8px] text-gray-400 line-clamp-1 leading-tight">
+                      {profile.description}
+                    </p>
+                  </div>
+
+                  {/* Selected Indicator */}
+                  <div className="shrink-0 flex items-center pr-1">
+                    {isSelected ? (
+                      <span
+                        data-testid={`digicam-selected-indicator-${profile.id}`}
+                        className="w-2 h-2 rounded-full bg-[#E8492A] shadow-[0_0_8px_#E8492A]"
+                        aria-label="Selected"
+                      />
+                    ) : (
+                      <span className="w-1.5 h-1.5 rounded-full bg-neutral-800 group-hover:bg-neutral-700" />
+                    )}
+                  </div>
+                </button>
+
+                {/* ── 3. CONTEXTUAL SETTINGS AREA (Expands below selected profile) ── */}
+                {isSelected && (
+                  <DigicamSettingsPanel profile={profile} />
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto hide-scrollbar p-4 flex flex-col gap-6">
-        {DIGICAM_REGISTRY.map((camera) => {
-          const isActive = activeDigicamId === camera.id;
-          return (
-            <button
-              key={camera.id}
-              onClick={() => setActiveDigicamId(camera.id)}
-              className={`w-full text-left group transition-all duration-200 cursor-pointer ${
-                isActive ? 'opacity-100' : 'opacity-50 hover:opacity-100'
-              }`}
-            >
-              <div className="flex items-center gap-3 mb-2">
-                <div className={`w-8 h-8 flex items-center justify-center border ${isActive ? 'border-[#E8492A] text-[#E8492A]' : 'border-gray-700 text-gray-400'}`}>
-                  {/* Abstract Camera Logo based on icon string or index */}
-                  <span className="font-mono text-[8px] leading-none">{camera.icon}</span>
-                </div>
-                <div>
-                  <div className={`font-mono text-xs font-bold tracking-wider ${isActive ? 'text-white' : 'text-gray-300'}`}>
-                    {camera.name}
-                  </div>
-                </div>
-              </div>
-              <div className="w-full aspect-[4/3] bg-gray-900 border border-gray-800 overflow-hidden rounded-sm relative">
-                {/* Fallback preview rendering if preview path isn't real */}
-                <div className="absolute inset-0 flex items-center justify-center font-mono text-[10px] text-gray-600">
-                  {camera.id} PREVIEW
-                </div>
-              </div>
-            </button>
-          );
-        })}
+      {/* ── FOOTER STATUS ── */}
+      <div className="p-3 border-t border-white/10 bg-black/60 shrink-0 flex items-center justify-between font-mono text-[8px] text-gray-500 uppercase tracking-widest">
+        <span>SENSOR: ACTIVE</span>
+        <span>CCD EMULATION ENGINE</span>
       </div>
-      
+
       <style>{`
         .hide-scrollbar::-webkit-scrollbar {
           display: none;
@@ -84,6 +173,6 @@ export const DigicamSidebar: FC<DigicamSidebarProps> = ({ className = '' }) => {
           scrollbar-width: none;
         }
       `}</style>
-    </div>
+    </aside>
   );
 };

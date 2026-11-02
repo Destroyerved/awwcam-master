@@ -46,7 +46,6 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
     setCrtBarrelDistortion,
     crtScanlineDensity,
     setCrtScanlineDensity,
-    crtScanlineStrength,
     setCrtScanlineStrength,
     crtAberration,
     setCrtAberration,
@@ -91,6 +90,10 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
     setReceiptContrast,
     receiptTearAmount,
     setReceiptTearAmount,
+    receiptDither,
+    setReceiptDither,
+    receiptStamp,
+    setReceiptStamp,
     // DEPTH
     depthRamp,
     setDepthRamp,
@@ -158,6 +161,8 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
       setReceiptContrast(1.2);
       setReceiptPaperTone('cream');
       setReceiptTearAmount(0.3);
+      setReceiptDither(1);
+      setReceiptStamp(true);
     } else if (activePhotoModeId === 'depth-map') {
       setDepthStrength(1.0);
       setDepthEdge(0.4);
@@ -231,7 +236,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
           <PhotoModeSlider
             id="opt-crt-barrel"
-            label="BARREL CURVE"
+            label="BARREL"
             value={Math.round(crtBarrelDistortion * 500)}
             min={0}
             max={100}
@@ -242,7 +247,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
           <PhotoModeSlider
             id="opt-crt-scanlines"
-            label="SCANLINE DENSITY"
+            label="SCANLINES"
             value={Math.round(crtScanlineDensity * 100)}
             min={20}
             max={200}
@@ -253,19 +258,8 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
           />
 
           <PhotoModeSlider
-            id="opt-crt-scan-strength"
-            label="SCAN STRENGTH"
-            value={Math.round(crtScanlineStrength * 100)}
-            min={0}
-            max={100}
-            unit="%"
-            displayValue={`${Math.round(crtScanlineStrength * 100)}%`}
-            onChange={(val) => setCrtScanlineStrength(val / 100)}
-          />
-
-          <PhotoModeSlider
             id="opt-crt-chroma"
-            label="CHROMA ABERRATION"
+            label="CHROMA"
             value={Math.round(crtAberration * 5000)}
             min={0}
             max={100}
@@ -276,7 +270,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
           <PhotoModeSlider
             id="opt-crt-bloom"
-            label="PHOSPHOR GLOW"
+            label="BLOOM"
             value={Math.round(crtBloom * 100)}
             min={0}
             max={100}
@@ -287,7 +281,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
           <PhotoModeSlider
             id="opt-crt-jitter"
-            label="SYNC JITTER"
+            label="JITTER"
             value={Math.round(crtJitter * 2000)}
             min={0}
             max={100}
@@ -300,7 +294,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
             <PhotoModeToggle
               id="toggle-crt-bloom"
               testId="crt-toggle-bloom"
-              label="BLOOM"
+              label="PHOSPHOR GLOW"
               enabled={crtEnableBloom}
               onToggle={() => setCrtEnableBloom(!crtEnableBloom)}
             />
@@ -318,7 +312,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
       {/* ── 2. 1-BIT CONTROLS ──────────────────────────────────────── */}
       {activePhotoModeId === '1-bit' && (
         <div data-testid="onebit-controls" className="space-y-3">
-          <PhotoModeOptionGroup label="DITHER MATRIX PATTERN">
+          <PhotoModeOptionGroup label="PATTERN">
             {ONE_BIT_MATRIX_OPTIONS.map((opt) => (
               <button
                 key={opt.id}
@@ -367,6 +361,17 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
           />
 
           <PhotoModeSlider
+            id="opt-1bit-size"
+            label="DITHER"
+            value={oneBitDitherSize}
+            min={1}
+            max={6}
+            step={1}
+            displayValue={`${oneBitDitherSize}X`}
+            onChange={(val) => setOneBitDitherSize(val)}
+          />
+
+          <PhotoModeSlider
             id="opt-1bit-contrast"
             label="CONTRAST"
             value={Math.round(oneBitContrast * 50)}
@@ -375,17 +380,6 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
             unit="%"
             displayValue={`${Math.round(oneBitContrast * 50)}%`}
             onChange={(val) => setOneBitContrast(val / 50)}
-          />
-
-          <PhotoModeSlider
-            id="opt-1bit-size"
-            label="DITHER SCALE"
-            value={oneBitDitherSize}
-            min={1}
-            max={6}
-            step={1}
-            displayValue={`${oneBitDitherSize}X`}
-            onChange={(val) => setOneBitDitherSize(val)}
           />
 
           <PhotoModeSlider
@@ -424,7 +418,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
               ))}
             </PhotoModeOptionGroup>
 
-            <PhotoModeOptionGroup label="GOGGLE OPTIC MASK">
+            <PhotoModeOptionGroup label="MASK">
               {NIGHT_VISION_MASK_OPTIONS.map((opt) => (
                 <button
                   key={opt.id}
@@ -444,7 +438,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
             <PhotoModeSlider
               id="opt-nv-gain"
-              label="AMPLIFICATION GAIN"
+              label="GAIN"
               value={Math.round(nightVisionGain * 100)}
               min={0}
               max={100}
@@ -455,7 +449,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
             <PhotoModeSlider
               id="opt-nv-noise"
-              label="SCINTILLATION NOISE"
+              label="GRAIN"
               value={Math.round((nightVisionNoise / 0.4) * 100)}
               min={0}
               max={100}
@@ -473,7 +467,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
               />
               <PhotoModeToggle
                 id="toggle-nv-hexgrid"
-                label="MCP MESH"
+                label="HUD"
                 enabled={nightVisionHexGrid}
                 onToggle={() => setNightVisionHexGrid(!nightVisionHexGrid)}
               />
@@ -486,7 +480,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
       {activePhotoModeId === 'receipt' && (
         <div data-testid="receipt-controls" className="space-y-3">
           <span className="sr-only">3:7 TALL PRINT</span>
-          <PhotoModeOptionGroup label="PAPER TONE">
+          <PhotoModeOptionGroup label="PAPER">
             {RECEIPT_PAPER_OPTIONS.map((opt) => (
               <button
                 key={opt.id}
@@ -507,7 +501,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
           <PhotoModeSlider
             id="opt-receipt-contrast"
-            label="THERMAL INK DENSITY"
+            label="INK"
             value={Math.round(receiptContrast * 50)}
             min={25}
             max={100}
@@ -517,8 +511,19 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
           />
 
           <PhotoModeSlider
+            id="opt-receipt-dither"
+            label="DITHER"
+            value={receiptDither}
+            min={1}
+            max={4}
+            step={1}
+            displayValue={`${receiptDither}X`}
+            onChange={(val) => setReceiptDither(val)}
+          />
+
+          <PhotoModeSlider
             id="opt-receipt-tear"
-            label="PERFORATED TEAR"
+            label="TEAR"
             value={Math.round(receiptTearAmount * 100)}
             min={0}
             max={100}
@@ -526,6 +531,15 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
             displayValue={`${Math.round(receiptTearAmount * 100)}%`}
             onChange={(val) => setReceiptTearAmount(val / 100)}
           />
+
+          <div className="pt-1">
+            <PhotoModeToggle
+              id="toggle-receipt-stamp"
+              label="STAMP"
+              enabled={receiptStamp}
+              onToggle={() => setReceiptStamp(!receiptStamp)}
+            />
+          </div>
         </div>
       )}
 
@@ -533,7 +547,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
       {activePhotoModeId === 'depth-map' && (
         <div data-testid="depth-map-controls" className="space-y-3">
           <div data-testid="depth-controls" className="space-y-3">
-            <PhotoModeOptionGroup label="DEPTH PALETTE RAMP">
+            <PhotoModeOptionGroup label="RAMP">
               {DEPTH_RAMP_OPTIONS.map((opt) => (
                 <button
                   key={opt.id}
@@ -554,7 +568,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
             <PhotoModeSlider
               id="opt-depth-strength"
-              label="DEPTH STRENGTH"
+              label="DEPTH"
               value={Math.round(depthStrength * 100)}
               min={0}
               max={100}
@@ -565,7 +579,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
             <PhotoModeSlider
               id="opt-depth-edge"
-              label="EDGE CONTOUR"
+              label="EDGE"
               value={Math.round(depthEdge * 100)}
               min={0}
               max={100}
@@ -576,7 +590,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
             <PhotoModeToggle
               id="toggle-depth-invert"
-              label="INVERT Z-MAP"
+              label="INVERT"
               enabled={depthInvert}
               onToggle={() => setDepthInvert(!depthInvert)}
             />
@@ -590,7 +604,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
           <div data-testid="blob-controls" className="space-y-3">
             <PhotoModeSlider
               id="opt-blob-sens"
-              label="MOTION SENSITIVITY"
+              label="SENSITIVITY"
               value={blobSensitivity}
               min={10}
               max={60}
@@ -599,7 +613,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
               onChange={(val) => setBlobSensitivity(val)}
             />
 
-            <PhotoModeOptionGroup label="MAX TARGET REGIONS">
+            <PhotoModeOptionGroup label="TRACKING">
               {BLOB_TARGET_LIMITS.map((limit) => (
                 <button
                   key={limit}
@@ -640,7 +654,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
         <div data-testid="datamosh-controls" className="space-y-3">
           <PhotoModeSlider
             id="opt-datamosh-intensity"
-            label="CORRUPTION DISTORTION"
+            label="DISTORTION"
             value={Math.round(datamoshIntensity * 100)}
             min={0}
             max={100}
@@ -651,7 +665,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
           <PhotoModeSlider
             id="opt-datamosh-motion"
-            label="MOTION VECTOR FEEDBACK"
+            label="MOTION"
             value={Math.round(datamoshMotion * 100)}
             min={0}
             max={100}
@@ -662,7 +676,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
           <PhotoModeSlider
             id="opt-datamosh-bands"
-            label="GLITCH BANDS"
+            label="BANDS"
             value={Math.round(datamoshBands * 100)}
             min={0}
             max={100}
@@ -673,7 +687,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
           <PhotoModeSlider
             id="opt-datamosh-persistence"
-            label="FRAME PERSISTENCE"
+            label="PERSISTENCE"
             value={Math.round(datamoshPersistence * 100)}
             min={0}
             max={100}
@@ -684,7 +698,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
           <PhotoModeToggle
             id="toggle-datamosh-channels"
-            label="RGB CHANNEL SPLIT"
+            label="CHANNELS"
             enabled={datamoshChannels}
             onToggle={() => setDatamoshChannels(!datamoshChannels)}
           />

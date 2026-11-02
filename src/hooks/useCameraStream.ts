@@ -309,7 +309,11 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
   useEffect(() => {
     isMountedRef.current = true;
     if (enabled) {
-      requestCamera();
+      if (typeof window !== 'undefined' && (window.location.search.includes('sensor=demo') || window.location.search.includes('demo=1'))) {
+        useVirtualCamera();
+      } else {
+        requestCamera();
+      }
     } else {
       if (streamRef.current) {
         stopTracks(streamRef.current);

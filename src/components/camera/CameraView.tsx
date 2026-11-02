@@ -1,11 +1,9 @@
-import { useEffect, useRef, useCallback, useState, forwardRef, useImperativeHandle, type FC } from 'react';
+import { useEffect, useRef, useCallback, useState, forwardRef, useImperativeHandle } from 'react';
 import type { ToneParameters } from '../../rendering/WebGL2Renderer';
 import { CameraFacingMode } from '../../types/camera';
-import { AspectRatio } from '../../types/capture';
 import { WebGL2Renderer } from '../../rendering/WebGL2Renderer';
 import { Canvas2DFallback } from '../../rendering/Canvas2DFallback';
 import { useFilterStore } from '../../stores/filterStore';
-import { useCaptureStore } from '../../stores/captureStore';
 import { useCameraStore } from '../../stores/cameraStore';
 import { useDigicamStore } from '../../stores/digicamStore';
 import { getFilterById } from '../../filters/registry';
@@ -20,7 +18,6 @@ import {
 } from '../../photoModes/nightVision';
 import { TrackedBlob } from '../../photoModes/blobTracker';
 import { applyAdjustments } from '../../filters/applyAdjustments';
-import { aspectRatioToNumeric } from '../../capture/captureUtils';
 import {
   BlobTrackingOverlay,
   BlobTrackingOverlayHandle,
@@ -41,98 +38,6 @@ export interface CameraViewHandle {
   getTrackedBlobs: () => TrackedBlob[];
   setToneParametersDirect: (params: Partial<ToneParameters>, durationMs?: number) => void;
 }
-
-// ── Crop Overlay ─────────────────────────────────────────────────────────
-// CSS-only overlay that masks out-of-ratio areas with semi-transparent scrims.
-// The canvas renders full-frame; this overlay is purely cosmetic.
-const CropOverlay: FC<{
-  aspectRatio: AspectRatio;
-  containerWidth: number;
-  containerHeight: number;
-}> = ({ aspectRatio, containerWidth, containerHeight }) => {
-  if (containerWidth <= 0 || containerHeight <= 0) return null;
-
-  const targetAR = aspectRatioToNumeric(aspectRatio);
-  const containerAR = containerWidth / containerHeight;
-
-  // Default 4:3: if the container matches or is narrower than target, no overlay needed
-  // for pillarbox. If container is wider, we show pillarbox. If taller, letterbox.
-
-  let cropWidth: number;
-  let cropHeight: number;
-
-  if (containerAR > targetAR) {
-    // Container is wider than target → pillarbox (bars on left/right)
-    cropHeight = containerHeight;
-    cropWidth = containerHeight * targetAR;
-  } else {
-    // Container is taller than target → letterbox (bars on top/bottom)
-    cropWidth = containerWidth;
-    cropHeight = containerWidth / targetAR;
-  }
-
-  const offsetX = (containerWidth - cropWidth) / 2;
-  const offsetY = (containerHeight - cropHeight) / 2;
-
-  // If crop matches container closely, no overlay needed
-  if (offsetX < 1 && offsetY < 1) return null;
-
-  return (
-    <div
-      className="absolute inset-0 pointer-events-none z-[5]"
-      data-testid="crop-overlay"
-      aria-hidden="true"
-    >
-      {/* Top scrim */}
-      {offsetY > 0 && (
-        <div
-          className="absolute left-0 right-0 top-0 bg-black/50"
-          style={{ height: `${offsetY}px` }}
-        />
-      )}
-      {/* Bottom scrim */}
-      {offsetY > 0 && (
-        <div
-          className="absolute left-0 right-0 bottom-0 bg-black/50"
-          style={{ height: `${offsetY}px` }}
-        />
-      )}
-      {/* Left scrim */}
-      {offsetX > 0 && (
-        <div
-          className="absolute left-0 bg-black/50"
-          style={{
-            top: `${offsetY}px`,
-            width: `${offsetX}px`,
-            height: `${cropHeight}px`,
-          }}
-        />
-      )}
-      {/* Right scrim */}
-      {offsetX > 0 && (
-        <div
-          className="absolute right-0 bg-black/50"
-          style={{
-            top: `${offsetY}px`,
-            width: `${offsetX}px`,
-            height: `${cropHeight}px`,
-          }}
-        />
-      )}
-
-      {/* Crop frame border (subtle hairline) */}
-      <div
-        className="absolute border border-gray-500/30"
-        style={{
-          left: `${offsetX}px`,
-          top: `${offsetY}px`,
-          width: `${cropWidth}px`,
-          height: `${cropHeight}px`,
-        }}
-      />
-    </div>
-  );
-};
 
 // ── CameraView ───────────────────────────────────────────────────────────
 export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
@@ -156,7 +61,7 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
 
     // Use ref for container size to avoid full React re-renders on resize
     const containerSizeRef = useRef({ width: 0, height: 0 });
-    const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
+    const [, setContainerSize] = useState({ width: 0, height: 0 });
 
     const {
       activeFilterId,
@@ -202,9 +107,8 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       customTint,
       customPalette,
     } = useFilterStore();
-    const { aspectRatio } = useCaptureStore();
     const { mirrorSelfies } = useCameraStore();
-    const { activeDigicamId } = useDigicamStore();
+    const { activeDigicamId, digicamSettings } = useDigicamStore();
     const isFrontFacing = facingMode === 'user';
     const shouldMirror = isFrontFacing && mirrorSelfies;
 
@@ -226,19 +130,26 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       []
     );
 
-    // Track container size for crop overlay positioning & trigger renderer dimension re-measurement
+    // Track viewport container size and trigger renderer dimension re-measurement
     const updateContainerSize = useCallback(() => {
+      let newSize = {
+        width: typeof window !== 'undefined' ? window.innerWidth : 0,
+        height: typeof window !== 'undefined' ? window.innerHeight : 0,
+      };
+
       if (containerRef.current) {
         const rect = containerRef.current.getBoundingClientRect();
-        const newSize = {
-          width: Math.round(rect.width || (typeof window !== 'undefined' ? window.innerWidth : 0)),
-          height: Math.round(rect.height || (typeof window !== 'undefined' ? window.innerHeight : 0)),
-        };
-        // Only trigger React re-render if size actually changed (avoids no-op renders)
-        if (newSize.width !== containerSizeRef.current.width || newSize.height !== containerSizeRef.current.height) {
-          containerSizeRef.current = newSize;
-          setContainerSize(newSize);
+        if (rect.width > 0 && rect.height > 0) {
+          newSize = {
+            width: Math.round(rect.width),
+            height: Math.round(rect.height),
+          };
         }
+      }
+
+      if (newSize.width !== containerSizeRef.current.width || newSize.height !== containerSizeRef.current.height) {
+        containerSizeRef.current = newSize;
+        setContainerSize(newSize);
       }
       rendererRef.current?.invalidateDimensions();
     }, []);
@@ -250,27 +161,44 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       const debouncedUpdate = () => {
         updateContainerSize();
         if (debounceTimer) clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(updateContainerSize, 100);
+        debounceTimer = setTimeout(updateContainerSize, 80);
       };
 
       window.addEventListener('resize', debouncedUpdate);
       window.addEventListener('orientationchange', debouncedUpdate);
 
-      // Listen to Visual Viewport API if supported (handles mobile chrome slide, keyboard, browser zoom)
+      // Visual Viewport API for mobile chrome retraction, keyboard, and pinch zoom
       if (typeof window !== 'undefined' && window.visualViewport) {
         window.visualViewport.addEventListener('resize', debouncedUpdate);
         window.visualViewport.addEventListener('scroll', debouncedUpdate);
       }
 
-      // Listen to Screen Orientation API if supported
+      // Screen Orientation API
       if (typeof screen !== 'undefined' && screen.orientation) {
         screen.orientation.addEventListener('change', debouncedUpdate);
       }
 
+      // ResizeObserver on the actual camera viewport container
       let observer: ResizeObserver | null = null;
       if (typeof ResizeObserver !== 'undefined') {
-        observer = new ResizeObserver(() => {
-          updateContainerSize();
+        observer = new ResizeObserver((entries) => {
+          for (const entry of entries) {
+            const { width, height } = entry.contentRect;
+            if (width > 0 && height > 0) {
+              const newSize = {
+                width: Math.round(width),
+                height: Math.round(height),
+              };
+              if (
+                newSize.width !== containerSizeRef.current.width ||
+                newSize.height !== containerSizeRef.current.height
+              ) {
+                containerSizeRef.current = newSize;
+                setContainerSize(newSize);
+                rendererRef.current?.invalidateDimensions();
+              }
+            }
+          }
         });
 
         if (containerRef.current) {
@@ -438,14 +366,14 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       nightVisionHexGrid,
     ]);
 
-    // 2c. Sync Active Digicam Profile with WebGL2 Renderer
+    // 2c. Sync Active Digicam Profile and Settings with WebGL2 Renderer
     useEffect(() => {
       if (!rendererRef.current) return;
       if ('setDigicamProfile' in rendererRef.current) {
-        const glRenderer = rendererRef.current as WebGL2Renderer;
-        glRenderer.setDigicamProfile(activeDigicamId);
+        const glRenderer = rendererRef.current as any;
+        glRenderer.setDigicamProfile(activeDigicamId, digicamSettings);
       }
-    }, [activeDigicamId]);
+    }, [activeDigicamId, digicamSettings]);
 
     // Helper functions to manage the requestAnimationFrame render loop
     const startRenderLoop = useCallback(() => {
@@ -535,7 +463,14 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
     return (
       <div
         ref={containerRef}
-        className={`relative w-full h-full overflow-hidden bg-[#0A0A0A] flex items-center justify-center ${className}`}
+        className={`camera-viewport-fullscreen select-none pointer-events-none ${className}`}
+        style={{
+          position: 'fixed',
+          inset: 0,
+          width: '100%',
+          height: '100dvh',
+          backgroundColor: '#0A0A0A',
+        }}
         data-testid="camera-view-container"
       >
         {/*
@@ -577,15 +512,19 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
 
         {/*
           Active WebGL2 / 2D Canvas Viewport.
-          Fills container edge-to-edge with object-cover and mirrored on front-facing camera.
+          Genuine fullscreen coverage: fills viewport edge-to-edge with object-cover,
+          mirrored on front-facing camera, without stretching or black letterbox/pillarbox margins.
         */}
         <canvas
           ref={canvasRef}
           data-testid="camera-canvas"
-          className={`w-full h-full block object-cover select-none pointer-events-none transition-transform duration-150 ${
+          className={`absolute inset-0 w-full h-full block object-cover select-none pointer-events-none transition-transform duration-150 ${
             shouldMirror ? '-scale-x-100' : 'scale-x-100'
           }`}
           style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
             width: '100%',
             height: '100%',
             display: 'block',

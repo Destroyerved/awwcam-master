@@ -3,6 +3,7 @@ import { useCaptureStore } from '../../stores/captureStore';
 import { useFilterStore } from '../../stores/filterStore';
 import { useUIStore } from '../../stores/uiStore';
 import { useCameraStore } from '../../stores/cameraStore';
+import { useDigicamStore } from '../../stores/digicamStore';
 import { getFilterById } from '../../filters/registry';
 import { getTintById, getPaletteById } from '../../filters/tints';
 import { CRT_PHOSPHOR_COLORS } from '../../photoModes/crt';
@@ -77,6 +78,7 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
   } = useFilterStore();
   const { soundEnabled } = useUIStore();
   const { facingMode, mirrorSelfies } = useCameraStore();
+  const { activeDigicamId, digicamSettings } = useDigicamStore();
   const isFrontFacing = facingMode === 'user';
   const shouldMirror = isFrontFacing && mirrorSelfies;
 
@@ -178,7 +180,9 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
           nvGoggleMask: nightVisionMask === 'binocular' ? 2.0 : nightVisionMask === 'full' ? 0.0 : 1.0,
           nvHexGrid: nightVisionHexGrid ? 1.0 : 0.0,
         },
-        shouldMirror
+        shouldMirror,
+        activeDigicamId,
+        digicamSettings
       );
 
       // Save to store and transition to reviewing
@@ -354,7 +358,7 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
       data-flow={flowState}
       aria-label={ariaLabel}
       className={`
-        relative w-20 h-20 rounded-full
+        relative w-20 h-20 max-sm:scale-90 rounded-full
         flex items-center justify-center
         p-1 select-none cursor-pointer
         focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-200 focus-visible:ring-offset-4 focus-visible:ring-offset-background

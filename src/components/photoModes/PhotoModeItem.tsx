@@ -22,46 +22,47 @@ export const PhotoModeItem: FC<PhotoModeItemProps> = ({
       role="radio"
       aria-checked={isSelected}
       aria-label={`${mode.name}: ${mode.description}`}
-      className={`w-full py-3 px-1 flex items-center justify-between border-b transition-all duration-150 cursor-pointer text-left outline-none ${
+      className={`w-full py-2.5 px-2 flex items-center justify-between border-b transition-all duration-150 cursor-pointer text-left outline-none ${
         isSelected
-          ? 'border-[#F5F5F0] text-[#F5F5F0] shadow-sm'
-          : 'border-gray-900 text-gray-400 hover:text-gray-200 hover:border-gray-800'
+          ? 'bg-neutral-900/90 border-[#E8492A]/60 shadow-sm'
+          : 'border-white/5 bg-black/20 text-gray-400 hover:text-gray-200 hover:border-white/10 hover:bg-neutral-900/30'
       }`}
     >
-      <div className="flex items-center gap-3 min-w-0">
-        <PhotoModePreview modeId={mode.id} size="md" />
+      <div className="flex items-center gap-3 min-w-0 flex-1">
+        <PhotoModePreview modeId={mode.id} size="sm" />
 
-        <div className="flex flex-col min-w-0">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-col min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
             <span
-              className={`font-mono text-xs tracking-wider uppercase ${
-                isSelected ? 'font-black text-[#F5F5F0]' : 'font-medium'
+              className={`font-mono text-[11px] tracking-wider uppercase font-bold truncate ${
+                isSelected ? 'text-[#F5F5F0]' : 'text-gray-300'
               }`}
             >
               {mode.name}
             </span>
             {mode.id === 'none' && (
-              <span className="font-mono text-[8px] text-gray-400 tracking-widest uppercase">
-                (PASSTHROUGH)
+              <span className="font-mono text-[8px] text-gray-500 tracking-widest uppercase">
+                (OFF)
               </span>
             )}
           </div>
 
-          <span className="font-mono text-[9px] tracking-hud text-gray-400 uppercase truncate">
-            {mode.microDescription || mode.category}
-          </span>
+          <p className="font-mono text-[8.5px] text-gray-400 truncate leading-snug">
+            {mode.description}
+          </p>
         </div>
       </div>
 
       {/* Hardware-style active indicator */}
       <div className="shrink-0 flex items-center justify-center pl-2">
-        <span
-          className={`w-2 h-2 rounded-full transition-all ${
-            isSelected
-              ? 'bg-[#E8492A] scale-100 opacity-100 ring-2 ring-[#E8492A]/30'
-              : 'bg-gray-800 scale-75 opacity-30'
-          }`}
-        />
+        {isSelected ? (
+          <span
+            data-testid={`photo-mode-active-${mode.id}`}
+            className="w-2 h-2 rounded-full bg-[#E8492A] shadow-[0_0_8px_#E8492A]"
+          />
+        ) : (
+          <span className="w-1.5 h-1.5 rounded-full bg-neutral-800" />
+        )}
       </div>
     </button>
   );

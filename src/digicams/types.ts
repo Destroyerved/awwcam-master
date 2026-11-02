@@ -1,6 +1,9 @@
 export interface DigicamProfile {
   id: string;
   name: string;
+  title?: string; // e.g. "01 — COOL CCD"
+  code?: string;  // e.g. "01"
+  mark?: string;  // original Awwcam mark identifier
   description: string;
   icon: string;
   preview: string; // url or path to a static image representing this camera
