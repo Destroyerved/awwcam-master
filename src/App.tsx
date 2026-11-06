@@ -55,6 +55,7 @@ export default function App() {
     const hasOverlay =
       (typeof window !== 'undefined' && window.location.search.includes('hud=always')) ||
       activePanel !== 'none' ||
+      useUIStore.getState().activeSidebar !== 'none' ||
       isDigicamSidebarOpen ||
       isFiltersSidebarOpen ||
       isPhotoModeSidebarOpen ||
@@ -85,7 +86,9 @@ export default function App() {
 
     const handleGlobalKeyDown = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (useDigicamStore.getState().isDigicamSidebarOpen) {
+        if (useUIStore.getState().activeSidebar !== 'none') {
+          useUIStore.getState().setActiveSidebar('none');
+        } else if (useDigicamStore.getState().isDigicamSidebarOpen) {
           useDigicamStore.getState().setDigicamSidebarOpen(false);
         } else if (isFiltersSidebarOpen) {
           useUIStore.getState().setFiltersSidebarOpen(false);

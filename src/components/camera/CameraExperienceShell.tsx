@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect, type FC } from 'react';
+import { useRef, useEffect, type FC } from 'react';
 import { CameraViewport } from './CameraViewport';
 import type { CameraViewHandle } from './CameraView';
 import { CameraTopBar } from '../controls/CameraTopBar';
@@ -9,9 +9,8 @@ import { AspectRatioControl, TimerControl, PrimaryImageControls } from '../contr
 import { ReviewScreen } from '../review';
 import { GalleryView } from '../gallery';
 import { FirstTimeHint, DatamoshHint } from './index';
-import { useUIStore } from '../../stores/uiStore';
+import { useUIStore, type ActiveSidebar } from '../../stores/uiStore';
 import { useCaptureStore } from '../../stores/captureStore';
-import { useDigicamStore } from '../../stores/digicamStore';
 import { CameraFacingMode } from '../../types/camera';
 
 export interface CameraExperienceShellProps {
@@ -28,48 +27,18 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
   className = '',
 }) => {
   const cameraViewRef = useRef<CameraViewHandle>(null);
-  const [activeSidebar, setActiveSidebar] = useState<SidebarSection>('none');
 
   const {
     activePanel,
-    togglePanel,
+    activeSidebar,
+    setActiveSidebar,
+    toggleSidebar,
     closeAllPanels,
-    isFiltersSidebarOpen,
-    setFiltersSidebarOpen,
-    isPhotoModeSidebarOpen,
-    setPhotoModeSidebarOpen,
-    isAdjustOpen,
-    setAdjustOpen,
     hudVisible,
   } = useUIStore();
 
-  const {
-    isDigicamSidebarOpen,
-    setDigicamSidebarOpen,
-  } = useDigicamStore();
-
   const { flowState, lastCapturedResult } = useCaptureStore();
   const isGalleryOpen = activePanel === 'gallery';
-
-  // Synchronize store sidebar state with local activeSidebar
-  useEffect(() => {
-    if (isDigicamSidebarOpen) {
-      setActiveSidebar('digicam');
-    } else if (isFiltersSidebarOpen) {
-      setActiveSidebar('filters');
-    } else if (isPhotoModeSidebarOpen) {
-      setActiveSidebar('photo-mode');
-    } else if (isAdjustOpen) {
-      setActiveSidebar('adjust');
-    } else if (
-      activeSidebar === 'digicam' ||
-      activeSidebar === 'filters' ||
-      activeSidebar === 'photo-mode' ||
-      activeSidebar === 'adjust'
-    ) {
-      setActiveSidebar('none');
-    }
-  }, [isDigicamSidebarOpen, isFiltersSidebarOpen, isPhotoModeSidebarOpen, isAdjustOpen]);
 
   // Support URL query parameters for direct sidebar QA testing
   useEffect(() => {
@@ -77,40 +46,25 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
       const params = new URLSearchParams(window.location.search);
       const sb = params.get('sidebar');
       if (sb === 'digicam') {
-        setDigicamSidebarOpen(true);
+        setActiveSidebar('digicam');
       } else if (sb === 'filters' || sb === 'filter' || sb === 'look') {
-        setFiltersSidebarOpen(true);
+        setActiveSidebar('filters');
       } else if (sb === 'photo-mode' || sb === 'photomode') {
-        setPhotoModeSidebarOpen(true);
+        setActiveSidebar('photo-mode');
       } else if (sb === 'adjust') {
-        setAdjustOpen(true);
+        setActiveSidebar('adjust');
+      } else if (sb === 'gallery') {
+        setActiveSidebar('gallery');
       }
     }
-  }, [setDigicamSidebarOpen, setFiltersSidebarOpen, setPhotoModeSidebarOpen, setAdjustOpen]);
+  }, [setActiveSidebar]);
 
   const handleToggleSidebar = (section: SidebarSection) => {
-    if (section === 'gallery') {
-      handleCloseSidebar();
-      togglePanel('gallery');
-      return;
-    }
-    const next = activeSidebar === section ? 'none' : section;
-    setActiveSidebar(next);
-    setDigicamSidebarOpen(next === 'digicam');
-    setFiltersSidebarOpen(next === 'filters');
-    setPhotoModeSidebarOpen(next === 'photo-mode');
-    setAdjustOpen(next === 'adjust');
-    if (next !== 'none') {
-      closeAllPanels();
-    }
+    toggleSidebar(section as ActiveSidebar);
   };
 
   const handleCloseSidebar = () => {
     setActiveSidebar('none');
-    setDigicamSidebarOpen(false);
-    setFiltersSidebarOpen(false);
-    setPhotoModeSidebarOpen(false);
-    setAdjustOpen(false);
   };
 
   return (

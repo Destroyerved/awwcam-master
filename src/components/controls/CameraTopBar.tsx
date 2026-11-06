@@ -1,4 +1,4 @@
-import { useState, type FC } from 'react';
+import { type FC } from 'react';
 import { useUIStore } from '../../stores/uiStore';
 import { useCaptureStore } from '../../stores/captureStore';
 import { useCameraStore } from '../../stores/cameraStore';
@@ -14,16 +14,14 @@ export interface CameraTopBarProps {
 }
 
 export const CameraTopBar: FC<CameraTopBarProps> = ({ className = '', onToggleFacing }) => {
-  const { togglePanel, activePanel, hudVisible, setCurrentScreen, isPhotoModeSidebarOpen, isAdjustOpen, isFiltersSidebarOpen } = useUIStore();
-  const { timerMode, setTimerMode } = useCaptureStore();
+  const { togglePanel, activePanel, activeSidebar, hudVisible, setCurrentScreen, isPhotoModeSidebarOpen, isAdjustOpen, isFiltersSidebarOpen } = useUIStore();
+  const { timerMode, setTimerMode, flashMode, cycleFlashMode } = useCaptureStore();
   const { facingMode, toggleFacingMode } = useCameraStore();
   const { activeDigicamId, isDigicamSidebarOpen } = useDigicamStore();
   const { activePhotoModeId } = useFilterStore();
   const { isFullscreen, toggleFullscreen } = useFullscreen();
 
-  const [flashMode, setFlashMode] = useState<'off' | 'auto' | 'on'>('auto');
-
-  const isSidebarOpen = isDigicamSidebarOpen || isFiltersSidebarOpen || isPhotoModeSidebarOpen || isAdjustOpen;
+  const isSidebarOpen = activeSidebar !== 'none' || isDigicamSidebarOpen || isFiltersSidebarOpen || isPhotoModeSidebarOpen || isAdjustOpen;
   const activeDigicam = activeDigicamId ? getDigicamById(activeDigicamId) : null;
   const isPhotoModeActive = Boolean(activePhotoModeId && activePhotoModeId !== 'none');
   const activePhotoMode = isPhotoModeActive ? getPhotoModeById(activePhotoModeId) : null;
@@ -40,9 +38,7 @@ export const CameraTopBar: FC<CameraTopBarProps> = ({ className = '', onToggleFa
   };
 
   const handleCycleFlash = () => {
-    if (flashMode === 'auto') setFlashMode('on');
-    else if (flashMode === 'on') setFlashMode('off');
-    else setFlashMode('auto');
+    cycleFlashMode();
   };
 
   const handleToggleLens = () => {

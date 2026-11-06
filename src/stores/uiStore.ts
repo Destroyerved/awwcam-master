@@ -1,9 +1,13 @@
 import { create } from 'zustand';
 import { UIPanel, AppScreen, TerminalTheme, TerminalAccent } from '../types/ui';
+import { useDigicamStore } from './digicamStore';
+
+export type ActiveSidebar = 'none' | 'digicam' | 'filters' | 'photo-mode' | 'adjust' | 'gallery';
 
 export interface UIState {
   hudVisible: boolean;
   activePanel: UIPanel;
+  activeSidebar: ActiveSidebar;
   activeCameraSection: 'look' | 'mode' | 'tone' | 'palette';
   isPhotoModeSidebarOpen: boolean;
   isAdjustOpen: boolean;
@@ -25,6 +29,8 @@ export interface UIState {
   toggleHud: () => void;
   setActivePanel: (panel: UIPanel) => void;
   togglePanel: (panel: UIPanel) => void;
+  setActiveSidebar: (sidebar: ActiveSidebar) => void;
+  toggleSidebar: (sidebar: ActiveSidebar) => void;
   setActiveCameraSection: (section: 'look' | 'mode' | 'tone' | 'palette') => void;
   setPhotoModeSidebarOpen: (open: boolean) => void;
   togglePhotoModeSidebar: () => void;
@@ -54,6 +60,7 @@ export interface UIState {
 const initialState = {
   hudVisible: true,
   activePanel: 'none' as UIPanel,
+  activeSidebar: 'none' as ActiveSidebar,
   activeCameraSection: 'look' as 'look' | 'mode' | 'tone' | 'palette',
   isPhotoModeSidebarOpen: false,
   isAdjustOpen: false,
@@ -81,6 +88,26 @@ export const useUIStore = create<UIState>((set) => ({
     set((state) => ({
       activePanel: state.activePanel === panel ? 'none' : panel,
     })),
+  setActiveSidebar: (activeSidebar) => {
+    useDigicamStore.setState({ isDigicamSidebarOpen: activeSidebar === 'digicam' });
+    set({
+      activeSidebar,
+      isPhotoModeSidebarOpen: activeSidebar === 'photo-mode',
+      isAdjustOpen: activeSidebar === 'adjust',
+      isFiltersSidebarOpen: activeSidebar === 'filters',
+    });
+  },
+  toggleSidebar: (sidebar) => {
+    const current = useUIStore.getState().activeSidebar;
+    const next = current === sidebar ? 'none' : sidebar;
+    useDigicamStore.setState({ isDigicamSidebarOpen: next === 'digicam' });
+    set({
+      activeSidebar: next,
+      isPhotoModeSidebarOpen: next === 'photo-mode',
+      isAdjustOpen: next === 'adjust',
+      isFiltersSidebarOpen: next === 'filters',
+    });
+  },
   setActiveCameraSection: (activeCameraSection) => set({ activeCameraSection }),
   setPhotoModeSidebarOpen: (isPhotoModeSidebarOpen) => set({ isPhotoModeSidebarOpen }),
   togglePhotoModeSidebar: () =>
@@ -113,6 +140,15 @@ export const useUIStore = create<UIState>((set) => ({
   },
   setTerminalAccent: (terminalAccent) => set({ terminalAccent, terminalTheme: terminalAccent }),
   setHasBooted: (hasBooted) => set({ hasBooted }),
-  closeAllPanels: () => set({ activePanel: 'none', isPhotoModeSidebarOpen: false, isAdjustOpen: false, isFiltersSidebarOpen: false }),
+  closeAllPanels: () => {
+    useDigicamStore.setState({ isDigicamSidebarOpen: false });
+    set({
+      activePanel: 'none',
+      activeSidebar: 'none',
+      isPhotoModeSidebarOpen: false,
+      isAdjustOpen: false,
+      isFiltersSidebarOpen: false,
+    });
+  },
   resetUI: () => set(initialState),
 }));

@@ -10,6 +10,7 @@ import { PhotoModeList, PhotoModeControls } from '../photoModes';
 import { getPhotoModeById } from '../../photoModes';
 import { AdjustPanel } from '../adjust';
 import { FiltersPanel } from '../filters';
+import { GallerySidebarPanel } from '../gallery';
 import type { ToneParameters } from '../../rendering/WebGL2Renderer';
 
 export interface CameraSidebarContainerProps {
@@ -65,6 +66,9 @@ export const CameraSidebarContainer: FC<CameraSidebarContainerProps> = ({
   } else if (activeSidebar === 'adjust') {
     title = 'ADJUST';
     badge = 'IMAGE ENGINE';
+  } else if (activeSidebar === 'gallery') {
+    title = 'GALLERY';
+    badge = 'DARKROOM ARCHIVE';
   }
 
   return (
@@ -82,6 +86,8 @@ export const CameraSidebarContainer: FC<CameraSidebarContainerProps> = ({
           ? 'photo-mode-sidebar'
           : activeSidebar === 'adjust'
           ? 'adjust-sidebar'
+          : activeSidebar === 'gallery'
+          ? 'gallery-sidebar'
           : 'camera-sidebar-container'
       }
       className={`fixed z-40 bg-black/85 backdrop-blur-2xl text-[#F5F5F0] flex flex-col shadow-2xl pointer-events-auto select-none max-sm:bottom-0 max-sm:inset-x-0 max-sm:top-auto max-sm:w-full max-sm:max-w-none max-sm:max-h-[58vh] max-sm:rounded-t-2xl max-sm:border-t max-sm:border-l-0 max-sm:border-white/15 max-sm:animate-in max-sm:slide-in-from-bottom max-sm:landscape:top-0 max-sm:landscape:bottom-0 max-sm:landscape:right-0 max-sm:landscape:left-auto max-sm:landscape:w-[280px] max-sm:landscape:max-h-none max-sm:landscape:rounded-none max-sm:landscape:border-l max-sm:landscape:border-t-0 max-sm:landscape:slide-in-from-right sm:top-0 sm:bottom-0 sm:right-0 sm:left-auto sm:w-[320px] md:w-[340px] lg:w-[360px] sm:max-h-none sm:rounded-none sm:border-l sm:border-t-0 sm:border-white/10 sm:animate-in sm:slide-in-from-right duration-250 ${className}`}
@@ -113,7 +119,9 @@ export const CameraSidebarContainer: FC<CameraSidebarContainerProps> = ({
               ? 'close-filters-sidebar-btn'
               : activeSidebar === 'photo-mode'
               ? 'close-photo-mode-sidebar-btn'
-              : 'close-adjust-sidebar-btn'
+              : activeSidebar === 'adjust'
+              ? 'close-adjust-sidebar-btn'
+              : 'close-gallery-sidebar-btn'
           }
           aria-label="Close Sidebar"
           className="w-7 h-7 flex items-center justify-center font-mono text-xs border border-white/10 rounded-md text-gray-400 hover:text-white hover:border-white/30 hover:bg-white/5 transition-colors cursor-pointer"
@@ -231,6 +239,13 @@ export const CameraSidebarContainer: FC<CameraSidebarContainerProps> = ({
         {activeSidebar === 'adjust' && (
           <div data-testid="sidebar-adjust-view" className="space-y-4">
             <AdjustPanel rendererPush={rendererPush} />
+          </div>
+        )}
+
+        {/* ── SECTION 4: GALLERY ARCHIVE ── */}
+        {activeSidebar === 'gallery' && (
+          <div data-testid="sidebar-gallery-view" className="space-y-4">
+            <GallerySidebarPanel />
           </div>
         )}
       </div>
