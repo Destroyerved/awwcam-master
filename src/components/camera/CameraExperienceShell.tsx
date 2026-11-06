@@ -32,7 +32,10 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
 
   const {
     activePanel,
+    togglePanel,
     closeAllPanels,
+    isFiltersSidebarOpen,
+    setFiltersSidebarOpen,
     isPhotoModeSidebarOpen,
     setPhotoModeSidebarOpen,
     isAdjustOpen,
@@ -52,14 +55,21 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
   useEffect(() => {
     if (isDigicamSidebarOpen) {
       setActiveSidebar('digicam');
+    } else if (isFiltersSidebarOpen) {
+      setActiveSidebar('filters');
     } else if (isPhotoModeSidebarOpen) {
       setActiveSidebar('photo-mode');
     } else if (isAdjustOpen) {
       setActiveSidebar('adjust');
-    } else if (activeSidebar === 'digicam' || activeSidebar === 'photo-mode' || activeSidebar === 'adjust') {
+    } else if (
+      activeSidebar === 'digicam' ||
+      activeSidebar === 'filters' ||
+      activeSidebar === 'photo-mode' ||
+      activeSidebar === 'adjust'
+    ) {
       setActiveSidebar('none');
     }
-  }, [isDigicamSidebarOpen, isPhotoModeSidebarOpen, isAdjustOpen]);
+  }, [isDigicamSidebarOpen, isFiltersSidebarOpen, isPhotoModeSidebarOpen, isAdjustOpen]);
 
   // Support URL query parameters for direct sidebar QA testing
   useEffect(() => {
@@ -68,25 +78,37 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
       const sb = params.get('sidebar');
       if (sb === 'digicam') {
         setDigicamSidebarOpen(true);
+      } else if (sb === 'filters' || sb === 'filter' || sb === 'look') {
+        setFiltersSidebarOpen(true);
       } else if (sb === 'photo-mode' || sb === 'photomode') {
         setPhotoModeSidebarOpen(true);
       } else if (sb === 'adjust') {
         setAdjustOpen(true);
       }
     }
-  }, [setDigicamSidebarOpen, setPhotoModeSidebarOpen, setAdjustOpen]);
+  }, [setDigicamSidebarOpen, setFiltersSidebarOpen, setPhotoModeSidebarOpen, setAdjustOpen]);
 
   const handleToggleSidebar = (section: SidebarSection) => {
+    if (section === 'gallery') {
+      handleCloseSidebar();
+      togglePanel('gallery');
+      return;
+    }
     const next = activeSidebar === section ? 'none' : section;
     setActiveSidebar(next);
     setDigicamSidebarOpen(next === 'digicam');
+    setFiltersSidebarOpen(next === 'filters');
     setPhotoModeSidebarOpen(next === 'photo-mode');
     setAdjustOpen(next === 'adjust');
+    if (next !== 'none') {
+      closeAllPanels();
+    }
   };
 
   const handleCloseSidebar = () => {
     setActiveSidebar('none');
     setDigicamSidebarOpen(false);
+    setFiltersSidebarOpen(false);
     setPhotoModeSidebarOpen(false);
     setAdjustOpen(false);
   };

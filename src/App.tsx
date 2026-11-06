@@ -30,6 +30,7 @@ export default function App() {
     setSkipLanding,
     isPhotoModeSidebarOpen,
     isAdjustOpen,
+    isFiltersSidebarOpen,
   } = useUIStore();
   const isDigicamSidebarOpen = useDigicamStore((state) => state.isDigicamSidebarOpen);
   
@@ -55,6 +56,7 @@ export default function App() {
       (typeof window !== 'undefined' && window.location.search.includes('hud=always')) ||
       activePanel !== 'none' ||
       isDigicamSidebarOpen ||
+      isFiltersSidebarOpen ||
       isPhotoModeSidebarOpen ||
       isAdjustOpen ||
       flowState === 'reviewing' ||
@@ -75,7 +77,7 @@ export default function App() {
       events.forEach((evt) => window.removeEventListener(evt, resetIdleTimer));
       if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
     };
-  }, [currentScreen, activePanel, isPhotoModeSidebarOpen, isAdjustOpen, flowState, isGalleryOpen, resetIdleTimer]);
+  }, [currentScreen, activePanel, isFiltersSidebarOpen, isPhotoModeSidebarOpen, isAdjustOpen, flowState, isGalleryOpen, resetIdleTimer]);
 
   // Global Escape keydown handler
   useEffect(() => {
@@ -85,6 +87,8 @@ export default function App() {
       if (e.key === 'Escape') {
         if (useDigicamStore.getState().isDigicamSidebarOpen) {
           useDigicamStore.getState().setDigicamSidebarOpen(false);
+        } else if (isFiltersSidebarOpen) {
+          useUIStore.getState().setFiltersSidebarOpen(false);
         } else if (isPhotoModeSidebarOpen) {
           useUIStore.getState().setPhotoModeSidebarOpen(false);
         } else if (isAdjustOpen) {

@@ -32,78 +32,28 @@ describe('PHASE 06 — DEDICATED ADJUSTMENT PANEL', () => {
     expect(onToggleSidebar).toHaveBeenCalledWith('adjust');
   });
 
-  it('2. Internal navigation: Contains exactly LOOK, PALETTE, and TONE sections', () => {
+  it('2. Internal navigation: Contains exactly PALETTE and TONE sections (LOOK moved to dedicated FILTERS sidebar)', () => {
     useUIStore.setState({ isAdjustOpen: true });
     render(<AdjustSidebar />);
 
     expect(screen.getByTestId('adjust-sidebar')).toBeInTheDocument();
     expect(screen.getByText('ADJUST')).toBeInTheDocument();
 
-    const lookTab = screen.getByTestId('adjust-tab-look');
     const paletteTab = screen.getByTestId('adjust-tab-palette');
     const toneTab = screen.getByTestId('adjust-tab-tone');
 
-    expect(lookTab).toBeInTheDocument();
     expect(paletteTab).toBeInTheDocument();
     expect(toneTab).toBeInTheDocument();
+    expect(screen.queryByTestId('adjust-tab-look')).not.toBeInTheDocument();
 
-    // Default active tab is LOOK
-    expect(screen.getByTestId('adjust-look-section')).toBeInTheDocument();
-    expect(screen.queryByTestId('adjust-palette-section')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('adjust-tone-section')).not.toBeInTheDocument();
-
-    // Switch to PALETTE
-    fireEvent.click(paletteTab);
-    expect(screen.queryByTestId('adjust-look-section')).not.toBeInTheDocument();
+    // Default active tab is PALETTE
     expect(screen.getByTestId('adjust-palette-section')).toBeInTheDocument();
     expect(screen.queryByTestId('adjust-tone-section')).not.toBeInTheDocument();
 
     // Switch to TONE
     fireEvent.click(toneTab);
-    expect(screen.queryByTestId('adjust-look-section')).not.toBeInTheDocument();
     expect(screen.queryByTestId('adjust-palette-section')).not.toBeInTheDocument();
     expect(screen.getByTestId('adjust-tone-section')).toBeInTheDocument();
-  });
-
-  it('3. LOOK: Displays all photographic presets and selecting changes only activeLook', () => {
-    useUIStore.setState({ isAdjustOpen: true });
-    // Pre-populate independent states
-    act(() => {
-      useDigicamStore.getState().setActiveDigicamId('ccd-01');
-      useFilterStore.getState().setActivePhotoModeId('crt');
-      useFilterStore.getState().setActivePaletteId('golden-hour');
-      useFilterStore.getState().setActiveFilterId('classic');
-    });
-
-    render(<AdjustSidebar />);
-
-    // Expected photographic presets
-    const expectedPresetIds = [
-      'classic',
-      'soft-mono',
-      'noir',
-      'silver',
-      'high-contrast',
-      'faded',
-      'deep-black',
-    ];
-
-    expectedPresetIds.forEach((id) => {
-      expect(screen.getByTestId(`look-preset-${id}`)).toBeInTheDocument();
-    });
-
-    // Select Noir preset
-    const noirBtn = screen.getByTestId('look-preset-noir');
-    fireEvent.click(noirBtn);
-
-    // Only activeFilterId changed
-    expect(useFilterStore.getState().activeFilterId).toBe('noir');
-    expect(screen.getByTestId('look-active-noir')).toBeInTheDocument();
-
-    // Other systems remained untouched
-    expect(useDigicamStore.getState().activeDigicamId).toBe('ccd-01');
-    expect(useFilterStore.getState().activePhotoModeId).toBe('crt');
-    expect(useFilterStore.getState().activePaletteId).toBe('golden-hour');
   });
 
   it('4. PALETTE: Displays 3-zone grading presets & custom palette and selecting changes only activePalette', () => {

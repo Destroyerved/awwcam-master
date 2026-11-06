@@ -1,6 +1,5 @@
 import { useState, type FC, type ChangeEvent } from 'react';
 import { useFilterStore } from '../../stores/filterStore';
-import { FILTER_REGISTRY } from '../../filters/registry';
 import {
   PALETTE_REGISTRY,
   CUSTOM_PALETTE_ID,
@@ -8,7 +7,7 @@ import {
 } from '../../filters/tints';
 import type { ToneParameters } from '../../rendering/WebGL2Renderer';
 
-export type AdjustTab = 'look' | 'palette' | 'tone';
+export type AdjustTab = 'palette' | 'tone';
 
 export interface AdjustPanelProps {
   className?: string;
@@ -19,11 +18,9 @@ export const AdjustPanel: FC<AdjustPanelProps> = ({
   className = '',
   rendererPush: _rendererPush,
 }) => {
-  const [activeTab, setActiveTab] = useState<AdjustTab>('look');
+  const [activeTab, setActiveTab] = useState<AdjustTab>('palette');
 
   const {
-    activeFilterId,
-    setActiveFilterId,
     activePaletteId,
     setActivePaletteId,
     paletteStrength,
@@ -35,9 +32,6 @@ export const AdjustPanel: FC<AdjustPanelProps> = ({
     resetAdjustments,
   } = useFilterStore();
 
-  // Filter photographic presets for LOOK (Classic, Soft Mono, Noir, Silver, High Contrast, Faded, Deep Black)
-  const lookPresets = FILTER_REGISTRY.filter((f) => f.id !== 'none' && f.id !== 'dither-1bit');
-
   const customPaletteDef = createCustomPaletteDefinition(customPalette);
 
   return (
@@ -46,28 +40,12 @@ export const AdjustPanel: FC<AdjustPanelProps> = ({
       className={`flex flex-col h-full text-[#F5F5F0] select-none ${className}`}
     >
       <div data-testid="primary-image-controls" className="flex flex-col h-full">
-        {/* ── INTERNAL NAVIGATION TABS: LOOK | PALETTE | TONE ── */}
+        {/* ── INTERNAL NAVIGATION TABS: PALETTE | TONE ── */}
         <div
           role="tablist"
           aria-label="Adjustment Sections"
-          className="grid grid-cols-3 gap-1 p-1 bg-black/60 border border-white/10 rounded-lg shrink-0 mb-4"
+          className="grid grid-cols-2 gap-1 p-1 bg-black/60 border border-white/10 rounded-lg shrink-0 mb-4"
         >
-          <button
-            type="button"
-            role="tab"
-            id="tab-adjust-look"
-            aria-selected={activeTab === 'look'}
-            data-testid="adjust-tab-look"
-            onClick={() => setActiveTab('look')}
-            className={`py-1.5 font-mono text-[10px] tracking-widest uppercase rounded transition-all cursor-pointer text-center ${
-              activeTab === 'look'
-                ? 'bg-white/15 text-white font-bold border border-white/20 shadow-sm'
-                : 'text-gray-400 hover:text-white hover:bg-white/5 border border-transparent'
-            }`}
-          >
-            <span data-testid="tab-look-btn">LOOK</span>
-          </button>
-
           <button
             type="button"
             role="tab"
@@ -103,111 +81,7 @@ export const AdjustPanel: FC<AdjustPanelProps> = ({
 
         {/* ── TAB CONTENT ── */}
         <div className="flex-1 overflow-y-auto space-y-4 hide-scrollbar">
-          {/* ── 1. LOOK: PHOTOGRAPHIC PRESETS ── */}
-          {activeTab === 'look' && (
-            <div data-testid="adjust-look-section" className="space-y-3">
-              <div data-testid="look-section-container" className="space-y-3">
-              <div className="flex items-center justify-between border-b border-white/5 pb-2">
-                <span className="font-mono text-[9px] text-gray-400 uppercase tracking-widest">
-                  PHOTOGRAPHIC PRESETS
-                </span>
-                <span className="font-mono text-[9px] text-[#E8492A] uppercase font-bold">
-                  {activeFilterId.toUpperCase()}
-                </span>
-              </div>
-
-              <div className="space-y-1.5" role="radiogroup" aria-label="Look Presets">
-                {lookPresets.map((preset) => {
-                  const isSelected = activeFilterId === preset.id;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={isSelected}
-                      data-testid={`look-preset-${preset.id}`}
-                      onClick={() => setActiveFilterId(preset.id)}
-                      className={`w-full p-2.5 flex items-center justify-between rounded border transition-all text-left cursor-pointer ${
-                        isSelected
-                          ? 'bg-neutral-900/90 border-[#E8492A]/60 shadow-sm text-white'
-                          : 'bg-black/30 border-white/5 text-gray-300 hover:border-white/15 hover:bg-neutral-900/40'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        {/* Gradient Preview Swatch */}
-                        <div
-                          className="w-8 h-8 rounded shrink-0 border border-white/10 overflow-hidden flex items-center justify-center bg-black"
-                          aria-hidden="true"
-                        >
-                          <div
-                            className="w-full h-full"
-                            style={{
-                              background:
-                                preset.id === 'noir'
-                                  ? 'linear-gradient(135deg, #000 0%, #333 40%, #fff 100%)'
-                                  : preset.id === 'silver'
-                                  ? 'linear-gradient(135deg, #222 0%, #999 60%, #eee 100%)'
-                                  : preset.id === 'soft-mono'
-                                  ? 'linear-gradient(135deg, #222 0%, #666 50%, #aaa 100%)'
-                                  : preset.id === 'high-contrast'
-                                  ? 'linear-gradient(135deg, #000 45%, #fff 55%)'
-                                  : preset.id === 'faded'
-                                  ? 'linear-gradient(135deg, #2a2a2a 0%, #777 60%, #bbb 100%)'
-                                  : preset.id === 'deep-black'
-                                  ? 'linear-gradient(135deg, #000 0%, #111 60%, #fff 100%)'
-                                  : 'linear-gradient(135deg, #111 0%, #777 50%, #eee 100%)',
-                            }}
-                          />
-                        </div>
-
-                        <div className="flex flex-col min-w-0">
-                          <span
-                            className={`font-mono text-xs tracking-wider uppercase font-bold truncate ${
-                              isSelected ? 'text-white' : 'text-gray-200'
-                            }`}
-                          >
-                            {preset.label}
-                          </span>
-                          <span className="font-mono text-[8.5px] text-gray-400 truncate">
-                            {preset.id === 'classic'
-                              ? 'Balanced tonal range & fine grain'
-                              : preset.id === 'soft-mono'
-                              ? 'Low contrast with airy midtones'
-                              : preset.id === 'noir'
-                              ? 'High contrast cinematic shadows'
-                              : preset.id === 'silver'
-                              ? 'Rich silvery highlights & gentle blacks'
-                              : preset.id === 'high-contrast'
-                              ? 'Aggressive dynamic punch'
-                              : preset.id === 'faded'
-                              ? 'Muted shadows with matte finish'
-                              : preset.id === 'deep-black'
-                              ? 'Stark black tones and punchy whites'
-                              : 'Authentic monochrome emulation'}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Active indicator dot */}
-                      <div className="shrink-0 pl-2">
-                        {isSelected ? (
-                          <span
-                            data-testid={`look-active-${preset.id}`}
-                            className="w-2 h-2 rounded-full bg-[#E8492A] shadow-[0_0_8px_#E8492A] block"
-                          />
-                        ) : (
-                          <span className="w-1.5 h-1.5 rounded-full bg-neutral-800 block" />
-                        )}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            </div>
-          )}
-
-          {/* ── 2. PALETTE: 3-ZONE GRADING PRESETS & CUSTOM ── */}
+          {/* ── 1. PALETTE: 3-ZONE GRADING PRESETS & CUSTOM ── */}
           {activeTab === 'palette' && (
             <div data-testid="adjust-palette-section" className="space-y-3">
               <div data-testid="palette-section-container" className="space-y-3">

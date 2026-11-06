@@ -18,3 +18,7 @@ export * from './CameraNavigationRail';
 export * from './CameraBottomDock';
 export * from './CameraSidebarContainer';
 export * from './ShutterControl';
+export * from '../icons/FiltersIcon';
+export * from '../filters/FiltersPanel';
+export * from '../filters/FiltersSidebar';
+

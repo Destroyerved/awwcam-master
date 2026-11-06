@@ -14,7 +14,7 @@ export interface CameraTopBarProps {
 }
 
 export const CameraTopBar: FC<CameraTopBarProps> = ({ className = '', onToggleFacing }) => {
-  const { togglePanel, activePanel, hudVisible, setCurrentScreen, isPhotoModeSidebarOpen, isAdjustOpen } = useUIStore();
+  const { togglePanel, activePanel, hudVisible, setCurrentScreen, isPhotoModeSidebarOpen, isAdjustOpen, isFiltersSidebarOpen } = useUIStore();
   const { timerMode, setTimerMode } = useCaptureStore();
   const { facingMode, toggleFacingMode } = useCameraStore();
   const { activeDigicamId, isDigicamSidebarOpen } = useDigicamStore();
@@ -23,7 +23,7 @@ export const CameraTopBar: FC<CameraTopBarProps> = ({ className = '', onToggleFa
 
   const [flashMode, setFlashMode] = useState<'off' | 'auto' | 'on'>('auto');
 
-  const isSidebarOpen = isDigicamSidebarOpen || isPhotoModeSidebarOpen || isAdjustOpen;
+  const isSidebarOpen = isDigicamSidebarOpen || isFiltersSidebarOpen || isPhotoModeSidebarOpen || isAdjustOpen;
   const activeDigicam = activeDigicamId ? getDigicamById(activeDigicamId) : null;
   const isPhotoModeActive = Boolean(activePhotoModeId && activePhotoModeId !== 'none');
   const activePhotoMode = isPhotoModeActive ? getPhotoModeById(activePhotoModeId) : null;

@@ -2,8 +2,9 @@ import { type FC } from 'react';
 import { useUIStore } from '../../stores/uiStore';
 import { useDigicamStore } from '../../stores/digicamStore';
 import { useFilterStore } from '../../stores/filterStore';
+import { FiltersIcon } from '../icons/FiltersIcon';
 
-export type SidebarSection = 'none' | 'digicam' | 'photo-mode' | 'adjust';
+export type SidebarSection = 'none' | 'digicam' | 'filters' | 'photo-mode' | 'adjust' | 'gallery';
 
 export interface CameraNavigationRailProps {
   activeSidebar: SidebarSection;
@@ -16,12 +17,13 @@ export const CameraNavigationRail: FC<CameraNavigationRailProps> = ({
   onToggleSidebar,
   className = '',
 }) => {
-  const { hudVisible } = useUIStore();
+  const { hudVisible, activePanel } = useUIStore();
   const { activeDigicamId } = useDigicamStore();
-  const { activePhotoModeId } = useFilterStore();
+  const { activePhotoModeId, activeFilterId } = useFilterStore();
 
   const isPhotoModeActive = Boolean(activePhotoModeId && activePhotoModeId !== 'none');
   const isDigicamActive = Boolean(activeDigicamId && activeDigicamId !== 'none');
+  const isFilterActive = Boolean(activeFilterId && activeFilterId !== 'none' && activeFilterId !== 'classic');
 
   return (
     <nav
@@ -61,6 +63,31 @@ export const CameraNavigationRail: FC<CameraNavigationRailProps> = ({
         </svg>
         <span className="font-mono text-[7px] sm:text-[9px] tracking-wider font-semibold uppercase leading-none">
           DIGICAM
+        </span>
+      </button>
+
+      {/* ── 2. FILTERS BUTTON ── */}
+      <button
+        type="button"
+        onClick={() => onToggleSidebar('filters')}
+        data-testid="rail-filters-btn"
+        aria-label="Open Photographic Filters"
+        aria-expanded={activeSidebar === 'filters'}
+        className={`group relative flex flex-col items-center justify-center w-11 h-13 sm:w-13 sm:h-15 md:w-14 md:h-16 min-h-[38px] rounded-xl transition-all duration-200 cursor-pointer ${
+          activeSidebar === 'filters'
+            ? 'bg-white/15 text-white shadow-inner border border-white/20'
+            : 'text-gray-400 hover:text-white hover:bg-white/5 border border-transparent'
+        }`}
+      >
+        {isFilterActive && (
+          <span
+            className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#E8492A]"
+            aria-hidden="true"
+          />
+        )}
+        <FiltersIcon className="w-4.5 h-4.5 sm:w-5 sm:h-5 mb-0.5 sm:mb-1" />
+        <span className="font-mono text-[7px] sm:text-[9px] tracking-wider font-semibold uppercase leading-none">
+          FILTERS
         </span>
       </button>
 
@@ -120,6 +147,29 @@ export const CameraNavigationRail: FC<CameraNavigationRailProps> = ({
         </svg>
         <span className="font-mono text-[7px] sm:text-[9px] tracking-wider font-semibold uppercase leading-none">
           ADJUST
+        </span>
+      </button>
+
+      {/* ── 5. GALLERY BUTTON ── */}
+      <button
+        type="button"
+        onClick={() => onToggleSidebar('gallery')}
+        data-testid="rail-gallery-btn"
+        aria-label="Open Captured Photos Gallery"
+        aria-expanded={activeSidebar === 'gallery' || activePanel === 'gallery'}
+        className={`group relative flex flex-col items-center justify-center w-11 h-13 sm:w-13 sm:h-15 md:w-14 md:h-16 min-h-[38px] rounded-xl transition-all duration-200 cursor-pointer ${
+          activeSidebar === 'gallery' || activePanel === 'gallery'
+            ? 'bg-white/15 text-white shadow-inner border border-white/20'
+            : 'text-gray-400 hover:text-white hover:bg-white/5 border border-transparent'
+        }`}
+      >
+        <svg className="w-4.5 h-4.5 sm:w-5 sm:h-5 mb-0.5 sm:mb-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <circle cx="8.5" cy="8.5" r="1.5" />
+          <path d="M21 15l-5-5L5 21" />
+        </svg>
+        <span className="font-mono text-[7px] sm:text-[9px] tracking-wider font-semibold uppercase leading-none">
+          GALLERY
         </span>
       </button>
     </nav>

@@ -9,6 +9,7 @@ import { DigicamSettingsPanel } from '../digicams/DigicamSettingsPanel';
 import { PhotoModeList, PhotoModeControls } from '../photoModes';
 import { getPhotoModeById } from '../../photoModes';
 import { AdjustPanel } from '../adjust';
+import { FiltersPanel } from '../filters';
 import type { ToneParameters } from '../../rendering/WebGL2Renderer';
 
 export interface CameraSidebarContainerProps {
@@ -55,6 +56,9 @@ export const CameraSidebarContainer: FC<CameraSidebarContainerProps> = ({
   if (activeSidebar === 'digicam') {
     title = 'DIGICAM';
     badge = 'CAMERA COLLECTION';
+  } else if (activeSidebar === 'filters') {
+    title = 'FILTERS';
+    badge = 'PREDEFINED LOOKS';
   } else if (activeSidebar === 'photo-mode') {
     title = 'PHOTO MODE';
     badge = isModeActive ? `[${activeMode?.shortLabel || activeMode?.name}]` : 'OPTICAL SENSORS';
@@ -72,6 +76,8 @@ export const CameraSidebarContainer: FC<CameraSidebarContainerProps> = ({
       data-testid={
         activeSidebar === 'digicam'
           ? 'digicam-sidebar'
+          : activeSidebar === 'filters'
+          ? 'filters-sidebar'
           : activeSidebar === 'photo-mode'
           ? 'photo-mode-sidebar'
           : activeSidebar === 'adjust'
@@ -103,6 +109,8 @@ export const CameraSidebarContainer: FC<CameraSidebarContainerProps> = ({
           data-testid={
             activeSidebar === 'digicam'
               ? 'close-digicam-sidebar-btn'
+              : activeSidebar === 'filters'
+              ? 'close-filters-sidebar-btn'
               : activeSidebar === 'photo-mode'
               ? 'close-photo-mode-sidebar-btn'
               : 'close-adjust-sidebar-btn'
@@ -190,6 +198,13 @@ export const CameraSidebarContainer: FC<CameraSidebarContainerProps> = ({
                 );
               })}
             </div>
+          </div>
+        )}
+
+        {/* ── SECTION: FILTERS ── */}
+        {activeSidebar === 'filters' && (
+          <div data-testid="sidebar-filters-view" className="space-y-4">
+            <FiltersPanel />
           </div>
         )}
 

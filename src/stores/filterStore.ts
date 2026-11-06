@@ -96,7 +96,8 @@ export interface FilterState {
   nightVisionHexGrid: boolean; // default true
 
   // Actions
-  setActiveFilterId: (id: string) => void;
+  setActiveFilterId: (id: string, preserveTone?: boolean) => void;
+  resetLookPreset: () => void;
   setActivePhotoMode: (id: string) => void;
   setActivePhotoModeId: (id: string) => void;
   setCrtIntensity: (intensity: number) => void;
@@ -590,11 +591,17 @@ export const useFilterStore = create<FilterState>((set, get) => ({
     }
   },
 
-  // Switching filters resets adjustments to defaults while preserving independent tint/palette
-  setActiveFilterId: (activeFilterId) =>
-    set({
+  // Switching filters sets active filter. If preserveTone is true, existing tone adjustments are retained.
+  setActiveFilterId: (activeFilterId, preserveTone = false) =>
+    set(() => ({
       activeFilterId,
-      adjustmentOverrides: { ...DEFAULT_ADJUSTMENT_VALUES },
+      ...(!preserveTone ? { adjustmentOverrides: { ...DEFAULT_ADJUSTMENT_VALUES } } : {}),
+    })),
+
+  // Subtle reset action restoring default LOOK preset without altering other camera systems
+  resetLookPreset: () =>
+    set({
+      activeFilterId: 'classic',
     }),
 
   setToneMode: (toneMode) =>

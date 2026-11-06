@@ -108,7 +108,7 @@ describe('App Component', () => {
     expect(screen.queryByTestId('photo-mode-sidebar')).not.toBeInTheDocument();
   });
 
-  it('switches between LOOK, PALETTE, and TONE in primary image controls', async () => {
+  it('switches between PALETTE and TONE in primary image controls', async () => {
     useUIStore.setState({ currentScreen: 'camera', isAdjustOpen: true });
     render(<App />);
 
@@ -116,11 +116,7 @@ describe('App Component', () => {
       expect(screen.getByTestId('primary-image-controls')).toBeInTheDocument();
     });
 
-    // LOOK is active by default
-    expect(screen.getByTestId('look-section-container')).toBeInTheDocument();
-
-    // Switch to PALETTE
-    fireEvent.click(screen.getByTestId('tab-palette-btn'));
+    // PALETTE is active by default in Adjust panel
     expect(screen.getByTestId('palette-section-container')).toBeInTheDocument();
 
     // Switch to TONE
