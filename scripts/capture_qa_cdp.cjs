@@ -27,6 +27,8 @@ const targets = [
   { name: '1440x900_desktop_sidebar_adjust', width: 1440, height: 900, dpr: 1, mobile: false, query: 'demo=1&hud=always&sidebar=adjust' },
   { name: '1440x900_desktop_sidebar_filters', width: 1440, height: 900, dpr: 1, mobile: false, query: 'demo=1&hud=always&sidebar=filters' },
   { name: '390x844_mobile_sheet_filters', width: 390, height: 844, dpr: 2, mobile: true, query: 'demo=1&hud=always&sidebar=filters' },
+  { name: '1440x900_desktop_sidebar_gallery', width: 1440, height: 900, dpr: 1, mobile: false, query: 'demo=1&hud=always&sidebar=gallery' },
+  { name: '390x844_mobile_sheet_gallery', width: 390, height: 844, dpr: 2, mobile: true, query: 'demo=1&hud=always&sidebar=gallery' },
 ];
 
 async function main() {

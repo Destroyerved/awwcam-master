@@ -1,0 +1,842 @@
+import { createHotContext as __vite__createHotContext } from "/@vite/client";import.meta.hot = __vite__createHotContext("/src/components/adjust/AdjustPanel.tsx");import __vite__cjsImport0_react_jsxDevRuntime from "/node_modules/.vite/deps/react_jsx-dev-runtime.js?v=d79aac8c"; const jsxDEV = __vite__cjsImport0_react_jsxDevRuntime["jsxDEV"];
+import * as RefreshRuntime from "/@react-refresh";
+const inWebWorker = typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScope;
+let prevRefreshReg;
+let prevRefreshSig;
+if (import.meta.hot && !inWebWorker) {
+  if (!window.$RefreshReg$) {
+    throw new Error(
+      "@vitejs/plugin-react can't detect preamble. Something is wrong."
+    );
+  }
+  prevRefreshReg = window.$RefreshReg$;
+  prevRefreshSig = window.$RefreshSig$;
+  window.$RefreshReg$ = RefreshRuntime.getRefreshReg("C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx");
+  window.$RefreshSig$ = RefreshRuntime.createSignatureFunctionForTransform;
+}
+var _s = $RefreshSig$();
+import __vite__cjsImport3_react from "/node_modules/.vite/deps/react.js?v=d79aac8c"; const useState = __vite__cjsImport3_react["useState"];
+import { useFilterStore } from "/src/stores/filterStore.ts";
+import {
+  PALETTE_REGISTRY,
+  CUSTOM_PALETTE_ID,
+  createCustomPaletteDefinition
+} from "/src/filters/tints.ts";
+export const AdjustPanel = ({
+  className = "",
+  rendererPush: _rendererPush
+}) => {
+  _s();
+  const [activeTab, setActiveTab] = useState("palette");
+  const {
+    activePaletteId,
+    setActivePaletteId,
+    paletteStrength,
+    setPaletteStrength,
+    customPalette,
+    setCustomPaletteChannelHex,
+    adjustmentOverrides,
+    setAdjustment,
+    resetAdjustments
+  } = useFilterStore();
+  const customPaletteDef = createCustomPaletteDefinition(customPalette);
+  return /* @__PURE__ */ jsxDEV(
+    "div",
+    {
+      "data-testid": "adjust-panel",
+      className: `flex flex-col h-full text-[#F5F5F0] select-none ${className}`,
+      children: [
+        /* @__PURE__ */ jsxDEV("div", { "data-testid": "primary-image-controls", className: "flex flex-col h-full", children: [
+          /* @__PURE__ */ jsxDEV(
+            "div",
+            {
+              role: "tablist",
+              "aria-label": "Adjustment Sections",
+              className: "grid grid-cols-2 gap-1 p-1 bg-black/60 border border-white/10 rounded-lg shrink-0 mb-4",
+              children: [
+                /* @__PURE__ */ jsxDEV(
+                  "button",
+                  {
+                    type: "button",
+                    role: "tab",
+                    id: "tab-adjust-palette",
+                    "aria-selected": activeTab === "palette",
+                    "data-testid": "adjust-tab-palette",
+                    onClick: () => setActiveTab("palette"),
+                    className: `py-1.5 font-mono text-[10px] tracking-widest uppercase rounded transition-all cursor-pointer text-center ${activeTab === "palette" ? "bg-white/15 text-white font-bold border border-white/20 shadow-sm" : "text-gray-400 hover:text-white hover:bg-white/5 border border-transparent"}`,
+                    children: /* @__PURE__ */ jsxDEV("span", { "data-testid": "tab-palette-btn", children: "PALETTE" }, void 0, false, {
+                      fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                      lineNumber: 81,
+                      columnNumber: 13
+                    }, this)
+                  },
+                  void 0,
+                  false,
+                  {
+                    fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                    lineNumber: 68,
+                    columnNumber: 11
+                  },
+                  this
+                ),
+                /* @__PURE__ */ jsxDEV(
+                  "button",
+                  {
+                    type: "button",
+                    role: "tab",
+                    id: "tab-adjust-tone",
+                    "aria-selected": activeTab === "tone",
+                    "data-testid": "adjust-tab-tone",
+                    onClick: () => setActiveTab("tone"),
+                    className: `py-1.5 font-mono text-[10px] tracking-widest uppercase rounded transition-all cursor-pointer text-center ${activeTab === "tone" ? "bg-white/15 text-white font-bold border border-white/20 shadow-sm" : "text-gray-400 hover:text-white hover:bg-white/5 border border-transparent"}`,
+                    children: /* @__PURE__ */ jsxDEV("span", { "data-testid": "tab-tone-btn", children: "TONE" }, void 0, false, {
+                      fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                      lineNumber: 97,
+                      columnNumber: 13
+                    }, this)
+                  },
+                  void 0,
+                  false,
+                  {
+                    fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                    lineNumber: 84,
+                    columnNumber: 11
+                  },
+                  this
+                )
+              ]
+            },
+            void 0,
+            true,
+            {
+              fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+              lineNumber: 63,
+              columnNumber: 9
+            },
+            this
+          ),
+          /* @__PURE__ */ jsxDEV("div", { className: "flex-1 overflow-y-auto space-y-4 hide-scrollbar", children: [
+            activeTab === "palette" && /* @__PURE__ */ jsxDEV("div", { "data-testid": "adjust-palette-section", className: "space-y-3", children: /* @__PURE__ */ jsxDEV("div", { "data-testid": "palette-section-container", className: "space-y-3", children: [
+              /* @__PURE__ */ jsxDEV("div", { className: "p-2.5 rounded bg-black/40 border border-white/5 space-y-1.5", children: [
+                /* @__PURE__ */ jsxDEV("div", { className: "flex items-center justify-between font-mono text-[9px] uppercase tracking-wider", children: [
+                  /* @__PURE__ */ jsxDEV("span", { className: "text-gray-400 font-semibold", children: "PALETTE STRENGTH" }, void 0, false, {
+                    fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                    lineNumber: 110,
+                    columnNumber: 19
+                  }, this),
+                  /* @__PURE__ */ jsxDEV("span", { className: "text-[#E8492A] tabular-nums font-bold", children: [
+                    Math.round(paletteStrength * 100),
+                    "%"
+                  ] }, void 0, true, {
+                    fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                    lineNumber: 111,
+                    columnNumber: 19
+                  }, this)
+                ] }, void 0, true, {
+                  fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                  lineNumber: 109,
+                  columnNumber: 17
+                }, this),
+                /* @__PURE__ */ jsxDEV(
+                  "input",
+                  {
+                    type: "range",
+                    "data-testid": "palette-strength-slider",
+                    min: 0,
+                    max: 100,
+                    step: 1,
+                    value: Math.round(paletteStrength * 100),
+                    onChange: (e) => setPaletteStrength(Number(e.target.value) / 100),
+                    className: "w-full h-1 bg-gray-800 rounded-none appearance-none cursor-pointer accent-[#E8492A]"
+                  },
+                  void 0,
+                  false,
+                  {
+                    fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                    lineNumber: 115,
+                    columnNumber: 17
+                  },
+                  this
+                )
+              ] }, void 0, true, {
+                fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                lineNumber: 108,
+                columnNumber: 15
+              }, this),
+              /* @__PURE__ */ jsxDEV("div", { className: "flex items-center justify-between border-b border-white/5 pb-2", children: [
+                /* @__PURE__ */ jsxDEV("span", { className: "font-mono text-[9px] text-gray-400 uppercase tracking-widest", children: "3-ZONE COLOR GRADING" }, void 0, false, {
+                  fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                  lineNumber: 128,
+                  columnNumber: 17
+                }, this),
+                /* @__PURE__ */ jsxDEV("span", { className: "font-mono text-[9px] text-[#E8492A] uppercase font-bold", children: activePaletteId.toUpperCase() }, void 0, false, {
+                  fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                  lineNumber: 131,
+                  columnNumber: 17
+                }, this)
+              ] }, void 0, true, {
+                fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                lineNumber: 127,
+                columnNumber: 15
+              }, this),
+              /* @__PURE__ */ jsxDEV("div", { className: "space-y-1.5", role: "radiogroup", "aria-label": "Palette Presets", children: [
+                PALETTE_REGISTRY.map((palette) => {
+                  const isSelected = activePaletteId === palette.id;
+                  return /* @__PURE__ */ jsxDEV(
+                    "button",
+                    {
+                      type: "button",
+                      role: "radio",
+                      "aria-checked": isSelected,
+                      "data-testid": `palette-preset-${palette.id}`,
+                      onClick: () => setActivePaletteId(palette.id),
+                      className: `w-full p-2.5 flex items-center justify-between rounded border transition-all text-left cursor-pointer ${isSelected ? "bg-neutral-900/90 border-[#E8492A]/60 shadow-sm text-white" : "bg-black/30 border-white/5 text-gray-300 hover:border-white/15 hover:bg-neutral-900/40"}`,
+                      children: [
+                        /* @__PURE__ */ jsxDEV("div", { className: "flex items-center gap-3 min-w-0", children: [
+                          /* @__PURE__ */ jsxDEV(
+                            "div",
+                            {
+                              className: "w-8 h-8 rounded shrink-0 border border-white/10 overflow-hidden flex flex-col",
+                              "aria-hidden": "true",
+                              children: [
+                                /* @__PURE__ */ jsxDEV("div", { className: "flex-1", style: { backgroundColor: palette.highlightHex } }, void 0, false, {
+                                  fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                                  lineNumber: 160,
+                                  columnNumber: 27
+                                }, this),
+                                /* @__PURE__ */ jsxDEV("div", { className: "flex-1", style: { backgroundColor: palette.midtoneHex } }, void 0, false, {
+                                  fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                                  lineNumber: 161,
+                                  columnNumber: 27
+                                }, this),
+                                /* @__PURE__ */ jsxDEV("div", { className: "flex-1", style: { backgroundColor: palette.shadowHex } }, void 0, false, {
+                                  fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                                  lineNumber: 162,
+                                  columnNumber: 27
+                                }, this)
+                              ]
+                            },
+                            void 0,
+                            true,
+                            {
+                              fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                              lineNumber: 156,
+                              columnNumber: 25
+                            },
+                            this
+                          ),
+                          /* @__PURE__ */ jsxDEV("div", { className: "flex flex-col min-w-0", children: [
+                            /* @__PURE__ */ jsxDEV(
+                              "span",
+                              {
+                                className: `font-mono text-xs tracking-wider uppercase font-bold truncate ${isSelected ? "text-white" : "text-gray-200"}`,
+                                children: palette.label
+                              },
+                              void 0,
+                              false,
+                              {
+                                fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                                lineNumber: 166,
+                                columnNumber: 27
+                              },
+                              this
+                            ),
+                            /* @__PURE__ */ jsxDEV("span", { className: "font-mono text-[8.5px] text-gray-400 truncate", children: palette.description || `${palette.shadowHex} / ${palette.midtoneHex} / ${palette.highlightHex}` }, void 0, false, {
+                              fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                              lineNumber: 173,
+                              columnNumber: 27
+                            }, this)
+                          ] }, void 0, true, {
+                            fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                            lineNumber: 165,
+                            columnNumber: 25
+                          }, this)
+                        ] }, void 0, true, {
+                          fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                          lineNumber: 154,
+                          columnNumber: 23
+                        }, this),
+                        /* @__PURE__ */ jsxDEV("div", { className: "shrink-0 pl-2", children: isSelected ? /* @__PURE__ */ jsxDEV(
+                          "span",
+                          {
+                            "data-testid": `palette-active-${palette.id}`,
+                            className: "w-2 h-2 rounded-full bg-[#E8492A] shadow-[0_0_8px_#E8492A] block"
+                          },
+                          void 0,
+                          false,
+                          {
+                            fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                            lineNumber: 182,
+                            columnNumber: 25
+                          },
+                          this
+                        ) : /* @__PURE__ */ jsxDEV("span", { className: "w-1.5 h-1.5 rounded-full bg-neutral-800 block" }, void 0, false, {
+                          fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                          lineNumber: 187,
+                          columnNumber: 25
+                        }, this) }, void 0, false, {
+                          fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                          lineNumber: 180,
+                          columnNumber: 23
+                        }, this)
+                      ]
+                    },
+                    palette.id,
+                    true,
+                    {
+                      fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                      lineNumber: 141,
+                      columnNumber: 21
+                    },
+                    this
+                  );
+                }),
+                /* @__PURE__ */ jsxDEV(
+                  "div",
+                  {
+                    className: `rounded border transition-all ${activePaletteId === CUSTOM_PALETTE_ID ? "bg-neutral-900/90 border-[#E8492A]/60 shadow-sm text-white" : "bg-black/30 border-white/5 text-gray-300 hover:border-white/15"}`,
+                    children: [
+                      /* @__PURE__ */ jsxDEV(
+                        "button",
+                        {
+                          type: "button",
+                          role: "radio",
+                          "aria-checked": activePaletteId === CUSTOM_PALETTE_ID,
+                          "data-testid": "palette-preset-custom-palette",
+                          onClick: () => setActivePaletteId(CUSTOM_PALETTE_ID),
+                          className: "w-full p-2.5 flex items-center justify-between text-left cursor-pointer",
+                          children: [
+                            /* @__PURE__ */ jsxDEV("div", { className: "flex items-center gap-3 min-w-0", children: [
+                              /* @__PURE__ */ jsxDEV(
+                                "div",
+                                {
+                                  className: "w-8 h-8 rounded shrink-0 border border-white/10 overflow-hidden flex flex-col",
+                                  "aria-hidden": "true",
+                                  children: [
+                                    /* @__PURE__ */ jsxDEV("div", { className: "flex-1", style: { backgroundColor: customPaletteDef.highlightHex } }, void 0, false, {
+                                      fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                                      lineNumber: 215,
+                                      columnNumber: 25
+                                    }, this),
+                                    /* @__PURE__ */ jsxDEV("div", { className: "flex-1", style: { backgroundColor: customPaletteDef.midtoneHex } }, void 0, false, {
+                                      fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                                      lineNumber: 216,
+                                      columnNumber: 25
+                                    }, this),
+                                    /* @__PURE__ */ jsxDEV("div", { className: "flex-1", style: { backgroundColor: customPaletteDef.shadowHex } }, void 0, false, {
+                                      fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                                      lineNumber: 217,
+                                      columnNumber: 25
+                                    }, this)
+                                  ]
+                                },
+                                void 0,
+                                true,
+                                {
+                                  fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                                  lineNumber: 211,
+                                  columnNumber: 23
+                                },
+                                this
+                              ),
+                              /* @__PURE__ */ jsxDEV("div", { className: "flex flex-col min-w-0", children: [
+                                /* @__PURE__ */ jsxDEV("span", { className: "font-mono text-xs tracking-wider uppercase font-bold text-white", children: "CUSTOM PALETTE" }, void 0, false, {
+                                  fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                                  lineNumber: 221,
+                                  columnNumber: 25
+                                }, this),
+                                /* @__PURE__ */ jsxDEV("span", { className: "font-mono text-[8.5px] text-gray-400 truncate", children: "Custom 3-way color balance" }, void 0, false, {
+                                  fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                                  lineNumber: 224,
+                                  columnNumber: 25
+                                }, this)
+                              ] }, void 0, true, {
+                                fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                                lineNumber: 220,
+                                columnNumber: 23
+                              }, this)
+                            ] }, void 0, true, {
+                              fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                              lineNumber: 210,
+                              columnNumber: 21
+                            }, this),
+                            /* @__PURE__ */ jsxDEV("div", { className: "shrink-0 pl-2", children: activePaletteId === CUSTOM_PALETTE_ID ? /* @__PURE__ */ jsxDEV(
+                              "span",
+                              {
+                                "data-testid": "palette-active-custom-palette",
+                                className: "w-2 h-2 rounded-full bg-[#E8492A] shadow-[0_0_8px_#E8492A] block"
+                              },
+                              void 0,
+                              false,
+                              {
+                                fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                                lineNumber: 232,
+                                columnNumber: 23
+                              },
+                              this
+                            ) : /* @__PURE__ */ jsxDEV("span", { className: "w-1.5 h-1.5 rounded-full bg-neutral-800 block" }, void 0, false, {
+                              fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                              lineNumber: 237,
+                              columnNumber: 23
+                            }, this) }, void 0, false, {
+                              fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                              lineNumber: 230,
+                              columnNumber: 21
+                            }, this)
+                          ]
+                        },
+                        void 0,
+                        true,
+                        {
+                          fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                          lineNumber: 202,
+                          columnNumber: 19
+                        },
+                        this
+                      ),
+                      activePaletteId === CUSTOM_PALETTE_ID && /* @__PURE__ */ jsxDEV("div", { className: "p-3 border-t border-white/10 grid grid-cols-3 gap-2 bg-black/40", children: [
+                        /* @__PURE__ */ jsxDEV("div", { className: "space-y-1", children: [
+                          /* @__PURE__ */ jsxDEV("span", { className: "font-mono text-[8px] text-gray-400 uppercase tracking-widest block", children: "SHADOW" }, void 0, false, {
+                            fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                            lineNumber: 246,
+                            columnNumber: 25
+                          }, this),
+                          /* @__PURE__ */ jsxDEV(
+                            "input",
+                            {
+                              type: "color",
+                              "data-testid": "custom-palette-shadow",
+                              value: customPaletteDef.shadowHex,
+                              onChange: (e) => setCustomPaletteChannelHex("shadow", e.target.value),
+                              className: "w-full h-7 bg-transparent border border-white/10 rounded cursor-pointer"
+                            },
+                            void 0,
+                            false,
+                            {
+                              fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                              lineNumber: 249,
+                              columnNumber: 25
+                            },
+                            this
+                          )
+                        ] }, void 0, true, {
+                          fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                          lineNumber: 245,
+                          columnNumber: 23
+                        }, this),
+                        /* @__PURE__ */ jsxDEV("div", { className: "space-y-1", children: [
+                          /* @__PURE__ */ jsxDEV("span", { className: "font-mono text-[8px] text-gray-400 uppercase tracking-widest block", children: "MIDTONE" }, void 0, false, {
+                            fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                            lineNumber: 260,
+                            columnNumber: 25
+                          }, this),
+                          /* @__PURE__ */ jsxDEV(
+                            "input",
+                            {
+                              type: "color",
+                              "data-testid": "custom-palette-midtone",
+                              value: customPaletteDef.midtoneHex,
+                              onChange: (e) => setCustomPaletteChannelHex("midtone", e.target.value),
+                              className: "w-full h-7 bg-transparent border border-white/10 rounded cursor-pointer"
+                            },
+                            void 0,
+                            false,
+                            {
+                              fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                              lineNumber: 263,
+                              columnNumber: 25
+                            },
+                            this
+                          )
+                        ] }, void 0, true, {
+                          fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                          lineNumber: 259,
+                          columnNumber: 23
+                        }, this),
+                        /* @__PURE__ */ jsxDEV("div", { className: "space-y-1", children: [
+                          /* @__PURE__ */ jsxDEV("span", { className: "font-mono text-[8px] text-gray-400 uppercase tracking-widest block", children: "HIGHLIGHT" }, void 0, false, {
+                            fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                            lineNumber: 274,
+                            columnNumber: 25
+                          }, this),
+                          /* @__PURE__ */ jsxDEV(
+                            "input",
+                            {
+                              type: "color",
+                              "data-testid": "custom-palette-highlight",
+                              value: customPaletteDef.highlightHex,
+                              onChange: (e) => setCustomPaletteChannelHex("highlight", e.target.value),
+                              className: "w-full h-7 bg-transparent border border-white/10 rounded cursor-pointer"
+                            },
+                            void 0,
+                            false,
+                            {
+                              fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                              lineNumber: 277,
+                              columnNumber: 25
+                            },
+                            this
+                          )
+                        ] }, void 0, true, {
+                          fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                          lineNumber: 273,
+                          columnNumber: 23
+                        }, this)
+                      ] }, void 0, true, {
+                        fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                        lineNumber: 244,
+                        columnNumber: 19
+                      }, this)
+                    ]
+                  },
+                  void 0,
+                  true,
+                  {
+                    fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                    lineNumber: 195,
+                    columnNumber: 17
+                  },
+                  this
+                )
+              ] }, void 0, true, {
+                fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                lineNumber: 137,
+                columnNumber: 15
+              }, this)
+            ] }, void 0, true, {
+              fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+              lineNumber: 106,
+              columnNumber: 15
+            }, this) }, void 0, false, {
+              fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+              lineNumber: 105,
+              columnNumber: 11
+            }, this),
+            activeTab === "tone" && /* @__PURE__ */ jsxDEV("div", { "data-testid": "adjust-tone-section", className: "space-y-3.5", children: /* @__PURE__ */ jsxDEV("div", { "data-testid": "tone-section-container", className: "space-y-3.5", children: [
+              /* @__PURE__ */ jsxDEV("div", { className: "flex items-center justify-between border-b border-white/5 pb-2", children: [
+                /* @__PURE__ */ jsxDEV("span", { className: "font-mono text-[9px] text-gray-400 uppercase tracking-widest", children: "DARKROOM TONE CONTROLS" }, void 0, false, {
+                  fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                  lineNumber: 300,
+                  columnNumber: 17
+                }, this),
+                /* @__PURE__ */ jsxDEV(
+                  "button",
+                  {
+                    type: "button",
+                    "data-testid": "reset-tone-btn",
+                    onClick: resetAdjustments,
+                    className: "font-mono text-[9px] text-gray-400 hover:text-white uppercase tracking-widest border border-white/10 px-2 py-0.5 rounded hover:border-white/30 transition-colors cursor-pointer",
+                    children: "RESET"
+                  },
+                  void 0,
+                  false,
+                  {
+                    fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                    lineNumber: 303,
+                    columnNumber: 17
+                  },
+                  this
+                )
+              ] }, void 0, true, {
+                fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                lineNumber: 299,
+                columnNumber: 15
+              }, this),
+              /* @__PURE__ */ jsxDEV("div", { className: "space-y-3", children: [
+                /* @__PURE__ */ jsxDEV(
+                  CompactToneSlider,
+                  {
+                    id: "tone-slider-exposure",
+                    label: "EXPOSURE",
+                    value: adjustmentOverrides.exposure ?? 0,
+                    min: -1,
+                    max: 1,
+                    step: 0.05,
+                    displayValue: `${(adjustmentOverrides.exposure ?? 0) > 0 ? "+" : ""}${(adjustmentOverrides.exposure ?? 0).toFixed(2)} EV`,
+                    onChange: (val) => setAdjustment("exposure", val)
+                  },
+                  void 0,
+                  false,
+                  {
+                    fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                    lineNumber: 315,
+                    columnNumber: 17
+                  },
+                  this
+                ),
+                /* @__PURE__ */ jsxDEV(
+                  CompactToneSlider,
+                  {
+                    id: "tone-slider-contrast",
+                    label: "CONTRAST",
+                    value: adjustmentOverrides.contrast ?? 0,
+                    min: -50,
+                    max: 50,
+                    step: 1,
+                    displayValue: `${(adjustmentOverrides.contrast ?? 0) > 0 ? "+" : ""}${adjustmentOverrides.contrast ?? 0}`,
+                    onChange: (val) => setAdjustment("contrast", val)
+                  },
+                  void 0,
+                  false,
+                  {
+                    fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                    lineNumber: 329,
+                    columnNumber: 17
+                  },
+                  this
+                ),
+                /* @__PURE__ */ jsxDEV(
+                  CompactToneSlider,
+                  {
+                    id: "tone-slider-gamma",
+                    label: "GAMMA",
+                    value: adjustmentOverrides.gamma ?? 1,
+                    min: 0.5,
+                    max: 1.5,
+                    step: 0.02,
+                    displayValue: (adjustmentOverrides.gamma ?? 1).toFixed(2),
+                    onChange: (val) => setAdjustment("gamma", val)
+                  },
+                  void 0,
+                  false,
+                  {
+                    fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                    lineNumber: 343,
+                    columnNumber: 17
+                  },
+                  this
+                ),
+                /* @__PURE__ */ jsxDEV(
+                  CompactToneSlider,
+                  {
+                    id: "tone-slider-shadows",
+                    label: "SHADOWS",
+                    value: adjustmentOverrides.shadows ?? 0,
+                    min: -50,
+                    max: 50,
+                    step: 1,
+                    displayValue: `${(adjustmentOverrides.shadows ?? 0) > 0 ? "+" : ""}${adjustmentOverrides.shadows ?? 0}`,
+                    onChange: (val) => setAdjustment("shadows", val)
+                  },
+                  void 0,
+                  false,
+                  {
+                    fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                    lineNumber: 355,
+                    columnNumber: 17
+                  },
+                  this
+                ),
+                /* @__PURE__ */ jsxDEV(
+                  CompactToneSlider,
+                  {
+                    id: "tone-slider-highlights",
+                    label: "HIGHLIGHTS",
+                    value: adjustmentOverrides.highlights ?? 0,
+                    min: -50,
+                    max: 50,
+                    step: 1,
+                    displayValue: `${(adjustmentOverrides.highlights ?? 0) > 0 ? "+" : ""}${adjustmentOverrides.highlights ?? 0}`,
+                    onChange: (val) => setAdjustment("highlights", val)
+                  },
+                  void 0,
+                  false,
+                  {
+                    fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                    lineNumber: 369,
+                    columnNumber: 17
+                  },
+                  this
+                ),
+                /* @__PURE__ */ jsxDEV(
+                  CompactToneSlider,
+                  {
+                    id: "tone-slider-blacks",
+                    label: "BLACK POINT",
+                    value: adjustmentOverrides.blacks ?? 0,
+                    min: -50,
+                    max: 50,
+                    step: 1,
+                    displayValue: `${(adjustmentOverrides.blacks ?? 0) > 0 ? "+" : ""}${adjustmentOverrides.blacks ?? 0}`,
+                    onChange: (val) => setAdjustment("blacks", val)
+                  },
+                  void 0,
+                  false,
+                  {
+                    fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                    lineNumber: 383,
+                    columnNumber: 17
+                  },
+                  this
+                ),
+                /* @__PURE__ */ jsxDEV(
+                  CompactToneSlider,
+                  {
+                    id: "tone-slider-whites",
+                    label: "WHITE POINT",
+                    value: adjustmentOverrides.whites ?? 0,
+                    min: -50,
+                    max: 50,
+                    step: 1,
+                    displayValue: `${(adjustmentOverrides.whites ?? 0) > 0 ? "+" : ""}${adjustmentOverrides.whites ?? 0}`,
+                    onChange: (val) => setAdjustment("whites", val)
+                  },
+                  void 0,
+                  false,
+                  {
+                    fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                    lineNumber: 397,
+                    columnNumber: 17
+                  },
+                  this
+                ),
+                /* @__PURE__ */ jsxDEV(
+                  CompactToneSlider,
+                  {
+                    id: "tone-slider-sharpness",
+                    label: "SHARPNESS",
+                    value: adjustmentOverrides.sharpness ?? 0,
+                    min: 0,
+                    max: 100,
+                    step: 1,
+                    displayValue: `${adjustmentOverrides.sharpness ?? 0}%`,
+                    onChange: (val) => setAdjustment("sharpness", val)
+                  },
+                  void 0,
+                  false,
+                  {
+                    fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                    lineNumber: 411,
+                    columnNumber: 17
+                  },
+                  this
+                )
+              ] }, void 0, true, {
+                fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+                lineNumber: 313,
+                columnNumber: 15
+              }, this)
+            ] }, void 0, true, {
+              fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+              lineNumber: 298,
+              columnNumber: 15
+            }, this) }, void 0, false, {
+              fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+              lineNumber: 297,
+              columnNumber: 11
+            }, this)
+          ] }, void 0, true, {
+            fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+            lineNumber: 102,
+            columnNumber: 9
+          }, this)
+        ] }, void 0, true, {
+          fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+          lineNumber: 61,
+          columnNumber: 7
+        }, this),
+        /* @__PURE__ */ jsxDEV("style", { children: `
+        .hide-scrollbar::-webkit-scrollbar {
+          display: none;
+        }
+        .hide-scrollbar {
+          -ms-overflow-style: none;
+          scrollbar-width: none;
+        }
+      ` }, void 0, false, {
+          fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+          lineNumber: 428,
+          columnNumber: 7
+        }, this)
+      ]
+    },
+    void 0,
+    true,
+    {
+      fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+      lineNumber: 57,
+      columnNumber: 5
+    },
+    this
+  );
+};
+_s(AdjustPanel, "qW7yJDir/59ip3OsvNpuIWyp6oI=", false, function() {
+  return [useFilterStore];
+});
+_c = AdjustPanel;
+const CompactToneSlider = ({
+  id,
+  label,
+  value,
+  min,
+  max,
+  step,
+  displayValue,
+  onChange
+}) => {
+  return /* @__PURE__ */ jsxDEV("div", { className: "w-full flex flex-col gap-1 py-1 font-mono text-[10px]", children: [
+    /* @__PURE__ */ jsxDEV("div", { className: "flex items-center justify-between", children: [
+      /* @__PURE__ */ jsxDEV("label", { htmlFor: id, className: "text-gray-300 font-bold uppercase tracking-wider text-[9.5px]", children: label }, void 0, false, {
+        fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+        lineNumber: 465,
+        columnNumber: 9
+      }, this),
+      /* @__PURE__ */ jsxDEV("span", { className: "text-[#E8492A] font-bold tabular-nums text-[9.5px]", children: displayValue }, void 0, false, {
+        fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+        lineNumber: 468,
+        columnNumber: 9
+      }, this)
+    ] }, void 0, true, {
+      fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+      lineNumber: 464,
+      columnNumber: 7
+    }, this),
+    /* @__PURE__ */ jsxDEV(
+      "input",
+      {
+        type: "range",
+        id,
+        "data-testid": id,
+        min,
+        max,
+        step,
+        value,
+        onChange: (e) => onChange(Number(e.target.value)),
+        "aria-label": label,
+        className: "w-full h-1 bg-gray-800 rounded-none appearance-none cursor-pointer accent-[#E8492A] outline-none"
+      },
+      void 0,
+      false,
+      {
+        fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+        lineNumber: 472,
+        columnNumber: 7
+      },
+      this
+    )
+  ] }, void 0, true, {
+    fileName: "C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx",
+    lineNumber: 463,
+    columnNumber: 5
+  }, this);
+};
+_c2 = CompactToneSlider;
+var _c, _c2;
+$RefreshReg$(_c, "AdjustPanel");
+$RefreshReg$(_c2, "CompactToneSlider");
+if (import.meta.hot && !inWebWorker) {
+  window.$RefreshReg$ = prevRefreshReg;
+  window.$RefreshSig$ = prevRefreshSig;
+}
+if (import.meta.hot && !inWebWorker) {
+  RefreshRuntime.__hmr_import(import.meta.url).then((currentExports) => {
+    RefreshRuntime.registerExportsForReactRefresh("C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx", currentExports);
+    import.meta.hot.accept((nextExports) => {
+      if (!nextExports) return;
+      const invalidateMessage = RefreshRuntime.validateRefreshBoundaryAndEnqueueUpdate("C:/Users/mehul/Desktop/Meow/Awwcam/src/components/adjust/AdjustPanel.tsx", currentExports, nextExports);
+      if (invalidateMessage) import.meta.hot.invalidate(invalidateMessage);
+    });
+  });
+}
+
+//# sourceMappingURL=data:application/json;base64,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QSxFQUNBQztBQUFBQSxFQUNBQztBQUFBQSxFQUNBQztBQUNGLE1BQU07QUFDSixTQUNFLHVCQUFDLFNBQUksV0FBVSx5REFDYjtBQUFBLDJCQUFDLFNBQUksV0FBVSxxQ0FDYjtBQUFBLDZCQUFDLFdBQU0sU0FBU3RCLElBQUksV0FBVSxpRUFDM0JLLG1CQURIO0FBQUE7QUFBQTtBQUFBO0FBQUEsYUFFQTtBQUFBLE1BQ0EsdUJBQUMsVUFBSyxXQUFVLHNEQUNiZ0IsMEJBREg7QUFBQTtBQUFBO0FBQUE7QUFBQSxhQUVBO0FBQUEsU0FORjtBQUFBO0FBQUE7QUFBQTtBQUFBLFdBT0E7QUFBQSxJQUNBO0FBQUEsTUFBQztBQUFBO0FBQUEsUUFDQyxNQUFLO0FBQUEsUUFDTDtBQUFBLFFBQ0EsZUFBYXJCO0FBQUFBLFFBQ2I7QUFBQSxRQUNBO0FBQUEsUUFDQTtBQUFBLFFBQ0E7QUFBQSxRQUNBLFVBQVUsQ0FBQ1IsTUFBTThCLFNBQVM3QixPQUFPRCxFQUFFRSxPQUFPQyxLQUFLLENBQUM7QUFBQSxRQUNoRCxjQUFZVTtBQUFBQSxRQUNaLFdBQVU7QUFBQTtBQUFBLE1BVlo7QUFBQTtBQUFBO0FBQUE7QUFBQTtBQUFBO0FBQUE7QUFBQTtBQUFBLElBVThHO0FBQUEsT0FuQmhIO0FBQUE7QUFBQTtBQUFBO0FBQUEsU0FxQkE7QUFFSjtBQUFFa0IsTUFsQ0lOO0FBQTZDLElBQUFPLElBQUFEO0FBQUEsYUFBQUMsSUFBQTtBQUFBLGFBQUFELEtBQUEiLCJuYW1lcyI6WyJ1c2VTdGF0ZSIsInVzZUZpbHRlclN0b3JlIiwiUEFMRVRURV9SRUdJU1RSWSIsIkNVU1RPTV9QQUxFVFRFX0lEIiwiY3JlYXRlQ3VzdG9tUGFsZXR0ZURlZmluaXRpb24iLCJBZGp1c3RQYW5lbCIsImNsYXNzTmFtZSIsInJlbmRlcmVyUHVzaCIsIl9yZW5kZXJlclB1c2giLCJfcyIsImFjdGl2ZVRhYiIsInNldEFjdGl2ZVRhYiIsImFjdGl2ZVBhbGV0dGVJZCIsInNldEFjdGl2ZVBhbGV0dGVJZCIsInBhbGV0dGVTdHJlbmd0aCIsInNldFBhbGV0dGVTdHJlbmd0aCIsImN1c3RvbVBhbGV0dGUiLCJzZXRDdXN0b21QYWxldHRlQ2hhbm5lbEhleCIsImFkanVzdG1lbnRPdmVycmlkZXMiLCJzZXRBZGp1c3RtZW50IiwicmVzZXRBZGp1c3RtZW50cyIsImN1c3RvbVBhbGV0dGVEZWYiLCJNYXRoIiwicm91bmQiLCJlIiwiTnVtYmVyIiwidGFyZ2V0IiwidmFsdWUiLCJ0b1VwcGVyQ2FzZSIsIm1hcCIsInBhbGV0dGUiLCJpc1NlbGVjdGVkIiwiaWQiLCJiYWNrZ3JvdW5kQ29sb3IiLCJoaWdobGlnaHRIZXgiLCJtaWR0b25lSGV4Iiwic2hhZG93SGV4IiwibGFiZWwiLCJkZXNjcmlwdGlvbiIsImV4cG9zdXJlIiwidG9GaXhlZCIsInZhbCIsImNvbnRyYXN0IiwiZ2FtbWEiLCJzaGFkb3dzIiwiaGlnaGxpZ2h0cyIsImJsYWNrcyIsIndoaXRlcyIsInNoYXJwbmVzcyIsIkNvbXBhY3RUb25lU2xpZGVyIiwibWluIiwibWF4Iiwic3RlcCIsImRpc3BsYXlWYWx1ZSIsIm9uQ2hhbmdlIiwiX2MyIiwiX2MiXSwiaWdub3JlTGlzdCI6W10sInNvdXJjZXMiOlsiQWRqdXN0UGFuZWwudHN4Il0sInNvdXJjZXNDb250ZW50IjpbImltcG9ydCB7IHVzZVN0YXRlLCB0eXBlIEZDLCB0eXBlIENoYW5nZUV2ZW50IH0gZnJvbSAncmVhY3QnO1xuaW1wb3J0IHsgdXNlRmlsdGVyU3RvcmUgfSBmcm9tICcuLi8uLi9zdG9yZXMvZmlsdGVyU3RvcmUnO1xuaW1wb3J0IHtcbiAgUEFMRVRURV9SRUdJU1RSWSxcbiAgQ1VTVE9NX1BBTEVUVEVfSUQsXG4gIGNyZWF0ZUN1c3RvbVBhbGV0dGVEZWZpbml0aW9uLFxufSBmcm9tICcuLi8uLi9maWx0ZXJzL3RpbnRzJztcbmltcG9ydCB0eXBlIHsgVG9uZVBhcmFtZXRlcnMgfSBmcm9tICcuLi8uLi9yZW5kZXJpbmcvV2ViR0wyUmVuZGVyZXInO1xuXG5leHBvcnQgdHlwZSBBZGp1c3RUYWIgPSAncGFsZXR0ZScgfCAndG9uZSc7XG5cbmV4cG9ydCBpbnRlcmZhY2UgQWRqdXN0UGFuZWxQcm9wcyB7XG4gIGNsYXNzTmFtZT86IHN0cmluZztcbiAgcmVuZGVyZXJQdXNoPzogKHBhcmFtczogUGFydGlhbDxUb25lUGFyYW1ldGVycz4sIGR1cmF0aW9uTXM/OiBudW1iZXIpID0+IHZvaWQ7XG59XG5cbmV4cG9ydCBjb25zdCBBZGp1c3RQYW5lbDogRkM8QWRqdXN0UGFuZWxQcm9wcz4gPSAoe1xuICBjbGFzc05hbWUgPSAnJyxcbiAgcmVuZGVyZXJQdXNoOiBfcmVuZGVyZXJQdXNoLFxufSkgPT4ge1xuICBjb25zdCBbYWN0aXZlVGFiLCBzZXRBY3RpdmVUYWJdID0gdXNlU3RhdGU8QWRqdXN0VGFiPigncGFsZXR0ZScpO1xuXG4gIGNvbnN0IHtcbiAgICBhY3RpdmVQYWxldHRlSWQsXG4gICAgc2V0QWN0aXZlUGFsZXR0ZUlkLFxuICAgIHBhbGV0dGVTdHJlbmd0aCxcbiAgICBzZXRQYWxldHRlU3RyZW5ndGgsXG4gICAgY3VzdG9tUGFsZXR0ZSxcbiAgICBzZXRDdXN0b21QYWxldHRlQ2hhbm5lbEhleCxcbiAgICBhZGp1c3RtZW50T3ZlcnJpZGVzLFxuICAgIHNldEFkanVzdG1lbnQsXG4gICAgcmVzZXRBZGp1c3RtZW50cyxcbiAgfSA9IHVzZUZpbHRlclN0b3JlKCk7XG5cbiAgY29uc3QgY3VzdG9tUGFsZXR0ZURlZiA9IGNyZWF0ZUN1c3RvbVBhbGV0dGVEZWZpbml0aW9uKGN1c3RvbVBhbGV0dGUpO1xuXG4gIHJldHVybiAoXG4gICAgPGRpdlxuICAgICAgZGF0YS10ZXN0aWQ9XCJhZGp1c3QtcGFuZWxcIlxuICAgICAgY2xhc3NOYW1lPXtgZmxleCBmbGV4LWNvbCBoLWZ1bGwgdGV4dC1bI0Y1RjVGMF0gc2VsZWN0LW5vbmUgJHtjbGFzc05hbWV9YH1cbiAgICA+XG4gICAgICA8ZGl2IGRhdGEtdGVzdGlkPVwicHJpbWFyeS1pbWFnZS1jb250cm9sc1wiIGNsYXNzTmFtZT1cImZsZXggZmxleC1jb2wgaC1mdWxsXCI+XG4gICAgICAgIHsvKiDilIDilIAgSU5URVJOQUwgTkFWSUdBVElPTiBUQUJTOiBQQUxFVFRFIHwgVE9ORSDilIDilIAgKi99XG4gICAgICAgIDxkaXZcbiAgICAgICAgICByb2xlPVwidGFibGlzdFwiXG4gICAgICAgICAgYXJpYS1sYWJlbD1cIkFkanVzdG1lbnQgU2VjdGlvbnNcIlxuICAgICAgICAgIGNsYXNzTmFtZT1cImdyaWQgZ3JpZC1jb2xzLTIgZ2FwLTEgcC0xIGJnLWJsYWNrLzYwIGJvcmRlciBib3JkZXItd2hpdGUvMTAgcm91bmRlZC1sZyBzaHJpbmstMCBtYi00XCJcbiAgICAgICAgPlxuICAgICAgICAgIDxidXR0b25cbiAgICAgICAgICAgIHR5cGU9XCJidXR0b25cIlxuICAgICAgICAgICAgcm9sZT1cInRhYlwiXG4gICAgICAgICAgICBpZD1cInRhYi1hZGp1c3QtcGFsZXR0ZVwiXG4gICAgICAgICAgICBhcmlhLXNlbGVjdGVkPXthY3RpdmVUYWIgPT09ICdwYWxldHRlJ31cbiAgICAgICAgICAgIGRhdGEtdGVzdGlkPVwiYWRqdXN0LXRhYi1wYWxldHRlXCJcbiAgICAgICAgICAgIG9uQ2xpY2s9eygpID0+IHNldEFjdGl2ZVRhYigncGFsZXR0ZScpfVxuICAgICAgICAgICAgY2xhc3NOYW1lPXtgcHktMS41IGZvbnQtbW9ubyB0ZXh0LVsxMHB4XSB0cmFja2luZy13aWRlc3QgdXBwZXJjYXNlIHJvdW5kZWQgdHJhbnNpdGlvbi1hbGwgY3Vyc29yLXBvaW50ZXIgdGV4dC1jZW50ZXIgJHtcbiAgICAgICAgICAgICAgYWN0aXZlVGFiID09PSAncGFsZXR0ZSdcbiAgICAgICAgICAgICAgICA/ICdiZy13aGl0ZS8xNSB0ZXh0LXdoaXRlIGZvbnQtYm9sZCBib3JkZXIgYm9yZGVyLXdoaXRlLzIwIHNoYWRvdy1zbSdcbiAgICAgICAgICAgICAgICA6ICd0ZXh0LWdyYXktNDAwIGhvdmVyOnRleHQtd2hpdGUgaG92ZXI6Ymctd2hpdGUvNSBib3JkZXIgYm9yZGVyLXRyYW5zcGFyZW50J1xuICAgICAgICAgICAgfWB9XG4gICAgICAgICAgPlxuICAgICAgICAgICAgPHNwYW4gZGF0YS10ZXN0aWQ9XCJ0YWItcGFsZXR0ZS1idG5cIj5QQUxFVFRFPC9zcGFuPlxuICAgICAgICAgIDwvYnV0dG9uPlxuXG4gICAgICAgICAgPGJ1dHRvblxuICAgICAgICAgICAgdHlwZT1cImJ1dHRvblwiXG4gICAgICAgICAgICByb2xlPVwidGFiXCJcbiAgICAgICAgICAgIGlkPVwidGFiLWFkanVzdC10b25lXCJcbiAgICAgICAgICAgIGFyaWEtc2VsZWN0ZWQ9e2FjdGl2ZVRhYiA9PT0gJ3RvbmUnfVxuICAgICAgICAgICAgZGF0YS10ZXN0aWQ9XCJhZGp1c3QtdGFiLXRvbmVcIlxuICAgICAgICAgICAgb25DbGljaz17KCkgPT4gc2V0QWN0aXZlVGFiKCd0b25lJyl9XG4gICAgICAgICAgICBjbGFzc05hbWU9e2BweS0xLjUgZm9udC1tb25vIHRleHQtWzEwcHhdIHRyYWNraW5nLXdpZGVzdCB1cHBlcmNhc2Ugcm91bmRlZCB0cmFuc2l0aW9uLWFsbCBjdXJzb3ItcG9pbnRlciB0ZXh0LWNlbnRlciAke1xuICAgICAgICAgICAgICBhY3RpdmVUYWIgPT09ICd0b25lJ1xuICAgICAgICAgICAgICAgID8gJ2JnLXdoaXRlLzE1IHRleHQtd2hpdGUgZm9udC1ib2xkIGJvcmRlciBib3JkZXItd2hpdGUvMjAgc2hhZG93LXNtJ1xuICAgICAgICAgICAgICAgIDogJ3RleHQtZ3JheS00MDAgaG92ZXI6dGV4dC13aGl0ZSBob3ZlcjpiZy13aGl0ZS81IGJvcmRlciBib3JkZXItdHJhbnNwYXJlbnQnXG4gICAgICAgICAgICB9YH1cbiAgICAgICAgICA+XG4gICAgICAgICAgICA8c3BhbiBkYXRhLXRlc3RpZD1cInRhYi10b25lLWJ0blwiPlRPTkU8L3NwYW4+XG4gICAgICAgICAgPC9idXR0b24+XG4gICAgICAgIDwvZGl2PlxuXG4gICAgICAgIHsvKiDilIDilIAgVEFCIENPTlRFTlQg4pSA4pSAICovfVxuICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cImZsZXgtMSBvdmVyZmxvdy15LWF1dG8gc3BhY2UteS00IGhpZGUtc2Nyb2xsYmFyXCI+XG4gICAgICAgICAgey8qIOKUgOKUgCAxLiBQQUxFVFRFOiAzLVpPTkUgR1JBRElORyBQUkVTRVRTICYgQ1VTVE9NIOKUgOKUgCAqL31cbiAgICAgICAgICB7YWN0aXZlVGFiID09PSAncGFsZXR0ZScgJiYgKFxuICAgICAgICAgICAgPGRpdiBkYXRhLXRlc3RpZD1cImFkanVzdC1wYWxldHRlLXNlY3Rpb25cIiBjbGFzc05hbWU9XCJzcGFjZS15LTNcIj5cbiAgICAgICAgICAgICAgPGRpdiBkYXRhLXRlc3RpZD1cInBhbGV0dGUtc2VjdGlvbi1jb250YWluZXJcIiBjbGFzc05hbWU9XCJzcGFjZS15LTNcIj5cbiAgICAgICAgICAgICAgey8qIFBhbGV0dGUgU3RyZW5ndGggU2xpZGVyICovfVxuICAgICAgICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cInAtMi41IHJvdW5kZWQgYmctYmxhY2svNDAgYm9yZGVyIGJvcmRlci13aGl0ZS81IHNwYWNlLXktMS41XCI+XG4gICAgICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJmbGV4IGl0ZW1zLWNlbnRlciBqdXN0aWZ5LWJldHdlZW4gZm9udC1tb25vIHRleHQtWzlweF0gdXBwZXJjYXNlIHRyYWNraW5nLXdpZGVyXCI+XG4gICAgICAgICAgICAgICAgICA8c3BhbiBjbGFzc05hbWU9XCJ0ZXh0LWdyYXktNDAwIGZvbnQtc2VtaWJvbGRcIj5QQUxFVFRFIFNUUkVOR1RIPC9zcGFuPlxuICAgICAgICAgICAgICAgICAgPHNwYW4gY2xhc3NOYW1lPVwidGV4dC1bI0U4NDkyQV0gdGFidWxhci1udW1zIGZvbnQtYm9sZFwiPlxuICAgICAgICAgICAgICAgICAgICB7TWF0aC5yb3VuZChwYWxldHRlU3RyZW5ndGggKiAxMDApfSVcbiAgICAgICAgICAgICAgICAgIDwvc3Bhbj5cbiAgICAgICAgICAgICAgICA8L2Rpdj5cbiAgICAgICAgICAgICAgICA8aW5wdXRcbiAgICAgICAgICAgICAgICAgIHR5cGU9XCJyYW5nZVwiXG4gICAgICAgICAgICAgICAgICBkYXRhLXRlc3RpZD1cInBhbGV0dGUtc3RyZW5ndGgtc2xpZGVyXCJcbiAgICAgICAgICAgICAgICAgIG1pbj17MH1cbiAgICAgICAgICAgICAgICAgIG1heD17MTAwfVxuICAgICAgICAgICAgICAgICAgc3RlcD17MX1cbiAgICAgICAgICAgICAgICAgIHZhbHVlPXtNYXRoLnJvdW5kKHBhbGV0dGVTdHJlbmd0aCAqIDEwMCl9XG4gICAgICAgICAgICAgICAgICBvbkNoYW5nZT17KGUpID0+IHNldFBhbGV0dGVTdHJlbmd0aChOdW1iZXIoZS50YXJnZXQudmFsdWUpIC8gMTAwKX1cbiAgICAgICAgICAgICAgICAgIGNsYXNzTmFtZT1cInctZnVsbCBoLTEgYmctZ3JheS04MDAgcm91bmRlZC1ub25lIGFwcGVhcmFuY2Utbm9uZSBjdXJzb3ItcG9pbnRlciBhY2NlbnQtWyNFODQ5MkFdXCJcbiAgICAgICAgICAgICAgICAvPlxuICAgICAgICAgICAgICA8L2Rpdj5cblxuICAgICAgICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cImZsZXggaXRlbXMtY2VudGVyIGp1c3RpZnktYmV0d2VlbiBib3JkZXItYiBib3JkZXItd2hpdGUvNSBwYi0yXCI+XG4gICAgICAgICAgICAgICAgPHNwYW4gY2xhc3NOYW1lPVwiZm9udC1tb25vIHRleHQtWzlweF0gdGV4dC1ncmF5LTQwMCB1cHBlcmNhc2UgdHJhY2tpbmctd2lkZXN0XCI+XG4gICAgICAgICAgICAgICAgICAzLVpPTkUgQ09MT1IgR1JBRElOR1xuICAgICAgICAgICAgICAgIDwvc3Bhbj5cbiAgICAgICAgICAgICAgICA8c3BhbiBjbGFzc05hbWU9XCJmb250LW1vbm8gdGV4dC1bOXB4XSB0ZXh0LVsjRTg0OTJBXSB1cHBlcmNhc2UgZm9udC1ib2xkXCI+XG4gICAgICAgICAgICAgICAgICB7YWN0aXZlUGFsZXR0ZUlkLnRvVXBwZXJDYXNlKCl9XG4gICAgICAgICAgICAgICAgPC9zcGFuPlxuICAgICAgICAgICAgICA8L2Rpdj5cblxuICAgICAgICAgICAgICB7LyogUHJlc2V0cyBMaXN0ICovfVxuICAgICAgICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cInNwYWNlLXktMS41XCIgcm9sZT1cInJhZGlvZ3JvdXBcIiBhcmlhLWxhYmVsPVwiUGFsZXR0ZSBQcmVzZXRzXCI+XG4gICAgICAgICAgICAgICAge1BBTEVUVEVfUkVHSVNUUlkubWFwKChwYWxldHRlKSA9PiB7XG4gICAgICAgICAgICAgICAgICBjb25zdCBpc1NlbGVjdGVkID0gYWN0aXZlUGFsZXR0ZUlkID09PSBwYWxldHRlLmlkO1xuICAgICAgICAgICAgICAgICAgcmV0dXJuIChcbiAgICAgICAgICAgICAgICAgICAgPGJ1dHRvblxuICAgICAgICAgICAgICAgICAgICAgIGtleT17cGFsZXR0ZS5pZH1cbiAgICAgICAgICAgICAgICAgICAgICB0eXBlPVwiYnV0dG9uXCJcbiAgICAgICAgICAgICAgICAgICAgICByb2xlPVwicmFkaW9cIlxuICAgICAgICAgICAgICAgICAgICAgIGFyaWEtY2hlY2tlZD17aXNTZWxlY3RlZH1cbiAgICAgICAgICAgICAgICAgICAgICBkYXRhLXRlc3RpZD17YHBhbGV0dGUtcHJlc2V0LSR7cGFsZXR0ZS5pZH1gfVxuICAgICAgICAgICAgICAgICAgICAgIG9uQ2xpY2s9eygpID0+IHNldEFjdGl2ZVBhbGV0dGVJZChwYWxldHRlLmlkKX1cbiAgICAgICAgICAgICAgICAgICAgICBjbGFzc05hbWU9e2B3LWZ1bGwgcC0yLjUgZmxleCBpdGVtcy1jZW50ZXIganVzdGlmeS1iZXR3ZWVuIHJvdW5kZWQgYm9yZGVyIHRyYW5zaXRpb24tYWxsIHRleHQtbGVmdCBjdXJzb3ItcG9pbnRlciAke1xuICAgICAgICAgICAgICAgICAgICAgICAgaXNTZWxlY3RlZFxuICAgICAgICAgICAgICAgICAgICAgICAgICA/ICdiZy1uZXV0cmFsLTkwMC85MCBib3JkZXItWyNFODQ5MkFdLzYwIHNoYWRvdy1zbSB0ZXh0LXdoaXRlJ1xuICAgICAgICAgICAgICAgICAgICAgICAgICA6ICdiZy1ibGFjay8zMCBib3JkZXItd2hpdGUvNSB0ZXh0LWdyYXktMzAwIGhvdmVyOmJvcmRlci13aGl0ZS8xNSBob3ZlcjpiZy1uZXV0cmFsLTkwMC80MCdcbiAgICAgICAgICAgICAgICAgICAgICB9YH1cbiAgICAgICAgICAgICAgICAgICAgPlxuICAgICAgICAgICAgICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwiZmxleCBpdGVtcy1jZW50ZXIgZ2FwLTMgbWluLXctMFwiPlxuICAgICAgICAgICAgICAgICAgICAgICAgey8qIDMtem9uZSBjb2xvciBzd2F0Y2ggKi99XG4gICAgICAgICAgICAgICAgICAgICAgICA8ZGl2XG4gICAgICAgICAgICAgICAgICAgICAgICAgIGNsYXNzTmFtZT1cInctOCBoLTggcm91bmRlZCBzaHJpbmstMCBib3JkZXIgYm9yZGVyLXdoaXRlLzEwIG92ZXJmbG93LWhpZGRlbiBmbGV4IGZsZXgtY29sXCJcbiAgICAgICAgICAgICAgICAgICAgICAgICAgYXJpYS1oaWRkZW49XCJ0cnVlXCJcbiAgICAgICAgICAgICAgICAgICAgICAgID5cbiAgICAgICAgICAgICAgICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJmbGV4LTFcIiBzdHlsZT17eyBiYWNrZ3JvdW5kQ29sb3I6IHBhbGV0dGUuaGlnaGxpZ2h0SGV4IH19IC8+XG4gICAgICAgICAgICAgICAgICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwiZmxleC0xXCIgc3R5bGU9e3sgYmFja2dyb3VuZENvbG9yOiBwYWxldHRlLm1pZHRvbmVIZXggfX0gLz5cbiAgICAgICAgICAgICAgICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJmbGV4LTFcIiBzdHlsZT17eyBiYWNrZ3JvdW5kQ29sb3I6IHBhbGV0dGUuc2hhZG93SGV4IH19IC8+XG4gICAgICAgICAgICAgICAgICAgICAgICA8L2Rpdj5cblxuICAgICAgICAgICAgICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJmbGV4IGZsZXgtY29sIG1pbi13LTBcIj5cbiAgICAgICAgICAgICAgICAgICAgICAgICAgPHNwYW5cbiAgICAgICAgICAgICAgICAgICAgICAgICAgICBjbGFzc05hbWU9e2Bmb250LW1vbm8gdGV4dC14cyB0cmFja2luZy13aWRlciB1cHBlcmNhc2UgZm9udC1ib2xkIHRydW5jYXRlICR7XG4gICAgICAgICAgICAgICAgICAgICAgICAgICAgICBpc1NlbGVjdGVkID8gJ3RleHQtd2hpdGUnIDogJ3RleHQtZ3JheS0yMDAnXG4gICAgICAgICAgICAgICAgICAgICAgICAgICAgfWB9XG4gICAgICAgICAgICAgICAgICAgICAgICAgID5cbiAgICAgICAgICAgICAgICAgICAgICAgICAgICB7cGFsZXR0ZS5sYWJlbH1cbiAgICAgICAgICAgICAgICAgICAgICAgICAgPC9zcGFuPlxuICAgICAgICAgICAgICAgICAgICAgICAgICA8c3BhbiBjbGFzc05hbWU9XCJmb250LW1vbm8gdGV4dC1bOC41cHhdIHRleHQtZ3JheS00MDAgdHJ1bmNhdGVcIj5cbiAgICAgICAgICAgICAgICAgICAgICAgICAgICB7cGFsZXR0ZS5kZXNjcmlwdGlvbiB8fCBgJHtwYWxldHRlLnNoYWRvd0hleH0gLyAke3BhbGV0dGUubWlkdG9uZUhleH0gLyAke3BhbGV0dGUuaGlnaGxpZ2h0SGV4fWB9XG4gICAgICAgICAgICAgICAgICAgICAgICAgIDwvc3Bhbj5cbiAgICAgICAgICAgICAgICAgICAgICAgIDwvZGl2PlxuICAgICAgICAgICAgICAgICAgICAgIDwvZGl2PlxuXG4gICAgICAgICAgICAgICAgICAgICAgey8qIEFjdGl2ZSBpbmRpY2F0b3IgZG90ICovfVxuICAgICAgICAgICAgICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwic2hyaW5rLTAgcGwtMlwiPlxuICAgICAgICAgICAgICAgICAgICAgICAge2lzU2VsZWN0ZWQgPyAoXG4gICAgICAgICAgICAgICAgICAgICAgICAgIDxzcGFuXG4gICAgICAgICAgICAgICAgICAgICAgICAgICAgZGF0YS10ZXN0aWQ9e2BwYWxldHRlLWFjdGl2ZS0ke3BhbGV0dGUuaWR9YH1cbiAgICAgICAgICAgICAgICAgICAgICAgICAgICBjbGFzc05hbWU9XCJ3LTIgaC0yIHJvdW5kZWQtZnVsbCBiZy1bI0U4NDkyQV0gc2hhZG93LVswXzBfOHB4XyNFODQ5MkFdIGJsb2NrXCJcbiAgICAgICAgICAgICAgICAgICAgICAgICAgLz5cbiAgICAgICAgICAgICAgICAgICAgICAgICkgOiAoXG4gICAgICAgICAgICAgICAgICAgICAgICAgIDxzcGFuIGNsYXNzTmFtZT1cInctMS41IGgtMS41IHJvdW5kZWQtZnVsbCBiZy1uZXV0cmFsLTgwMCBibG9ja1wiIC8+XG4gICAgICAgICAgICAgICAgICAgICAgICApfVxuICAgICAgICAgICAgICAgICAgICAgIDwvZGl2PlxuICAgICAgICAgICAgICAgICAgICA8L2J1dHRvbj5cbiAgICAgICAgICAgICAgICAgICk7XG4gICAgICAgICAgICAgICAgfSl9XG5cbiAgICAgICAgICAgICAgICB7LyogQ3VzdG9tIFBhbGV0dGUgT3B0aW9uICovfVxuICAgICAgICAgICAgICAgIDxkaXZcbiAgICAgICAgICAgICAgICAgIGNsYXNzTmFtZT17YHJvdW5kZWQgYm9yZGVyIHRyYW5zaXRpb24tYWxsICR7XG4gICAgICAgICAgICAgICAgICAgIGFjdGl2ZVBhbGV0dGVJZCA9PT0gQ1VTVE9NX1BBTEVUVEVfSURcbiAgICAgICAgICAgICAgICAgICAgICA/ICdiZy1uZXV0cmFsLTkwMC85MCBib3JkZXItWyNFODQ5MkFdLzYwIHNoYWRvdy1zbSB0ZXh0LXdoaXRlJ1xuICAgICAgICAgICAgICAgICAgICAgIDogJ2JnLWJsYWNrLzMwIGJvcmRlci13aGl0ZS81IHRleHQtZ3JheS0zMDAgaG92ZXI6Ym9yZGVyLXdoaXRlLzE1J1xuICAgICAgICAgICAgICAgICAgfWB9XG4gICAgICAgICAgICAgICAgPlxuICAgICAgICAgICAgICAgICAgPGJ1dHRvblxuICAgICAgICAgICAgICAgICAgICB0eXBlPVwiYnV0dG9uXCJcbiAgICAgICAgICAgICAgICAgICAgcm9sZT1cInJhZGlvXCJcbiAgICAgICAgICAgICAgICAgICAgYXJpYS1jaGVja2VkPXthY3RpdmVQYWxldHRlSWQgPT09IENVU1RPTV9QQUxFVFRFX0lEfVxuICAgICAgICAgICAgICAgICAgICBkYXRhLXRlc3RpZD1cInBhbGV0dGUtcHJlc2V0LWN1c3RvbS1wYWxldHRlXCJcbiAgICAgICAgICAgICAgICAgICAgb25DbGljaz17KCkgPT4gc2V0QWN0aXZlUGFsZXR0ZUlkKENVU1RPTV9QQUxFVFRFX0lEKX1cbiAgICAgICAgICAgICAgICAgICAgY2xhc3NOYW1lPVwidy1mdWxsIHAtMi41IGZsZXggaXRlbXMtY2VudGVyIGp1c3RpZnktYmV0d2VlbiB0ZXh0LWxlZnQgY3Vyc29yLXBvaW50ZXJcIlxuICAgICAgICAgICAgICAgICAgPlxuICAgICAgICAgICAgICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cImZsZXggaXRlbXMtY2VudGVyIGdhcC0zIG1pbi13LTBcIj5cbiAgICAgICAgICAgICAgICAgICAgICA8ZGl2XG4gICAgICAgICAgICAgICAgICAgICAgICBjbGFzc05hbWU9XCJ3LTggaC04IHJvdW5kZWQgc2hyaW5rLTAgYm9yZGVyIGJvcmRlci13aGl0ZS8xMCBvdmVyZmxvdy1oaWRkZW4gZmxleCBmbGV4LWNvbFwiXG4gICAgICAgICAgICAgICAgICAgICAgICBhcmlhLWhpZGRlbj1cInRydWVcIlxuICAgICAgICAgICAgICAgICAgICAgID5cbiAgICAgICAgICAgICAgICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwiZmxleC0xXCIgc3R5bGU9e3sgYmFja2dyb3VuZENvbG9yOiBjdXN0b21QYWxldHRlRGVmLmhpZ2hsaWdodEhleCB9fSAvPlxuICAgICAgICAgICAgICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJmbGV4LTFcIiBzdHlsZT17eyBiYWNrZ3JvdW5kQ29sb3I6IGN1c3RvbVBhbGV0dGVEZWYubWlkdG9uZUhleCB9fSAvPlxuICAgICAgICAgICAgICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJmbGV4LTFcIiBzdHlsZT17eyBiYWNrZ3JvdW5kQ29sb3I6IGN1c3RvbVBhbGV0dGVEZWYuc2hhZG93SGV4IH19IC8+XG4gICAgICAgICAgICAgICAgICAgICAgPC9kaXY+XG5cbiAgICAgICAgICAgICAgICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cImZsZXggZmxleC1jb2wgbWluLXctMFwiPlxuICAgICAgICAgICAgICAgICAgICAgICAgPHNwYW4gY2xhc3NOYW1lPVwiZm9udC1tb25vIHRleHQteHMgdHJhY2tpbmctd2lkZXIgdXBwZXJjYXNlIGZvbnQtYm9sZCB0ZXh0LXdoaXRlXCI+XG4gICAgICAgICAgICAgICAgICAgICAgICAgIENVU1RPTSBQQUxFVFRFXG4gICAgICAgICAgICAgICAgICAgICAgICA8L3NwYW4+XG4gICAgICAgICAgICAgICAgICAgICAgICA8c3BhbiBjbGFzc05hbWU9XCJmb250LW1vbm8gdGV4dC1bOC41cHhdIHRleHQtZ3JheS00MDAgdHJ1bmNhdGVcIj5cbiAgICAgICAgICAgICAgICAgICAgICAgICAgQ3VzdG9tIDMtd2F5IGNvbG9yIGJhbGFuY2VcbiAgICAgICAgICAgICAgICAgICAgICAgIDwvc3Bhbj5cbiAgICAgICAgICAgICAgICAgICAgICA8L2Rpdj5cbiAgICAgICAgICAgICAgICAgICAgPC9kaXY+XG5cbiAgICAgICAgICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJzaHJpbmstMCBwbC0yXCI+XG4gICAgICAgICAgICAgICAgICAgICAge2FjdGl2ZVBhbGV0dGVJZCA9PT0gQ1VTVE9NX1BBTEVUVEVfSUQgPyAoXG4gICAgICAgICAgICAgICAgICAgICAgICA8c3BhblxuICAgICAgICAgICAgICAgICAgICAgICAgICBkYXRhLXRlc3RpZD1cInBhbGV0dGUtYWN0aXZlLWN1c3RvbS1wYWxldHRlXCJcbiAgICAgICAgICAgICAgICAgICAgICAgICAgY2xhc3NOYW1lPVwidy0yIGgtMiByb3VuZGVkLWZ1bGwgYmctWyNFODQ5MkFdIHNoYWRvdy1bMF8wXzhweF8jRTg0OTJBXSBibG9ja1wiXG4gICAgICAgICAgICAgICAgICAgICAgICAvPlxuICAgICAgICAgICAgICAgICAgICAgICkgOiAoXG4gICAgICAgICAgICAgICAgICAgICAgICA8c3BhbiBjbGFzc05hbWU9XCJ3LTEuNSBoLTEuNSByb3VuZGVkLWZ1bGwgYmctbmV1dHJhbC04MDAgYmxvY2tcIiAvPlxuICAgICAgICAgICAgICAgICAgICAgICl9XG4gICAgICAgICAgICAgICAgICAgIDwvZGl2PlxuICAgICAgICAgICAgICAgICAgPC9idXR0b24+XG5cbiAgICAgICAgICAgICAgICAgIHsvKiBDdXN0b20gUGFsZXR0ZSAzLXpvbmUgY29sb3IgcGlja2VycyAqL31cbiAgICAgICAgICAgICAgICAgIHthY3RpdmVQYWxldHRlSWQgPT09IENVU1RPTV9QQUxFVFRFX0lEICYmIChcbiAgICAgICAgICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJwLTMgYm9yZGVyLXQgYm9yZGVyLXdoaXRlLzEwIGdyaWQgZ3JpZC1jb2xzLTMgZ2FwLTIgYmctYmxhY2svNDBcIj5cbiAgICAgICAgICAgICAgICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cInNwYWNlLXktMVwiPlxuICAgICAgICAgICAgICAgICAgICAgICAgPHNwYW4gY2xhc3NOYW1lPVwiZm9udC1tb25vIHRleHQtWzhweF0gdGV4dC1ncmF5LTQwMCB1cHBlcmNhc2UgdHJhY2tpbmctd2lkZXN0IGJsb2NrXCI+XG4gICAgICAgICAgICAgICAgICAgICAgICAgIFNIQURPV1xuICAgICAgICAgICAgICAgICAgICAgICAgPC9zcGFuPlxuICAgICAgICAgICAgICAgICAgICAgICAgPGlucHV0XG4gICAgICAgICAgICAgICAgICAgICAgICAgIHR5cGU9XCJjb2xvclwiXG4gICAgICAgICAgICAgICAgICAgICAgICAgIGRhdGEtdGVzdGlkPVwiY3VzdG9tLXBhbGV0dGUtc2hhZG93XCJcbiAgICAgICAgICAgICAgICAgICAgICAgICAgdmFsdWU9e2N1c3RvbVBhbGV0dGVEZWYuc2hhZG93SGV4fVxuICAgICAgICAgICAgICAgICAgICAgICAgICBvbkNoYW5nZT17KGU6IENoYW5nZUV2ZW50PEhUTUxJbnB1dEVsZW1lbnQ+KSA9PlxuICAgICAgICAgICAgICAgICAgICAgICAgICAgIHNldEN1c3RvbVBhbGV0dGVDaGFubmVsSGV4KCdzaGFkb3cnLCBlLnRhcmdldC52YWx1ZSlcbiAgICAgICAgICAgICAgICAgICAgICAgICAgfVxuICAgICAgICAgICAgICAgICAgICAgICAgICBjbGFzc05hbWU9XCJ3LWZ1bGwgaC03IGJnLXRyYW5zcGFyZW50IGJvcmRlciBib3JkZXItd2hpdGUvMTAgcm91bmRlZCBjdXJzb3ItcG9pbnRlclwiXG4gICAgICAgICAgICAgICAgICAgICAgICAvPlxuICAgICAgICAgICAgICAgICAgICAgIDwvZGl2PlxuICAgICAgICAgICAgICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwic3BhY2UteS0xXCI+XG4gICAgICAgICAgICAgICAgICAgICAgICA8c3BhbiBjbGFzc05hbWU9XCJmb250LW1vbm8gdGV4dC1bOHB4XSB0ZXh0LWdyYXktNDAwIHVwcGVyY2FzZSB0cmFja2luZy13aWRlc3QgYmxvY2tcIj5cbiAgICAgICAgICAgICAgICAgICAgICAgICAgTUlEVE9ORVxuICAgICAgICAgICAgICAgICAgICAgICAgPC9zcGFuPlxuICAgICAgICAgICAgICAgICAgICAgICAgPGlucHV0XG4gICAgICAgICAgICAgICAgICAgICAgICAgIHR5cGU9XCJjb2xvclwiXG4gICAgICAgICAgICAgICAgICAgICAgICAgIGRhdGEtdGVzdGlkPVwiY3VzdG9tLXBhbGV0dGUtbWlkdG9uZVwiXG4gICAgICAgICAgICAgICAgICAgICAgICAgIHZhbHVlPXtjdXN0b21QYWxldHRlRGVmLm1pZHRvbmVIZXh9XG4gICAgICAgICAgICAgICAgICAgICAgICAgIG9uQ2hhbmdlPXsoZTogQ2hhbmdlRXZlbnQ8SFRNTElucHV0RWxlbWVudD4pID0+XG4gICAgICAgICAgICAgICAgICAgICAgICAgICAgc2V0Q3VzdG9tUGFsZXR0ZUNoYW5uZWxIZXgoJ21pZHRvbmUnLCBlLnRhcmdldC52YWx1ZSlcbiAgICAgICAgICAgICAgICAgICAgICAgICAgfVxuICAgICAgICAgICAgICAgICAgICAgICAgICBjbGFzc05hbWU9XCJ3LWZ1bGwgaC03IGJnLXRyYW5zcGFyZW50IGJvcmRlciBib3JkZXItd2hpdGUvMTAgcm91bmRlZCBjdXJzb3ItcG9pbnRlclwiXG4gICAgICAgICAgICAgICAgICAgICAgICAvPlxuICAgICAgICAgICAgICAgICAgICAgIDwvZGl2PlxuICAgICAgICAgICAgICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwic3BhY2UteS0xXCI+XG4gICAgICAgICAgICAgICAgICAgICAgICA8c3BhbiBjbGFzc05hbWU9XCJmb250LW1vbm8gdGV4dC1bOHB4XSB0ZXh0LWdyYXktNDAwIHVwcGVyY2FzZSB0cmFja2luZy13aWRlc3QgYmxvY2tcIj5cbiAgICAgICAgICAgICAgICAgICAgICAgICAgSElHSExJR0hUXG4gICAgICAgICAgICAgICAgICAgICAgICA8L3NwYW4+XG4gICAgICAgICAgICAgICAgICAgICAgICA8aW5wdXRcbiAgICAgICAgICAgICAgICAgICAgICAgICAgdHlwZT1cImNvbG9yXCJcbiAgICAgICAgICAgICAgICAgICAgICAgICAgZGF0YS10ZXN0aWQ9XCJjdXN0b20tcGFsZXR0ZS1oaWdobGlnaHRcIlxuICAgICAgICAgICAgICAgICAgICAgICAgICB2YWx1ZT17Y3VzdG9tUGFsZXR0ZURlZi5oaWdobGlnaHRIZXh9XG4gICAgICAgICAgICAgICAgICAgICAgICAgIG9uQ2hhbmdlPXsoZTogQ2hhbmdlRXZlbnQ8SFRNTElucHV0RWxlbWVudD4pID0+XG4gICAgICAgICAgICAgICAgICAgICAgICAgICAgc2V0Q3VzdG9tUGFsZXR0ZUNoYW5uZWxIZXgoJ2hpZ2hsaWdodCcsIGUudGFyZ2V0LnZhbHVlKVxuICAgICAgICAgICAgICAgICAgICAgICAgICB9XG4gICAgICAgICAgICAgICAgICAgICAgICAgIGNsYXNzTmFtZT1cInctZnVsbCBoLTcgYmctdHJhbnNwYXJlbnQgYm9yZGVyIGJvcmRlci13aGl0ZS8xMCByb3VuZGVkIGN1cnNvci1wb2ludGVyXCJcbiAgICAgICAgICAgICAgICAgICAgICAgIC8+XG4gICAgICAgICAgICAgICAgICAgICAgPC9kaXY+XG4gICAgICAgICAgICAgICAgICAgIDwvZGl2PlxuICAgICAgICAgICAgICAgICAgKX1cbiAgICAgICAgICAgICAgICA8L2Rpdj5cbiAgICAgICAgICAgICAgPC9kaXY+XG4gICAgICAgICAgICA8L2Rpdj5cbiAgICAgICAgICAgIDwvZGl2PlxuICAgICAgICAgICl9XG5cbiAgICAgICAgICB7Lyog4pSA4pSAIDMuIFRPTkU6IDggQ09NUEFDVCBJTlNUUlVNRU5UIFNMSURFUlMg4pSA4pSAICovfVxuICAgICAgICAgIHthY3RpdmVUYWIgPT09ICd0b25lJyAmJiAoXG4gICAgICAgICAgICA8ZGl2IGRhdGEtdGVzdGlkPVwiYWRqdXN0LXRvbmUtc2VjdGlvblwiIGNsYXNzTmFtZT1cInNwYWNlLXktMy41XCI+XG4gICAgICAgICAgICAgIDxkaXYgZGF0YS10ZXN0aWQ9XCJ0b25lLXNlY3Rpb24tY29udGFpbmVyXCIgY2xhc3NOYW1lPVwic3BhY2UteS0zLjVcIj5cbiAgICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJmbGV4IGl0ZW1zLWNlbnRlciBqdXN0aWZ5LWJldHdlZW4gYm9yZGVyLWIgYm9yZGVyLXdoaXRlLzUgcGItMlwiPlxuICAgICAgICAgICAgICAgIDxzcGFuIGNsYXNzTmFtZT1cImZvbnQtbW9ubyB0ZXh0LVs5cHhdIHRleHQtZ3JheS00MDAgdXBwZXJjYXNlIHRyYWNraW5nLXdpZGVzdFwiPlxuICAgICAgICAgICAgICAgICAgREFSS1JPT00gVE9ORSBDT05UUk9MU1xuICAgICAgICAgICAgICAgIDwvc3Bhbj5cbiAgICAgICAgICAgICAgICA8YnV0dG9uXG4gICAgICAgICAgICAgICAgICB0eXBlPVwiYnV0dG9uXCJcbiAgICAgICAgICAgICAgICAgIGRhdGEtdGVzdGlkPVwicmVzZXQtdG9uZS1idG5cIlxuICAgICAgICAgICAgICAgICAgb25DbGljaz17cmVzZXRBZGp1c3RtZW50c31cbiAgICAgICAgICAgICAgICAgIGNsYXNzTmFtZT1cImZvbnQtbW9ubyB0ZXh0LVs5cHhdIHRleHQtZ3JheS00MDAgaG92ZXI6dGV4dC13aGl0ZSB1cHBlcmNhc2UgdHJhY2tpbmctd2lkZXN0IGJvcmRlciBib3JkZXItd2hpdGUvMTAgcHgtMiBweS0wLjUgcm91bmRlZCBob3Zlcjpib3JkZXItd2hpdGUvMzAgdHJhbnNpdGlvbi1jb2xvcnMgY3Vyc29yLXBvaW50ZXJcIlxuICAgICAgICAgICAgICAgID5cbiAgICAgICAgICAgICAgICAgIFJFU0VUXG4gICAgICAgICAgICAgICAgPC9idXR0b24+XG4gICAgICAgICAgICAgIDwvZGl2PlxuXG4gICAgICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwic3BhY2UteS0zXCI+XG4gICAgICAgICAgICAgICAgey8qIDEuIEV4cG9zdXJlICovfVxuICAgICAgICAgICAgICAgIDxDb21wYWN0VG9uZVNsaWRlclxuICAgICAgICAgICAgICAgICAgaWQ9XCJ0b25lLXNsaWRlci1leHBvc3VyZVwiXG4gICAgICAgICAgICAgICAgICBsYWJlbD1cIkVYUE9TVVJFXCJcbiAgICAgICAgICAgICAgICAgIHZhbHVlPXthZGp1c3RtZW50T3ZlcnJpZGVzLmV4cG9zdXJlID8/IDB9XG4gICAgICAgICAgICAgICAgICBtaW49ey0xLjB9XG4gICAgICAgICAgICAgICAgICBtYXg9ezEuMH1cbiAgICAgICAgICAgICAgICAgIHN0ZXA9ezAuMDV9XG4gICAgICAgICAgICAgICAgICBkaXNwbGF5VmFsdWU9e2AkeyhhZGp1c3RtZW50T3ZlcnJpZGVzLmV4cG9zdXJlID8/IDApID4gMCA/ICcrJyA6ICcnfSR7KFxuICAgICAgICAgICAgICAgICAgICBhZGp1c3RtZW50T3ZlcnJpZGVzLmV4cG9zdXJlID8/IDBcbiAgICAgICAgICAgICAgICAgICkudG9GaXhlZCgyKX0gRVZgfVxuICAgICAgICAgICAgICAgICAgb25DaGFuZ2U9eyh2YWwpID0+IHNldEFkanVzdG1lbnQoJ2V4cG9zdXJlJywgdmFsKX1cbiAgICAgICAgICAgICAgICAvPlxuXG4gICAgICAgICAgICAgICAgey8qIDIuIENvbnRyYXN0ICovfVxuICAgICAgICAgICAgICAgIDxDb21wYWN0VG9uZVNsaWRlclxuICAgICAgICAgICAgICAgICAgaWQ9XCJ0b25lLXNsaWRlci1jb250cmFzdFwiXG4gICAgICAgICAgICAgICAgICBsYWJlbD1cIkNPTlRSQVNUXCJcbiAgICAgICAgICAgICAgICAgIHZhbHVlPXthZGp1c3RtZW50T3ZlcnJpZGVzLmNvbnRyYXN0ID8/IDB9XG4gICAgICAgICAgICAgICAgICBtaW49ey01MH1cbiAgICAgICAgICAgICAgICAgIG1heD17NTB9XG4gICAgICAgICAgICAgICAgICBzdGVwPXsxfVxuICAgICAgICAgICAgICAgICAgZGlzcGxheVZhbHVlPXtgJHsoYWRqdXN0bWVudE92ZXJyaWRlcy5jb250cmFzdCA/PyAwKSA+IDAgPyAnKycgOiAnJ30ke1xuICAgICAgICAgICAgICAgICAgICBhZGp1c3RtZW50T3ZlcnJpZGVzLmNvbnRyYXN0ID8/IDBcbiAgICAgICAgICAgICAgICAgIH1gfVxuICAgICAgICAgICAgICAgICAgb25DaGFuZ2U9eyh2YWwpID0+IHNldEFkanVzdG1lbnQoJ2NvbnRyYXN0JywgdmFsKX1cbiAgICAgICAgICAgICAgICAvPlxuXG4gICAgICAgICAgICAgICAgey8qIDMuIEdhbW1hICovfVxuICAgICAgICAgICAgICAgIDxDb21wYWN0VG9uZVNsaWRlclxuICAgICAgICAgICAgICAgICAgaWQ9XCJ0b25lLXNsaWRlci1nYW1tYVwiXG4gICAgICAgICAgICAgICAgICBsYWJlbD1cIkdBTU1BXCJcbiAgICAgICAgICAgICAgICAgIHZhbHVlPXthZGp1c3RtZW50T3ZlcnJpZGVzLmdhbW1hID8/IDEuMH1cbiAgICAgICAgICAgICAgICAgIG1pbj17MC41fVxuICAgICAgICAgICAgICAgICAgbWF4PXsxLjV9XG4gICAgICAgICAgICAgICAgICBzdGVwPXswLjAyfVxuICAgICAgICAgICAgICAgICAgZGlzcGxheVZhbHVlPXsoYWRqdXN0bWVudE92ZXJyaWRlcy5nYW1tYSA/PyAxLjApLnRvRml4ZWQoMil9XG4gICAgICAgICAgICAgICAgICBvbkNoYW5nZT17KHZhbCkgPT4gc2V0QWRqdXN0bWVudCgnZ2FtbWEnLCB2YWwpfVxuICAgICAgICAgICAgICAgIC8+XG5cbiAgICAgICAgICAgICAgICB7LyogNC4gU2hhZG93cyAqL31cbiAgICAgICAgICAgICAgICA8Q29tcGFjdFRvbmVTbGlkZXJcbiAgICAgICAgICAgICAgICAgIGlkPVwidG9uZS1zbGlkZXItc2hhZG93c1wiXG4gICAgICAgICAgICAgICAgICBsYWJlbD1cIlNIQURPV1NcIlxuICAgICAgICAgICAgICAgICAgdmFsdWU9e2FkanVzdG1lbnRPdmVycmlkZXMuc2hhZG93cyA/PyAwfVxuICAgICAgICAgICAgICAgICAgbWluPXstNTB9XG4gICAgICAgICAgICAgICAgICBtYXg9ezUwfVxuICAgICAgICAgICAgICAgICAgc3RlcD17MX1cbiAgICAgICAgICAgICAgICAgIGRpc3BsYXlWYWx1ZT17YCR7KGFkanVzdG1lbnRPdmVycmlkZXMuc2hhZG93cyA/PyAwKSA+IDAgPyAnKycgOiAnJ30ke1xuICAgICAgICAgICAgICAgICAgICBhZGp1c3RtZW50T3ZlcnJpZGVzLnNoYWRvd3MgPz8gMFxuICAgICAgICAgICAgICAgICAgfWB9XG4gICAgICAgICAgICAgICAgICBvbkNoYW5nZT17KHZhbCkgPT4gc2V0QWRqdXN0bWVudCgnc2hhZG93cycsIHZhbCl9XG4gICAgICAgICAgICAgICAgLz5cblxuICAgICAgICAgICAgICAgIHsvKiA1LiBIaWdobGlnaHRzICovfVxuICAgICAgICAgICAgICAgIDxDb21wYWN0VG9uZVNsaWRlclxuICAgICAgICAgICAgICAgICAgaWQ9XCJ0b25lLXNsaWRlci1oaWdobGlnaHRzXCJcbiAgICAgICAgICAgICAgICAgIGxhYmVsPVwiSElHSExJR0hUU1wiXG4gICAgICAgICAgICAgICAgICB2YWx1ZT17YWRqdXN0bWVudE92ZXJyaWRlcy5oaWdobGlnaHRzID8/IDB9XG4gICAgICAgICAgICAgICAgICBtaW49ey01MH1cbiAgICAgICAgICAgICAgICAgIG1heD17NTB9XG4gICAgICAgICAgICAgICAgICBzdGVwPXsxfVxuICAgICAgICAgICAgICAgICAgZGlzcGxheVZhbHVlPXtgJHsoYWRqdXN0bWVudE92ZXJyaWRlcy5oaWdobGlnaHRzID8/IDApID4gMCA/ICcrJyA6ICcnfSR7XG4gICAgICAgICAgICAgICAgICAgIGFkanVzdG1lbnRPdmVycmlkZXMuaGlnaGxpZ2h0cyA/PyAwXG4gICAgICAgICAgICAgICAgICB9YH1cbiAgICAgICAgICAgICAgICAgIG9uQ2hhbmdlPXsodmFsKSA9PiBzZXRBZGp1c3RtZW50KCdoaWdobGlnaHRzJywgdmFsKX1cbiAgICAgICAgICAgICAgICAvPlxuXG4gICAgICAgICAgICAgICAgey8qIDYuIEJsYWNrIFBvaW50ICovfVxuICAgICAgICAgICAgICAgIDxDb21wYWN0VG9uZVNsaWRlclxuICAgICAgICAgICAgICAgICAgaWQ9XCJ0b25lLXNsaWRlci1ibGFja3NcIlxuICAgICAgICAgICAgICAgICAgbGFiZWw9XCJCTEFDSyBQT0lOVFwiXG4gICAgICAgICAgICAgICAgICB2YWx1ZT17YWRqdXN0bWVudE92ZXJyaWRlcy5ibGFja3MgPz8gMH1cbiAgICAgICAgICAgICAgICAgIG1pbj17LTUwfVxuICAgICAgICAgICAgICAgICAgbWF4PXs1MH1cbiAgICAgICAgICAgICAgICAgIHN0ZXA9ezF9XG4gICAgICAgICAgICAgICAgICBkaXNwbGF5VmFsdWU9e2AkeyhhZGp1c3RtZW50T3ZlcnJpZGVzLmJsYWNrcyA/PyAwKSA+IDAgPyAnKycgOiAnJ30ke1xuICAgICAgICAgICAgICAgICAgICBhZGp1c3RtZW50T3ZlcnJpZGVzLmJsYWNrcyA/PyAwXG4gICAgICAgICAgICAgICAgICB9YH1cbiAgICAgICAgICAgICAgICAgIG9uQ2hhbmdlPXsodmFsKSA9PiBzZXRBZGp1c3RtZW50KCdibGFja3MnLCB2YWwpfVxuICAgICAgICAgICAgICAgIC8+XG5cbiAgICAgICAgICAgICAgICB7LyogNy4gV2hpdGUgUG9pbnQgKi99XG4gICAgICAgICAgICAgICAgPENvbXBhY3RUb25lU2xpZGVyXG4gICAgICAgICAgICAgICAgICBpZD1cInRvbmUtc2xpZGVyLXdoaXRlc1wiXG4gICAgICAgICAgICAgICAgICBsYWJlbD1cIldISVRFIFBPSU5UXCJcbiAgICAgICAgICAgICAgICAgIHZhbHVlPXthZGp1c3RtZW50T3ZlcnJpZGVzLndoaXRlcyA/PyAwfVxuICAgICAgICAgICAgICAgICAgbWluPXstNTB9XG4gICAgICAgICAgICAgICAgICBtYXg9ezUwfVxuICAgICAgICAgICAgICAgICAgc3RlcD17MX1cbiAgICAgICAgICAgICAgICAgIGRpc3BsYXlWYWx1ZT17YCR7KGFkanVzdG1lbnRPdmVycmlkZXMud2hpdGVzID8/IDApID4gMCA/ICcrJyA6ICcnfSR7XG4gICAgICAgICAgICAgICAgICAgIGFkanVzdG1lbnRPdmVycmlkZXMud2hpdGVzID8/IDBcbiAgICAgICAgICAgICAgICAgIH1gfVxuICAgICAgICAgICAgICAgICAgb25DaGFuZ2U9eyh2YWwpID0+IHNldEFkanVzdG1lbnQoJ3doaXRlcycsIHZhbCl9XG4gICAgICAgICAgICAgICAgLz5cblxuICAgICAgICAgICAgICAgIHsvKiA4LiBTaGFycG5lc3MgKi99XG4gICAgICAgICAgICAgICAgPENvbXBhY3RUb25lU2xpZGVyXG4gICAgICAgICAgICAgICAgICBpZD1cInRvbmUtc2xpZGVyLXNoYXJwbmVzc1wiXG4gICAgICAgICAgICAgICAgICBsYWJlbD1cIlNIQVJQTkVTU1wiXG4gICAgICAgICAgICAgICAgICB2YWx1ZT17YWRqdXN0bWVudE92ZXJyaWRlcy5zaGFycG5lc3MgPz8gMH1cbiAgICAgICAgICAgICAgICAgIG1pbj17MH1cbiAgICAgICAgICAgICAgICAgIG1heD17MTAwfVxuICAgICAgICAgICAgICAgICAgc3RlcD17MX1cbiAgICAgICAgICAgICAgICAgIGRpc3BsYXlWYWx1ZT17YCR7YWRqdXN0bWVudE92ZXJyaWRlcy5zaGFycG5lc3MgPz8gMH0lYH1cbiAgICAgICAgICAgICAgICAgIG9uQ2hhbmdlPXsodmFsKSA9PiBzZXRBZGp1c3RtZW50KCdzaGFycG5lc3MnLCB2YWwpfVxuICAgICAgICAgICAgICAgIC8+XG4gICAgICAgICAgICAgIDwvZGl2PlxuICAgICAgICAgICAgPC9kaXY+XG4gICAgICAgICAgICA8L2Rpdj5cbiAgICAgICAgICApfVxuICAgICAgICA8L2Rpdj5cbiAgICAgIDwvZGl2PlxuXG4gICAgICA8c3R5bGU+e2BcbiAgICAgICAgLmhpZGUtc2Nyb2xsYmFyOjotd2Via2l0LXNjcm9sbGJhciB7XG4gICAgICAgICAgZGlzcGxheTogbm9uZTtcbiAgICAgICAgfVxuICAgICAgICAuaGlkZS1zY3JvbGxiYXIge1xuICAgICAgICAgIC1tcy1vdmVyZmxvdy1zdHlsZTogbm9uZTtcbiAgICAgICAgICBzY3JvbGxiYXItd2lkdGg6IG5vbmU7XG4gICAgICAgIH1cbiAgICAgIGB9PC9zdHlsZT5cbiAgICA8L2Rpdj5cbiAgKTtcbn07XG5cbmludGVyZmFjZSBDb21wYWN0VG9uZVNsaWRlclByb3BzIHtcbiAgaWQ6IHN0cmluZztcbiAgbGFiZWw6IHN0cmluZztcbiAgdmFsdWU6IG51bWJlcjtcbiAgbWluOiBudW1iZXI7XG4gIG1heDogbnVtYmVyO1xuICBzdGVwOiBudW1iZXI7XG4gIGRpc3BsYXlWYWx1ZTogc3RyaW5nO1xuICBvbkNoYW5nZTogKHZhbHVlOiBudW1iZXIpID0+IHZvaWQ7XG59XG5cbmNvbnN0IENvbXBhY3RUb25lU2xpZGVyOiBGQzxDb21wYWN0VG9uZVNsaWRlclByb3BzPiA9ICh7XG4gIGlkLFxuICBsYWJlbCxcbiAgdmFsdWUsXG4gIG1pbixcbiAgbWF4LFxuICBzdGVwLFxuICBkaXNwbGF5VmFsdWUsXG4gIG9uQ2hhbmdlLFxufSkgPT4ge1xuICByZXR1cm4gKFxuICAgIDxkaXYgY2xhc3NOYW1lPVwidy1mdWxsIGZsZXggZmxleC1jb2wgZ2FwLTEgcHktMSBmb250LW1vbm8gdGV4dC1bMTBweF1cIj5cbiAgICAgIDxkaXYgY2xhc3NOYW1lPVwiZmxleCBpdGVtcy1jZW50ZXIganVzdGlmeS1iZXR3ZWVuXCI+XG4gICAgICAgIDxsYWJlbCBodG1sRm9yPXtpZH0gY2xhc3NOYW1lPVwidGV4dC1ncmF5LTMwMCBmb250LWJvbGQgdXBwZXJjYXNlIHRyYWNraW5nLXdpZGVyIHRleHQtWzkuNXB4XVwiPlxuICAgICAgICAgIHtsYWJlbH1cbiAgICAgICAgPC9sYWJlbD5cbiAgICAgICAgPHNwYW4gY2xhc3NOYW1lPVwidGV4dC1bI0U4NDkyQV0gZm9udC1ib2xkIHRhYnVsYXItbnVtcyB0ZXh0LVs5LjVweF1cIj5cbiAgICAgICAgICB7ZGlzcGxheVZhbHVlfVxuICAgICAgICA8L3NwYW4+XG4gICAgICA8L2Rpdj5cbiAgICAgIDxpbnB1dFxuICAgICAgICB0eXBlPVwicmFuZ2VcIlxuICAgICAgICBpZD17aWR9XG4gICAgICAgIGRhdGEtdGVzdGlkPXtpZH1cbiAgICAgICAgbWluPXttaW59XG4gICAgICAgIG1heD17bWF4fVxuICAgICAgICBzdGVwPXtzdGVwfVxuICAgICAgICB2YWx1ZT17dmFsdWV9XG4gICAgICAgIG9uQ2hhbmdlPXsoZSkgPT4gb25DaGFuZ2UoTnVtYmVyKGUudGFyZ2V0LnZhbHVlKSl9XG4gICAgICAgIGFyaWEtbGFiZWw9e2xhYmVsfVxuICAgICAgICBjbGFzc05hbWU9XCJ3LWZ1bGwgaC0xIGJnLWdyYXktODAwIHJvdW5kZWQtbm9uZSBhcHBlYXJhbmNlLW5vbmUgY3Vyc29yLXBvaW50ZXIgYWNjZW50LVsjRTg0OTJBXSBvdXRsaW5lLW5vbmVcIlxuICAgICAgLz5cbiAgICA8L2Rpdj5cbiAgKTtcbn07XG4iXSwiZmlsZSI6IkM6L1VzZXJzL21laHVsL0Rlc2t0b3AvTWVvdy9Bd3djYW0vc3JjL2NvbXBvbmVudHMvYWRqdXN0L0FkanVzdFBhbmVsLnRzeCJ9

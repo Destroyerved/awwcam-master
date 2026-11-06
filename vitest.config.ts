@@ -9,6 +9,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
     exclude: ['**/node_modules/**', '**/dist/**', '**/server/**', '**/.kilo/**'],
+    pool: 'threads',
   },
   resolve: {
     alias: {
