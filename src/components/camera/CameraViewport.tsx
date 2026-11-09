@@ -1,6 +1,9 @@
 import { forwardRef, useRef, useImperativeHandle, type RefObject } from 'react';
 import { CameraView, type CameraViewHandle, CountdownOverlay, FlashOverlay, CameraDateStamp, FramingGuide } from './index';
 import { CameraFacingMode } from '../../types/camera';
+import { useCaptureStore } from '../../stores/captureStore';
+import { LiveFrameOverlay } from './LiveFrameOverlay';
+import { ViewfinderGuidesOverlay } from './ViewfinderGuidesOverlay';
 
 export interface CameraViewportProps {
   stream: MediaStream | null;
@@ -12,6 +15,7 @@ export interface CameraViewportProps {
 export const CameraViewport = forwardRef<CameraViewHandle, CameraViewportProps>(
   ({ stream, facingMode = 'environment', className = '', videoRef }, ref) => {
     const localRef = useRef<CameraViewHandle>(null);
+    const aspectRatio = useCaptureStore((state) => state.aspectRatio);
 
     useImperativeHandle(ref, () => localRef.current!, []);
     useImperativeHandle(videoRef, () => localRef.current!, []);
@@ -40,6 +44,19 @@ export const CameraViewport = forwardRef<CameraViewHandle, CameraViewportProps>(
           className="w-full h-full"
         />
         <FramingGuide videoElement={localRef.current?.getVideoElement?.()} />
+        {aspectRatio === 'original' && (
+          <>
+            <LiveFrameOverlay
+              frameBounds={{
+                left: 0,
+                top: 0,
+                width: typeof window !== 'undefined' ? window.innerWidth : 1920,
+                height: typeof window !== 'undefined' ? window.innerHeight : 1080,
+              }}
+            />
+            <ViewfinderGuidesOverlay />
+          </>
+        )}
         <CountdownOverlay />
         <CameraDateStamp />
       </div>

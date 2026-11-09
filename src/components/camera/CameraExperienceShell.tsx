@@ -53,6 +53,8 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
         setActiveSidebar('photo-mode');
       } else if (sb === 'adjust') {
         setActiveSidebar('adjust');
+      } else if (sb === 'frames' || sb === 'frame') {
+        setActiveSidebar('frames');
       } else if (sb === 'gallery') {
         setActiveSidebar('gallery');
       }

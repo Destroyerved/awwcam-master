@@ -4,6 +4,8 @@ import { useFilterStore } from '../../stores/filterStore';
 import { useUIStore } from '../../stores/uiStore';
 import { useCameraStore } from '../../stores/cameraStore';
 import { useDigicamStore } from '../../stores/digicamStore';
+import { useFrameStore } from '../../stores/frameStore';
+import { DIGICAM_REGISTRY } from '../../digicams/registry';
 import { getFilterById } from '../../filters/registry';
 import { getTintById, getPaletteById } from '../../filters/tints';
 import { CRT_PHOSPHOR_COLORS } from '../../photoModes/crt';
@@ -81,6 +83,7 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
   const { soundEnabled } = useUIStore();
   const { facingMode, mirrorSelfies } = useCameraStore();
   const { activeDigicamId, digicamSettings } = useDigicamStore();
+  const frameSettings = useFrameStore((state) => state.settings);
   const isFrontFacing = facingMode === 'user';
   const shouldMirror = isFrontFacing && mirrorSelfies;
 
@@ -186,7 +189,9 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
         activeDigicamId,
         digicamSettings,
         customDimensions,
-        outputResolution
+        outputResolution,
+        frameSettings,
+        DIGICAM_REGISTRY.find((d) => d.id === activeDigicamId)?.name
       );
 
       // Save to store and transition to reviewing

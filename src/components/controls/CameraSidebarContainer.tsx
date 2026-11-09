@@ -11,6 +11,7 @@ import { getPhotoModeById } from '../../photoModes';
 import { AdjustPanel } from '../adjust';
 import { FiltersPanel } from '../filters';
 import { GallerySidebarPanel } from '../gallery';
+import { FrameSelectorPanel } from '../frames/FrameSelectorPanel';
 import type { ToneParameters } from '../../rendering/WebGL2Renderer';
 
 export interface CameraSidebarContainerProps {
@@ -66,6 +67,9 @@ export const CameraSidebarContainer: FC<CameraSidebarContainerProps> = ({
   } else if (activeSidebar === 'adjust') {
     title = 'ADJUST';
     badge = 'IMAGE ENGINE';
+  } else if (activeSidebar === 'frames') {
+    title = 'FRAMES & GUIDES';
+    badge = 'VIEWFINDER SYSTEM';
   } else if (activeSidebar === 'gallery') {
     title = 'GALLERY';
     badge = 'DARKROOM ARCHIVE';
@@ -86,6 +90,8 @@ export const CameraSidebarContainer: FC<CameraSidebarContainerProps> = ({
           ? 'photo-mode-sidebar'
           : activeSidebar === 'adjust'
           ? 'adjust-sidebar'
+          : activeSidebar === 'frames'
+          ? 'frames-sidebar'
           : activeSidebar === 'gallery'
           ? 'gallery-sidebar'
           : 'camera-sidebar-container'
@@ -242,7 +248,14 @@ export const CameraSidebarContainer: FC<CameraSidebarContainerProps> = ({
           </div>
         )}
 
-        {/* ── SECTION 4: GALLERY ARCHIVE ── */}
+        {/* ── SECTION 4: FRAMES & GUIDES ── */}
+        {activeSidebar === 'frames' && (
+          <div data-testid="sidebar-frames-view" className="h-full">
+            <FrameSelectorPanel />
+          </div>
+        )}
+
+        {/* ── SECTION 5: GALLERY ARCHIVE ── */}
         {activeSidebar === 'gallery' && (
           <div data-testid="sidebar-gallery-view" className="space-y-4">
             <GallerySidebarPanel />

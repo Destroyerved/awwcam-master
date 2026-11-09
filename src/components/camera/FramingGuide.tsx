@@ -3,6 +3,8 @@ import { useCaptureStore } from '../../stores/captureStore';
 import { useCameraStore } from '../../stores/cameraStore';
 import { computeCropRect } from '../../capture/captureUtils';
 import { getFormatPreset } from '../../capture/formatPresets';
+import { LiveFrameOverlay } from './LiveFrameOverlay';
+import { ViewfinderGuidesOverlay } from './ViewfinderGuidesOverlay';
 
 export interface FramingGuideProps {
   className?: string;
@@ -182,6 +184,10 @@ export const FramingGuide: FC<FramingGuideProps> = ({ className = '', videoEleme
           {badgeLabel}
         </div>
       </div>
+
+      {/* ── LIVE FRAME OVERLAY & VIEWFINDER COMPOSITION GUIDES ── */}
+      <LiveFrameOverlay frameBounds={frameGeometry} />
+      <ViewfinderGuidesOverlay frameBounds={frameGeometry} />
     </div>
   );
 };

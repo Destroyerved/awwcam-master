@@ -19,6 +19,9 @@ import { BeforeAfterSlider } from './BeforeAfterSlider';
 import { AdjustmentValues, DEFAULT_ADJUSTMENT_VALUES } from '../../types/filter';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useCanShareFiles, savePhotoToDevice } from '../../utils/fileSaver';
+import { useTextureStore } from '../../stores/textureStore';
+import { TexturePanel } from '../texture/TexturePanel';
+import { applyGrainTexture, bakeGrainIntoBlob } from '../../textures/grainCompositor';
 
 export interface ReviewScreenProps {
   captureResult?: CaptureResult | null;
@@ -68,8 +71,14 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
   const result = propResult ?? lastCapturedResult;
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [framedUrl, setFramedUrl] = useState<string | null>(null);
+  const [showFramedPreview, setShowFramedPreview] = useState(true);
   const [rawUrl, setRawUrl] = useState<string | null>(null);
   const [rawImage, setRawImage] = useState<HTMLImageElement | null>(null);
+
+  const [isTextureOpen, setIsTextureOpen] = useState(false);
+  const [grainedPreviewUrl, setGrainedPreviewUrl] = useState<string | null>(null);
+  const grainSettings = useTextureStore((state) => state.grainSettings);
 
   const [isComparing, setIsComparing] = useState(initialComparing);
   const [isEditing, setIsEditing] = useState(false);
@@ -120,6 +129,14 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     const procUrl = URL.createObjectURL(result.blob);
     setPreviewUrl(procUrl);
 
+    let framedBlobUrl: string | null = null;
+    if (result.framedBlob) {
+      framedBlobUrl = URL.createObjectURL(result.framedBlob);
+      setFramedUrl(framedBlobUrl);
+    } else {
+      setFramedUrl(null);
+    }
+
     let rawBlobUrl: string | null = null;
     if (result.rawBlob) {
       rawBlobUrl = URL.createObjectURL(result.rawBlob);
@@ -134,11 +151,93 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
 
     return () => {
       URL.revokeObjectURL(procUrl);
+      if (framedBlobUrl) {
+        URL.revokeObjectURL(framedBlobUrl);
+      }
       if (rawBlobUrl) {
         URL.revokeObjectURL(rawBlobUrl);
       }
     };
   }, [result]);
+
+  // Live Texture / Film Grain Preview Generator (Debounced & GPU accelerated)
+  useEffect(() => {
+    if (grainSettings.density <= 0 || grainSettings.presetId === 'clean') {
+      if (grainedPreviewUrl) {
+        URL.revokeObjectURL(grainedPreviewUrl);
+        setGrainedPreviewUrl(null);
+      }
+      return;
+    }
+
+    const baseBlob = (showFramedPreview && result?.framedBlob) ? result.framedBlob : result?.blob;
+    if (!baseBlob) return;
+
+    let isCancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        let source: ImageBitmap | HTMLImageElement;
+        if (typeof createImageBitmap === 'function') {
+          try {
+            source = await createImageBitmap(baseBlob);
+          } catch {
+            source = await new Promise<HTMLImageElement>((resolve, reject) => {
+              const img = new Image();
+              const u = URL.createObjectURL(baseBlob);
+              img.onload = () => { URL.revokeObjectURL(u); resolve(img); };
+              img.onerror = (e) => { URL.revokeObjectURL(u); reject(e); };
+              img.src = u;
+            });
+          }
+        } else {
+          source = await new Promise<HTMLImageElement>((resolve, reject) => {
+            const img = new Image();
+            const u = URL.createObjectURL(baseBlob);
+            img.onload = () => { URL.revokeObjectURL(u); resolve(img); };
+            img.onerror = (e) => { URL.revokeObjectURL(u); reject(e); };
+            img.src = u;
+          });
+        }
+        if (isCancelled) return;
+
+        const w = source.width;
+        const h = source.height;
+        const canvas = applyGrainTexture({
+          source,
+          settings: grainSettings,
+          width: w,
+          height: h,
+        });
+
+        if (typeof canvas.toBlob === 'function') {
+          canvas.toBlob((b) => {
+            if (isCancelled || !b) return;
+            const newUrl = URL.createObjectURL(b);
+            setGrainedPreviewUrl((prev) => {
+              if (prev) URL.revokeObjectURL(prev);
+              return newUrl;
+            });
+          }, 'image/jpeg', 0.92);
+        }
+      } catch (err) {
+        console.error('[Review] Live grain preview generation failed:', err);
+      }
+    }, 30);
+
+    return () => {
+      isCancelled = true;
+      clearTimeout(timer);
+    };
+  }, [grainSettings, result, showFramedPreview]);
+
+  // Clean up grainedPreviewUrl on unmount
+  useEffect(() => {
+    return () => {
+      if (grainedPreviewUrl) {
+        URL.revokeObjectURL(grainedPreviewUrl);
+      }
+    };
+  }, [grainedPreviewUrl]);
 
   // Initialize renderer for dynamic in-review adjustments
   useEffect(() => {
@@ -226,8 +325,9 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     }
   }, [propOnRetake, setLastCapturedResult, resetFlow]);
 
-  // 2. SAVE TO DEVICE / DOWNLOAD: Web Share API on mobile (native camera roll save), fallback to <a download> on desktop
-  const handleDownload = useCallback(async () => {
+  // 2. SAVE TO DEVICE / DOWNLOAD: Web Share API on mobile, fallback to <a download> on desktop
+  // Supports forced framed choice (true = with frame, false = without frame, undefined = current preview mode)
+  const handleDownload = useCallback(async (forcedFrameChoice?: boolean) => {
     if (propOnDownload) {
       propOnDownload(result || undefined);
       return;
@@ -239,10 +339,24 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     setIsExporting(true);
 
     try {
+      const useFrame = forcedFrameChoice !== undefined ? forcedFrameChoice : (showFramedPreview && Boolean(result.framedBlob));
+      let blobToSave = (useFrame && result.framedBlob) ? result.framedBlob : result.blob;
+
+      // If Grain Texture is active, bake grain into the export at native capture resolution
+      if (grainSettings.density > 0 && grainSettings.presetId !== 'clean') {
+        const w = (useFrame && result.framedWidth) ? result.framedWidth : result.width;
+        const h = (useFrame && result.framedHeight) ? result.framedHeight : result.height;
+        blobToSave = await bakeGrainIntoBlob(blobToSave, grainSettings, w, h);
+      }
+
+      const exportFilename = (useFrame && result.framedBlob && !result.filename.includes('_framed'))
+        ? result.filename.replace(/\.jpg$/, '_framed.jpg')
+        : result.filename;
+
       const res = await savePhotoToDevice({
-        blob: result.blob,
-        filename: result.filename,
-        title: result.filename,
+        blob: blobToSave,
+        filename: exportFilename,
+        title: exportFilename,
       });
 
       if (res.method === 'shared') {
@@ -261,7 +375,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
       isExportingRef.current = false;
       setIsExporting(false);
     }
-  }, [propOnDownload, result, showFeedback]);
+  }, [propOnDownload, result, showFeedback, showFramedPreview, grainSettings]);
 
   // 3. SAVE TO GALLERY: Persist photo to IndexedDB with thumbnail generation and trigger background sync
   const handleSave = useCallback(async () => {
@@ -276,13 +390,23 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
 
     setIsSaving(true);
     try {
+      const useFramed = showFramedPreview && Boolean(result.framedBlob);
+      let blobToSave = (useFramed && result.framedBlob) ? result.framedBlob : result.blob;
+      const widthToSave = (useFramed && result.framedWidth) ? result.framedWidth : result.width;
+      const heightToSave = (useFramed && result.framedHeight) ? result.framedHeight : result.height;
+
+      // If Grain Texture is active, bake grain into the saved gallery photo
+      if (grainSettings.density > 0 && grainSettings.presetId !== 'clean') {
+        blobToSave = await bakeGrainIntoBlob(blobToSave, grainSettings, widthToSave, heightToSave);
+      }
+
       const saved = await photoRepository.savePhoto({
-        blob: result.blob,
+        blob: blobToSave,
         filterId: activeFilterId,
         adjustments: adjustmentOverrides,
         aspectRatio,
-        width: result.width,
-        height: result.height,
+        width: widthToSave,
+        height: heightToSave,
         filename: result.filename,
       });
 
@@ -333,6 +457,8 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     adjustmentOverrides,
     aspectRatio,
     showFeedback,
+    showFramedPreview,
+    grainSettings,
     setLastCapturedResult,
     resetFlow,
   ]);
@@ -528,6 +654,22 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
             </span>
           )}
 
+          {framedUrl && !isEditing && (
+            <button
+              type="button"
+              onClick={() => setShowFramedPreview((prev) => !prev)}
+              data-testid="review-frame-toggle-btn"
+              aria-label="Toggle frame preview"
+              className={`px-3 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer rounded-none ${
+                showFramedPreview
+                  ? 'bg-amber-400 text-black font-bold border-amber-400'
+                  : 'text-gray-300 hover:text-white border-gray-700'
+              }`}
+            >
+              {showFramedPreview ? 'FRAME: ON' : 'FRAME: OFF'}
+            </button>
+          )}
+
           <div
             data-testid="review-metadata"
             className="bg-gray-950/85 border border-gray-800 px-3 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center backdrop-blur-sm shadow-scrim font-tabular text-xs text-gray-300 hud-label tracking-hud"
@@ -552,12 +694,12 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
         ) : isComparing && rawUrl ? (
           <BeforeAfterSlider
             rawSrc={rawUrl}
-            processedSrc={previewUrl}
+            processedSrc={grainedPreviewUrl || ((showFramedPreview && framedUrl) ? framedUrl : (previewUrl || ''))}
             alt={result.filename}
           />
         ) : (
           <img
-            src={previewUrl}
+            src={grainedPreviewUrl || ((showFramedPreview && framedUrl) ? framedUrl : (previewUrl || ''))}
             alt={`Captured photo ${result.filename}`}
             data-testid="review-image"
             className="w-full h-full object-contain select-none pointer-events-none"
@@ -582,6 +724,16 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
             title="EDIT PHOTO"
             isApplying={isEncoding}
           />
+        </div>
+      )}
+
+      {/* Texture & Film Grain Panel Overlay in Review */}
+      {isTextureOpen && !isEditing && (
+        <div
+          className="absolute top-16 right-3 sm:right-4 z-30 pointer-events-auto animate-in fade-in zoom-in-95 duration-150"
+          data-testid="review-texture-container"
+        >
+          <TexturePanel onClose={() => setIsTextureOpen(false)} />
         </div>
       )}
 
@@ -671,6 +823,24 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
                 EDIT
               </button>
 
+              {/* TEXTURE & FILM GRAIN (Post-Capture Texture System) */}
+              <button
+                type="button"
+                onClick={() => setIsTextureOpen((prev) => !prev)}
+                data-testid="review-texture-btn"
+                aria-label="Open Grain and Texture adjustments"
+                aria-pressed={isTextureOpen}
+                className={`px-3.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer rounded-none ${
+                  isTextureOpen
+                    ? 'bg-amber-400 text-gray-950 font-bold border-amber-400'
+                    : grainSettings.density > 0
+                    ? 'text-amber-300 border-amber-500/40 bg-amber-500/10'
+                    : 'text-gray-300 hover:text-white border-transparent hover:border-gray-800'
+                }`}
+              >
+                TEXTURE{grainSettings.density > 0 ? ` [${grainSettings.density}]` : ''}
+              </button>
+
               {/* SAVE TO GALLERY */}
               <button
                 type="button"
@@ -687,10 +857,37 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
                 {isSaving ? 'SAVING…' : isSaveConfirmed ? '✓ SAVED' : canShare ? 'GALLERY' : 'SAVE'}
               </button>
 
+              {/* EXPORT OPTIONS WITH FRAME AND WITHOUT FRAME */}
+              {result.framedBlob && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleDownload(true)}
+                    disabled={isExporting || isSaving || isSaveConfirmed}
+                    data-testid="review-export-frame-btn"
+                    aria-label="Export With Frame"
+                    className="px-3.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase bg-amber-400 text-gray-950 font-bold hover:bg-amber-300 border border-amber-400 transition-fade-120 cursor-pointer rounded-none disabled:opacity-75"
+                  >
+                    {isExporting ? 'EXPORTING…' : 'EXPORT WITH FRAME'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleDownload(false)}
+                    disabled={isExporting || isSaving || isSaveConfirmed}
+                    data-testid="review-export-clean-btn"
+                    aria-label="Export Without Frame"
+                    className="px-3.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase text-gray-300 hover:text-white border border-gray-800 transition-fade-120 cursor-pointer rounded-none disabled:opacity-75"
+                  >
+                    {isExporting ? 'EXPORTING…' : 'EXPORT WITHOUT FRAME'}
+                  </button>
+                </>
+              )}
+
               {/* SAVE TO DEVICE / DOWNLOAD */}
               <button
                 type="button"
-                onClick={handleDownload}
+                onClick={() => handleDownload()}
                 disabled={isExporting || isSaving || isSaveConfirmed}
                 data-testid="review-download-btn"
                 aria-label={canShare ? 'Save photo to device' : 'Download full resolution photo'}

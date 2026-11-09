@@ -7,13 +7,19 @@ import { compositeReceiptImage } from '../photoModes/receiptPaper';
 import { renderBlobOverlay } from '../photoModes/blobTracker';
 import { renderNightVisionHUD } from '../photoModes/nightVision';
 import type { DigicamSettings } from '../stores/digicamStore';
+import { compositeFrame } from '../frames/frameCompositor';
+import type { FrameSettings, FrameId } from '../types/frame';
 
 export interface CaptureResult {
   blob: Blob;
   rawBlob: Blob;
+  framedBlob?: Blob;
   filename: string;
   width: number;
   height: number;
+  framedWidth?: number;
+  framedHeight?: number;
+  frameId?: FrameId;
 }
 
 export class CaptureError extends Error {
@@ -320,7 +326,9 @@ export async function captureFrame(
   digicamId?: string | null,
   digicamSettings?: Partial<DigicamSettings>,
   customDimensions?: CustomDimensions,
-  outputResolution: OutputResolution = 'maximum'
+  outputResolution: OutputResolution = 'maximum',
+  frameSettings?: FrameSettings,
+  activeDigicamName?: string
 ): Promise<CaptureResult> {
   // 1. Validate video readiness
   if (
@@ -551,35 +559,69 @@ export async function captureFrame(
     releaseCanvas(offscreenGLCanvas!);
   }
 
-  // 5. Encode both processed and raw frames to JPEG blobs in parallel (off main thread when possible)
-  const [blob, rawBlob] = await Promise.all([
+  // 5. Photographic Frame Compositing (if active frame is selected)
+  let framedCanvas: HTMLCanvasElement | null = null;
+  let framedWidth: number | undefined;
+  let framedHeight: number | undefined;
+
+  if (frameSettings && frameSettings.frameId !== 'none') {
+    try {
+      framedCanvas = compositeFrame({
+        sourceCanvas: cropCanvas!,
+        settings: frameSettings,
+        activeDigicamName,
+      });
+      framedWidth = framedCanvas.width;
+      framedHeight = framedCanvas.height;
+    } catch (err) {
+      console.error('[Capture] Frame compositing failed:', err);
+      framedCanvas = null;
+    }
+  }
+
+  // 6. Encode processed, raw, and framed frames to JPEG blobs in parallel (off main thread when possible)
+  const [blob, rawBlob, framedBlob] = await Promise.all([
     encodeCanvasToBlob(cropCanvas!, 0.92),
     encodeCanvasToBlob(rawCropCanvas!, 0.92),
+    framedCanvas ? encodeCanvasToBlob(framedCanvas, 0.92) : Promise.resolve(undefined),
   ]);
 
-  // 6. Release crop canvas backing stores
+  // 7. Release crop canvas backing stores
   releaseCanvas(cropCanvas!);
   releaseCanvas(rawCropCanvas!);
+  if (framedCanvas && framedCanvas !== cropCanvas) {
+    releaseCanvas(framedCanvas);
+  }
 
   const filename = generateFilename();
 
   return {
     blob,
     rawBlob,
+    framedBlob,
     filename,
     width: finalWidth,
     height: finalHeight,
+    framedWidth,
+    framedHeight,
+    frameId: frameSettings?.frameId,
   };
 }
 
 /**
  * Triggers a browser download of the captured blob.
+ * Supports downloading with or without the active photographic frame.
  */
-export function downloadCapture(result: CaptureResult): void {
-  const url = URL.createObjectURL(result.blob);
+export function downloadCapture(result: CaptureResult, withFrame = false): void {
+  const blobToDownload = withFrame && result.framedBlob ? result.framedBlob : result.blob;
+  const url = URL.createObjectURL(blobToDownload);
   const a = document.createElement('a');
   a.href = url;
-  a.download = result.filename;
+  const filename =
+    withFrame && result.framedBlob && !result.filename.includes('_framed')
+      ? result.filename.replace(/\.jpg$/, '_framed.jpg')
+      : result.filename;
+  a.download = filename;
   a.style.display = 'none';
   document.body.appendChild(a);
   a.click();

@@ -276,6 +276,8 @@ describe('ShutterButton Component', () => {
       expect.anything(),
       expect.anything(),
       expect.anything(),
+      expect.anything(),
+      expect.anything(),
       expect.anything()
     );
   });
@@ -316,6 +318,8 @@ describe('ShutterButton Component', () => {
       expect.anything(),
       expect.anything(),
       expect.anything(),
+      expect.anything(),
+      expect.anything(),
       expect.anything()
     );
   });
@@ -353,6 +357,8 @@ describe('ShutterButton Component', () => {
       expect.anything(),
       expect.anything(),
       false,
+      expect.anything(),
+      expect.anything(),
       expect.anything(),
       expect.anything(),
       expect.anything(),

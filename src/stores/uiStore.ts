@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { UIPanel, AppScreen, TerminalTheme, TerminalAccent } from '../types/ui';
 import { useDigicamStore } from './digicamStore';
 
-export type ActiveSidebar = 'none' | 'digicam' | 'filters' | 'photo-mode' | 'adjust' | 'gallery';
+export type ActiveSidebar = 'none' | 'digicam' | 'filters' | 'photo-mode' | 'adjust' | 'gallery' | 'frames';
 
 export interface UIState {
   hudVisible: boolean;

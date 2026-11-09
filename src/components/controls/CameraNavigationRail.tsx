@@ -2,9 +2,10 @@ import { type FC } from 'react';
 import { useUIStore } from '../../stores/uiStore';
 import { useDigicamStore } from '../../stores/digicamStore';
 import { useFilterStore } from '../../stores/filterStore';
+import { useFrameStore } from '../../stores/frameStore';
 import { FiltersIcon } from '../icons/FiltersIcon';
 
-export type SidebarSection = 'none' | 'digicam' | 'filters' | 'photo-mode' | 'adjust' | 'gallery';
+export type SidebarSection = 'none' | 'digicam' | 'filters' | 'photo-mode' | 'adjust' | 'gallery' | 'frames';
 
 export interface CameraNavigationRailProps {
   activeSidebar: SidebarSection;
@@ -20,10 +21,12 @@ export const CameraNavigationRail: FC<CameraNavigationRailProps> = ({
   const { hudVisible, activePanel } = useUIStore();
   const { activeDigicamId } = useDigicamStore();
   const { activePhotoModeId, activeFilterId } = useFilterStore();
+  const { settings } = useFrameStore();
 
   const isPhotoModeActive = Boolean(activePhotoModeId && activePhotoModeId !== 'none');
   const isDigicamActive = Boolean(activeDigicamId && activeDigicamId !== 'none');
   const isFilterActive = Boolean(activeFilterId && activeFilterId !== 'none' && activeFilterId !== 'classic');
+  const isFrameActive = Boolean(settings.frameId !== 'none' || settings.activeGuideId !== 'none');
 
   return (
     <nav
@@ -117,6 +120,35 @@ export const CameraNavigationRail: FC<CameraNavigationRailProps> = ({
         </svg>
         <span className="font-mono text-[6.5px] sm:text-[8px] tracking-wider font-semibold uppercase leading-tight text-center">
           PHOTO MODE
+        </span>
+      </button>
+
+      {/* ── FRAMES BUTTON ── */}
+      <button
+        type="button"
+        onClick={() => onToggleSidebar('frames')}
+        data-testid="rail-frames-btn"
+        aria-label="Open Frames and Viewfinder Guides"
+        aria-expanded={activeSidebar === 'frames'}
+        className={`group relative flex flex-col items-center justify-center w-11 h-13 sm:w-13 sm:h-15 md:w-14 md:h-16 min-h-[38px] rounded-xl transition-all duration-200 cursor-pointer ${
+          activeSidebar === 'frames'
+            ? 'bg-white/15 text-white shadow-inner border border-white/20'
+            : 'text-gray-400 hover:text-white hover:bg-white/5 border border-transparent'
+        }`}
+      >
+        {isFrameActive && (
+          <span
+            className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-amber-400"
+            aria-hidden="true"
+          />
+        )}
+        <svg className="w-4.5 h-4.5 sm:w-5 sm:h-5 mb-0.5 sm:mb-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+          <rect x="3" y="3" width="18" height="18" rx="2" strokeDasharray="4 2" />
+          <rect x="6.5" y="6.5" width="11" height="11" rx="1" />
+          <path d="M9 3v2M15 3v2M9 19v2M15 19v2M3 9h2M3 15h2M19 9h2M19 15h2" strokeLinecap="round" />
+        </svg>
+        <span className="font-mono text-[7px] sm:text-[9px] tracking-wider font-semibold uppercase leading-none">
+          FRAMES
         </span>
       </button>
 

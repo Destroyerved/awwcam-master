@@ -458,4 +458,107 @@ describe('ReviewScreen Component', () => {
     expect(screen.getByTestId('slider-raw-image')).toBeInTheDocument();
     expect(screen.getByTestId('slider-processed-image')).toBeInTheDocument();
   });
+
+  describe('Framed Captures & Dual Export Support', () => {
+    it('displays Export With Frame and Export Without Frame options when framedBlob is present', async () => {
+      const framedResult: CaptureResult = {
+        blob: new Blob(['fake-clean-photo'], { type: 'image/jpeg' }),
+        rawBlob: new Blob(['fake-raw'], { type: 'image/jpeg' }),
+        framedBlob: new Blob(['fake-framed-photo'], { type: 'image/jpeg' }),
+        filename: 'framed-capture-001.jpg',
+        width: 1920,
+        height: 1440,
+        framedWidth: 2040,
+        framedHeight: 1560,
+        frameId: 'clean_border',
+      };
+
+      useCaptureStore.setState({ lastCapturedResult: framedResult });
+      render(<ReviewScreen />);
+
+      // Both export buttons and frame toggle button should be present
+      expect(screen.getByTestId('review-export-frame-btn')).toBeInTheDocument();
+      expect(screen.getByTestId('review-export-clean-btn')).toBeInTheDocument();
+      expect(screen.getByTestId('review-frame-toggle-btn')).toBeInTheDocument();
+      expect(screen.getByTestId('review-frame-toggle-btn')).toHaveTextContent('FRAME: ON');
+
+      // Toggling frame changes badge and preview src
+      const toggleBtn = screen.getByTestId('review-frame-toggle-btn');
+      fireEvent.click(toggleBtn);
+      expect(toggleBtn).toHaveTextContent('FRAME: OFF');
+    });
+
+    it('downloads framedBlob when clicking Export With Frame and clean blob when clicking Export Without Frame', async () => {
+      const cleanBlob = new Blob(['clean-photo'], { type: 'image/jpeg' });
+      const framedBlob = new Blob(['framed-photo'], { type: 'image/jpeg' });
+
+      const framedResult: CaptureResult = {
+        blob: cleanBlob,
+        rawBlob: new Blob(['raw'], { type: 'image/jpeg' }),
+        framedBlob,
+        filename: 'awwcam_photo.jpg',
+        width: 1920,
+        height: 1440,
+        framedWidth: 2000,
+        framedHeight: 1520,
+        frameId: 'instant_print',
+      };
+
+      useCaptureStore.setState({ lastCapturedResult: framedResult });
+      render(<ReviewScreen />);
+
+      let downloadedBlob: Blob | null = null;
+      vi.spyOn(URL, 'createObjectURL').mockImplementation((blob: Blob | MediaSource) => {
+        downloadedBlob = blob as Blob;
+        return 'blob:http://localhost/download-test';
+      });
+
+      // 1. Export with frame
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('review-export-frame-btn'));
+      });
+      expect(downloadedBlob).toBe(framedBlob);
+
+      // 2. Export without frame
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('review-export-clean-btn'));
+      });
+      expect(downloadedBlob).toBe(cleanBlob);
+    });
+  });
+
+  describe('Post-Capture Texture & Film Grain System', () => {
+    it('opens TexturePanel when clicking TEXTURE button in ReviewScreen', () => {
+      render(<ReviewScreen />);
+
+      const textureBtn = screen.getByTestId('review-texture-btn');
+      expect(textureBtn).toBeInTheDocument();
+      expect(textureBtn).toHaveTextContent('TEXTURE');
+
+      // Click TEXTURE
+      fireEvent.click(textureBtn);
+      expect(screen.getByTestId('review-texture-panel')).toBeInTheDocument();
+      expect(screen.getByTestId('texture-density-slider')).toBeInTheDocument();
+
+      // Click DONE to close
+      fireEvent.click(screen.getByTestId('texture-done-btn'));
+      expect(screen.queryByTestId('review-texture-panel')).not.toBeInTheDocument();
+    });
+
+    it('updates TEXTURE button with density indicator when grain is active and resets on RESET TEXTURE', () => {
+      render(<ReviewScreen />);
+
+      fireEvent.click(screen.getByTestId('review-texture-btn'));
+
+      // Select 35mm grain preset (density 52)
+      fireEvent.click(screen.getByTestId('preset-grain_35mm'));
+
+      const textureBtn = screen.getByTestId('review-texture-btn');
+      expect(textureBtn).toHaveTextContent('TEXTURE [52]');
+
+      // Click RESET TEXTURE
+      fireEvent.click(screen.getByTestId('texture-reset-btn'));
+      expect(textureBtn).toHaveTextContent('TEXTURE');
+    });
+  });
 });
