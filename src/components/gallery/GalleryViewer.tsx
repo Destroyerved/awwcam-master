@@ -34,6 +34,8 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
 
   // Capability detection once on mount
   const canShare = useCanShareFiles();
+  const [isShowingOriginal, setIsShowingOriginal] = useState(false);
+  const [rawPhotoUrl, setRawPhotoUrl] = useState<string | null>(null);
 
   // ── 1. Focus Trap ────────────────────────────────────────────────────────
   useFocusTrap(dialogRef, {
@@ -48,6 +50,31 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
   const currentPhotoMeta = useMemo(() => {
     return photos.find((p) => p.id === photoId) || null;
   }, [photos, photoId]);
+
+  useEffect(() => {
+    setIsShowingOriginal(false);
+  }, [photoId]);
+
+  useEffect(() => {
+    const rawCandidate = activeRecord?.rawBlob || currentPhotoMeta?.rawBlob;
+    if (rawCandidate) {
+      try {
+        const rawBlob = rawCandidate instanceof Blob
+          ? rawCandidate
+          : new Blob([rawCandidate as any], { type: (rawCandidate as any)?.type || 'image/jpeg' });
+        const u = URL.createObjectURL(rawBlob);
+        setRawPhotoUrl(u);
+        return () => {
+          URL.revokeObjectURL(u);
+        };
+      } catch (err) {
+        console.warn('[GalleryViewer] Failed to create object URL for rawBlob:', err);
+        setRawPhotoUrl(null);
+      }
+    } else {
+      setRawPhotoUrl(null);
+    }
+  }, [activeRecord, currentPhotoMeta]);
 
   // ── 2. Sliding 3-Photo Preloading Window (Zero-Flash Swipes) ──────────────
   const urlCacheRef = useRef<Map<string, string>>(new Map());
@@ -85,8 +112,15 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
 
       // Preload thumbnail immediately for progressive display
       if (p.thumbnailBlob && !thumbUrlCacheRef.current.has(p.id)) {
-        const thumbUrl = URL.createObjectURL(p.thumbnailBlob);
-        thumbUrlCacheRef.current.set(p.id, thumbUrl);
+        try {
+          const tBlob = p.thumbnailBlob instanceof Blob
+            ? p.thumbnailBlob
+            : new Blob([p.thumbnailBlob as any], { type: (p.thumbnailBlob as any)?.type || 'image/jpeg' });
+          const thumbUrl = URL.createObjectURL(tBlob);
+          thumbUrlCacheRef.current.set(p.id, thumbUrl);
+        } catch (err) {
+          console.warn('[GalleryViewer] Thumbnail URL creation failed:', err);
+        }
       }
 
       if (urlCacheRef.current.has(p.id)) return;
@@ -95,8 +129,11 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
         const record = await photoRepository.getPhoto(p.id);
         if (isCancelled) return;
 
-        const blob = record?.blob || p.fullBlob || p.thumbnailBlob;
-        if (blob && !urlCacheRef.current.has(p.id)) {
+        const blobCandidate = record?.blob || p.fullBlob || p.thumbnailBlob;
+        if (blobCandidate && !urlCacheRef.current.has(p.id)) {
+          const blob = blobCandidate instanceof Blob
+            ? blobCandidate
+            : new Blob([blobCandidate as any], { type: (blobCandidate as any)?.type || 'image/jpeg' });
           const url = URL.createObjectURL(blob);
           urlCacheRef.current.set(p.id, url);
           if (p.id === photoId && record) {
@@ -432,8 +469,14 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
 
   const displayWidth = activeRecord?.width || currentPhotoMeta?.width || 0;
   const displayHeight = activeRecord?.height || currentPhotoMeta?.height || 0;
-  const displayRatio = activeRecord?.aspectRatio || currentPhotoMeta?.aspectRatio || '4:3';
-  const displayFilter = activeRecord?.filterId || currentPhotoMeta?.filterId || 'NORMAL';
+  const displayRatio = activeRecord?.aspectRatioLabel || currentPhotoMeta?.aspectRatioLabel || activeRecord?.aspectRatio || currentPhotoMeta?.aspectRatio || '4:3';
+  const displayFilter = activeRecord?.filterName || currentPhotoMeta?.filterName || (activeRecord?.filterId || currentPhotoMeta?.filterId || 'NORMAL').replace(/_/g, ' ').toUpperCase();
+  const displayFrame = activeRecord?.frameStyle || currentPhotoMeta?.frameStyle || 'No Frame';
+  const displayGrainPreset = activeRecord?.grainPreset || currentPhotoMeta?.grainPreset || 'Clean';
+  const displayGrainDensity = activeRecord?.grainDensity ?? currentPhotoMeta?.grainDensity ?? 0;
+  const displayGrain = displayGrainDensity > 0 ? `${displayGrainPreset} (${displayGrainDensity}%)` : 'Clean';
+  const displayDigicam = activeRecord?.digicamProfile || currentPhotoMeta?.digicamProfile || 'Standard';
+  const displayPhotoMode = activeRecord?.photoMode || currentPhotoMeta?.photoMode || 'Standard';
   const displayTimestamp = activeRecord?.timestamp || currentPhotoMeta?.timestamp || Date.now();
   const formattedDate = new Date(displayTimestamp).toLocaleString(undefined, {
     year: 'numeric',
@@ -502,6 +545,19 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
             <span className="text-gray-100 font-bold">{currentIndex >= 0 ? currentIndex + 1 : 1}</span>
             <span className="text-gray-500 mx-1">/</span>
             <span className="text-gray-400">{photos.length}</span>
+          </div>
+
+          {/* Detailed Photographic Metadata Badge (No internal IDs) */}
+          <div
+            data-testid="viewer-photo-metadata"
+            className="bg-gray-950/85 border border-gray-800 px-3 py-1.5 backdrop-blur-sm shadow-scrim font-mono text-xs text-gray-300 hidden lg:flex items-center space-x-3 hud-label tracking-hud"
+          >
+            <div><span className="text-gray-500">FORMAT:</span> <span className="text-gray-100 font-bold">{displayRatio}</span></div>
+            <div><span className="text-gray-500">FRAME:</span> <span className="text-amber-300">{displayFrame}</span></div>
+            <div><span className="text-gray-500">GRAIN:</span> <span className="text-amber-300">{displayGrain}</span></div>
+            <div><span className="text-gray-500">PROFILE:</span> <span className="text-cyan-300">{displayDigicam}</span></div>
+            <div><span className="text-gray-500">MODE:</span> <span className="text-emerald-300">{displayPhotoMode}</span></div>
+            <div><span className="text-gray-500">FILTER:</span> <span className="text-purple-300">{displayFilter}</span></div>
           </div>
 
           {/* Metadata HUD Tag */}
@@ -577,9 +633,9 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
               isDeleting ? 'scale-90 opacity-0' : isExpanding ? 'scale-95 opacity-90' : 'scale-100 opacity-100'
             }`}
           >
-            {currentUrl ? (
+            {(currentUrl || (isShowingOriginal && rawPhotoUrl)) ? (
               <img
-                src={currentUrl}
+                src={isShowingOriginal && rawPhotoUrl ? rawPhotoUrl : (currentUrl || '')}
                 alt={`Photo ${photoId}`}
                 data-testid="viewer-main-image"
                 className="w-full h-full object-contain select-none"
@@ -669,6 +725,23 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
               className="px-3 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase text-sky-300 hover:text-sky-200 hover:bg-sky-950/30 border border-transparent hover:border-sky-900/50 transition-fade-120 cursor-pointer rounded-none disabled:opacity-50"
             >
               {isSyncingPhoto ? 'SYNCING…' : '☁ SYNC'}
+            </button>
+          )}
+
+          {/* Restore / Toggle Original Capture */}
+          {rawPhotoUrl && (
+            <button
+              type="button"
+              onClick={() => setIsShowingOriginal((prev) => !prev)}
+              data-testid="viewer-toggle-original-btn"
+              aria-label="Toggle between original pristine capture and edited variation"
+              className={`px-3 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer rounded-none ${
+                isShowingOriginal
+                  ? 'bg-amber-400 text-black font-bold border-amber-400'
+                  : 'text-gray-300 hover:text-white border-transparent hover:border-gray-800'
+              }`}
+            >
+              {isShowingOriginal ? 'ORIGINAL' : 'RESTORE / ORIGINAL'}
             </button>
           )}
 

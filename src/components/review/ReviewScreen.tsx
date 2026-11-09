@@ -22,6 +22,14 @@ import { useCanShareFiles, savePhotoToDevice } from '../../utils/fileSaver';
 import { useTextureStore } from '../../stores/textureStore';
 import { TexturePanel } from '../texture/TexturePanel';
 import { applyGrainTexture, bakeGrainIntoBlob } from '../../textures/grainCompositor';
+import { useFrameStore } from '../../stores/frameStore';
+import { FrameSelectorPanel } from '../frames/FrameSelectorPanel';
+import { compositeFrameFromBlob } from '../../frames/frameCompositor';
+import { getFrameDefinition } from '../../frames/frameRegistry';
+import { getGrainPreset } from '../../textures/grainPresets';
+import { getFormatLabel } from '../../capture/formatPresets';
+import { getDigicamById } from '../../digicams/registry';
+import { getPhotoModeById } from '../../photoModes/registry';
 
 export interface ReviewScreenProps {
   captureResult?: CaptureResult | null;
@@ -70,13 +78,22 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
 
   const result = propResult ?? lastCapturedResult;
 
+  const frameSettings = useFrameStore((state) => state.settings);
+  const { setFrameId } = useFrameStore();
+  const { resetTexture } = useTextureStore();
+  const customDimensions = useCaptureStore((state) => state.customDimensions);
+
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [framedUrl, setFramedUrl] = useState<string | null>(null);
   const [showFramedPreview, setShowFramedPreview] = useState(true);
   const [rawUrl, setRawUrl] = useState<string | null>(null);
   const [rawImage, setRawImage] = useState<HTMLImageElement | null>(null);
 
+  const [isFrameOpen, setIsFrameOpen] = useState(false);
   const [isTextureOpen, setIsTextureOpen] = useState(false);
+  const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
+  const [dynamicFramedBlob, setDynamicFramedBlob] = useState<{ blob: Blob; width: number; height: number } | null>(null);
+
   const [grainedPreviewUrl, setGrainedPreviewUrl] = useState<string | null>(null);
   const grainSettings = useTextureStore((state) => state.grainSettings);
 
@@ -160,6 +177,48 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     };
   }, [result]);
 
+  // Sync showFramedPreview when frame style changes
+  useEffect(() => {
+    if (frameSettings.frameId !== 'none') {
+      setShowFramedPreview(true);
+    }
+  }, [frameSettings.frameId]);
+
+  // Dynamic Photographic Frame Re-Compositing in Review (updates when user selects/modifies frame)
+  useEffect(() => {
+    if (!result?.blob) {
+      setDynamicFramedBlob(null);
+      return;
+    }
+
+    if (frameSettings.frameId === 'none') {
+      setDynamicFramedBlob(null);
+      return;
+    }
+
+    let isCancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const digicam = getDigicamById(useDigicamStore.getState().activeDigicamId);
+        const res = await compositeFrameFromBlob(result.blob, frameSettings, digicam.name, result.width, result.height);
+        if (isCancelled) return;
+        setDynamicFramedBlob({ blob: res.blob, width: res.width, height: res.height });
+        const newUrl = URL.createObjectURL(res.blob);
+        setFramedUrl((prev) => {
+          if (prev) URL.revokeObjectURL(prev);
+          return newUrl;
+        });
+      } catch (err) {
+        console.error('[Review] Frame composition failed:', err);
+      }
+    }, 40);
+
+    return () => {
+      isCancelled = true;
+      clearTimeout(timer);
+    };
+  }, [result, frameSettings]);
+
   // Live Texture / Film Grain Preview Generator (Debounced & GPU accelerated)
   useEffect(() => {
     if (grainSettings.density <= 0 || grainSettings.presetId === 'clean') {
@@ -170,7 +229,8 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
       return;
     }
 
-    const baseBlob = (showFramedPreview && result?.framedBlob) ? result.framedBlob : result?.blob;
+    const activeFramedBlob = dynamicFramedBlob?.blob || (result?.framedBlob && frameSettings.frameId !== 'none' ? result.framedBlob : null);
+    const baseBlob = (showFramedPreview && activeFramedBlob) ? activeFramedBlob : result?.blob;
     if (!baseBlob) return;
 
     let isCancelled = false;
@@ -228,7 +288,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
       isCancelled = true;
       clearTimeout(timer);
     };
-  }, [grainSettings, result, showFramedPreview]);
+  }, [grainSettings, result, showFramedPreview, dynamicFramedBlob, frameSettings.frameId]);
 
   // Clean up grainedPreviewUrl on unmount
   useEffect(() => {
@@ -325,6 +385,88 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     }
   }, [propOnRetake, setLastCapturedResult, resetFlow]);
 
+  // Reset Frame: removes active frame style
+  const handleResetFrame = useCallback(() => {
+    setFrameId('none');
+    showFeedback('FRAME RESET');
+  }, [setFrameId, showFeedback]);
+
+  // Reset Texture: resets grain back to Clean (density 0)
+  const handleResetTexture = useCallback(() => {
+    resetTexture();
+    showFeedback('TEXTURE RESET');
+  }, [resetTexture, showFeedback]);
+
+  // Restore Original: resets frame, texture, and reverts to clean captured photo
+  const handleRestoreOriginal = useCallback(() => {
+    setFrameId('none');
+    resetTexture();
+    showFeedback('ORIGINAL RESTORED');
+  }, [setFrameId, resetTexture, showFeedback]);
+
+  // 4 Explicit Export Options: Original, With Frame, With Grain, Frame + Grain
+  const handleExportOption = useCallback(async (option: 'original' | 'frame' | 'grain' | 'frame_grain') => {
+    if (!result?.blob || isExportingRef.current) return;
+
+    isExportingRef.current = true;
+    setIsExporting(true);
+
+    try {
+      let blobToExport: Blob;
+      let filenameToExport: string;
+
+      const baseName = result.filename.replace(/\.jpg$/, '');
+      const digicam = getDigicamById(useDigicamStore.getState().activeDigicamId);
+
+      switch (option) {
+        case 'original': {
+          blobToExport = result.blob;
+          filenameToExport = `${baseName}_original.jpg`;
+          break;
+        }
+        case 'frame': {
+          const res = await compositeFrameFromBlob(result.blob, frameSettings, digicam.name, result.width, result.height);
+          blobToExport = res.blob;
+          filenameToExport = `${baseName}_framed.jpg`;
+          break;
+        }
+        case 'grain': {
+          blobToExport = await bakeGrainIntoBlob(result.blob, grainSettings, result.width, result.height);
+          filenameToExport = `${baseName}_grained.jpg`;
+          break;
+        }
+        case 'frame_grain': {
+          const framedRes = await compositeFrameFromBlob(result.blob, frameSettings, digicam.name);
+          blobToExport = await bakeGrainIntoBlob(framedRes.blob, grainSettings, framedRes.width, framedRes.height);
+          filenameToExport = `${baseName}_framed_grained.jpg`;
+          break;
+        }
+      }
+
+      const res = await savePhotoToDevice({
+        blob: blobToExport,
+        filename: filenameToExport,
+        title: filenameToExport,
+      });
+
+      if (res.method === 'shared') {
+        if (!res.cancelled) {
+          showFeedback('PHOTO SAVED');
+        }
+      } else if (res.method === 'opened_in_tab') {
+        showFeedback('PHOTO OPENED');
+      } else {
+        showFeedback('IMAGE DOWNLOADED');
+      }
+    } catch (err) {
+      console.error('[Review] Export option failed:', err);
+      showFeedback('EXPORT FAILED');
+    } finally {
+      isExportingRef.current = false;
+      setIsExporting(false);
+    }
+  }, [result, frameSettings, grainSettings, showFeedback]);
+
   // 2. SAVE TO DEVICE / DOWNLOAD: Web Share API on mobile, fallback to <a download> on desktop
   // Supports forced framed choice (true = with frame, false = without frame, undefined = current preview mode)
   const handleDownload = useCallback(async (forcedFrameChoice?: boolean) => {
@@ -339,17 +481,40 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     setIsExporting(true);
 
     try {
-      const useFrame = forcedFrameChoice !== undefined ? forcedFrameChoice : (showFramedPreview && Boolean(result.framedBlob));
-      let blobToSave = (useFrame && result.framedBlob) ? result.framedBlob : result.blob;
+      const currentFrameSettings = useFrameStore.getState().settings;
+      const currentGrainSettings = useTextureStore.getState().grainSettings;
+      const isFramed = forcedFrameChoice !== undefined
+        ? forcedFrameChoice
+        : (showFramedPreview && currentFrameSettings.frameId !== 'none');
 
-      // If Grain Texture is active, bake grain into the export at native capture resolution
-      if (grainSettings.density > 0 && grainSettings.presetId !== 'clean') {
-        const w = (useFrame && result.framedWidth) ? result.framedWidth : result.width;
-        const h = (useFrame && result.framedHeight) ? result.framedHeight : result.height;
-        blobToSave = await bakeGrainIntoBlob(blobToSave, grainSettings, w, h);
+      let blobToSave = result.blob;
+      let w = result.width;
+      let h = result.height;
+
+      if (isFramed) {
+        if (dynamicFramedBlob && frameSettings.frameId === currentFrameSettings.frameId) {
+          blobToSave = dynamicFramedBlob.blob;
+          w = dynamicFramedBlob.width;
+          h = dynamicFramedBlob.height;
+        } else if (result.framedBlob && (forcedFrameChoice !== undefined || currentFrameSettings.frameId === (result.frameId || currentFrameSettings.frameId))) {
+          blobToSave = result.framedBlob;
+          w = result.framedWidth || result.width;
+          h = result.framedHeight || result.height;
+        } else if (currentFrameSettings.frameId !== 'none') {
+          const digicam = getDigicamById(useDigicamStore.getState().activeDigicamId);
+          const fRes = await compositeFrameFromBlob(result.blob, currentFrameSettings, digicam.name, result.width, result.height);
+          blobToSave = fRes.blob;
+          w = fRes.width;
+          h = fRes.height;
+        }
       }
 
-      const exportFilename = (useFrame && result.framedBlob && !result.filename.includes('_framed'))
+      // If Grain Texture is active, bake grain into the export at native capture resolution
+      if (currentGrainSettings.density > 0 && currentGrainSettings.presetId !== 'clean') {
+        blobToSave = await bakeGrainIntoBlob(blobToSave, currentGrainSettings, w, h);
+      }
+
+      const exportFilename = (isFramed && !result.filename.includes('_framed'))
         ? result.filename.replace(/\.jpg$/, '_framed.jpg')
         : result.filename;
 
@@ -375,7 +540,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
       isExportingRef.current = false;
       setIsExporting(false);
     }
-  }, [propOnDownload, result, showFeedback, showFramedPreview, grainSettings]);
+  }, [propOnDownload, result, showFeedback, showFramedPreview, dynamicFramedBlob, frameSettings, grainSettings]);
 
   // 3. SAVE TO GALLERY: Persist photo to IndexedDB with thumbnail generation and trigger background sync
   const handleSave = useCallback(async () => {
@@ -390,24 +555,61 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
 
     setIsSaving(true);
     try {
-      const useFramed = showFramedPreview && Boolean(result.framedBlob);
-      let blobToSave = (useFramed && result.framedBlob) ? result.framedBlob : result.blob;
-      const widthToSave = (useFramed && result.framedWidth) ? result.framedWidth : result.width;
-      const heightToSave = (useFramed && result.framedHeight) ? result.framedHeight : result.height;
+      const currentFrameSettings = useFrameStore.getState().settings;
+      const currentGrainSettings = useTextureStore.getState().grainSettings;
+      const isFramed = showFramedPreview && currentFrameSettings.frameId !== 'none';
+
+      let blobToSave = result.blob;
+      let widthToSave = result.width;
+      let heightToSave = result.height;
+
+      if (isFramed) {
+        if (dynamicFramedBlob && frameSettings.frameId === currentFrameSettings.frameId) {
+          blobToSave = dynamicFramedBlob.blob;
+          widthToSave = dynamicFramedBlob.width;
+          heightToSave = dynamicFramedBlob.height;
+        } else if (result.framedBlob && currentFrameSettings.frameId === (result.frameId || currentFrameSettings.frameId)) {
+          blobToSave = result.framedBlob;
+          widthToSave = result.framedWidth || result.width;
+          heightToSave = result.framedHeight || result.height;
+        } else if (currentFrameSettings.frameId !== 'none') {
+          const digicam = getDigicamById(useDigicamStore.getState().activeDigicamId);
+          const fRes = await compositeFrameFromBlob(result.blob, currentFrameSettings, digicam.name, result.width, result.height);
+          blobToSave = fRes.blob;
+          widthToSave = fRes.width;
+          heightToSave = fRes.height;
+        }
+      }
 
       // If Grain Texture is active, bake grain into the saved gallery photo
-      if (grainSettings.density > 0 && grainSettings.presetId !== 'clean') {
-        blobToSave = await bakeGrainIntoBlob(blobToSave, grainSettings, widthToSave, heightToSave);
+      if (currentGrainSettings.density > 0 && currentGrainSettings.presetId !== 'clean') {
+        blobToSave = await bakeGrainIntoBlob(blobToSave, currentGrainSettings, widthToSave, heightToSave);
       }
+
+      // Human-readable photographic metadata
+      const activeDigicam = getDigicamById(useDigicamStore.getState().activeDigicamId);
+      const activeFilter = getFilterById(activeFilterId);
+      const activeMode = getPhotoModeById(activePhotoModeId);
+      const frameDef = getFrameDefinition(isFramed ? currentFrameSettings.frameId : 'none');
+      const grainPresetDef = getGrainPreset(currentGrainSettings.presetId);
+      const formatLabel = getFormatLabel(aspectRatio, customDimensions);
 
       const saved = await photoRepository.savePhoto({
         blob: blobToSave,
+        rawBlob: result.blob, // Keep pristine capture for restoring
         filterId: activeFilterId,
         adjustments: adjustmentOverrides,
         aspectRatio,
         width: widthToSave,
         height: heightToSave,
         filename: result.filename,
+        aspectRatioLabel: formatLabel,
+        frameStyle: frameDef.name,
+        grainPreset: grainPresetDef.name,
+        grainDensity: currentGrainSettings.density,
+        digicamProfile: activeDigicam.name,
+        photoMode: activeMode.name,
+        filterName: activeFilter.label,
       });
 
       // Synchronize metadata with galleryStore
@@ -425,6 +627,14 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
         fileSize: saved.blob.size,
         thumbnailBlob: saved.thumbnailBlob,
         fullBlob: saved.blob,
+        rawBlob: saved.rawBlob,
+        aspectRatioLabel: saved.aspectRatioLabel,
+        frameStyle: saved.frameStyle,
+        grainPreset: saved.grainPreset,
+        grainDensity: saved.grainDensity,
+        digicamProfile: saved.digicamProfile,
+        photoMode: saved.photoMode,
+        filterName: saved.filterName,
       });
 
       setIsSaveConfirmed(true);
@@ -454,10 +664,14 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     propOnSave,
     result,
     activeFilterId,
+    activePhotoModeId,
     adjustmentOverrides,
     aspectRatio,
+    customDimensions,
     showFeedback,
     showFramedPreview,
+    dynamicFramedBlob,
+    frameSettings,
     grainSettings,
     setLastCapturedResult,
     resetFlow,
@@ -727,6 +941,28 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
         </div>
       )}
 
+      {/* Frame Selector Panel Overlay in Review */}
+      {isFrameOpen && !isEditing && (
+        <div
+          className="absolute top-16 right-3 sm:right-4 z-30 pointer-events-auto max-h-[80vh] w-80 max-w-[90vw] bg-black/90 border border-gray-800 shadow-scrim backdrop-blur-md animate-in fade-in zoom-in-95 duration-150"
+          data-testid="review-frame-container"
+        >
+          <div className="flex items-center justify-between p-2.5 border-b border-gray-800">
+            <span className="font-mono text-xs font-bold text-gray-200">FRAME & VIEWFINDER</span>
+            <button
+              type="button"
+              onClick={() => setIsFrameOpen(false)}
+              className="text-gray-400 hover:text-white px-2 py-0.5 cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+          <div className="h-[65vh] overflow-y-auto">
+            <FrameSelectorPanel />
+          </div>
+        </div>
+      )}
+
       {/* Texture & Film Grain Panel Overlay in Review */}
       {isTextureOpen && !isEditing && (
         <div
@@ -734,6 +970,63 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
           data-testid="review-texture-container"
         >
           <TexturePanel onClose={() => setIsTextureOpen(false)} />
+        </div>
+      )}
+
+      {/* Export Options Modal / Panel */}
+      {isExportMenuOpen && !isEditing && (
+        <div
+          className="absolute bottom-20 z-30 pointer-events-auto bg-gray-950/95 border border-gray-800 p-3 shadow-scrim backdrop-blur-md animate-in fade-in zoom-in-95 duration-150 font-mono text-xs text-gray-200 max-w-[90vw] w-96"
+          data-testid="review-export-options"
+        >
+          <div className="flex items-center justify-between mb-2 pb-1 border-b border-gray-800">
+            <span className="font-bold text-gray-100">EXPORT FORMAT VARIATION</span>
+            <button
+              type="button"
+              onClick={() => setIsExportMenuOpen(false)}
+              className="text-gray-400 hover:text-white px-1.5 cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => { setIsExportMenuOpen(false); handleExportOption('original'); }}
+              data-testid="export-opt-original"
+              className="p-2 border border-gray-800 hover:border-gray-600 bg-gray-900/60 hover:bg-gray-800 text-left transition-fade-120 cursor-pointer"
+            >
+              <div className="font-bold text-gray-100">ORIGINAL</div>
+              <div className="text-[10px] text-gray-400">Clean crop only</div>
+            </button>
+            <button
+              type="button"
+              onClick={() => { setIsExportMenuOpen(false); handleExportOption('frame'); }}
+              data-testid="export-opt-frame"
+              className="p-2 border border-gray-800 hover:border-gray-600 bg-gray-900/60 hover:bg-gray-800 text-left transition-fade-120 cursor-pointer"
+            >
+              <div className="font-bold text-amber-300">WITH FRAME</div>
+              <div className="text-[10px] text-gray-400">{getFrameDefinition(frameSettings.frameId).name}</div>
+            </button>
+            <button
+              type="button"
+              onClick={() => { setIsExportMenuOpen(false); handleExportOption('grain'); }}
+              data-testid="export-opt-grain"
+              className="p-2 border border-gray-800 hover:border-gray-600 bg-gray-900/60 hover:bg-gray-800 text-left transition-fade-120 cursor-pointer"
+            >
+              <div className="font-bold text-sky-300">WITH GRAIN</div>
+              <div className="text-[10px] text-gray-400">{getGrainPreset(grainSettings.presetId).name} ({grainSettings.density}%)</div>
+            </button>
+            <button
+              type="button"
+              onClick={() => { setIsExportMenuOpen(false); handleExportOption('frame_grain'); }}
+              data-testid="export-opt-frame-grain"
+              className="p-2 border border-amber-500/40 hover:border-amber-400 bg-amber-500/10 hover:bg-amber-500/20 text-left transition-fade-120 cursor-pointer"
+            >
+              <div className="font-bold text-amber-200">FRAME + GRAIN</div>
+              <div className="text-[10px] text-amber-400/80">Both baked</div>
+            </button>
+          </div>
         </div>
       )}
 
@@ -823,10 +1116,34 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
                 EDIT
               </button>
 
+              {/* FRAME (Post-Capture Frame System) */}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsFrameOpen((prev) => !prev);
+                  setIsTextureOpen(false);
+                }}
+                data-testid="review-frame-btn"
+                aria-label="Open Frame and Viewfinder selections"
+                aria-pressed={isFrameOpen}
+                className={`px-3.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer rounded-none ${
+                  isFrameOpen
+                    ? 'bg-amber-400 text-gray-950 font-bold border-amber-400'
+                    : frameSettings.frameId !== 'none'
+                    ? 'text-amber-300 border-amber-500/40 bg-amber-500/10'
+                    : 'text-gray-300 hover:text-white border-transparent hover:border-gray-800'
+                }`}
+              >
+                FRAME{frameSettings.frameId !== 'none' ? ` [${getFrameDefinition(frameSettings.frameId).name}]` : ''}
+              </button>
+
               {/* TEXTURE & FILM GRAIN (Post-Capture Texture System) */}
               <button
                 type="button"
-                onClick={() => setIsTextureOpen((prev) => !prev)}
+                onClick={() => {
+                  setIsTextureOpen((prev) => !prev);
+                  setIsFrameOpen(false);
+                }}
                 data-testid="review-texture-btn"
                 aria-label="Open Grain and Texture adjustments"
                 aria-pressed={isTextureOpen}
@@ -840,6 +1157,43 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
               >
                 TEXTURE{grainSettings.density > 0 ? ` [${grainSettings.density}]` : ''}
               </button>
+
+              {/* RESET / RESTORE BUTTONS (Requirement 4) */}
+              {frameSettings.frameId !== 'none' && (
+                <button
+                  type="button"
+                  onClick={handleResetFrame}
+                  data-testid="review-reset-frame-btn"
+                  aria-label="Reset frame style to none"
+                  className="px-2.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase text-gray-400 hover:text-white border border-transparent hover:border-gray-800 transition-fade-120 cursor-pointer rounded-none"
+                >
+                  RESET FRAME
+                </button>
+              )}
+
+              {grainSettings.density > 0 && (
+                <button
+                  type="button"
+                  onClick={handleResetTexture}
+                  data-testid="review-reset-texture-btn"
+                  aria-label="Reset grain texture to clean"
+                  className="px-2.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase text-gray-400 hover:text-white border border-transparent hover:border-gray-800 transition-fade-120 cursor-pointer rounded-none"
+                >
+                  RESET TEXTURE
+                </button>
+              )}
+
+              {(frameSettings.frameId !== 'none' || grainSettings.density > 0) && (
+                <button
+                  type="button"
+                  onClick={handleRestoreOriginal}
+                  data-testid="review-restore-original-btn"
+                  aria-label="Restore pristine capture without frame or grain"
+                  className="px-2.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase text-amber-400/90 hover:text-amber-300 border border-transparent hover:border-amber-400/30 transition-fade-120 cursor-pointer rounded-none"
+                >
+                  RESTORE ORIGINAL
+                </button>
+              )}
 
               {/* SAVE TO GALLERY */}
               <button
@@ -857,8 +1211,24 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
                 {isSaving ? 'SAVING…' : isSaveConfirmed ? '✓ SAVED' : canShare ? 'GALLERY' : 'SAVE'}
               </button>
 
+              {/* EXPORT OPTIONS TOGGLE */}
+              <button
+                type="button"
+                onClick={() => setIsExportMenuOpen((prev) => !prev)}
+                data-testid="review-export-btn"
+                aria-label="Toggle export format variations menu"
+                aria-pressed={isExportMenuOpen}
+                className={`px-3 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer rounded-none ${
+                  isExportMenuOpen
+                    ? 'bg-amber-400 text-black font-bold border-amber-400'
+                    : 'text-gray-300 hover:text-white border-transparent hover:border-gray-800'
+                }`}
+              >
+                EXPORT ▾
+              </button>
+
               {/* EXPORT OPTIONS WITH FRAME AND WITHOUT FRAME */}
-              {result.framedBlob && (
+              {(result.framedBlob || dynamicFramedBlob) && (
                 <>
                   <button
                     type="button"

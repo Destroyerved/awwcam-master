@@ -31,6 +31,7 @@ export function isQuotaExceededError(err: unknown): boolean {
 export interface SavePhotoInput {
   blob: Blob;
   thumbnailBlob?: Blob;
+  rawBlob?: Blob;
   timestamp?: number;
   filterId: string;
   adjustments: AdjustmentValues;
@@ -41,6 +42,15 @@ export interface SavePhotoInput {
   id?: string;
   uploadId?: string;
   syncStatus?: LocalPhotoSyncStatus;
+
+  // Extended photographic & format metadata (human-readable)
+  aspectRatioLabel?: string;
+  frameStyle?: string;
+  grainPreset?: string;
+  grainDensity?: number;
+  digicamProfile?: string;
+  photoMode?: string;
+  filterName?: string;
 }
 
 function loadImageFromBlob(blob: Blob): Promise<HTMLImageElement> {
@@ -143,6 +153,7 @@ export const photoRepository = {
       uploadId,
       blob: input.blob,
       thumbnailBlob,
+      rawBlob: input.rawBlob,
       timestamp,
       syncStatus,
       filterId: input.filterId,
@@ -152,6 +163,13 @@ export const photoRepository = {
       height: input.height,
       filename,
       retryCount: 0,
+      aspectRatioLabel: input.aspectRatioLabel,
+      frameStyle: input.frameStyle,
+      grainPreset: input.grainPreset,
+      grainDensity: input.grainDensity,
+      digicamProfile: input.digicamProfile,
+      photoMode: input.photoMode,
+      filterName: input.filterName,
     };
 
     let attempt = 0;

@@ -768,3 +768,89 @@ function renderBakeGuideOverlay(
   ctx.restore();
   return canvas;
 }
+
+
+/**
+ * Composites a frame onto a photo Blob at native resolution.
+ * If frameId is 'none', returns pristine blob with native dimensions.
+ */
+export async function compositeFrameFromBlob(
+  blob: Blob,
+  settings: FrameSettings,
+  activeDigicamName?: string,
+  width?: number,
+  height?: number
+): Promise<{ blob: Blob; width: number; height: number }> {
+  if (!settings || settings.frameId === 'none') {
+    return new Promise((resolve) => {
+      const img = new Image();
+      const u = URL.createObjectURL(blob);
+      img.onload = () => {
+        URL.revokeObjectURL(u);
+        resolve({ blob, width: width || img.naturalWidth || img.width || 1920, height: height || img.naturalHeight || img.height || 1080 });
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(u);
+        resolve({ blob, width: width || 1920, height: height || 1080 });
+      };
+      img.src = u;
+    });
+  }
+
+  let source: HTMLImageElement | ImageBitmap;
+  if (typeof createImageBitmap === 'function') {
+    try {
+      source = await createImageBitmap(blob);
+    } catch {
+      source = await loadImageFromBlob(blob);
+    }
+  } else {
+    source = await loadImageFromBlob(blob);
+  }
+
+  const srcW = width || source.width;
+  const srcH = height || source.height;
+  const canvas = document.createElement('canvas');
+  canvas.width = srcW;
+  canvas.height = srcH;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.drawImage(source as CanvasImageSource, 0, 0, srcW, srcH);
+  }
+
+  const framedCanvas = compositeFrame({
+    sourceCanvas: canvas,
+    settings,
+    activeDigicamName,
+  });
+
+  const framedBlob = await new Promise<Blob>((resolve) => {
+    if (typeof framedCanvas.toBlob === 'function') {
+      framedCanvas.toBlob((b) => resolve(b || blob), 'image/jpeg', 0.94);
+    } else {
+      resolve(blob);
+    }
+  });
+
+  return {
+    blob: framedBlob,
+    width: framedCanvas.width,
+    height: framedCanvas.height,
+  };
+}
+
+function loadImageFromBlob(blob: Blob): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const u = URL.createObjectURL(blob);
+    img.onload = () => {
+      URL.revokeObjectURL(u);
+      resolve(img);
+    };
+    img.onerror = (e) => {
+      URL.revokeObjectURL(u);
+      reject(e);
+    };
+    img.src = u;
+  });
+}

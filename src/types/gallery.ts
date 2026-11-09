@@ -18,6 +18,16 @@ export interface PhotoMetadata {
   fileSize: number;
   thumbnailBlob?: Blob;
   fullBlob?: Blob;
+  rawBlob?: Blob;
   thumbnailUrl?: string;
   blobUrl?: string;
+
+  // Extended photographic & format metadata (human-readable, no raw internal IDs)
+  aspectRatioLabel?: string;
+  frameStyle?: string;
+  grainPreset?: string;
+  grainDensity?: number;
+  digicamProfile?: string;
+  photoMode?: string;
+  filterName?: string;
 }

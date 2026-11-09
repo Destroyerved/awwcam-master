@@ -351,3 +351,22 @@ export function formatNumericRatio(ratio: number): string {
   const rounded = ratio.toFixed(2);
   return `${rounded.replace(/\.?0+$/, '')}:1`;
 }
+
+/**
+ * Returns a clean, human-readable display label for an aspect ratio (no internal codes).
+ * e.g. "IMAX 1.43:1", "4:3 Classic Digicam", "1:1 Square"
+ */
+export function getFormatLabel(ratio: AspectRatio | string, customDims?: { width: number; height: number }): string {
+  if (ratio === 'custom' && customDims) {
+    const r = customDims.width / Math.max(1, customDims.height);
+    return `Custom ${customDims.width}×${customDims.height} (${formatNumericRatio(r)})`;
+  }
+  if (ratio === 'original') {
+    return 'Original Sensor';
+  }
+  const preset = getFormatPreset(ratio as AspectRatio);
+  if (preset) {
+    return `${preset.ratio} ${preset.name}`;
+  }
+  return String(ratio);
+}

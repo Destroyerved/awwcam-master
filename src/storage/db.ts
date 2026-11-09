@@ -16,6 +16,7 @@ export interface StoredPhotoRecord {
   serverId?: string; // Server canonical photo ID once synced
   blob: Blob;
   thumbnailBlob: Blob;
+  rawBlob?: Blob; // Pristine unedited capture source
   timestamp: number;
   syncStatus: LocalPhotoSyncStatus;
   filterId: string;
@@ -27,6 +28,15 @@ export interface StoredPhotoRecord {
   lastSyncAttempt?: number;
   retryCount?: number;
   syncError?: string;
+
+  // Extended photographic & format metadata (human-readable, no raw internal IDs)
+  aspectRatioLabel?: string;
+  frameStyle?: string;
+  grainPreset?: string;
+  grainDensity?: number;
+  digicamProfile?: string;
+  photoMode?: string;
+  filterName?: string;
 }
 
 export interface SyncQueueItem {

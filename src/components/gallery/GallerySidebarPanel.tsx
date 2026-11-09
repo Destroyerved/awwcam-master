@@ -56,6 +56,14 @@ export const GallerySidebarPanel: FC<GallerySidebarPanelProps> = ({
             mimeType: 'image/jpeg',
             fileSize: 0,
             thumbnailBlob: r.thumbnailBlob,
+            rawBlob: r.rawBlob,
+            aspectRatioLabel: r.aspectRatioLabel,
+            frameStyle: r.frameStyle,
+            grainPreset: r.grainPreset,
+            grainDensity: r.grainDensity,
+            digicamProfile: r.digicamProfile,
+            photoMode: r.photoMode,
+            filterName: r.filterName,
           }));
           setPhotoMetadataList(metadataList);
         }

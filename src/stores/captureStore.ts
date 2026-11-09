@@ -4,10 +4,16 @@ import type { CaptureResult } from '../capture/capturePipeline';
 
 export type FlashMode = 'off' | 'auto' | 'on';
 
+export interface CropPosition {
+  x: number;
+  y: number;
+}
+
 export interface CaptureState {
   aspectRatio: AspectRatio;
   savedUserAspectRatio: AspectRatio;
   customDimensions: CustomDimensions;
+  cropPosition: CropPosition;
   outputResolution: OutputResolution;
   isFormatLocked: boolean;
   timerMode: TimerMode;
@@ -19,6 +25,8 @@ export interface CaptureState {
   // Actions
   setAspectRatio: (aspectRatio: AspectRatio, manualLock?: boolean) => void;
   setCustomDimensions: (dimensions: CustomDimensions) => void;
+  setCropPosition: (cropPosition: CropPosition) => void;
+  resetCropPosition: () => void;
   setOutputResolution: (outputResolution: OutputResolution) => void;
   setFormatLocked: (isFormatLocked: boolean) => void;
   unlockFormat: () => void;
@@ -37,6 +45,7 @@ const initialState = {
   aspectRatio: '4:3' as AspectRatio,
   savedUserAspectRatio: '4:3' as AspectRatio,
   customDimensions: { width: 1920, height: 1080 } as CustomDimensions,
+  cropPosition: { x: 0.5, y: 0.5 } as CropPosition,
   outputResolution: 'maximum' as OutputResolution,
   isFormatLocked: false,
   timerMode: 0 as TimerMode,
@@ -62,6 +71,9 @@ export const useCaptureStore = create<CaptureState>((set) => ({
       aspectRatio: 'custom',
       isFormatLocked: true,
     }),
+
+  setCropPosition: (cropPosition) => set({ cropPosition }),
+  resetCropPosition: () => set({ cropPosition: { x: 0.5, y: 0.5 } }),
 
   setOutputResolution: (outputResolution) => set({ outputResolution }),
 

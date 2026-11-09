@@ -114,15 +114,22 @@ export function aspectRatioToNumeric(
   return 4 / 3;
 }
 
+export interface CropPosition {
+  x: number; // 0.0 (left) to 1.0 (right), 0.5 = center
+  y: number; // 0.0 (top) to 1.0 (bottom), 0.5 = center
+}
+
 /**
- * Computes a center-crop rectangle for the given source dimensions and aspect ratio.
+ * Computes a crop rectangle for the given source dimensions and aspect ratio.
+ * Supports configurable center or offset crop position.
  * Returns source coordinates { sx, sy, sw, sh } for use with drawImage or equivalent.
  */
 export function computeCropRect(
   videoWidth: number,
   videoHeight: number,
   ratio: AspectRatio | string,
-  customDimensions?: CustomDimensions
+  customDimensions?: CustomDimensions,
+  cropPosition?: CropPosition
 ): { sx: number; sy: number; sw: number; sh: number } {
   if (videoWidth <= 0 || videoHeight <= 0) {
     return { sx: 0, sy: 0, sw: 0, sh: 0 };
@@ -156,9 +163,11 @@ export function computeCropRect(
   sw = Math.min(sw, videoWidth);
   sh = Math.min(sh, videoHeight);
 
-  // Center the crop
-  const sx = Math.round((videoWidth - sw) / 2);
-  const sy = Math.round((videoHeight - sh) / 2);
+  // Calculate crop origin according to crop position (defaults to 0.5 = center)
+  const posX = cropPosition?.x ?? 0.5;
+  const posY = cropPosition?.y ?? 0.5;
+  const sx = Math.max(0, Math.min(videoWidth - sw, Math.round((videoWidth - sw) * posX)));
+  const sy = Math.max(0, Math.min(videoHeight - sh, Math.round((videoHeight - sh) * posY)));
 
   return { sx, sy, sw, sh };
 }
