@@ -5,15 +5,12 @@ import { useCaptureStore } from '../../stores/captureStore';
 import { useGalleryStore } from '../../stores/galleryStore';
 import { useCameraStore } from '../../stores/cameraStore';
 import { useUIStore } from '../../stores/uiStore';
-import { AspectRatio } from '../../types/capture';
 
 export interface CameraBottomDockProps {
   videoRef: RefObject<CameraViewHandle>;
   onToggleFacing?: () => void | Promise<void>;
   className?: string;
 }
-
-const SUPPORTED_RATIOS: AspectRatio[] = ['4:3', '16:9', '1:1', '3:2'];
 
 /**
  * Bottom Shooting Dock.
@@ -23,7 +20,7 @@ const SUPPORTED_RATIOS: AspectRatio[] = ['4:3', '16:9', '1:1', '3:2'];
  * 2. Timer cycle (0s / 3s / 10s)
  * 3. Flash mode (off / auto / on)
  * 4. Large central shutter button
- * 5. Aspect ratio cycle (4:3, 16:9, 1:1, 3:2)
+ * 5. Format Selector toggle with visual frame previews
  * 6. Camera lens switching (environment / user)
  *
  * Never contains Digicam logos, Filter presets, or Photo Mode options.
@@ -35,7 +32,6 @@ export const CameraBottomDock: FC<CameraBottomDockProps> = ({
 }) => {
   const {
     aspectRatio,
-    setAspectRatio,
     timerMode,
     setTimerMode,
     flashMode,
@@ -43,14 +39,12 @@ export const CameraBottomDock: FC<CameraBottomDockProps> = ({
   } = useCaptureStore();
   const { photoMetadataList } = useGalleryStore();
   const { facingMode, toggleFacingMode } = useCameraStore();
-  const { toggleSidebar, hudVisible } = useUIStore();
+  const { togglePanel, toggleSidebar, hudVisible } = useUIStore();
 
   const latestPhoto = photoMetadataList.length > 0 ? photoMetadataList[0] : null;
 
-  const handleCycleRatio = () => {
-    const currentIndex = SUPPORTED_RATIOS.indexOf(aspectRatio);
-    const nextRatio = SUPPORTED_RATIOS[(currentIndex + 1) % SUPPORTED_RATIOS.length];
-    setAspectRatio(nextRatio);
+  const handleToggleRatio = () => {
+    togglePanel('aspect_ratio');
   };
 
   const handleCycleTimer = () => {
@@ -157,16 +151,16 @@ export const CameraBottomDock: FC<CameraBottomDockProps> = ({
         {/* ── 5. ASPECT RATIO SELECTOR ── */}
         <button
           type="button"
-          onClick={handleCycleRatio}
+          onClick={handleToggleRatio}
           data-testid="toggle-ratio-btn"
-          aria-label={`Aspect ratio: ${aspectRatio}. Click to cycle.`}
-          className="w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 min-h-[36px] min-w-[36px] rounded-full border border-white/15 bg-white/5 hover:bg-white/15 hover:border-white/30 text-[#F5F5F0] transition-all duration-150 cursor-pointer flex flex-col items-center justify-center shrink-0 shadow-md font-mono"
+          aria-label={`Aspect ratio: ${aspectRatio}. Click to open format selector.`}
+          className="w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 min-h-[38px] min-w-[38px] rounded-full border border-white/15 bg-white/5 hover:bg-white/15 hover:border-white/30 text-[#F5F5F0] transition-all duration-150 cursor-pointer flex flex-col items-center justify-center shrink-0 shadow-md font-mono"
         >
           <span className="text-[8px] sm:text-[9.5px] md:text-[10px] font-bold tracking-wider leading-none">
             {aspectRatio}
           </span>
           <span className="text-[6px] sm:text-[6.5px] text-gray-400 uppercase tracking-widest mt-0.5">
-            RATIO
+            FORMAT
           </span>
         </button>
 

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { DigicamProfile } from '../digicams/types';
 import { getDigicamById, CCD_03_POCKET } from '../digicams/registry';
+import { useCaptureStore } from './captureStore';
 
 export interface DigicamSettings {
   color: number;            // 0.0 to 2.0 (color saturation/balance multiplier, baseline 1.0)
@@ -58,6 +59,17 @@ export const useDigicamStore = create<DigicamState>((set, get) => {
         activeDigicam: profile,
         digicamSettings: getInitialSettingsForProfile(profile),
       });
+
+      // Digicam compatibility: 4:3 is the default for Digicam profiles,
+      // but never silently override a manually locked aspect ratio.
+      try {
+        const captureStore = useCaptureStore.getState();
+        if (!captureStore.isFormatLocked) {
+          captureStore.setAspectRatio('4:3', false);
+        }
+      } catch {
+        // Safe fallback in isolated store contexts
+      }
     },
 
     setActiveDigicam: (profile: DigicamProfile) => {
@@ -66,6 +78,15 @@ export const useDigicamStore = create<DigicamState>((set, get) => {
         activeDigicam: profile,
         digicamSettings: getInitialSettingsForProfile(profile),
       });
+
+      try {
+        const captureStore = useCaptureStore.getState();
+        if (!captureStore.isFormatLocked) {
+          captureStore.setAspectRatio('4:3', false);
+        }
+      } catch {
+        // Safe fallback
+      }
     },
 
     setDigicamSidebarOpen: (isOpen: boolean) => set({ isDigicamSidebarOpen: isOpen }),

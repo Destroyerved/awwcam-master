@@ -1,5 +1,5 @@
-import { forwardRef, type RefObject } from 'react';
-import { CameraView, type CameraViewHandle, CountdownOverlay, FlashOverlay, CameraDateStamp } from './index';
+import { forwardRef, useRef, useImperativeHandle, type RefObject } from 'react';
+import { CameraView, type CameraViewHandle, CountdownOverlay, FlashOverlay, CameraDateStamp, FramingGuide } from './index';
 import { CameraFacingMode } from '../../types/camera';
 
 export interface CameraViewportProps {
@@ -11,7 +11,10 @@ export interface CameraViewportProps {
 
 export const CameraViewport = forwardRef<CameraViewHandle, CameraViewportProps>(
   ({ stream, facingMode = 'environment', className = '', videoRef }, ref) => {
-    const activeRef = ref || videoRef;
+    const localRef = useRef<CameraViewHandle>(null);
+
+    useImperativeHandle(ref, () => localRef.current!, []);
+    useImperativeHandle(videoRef, () => localRef.current!, []);
 
     return (
       <div
@@ -30,12 +33,13 @@ export const CameraViewport = forwardRef<CameraViewHandle, CameraViewportProps>(
       >
         <FlashOverlay />
         <CameraView
-          ref={activeRef}
+          ref={localRef}
           stream={stream}
           facingMode={facingMode}
           paused={false}
           className="w-full h-full"
         />
+        <FramingGuide videoElement={localRef.current?.getVideoElement?.()} />
         <CountdownOverlay />
         <CameraDateStamp />
       </div>

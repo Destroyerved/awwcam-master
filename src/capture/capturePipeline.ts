@@ -1,8 +1,8 @@
-import { AspectRatio } from '../types/capture';
+import { AspectRatio, CustomDimensions, OutputResolution } from '../types/capture';
 import { ToneParameters, WebGL2Renderer, RenderSource, PhotoModeParameters } from '../rendering/WebGL2Renderer';
 import { Canvas2DFallback } from '../rendering/Canvas2DFallback';
 import { getTrackDimensions } from '../rendering/resolution';
-import { computeCropRect, generateFilename } from './captureUtils';
+import { computeCropRect, calculateOutputDimensions, generateFilename } from './captureUtils';
 import { compositeReceiptImage } from '../photoModes/receiptPaper';
 import { renderBlobOverlay } from '../photoModes/blobTracker';
 import { renderNightVisionHUD } from '../photoModes/nightVision';
@@ -318,7 +318,9 @@ export async function captureFrame(
   photoModeParams?: Partial<PhotoModeParameters>,
   mirror = false,
   digicamId?: string | null,
-  digicamSettings?: Partial<DigicamSettings>
+  digicamSettings?: Partial<DigicamSettings>,
+  customDimensions?: CustomDimensions,
+  outputResolution: OutputResolution = 'maximum'
 ): Promise<CaptureResult> {
   // 1. Validate video readiness
   if (
@@ -401,10 +403,11 @@ export async function captureFrame(
     );
   }
 
-  // 3. Stage B: Center-crop the rendered output & raw video frame
-  const crop = computeCropRect(nativeWidth, nativeHeight, aspectRatio);
-  let finalWidth = crop.sw;
-  let finalHeight = crop.sh;
+  // 3. Stage B: Center-crop the rendered output & raw video frame with outputResolution caps
+  const crop = computeCropRect(nativeWidth, nativeHeight, aspectRatio, customDimensions);
+  const targetDims = calculateOutputDimensions(crop.sw, crop.sh, outputResolution);
+  let finalWidth = targetDims.width;
+  let finalHeight = targetDims.height;
 
   let cropCanvas: HTMLCanvasElement;
   let rawCropCanvas: HTMLCanvasElement;

@@ -109,7 +109,7 @@ describe('App Component', () => {
   });
 
   it('switches between PALETTE and TONE in primary image controls', async () => {
-    useUIStore.setState({ currentScreen: 'camera', isAdjustOpen: true });
+    useUIStore.setState({ currentScreen: 'camera', isAdjustOpen: true, activeSidebar: 'adjust' });
     render(<App />);
 
     await waitFor(() => {

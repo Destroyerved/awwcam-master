@@ -25,6 +25,8 @@ interface ShutterButtonProps {
 export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = '' }) => {
   const {
     aspectRatio,
+    customDimensions,
+    outputResolution,
     timerMode,
     flowState,
     setFlowState,
@@ -182,7 +184,9 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
         },
         shouldMirror,
         activeDigicamId,
-        digicamSettings
+        digicamSettings,
+        customDimensions,
+        outputResolution
       );
 
       // Save to store and transition to reviewing

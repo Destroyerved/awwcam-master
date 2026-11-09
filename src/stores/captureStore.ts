@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { AspectRatio, CaptureFlowState, TimerMode } from '../types/capture';
+import { AspectRatio, CaptureFlowState, TimerMode, OutputResolution, CustomDimensions } from '../types/capture';
 import type { CaptureResult } from '../capture/capturePipeline';
 
 export type FlashMode = 'off' | 'auto' | 'on';
@@ -7,6 +7,9 @@ export type FlashMode = 'off' | 'auto' | 'on';
 export interface CaptureState {
   aspectRatio: AspectRatio;
   savedUserAspectRatio: AspectRatio;
+  customDimensions: CustomDimensions;
+  outputResolution: OutputResolution;
+  isFormatLocked: boolean;
   timerMode: TimerMode;
   flashMode: FlashMode;
   flowState: CaptureFlowState;
@@ -14,7 +17,11 @@ export interface CaptureState {
   lastCapturedResult: CaptureResult | null;
 
   // Actions
-  setAspectRatio: (aspectRatio: AspectRatio) => void;
+  setAspectRatio: (aspectRatio: AspectRatio, manualLock?: boolean) => void;
+  setCustomDimensions: (dimensions: CustomDimensions) => void;
+  setOutputResolution: (outputResolution: OutputResolution) => void;
+  setFormatLocked: (isFormatLocked: boolean) => void;
+  unlockFormat: () => void;
   lockAspectRatio: (aspectRatio: AspectRatio) => void;
   restoreAspectRatio: () => void;
   setTimerMode: (timerMode: TimerMode) => void;
@@ -29,6 +36,9 @@ export interface CaptureState {
 const initialState = {
   aspectRatio: '4:3' as AspectRatio,
   savedUserAspectRatio: '4:3' as AspectRatio,
+  customDimensions: { width: 1920, height: 1080 } as CustomDimensions,
+  outputResolution: 'maximum' as OutputResolution,
+  isFormatLocked: false,
   timerMode: 0 as TimerMode,
   flashMode: 'auto' as FlashMode,
   flowState: 'idle' as CaptureFlowState,
@@ -39,11 +49,26 @@ const initialState = {
 export const useCaptureStore = create<CaptureState>((set) => ({
   ...initialState,
 
-  setAspectRatio: (aspectRatio) =>
+  setAspectRatio: (aspectRatio, manualLock = true) =>
     set({
       aspectRatio,
       savedUserAspectRatio: aspectRatio === '3:7' || aspectRatio === '9:21' ? undefined : aspectRatio,
+      isFormatLocked: manualLock ? true : false,
     }),
+
+  setCustomDimensions: (customDimensions) =>
+    set({
+      customDimensions,
+      aspectRatio: 'custom',
+      isFormatLocked: true,
+    }),
+
+  setOutputResolution: (outputResolution) => set({ outputResolution }),
+
+  setFormatLocked: (isFormatLocked) => set({ isFormatLocked }),
+
+  unlockFormat: () => set({ isFormatLocked: false }),
+
   lockAspectRatio: (aspectRatio) =>
     set((state) => ({
       savedUserAspectRatio:
@@ -52,10 +77,12 @@ export const useCaptureStore = create<CaptureState>((set) => ({
           : state.aspectRatio,
       aspectRatio,
     })),
+
   restoreAspectRatio: () =>
     set((state) => ({
       aspectRatio: state.savedUserAspectRatio || '4:3',
     })),
+
   setTimerMode: (timerMode) => set({ timerMode }),
   setFlashMode: (flashMode) => set({ flashMode }),
   cycleFlashMode: () =>

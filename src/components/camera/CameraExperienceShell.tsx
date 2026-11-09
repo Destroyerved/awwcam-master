@@ -122,7 +122,7 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
       {/* ── QUICK POPUP PANELS ── */}
       {activePanel === 'aspect_ratio' && (
         <div
-          className="fixed top-16 right-20 sm:right-32 z-30 pointer-events-auto"
+          className="fixed top-14 sm:top-16 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-24 md:right-32 z-30 pointer-events-auto"
           data-testid="ratio-container"
         >
           <AspectRatioControl onClose={closeAllPanels} />

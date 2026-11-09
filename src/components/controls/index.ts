@@ -4,6 +4,7 @@ export * from './TintStrip';
 export * from './PaletteStrip';
 export * from './AdjustmentPanel';
 export * from './AspectRatioControl';
+export * from './GeometricFramePreview';
 export * from './TimerControl';
 export * from './ShutterButton';
 export * from './ModeStrip';

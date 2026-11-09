@@ -7,3 +7,4 @@ export * from './FlashOverlay';
 export * from './FirstTimeHint';
 export * from './DatamoshHint';
 export * from './CameraDateStamp';
+export * from './FramingGuide';
