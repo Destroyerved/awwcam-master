@@ -57,6 +57,17 @@ export interface ColorSwatch {
 }
 
 /**
+ * User-saved custom paired Duotone combination.
+ */
+export interface CustomDuotonePair {
+  id: string;
+  shadowColor: string;
+  highlightColor: string;
+  label?: string;
+  createdAt: number;
+}
+
+/**
  * Complete serializable Color Treatment state.
  */
 export interface ColorTreatmentState {
@@ -64,6 +75,7 @@ export interface ColorTreatmentState {
   monochromeSettings: MonochromeSettings;
   duotoneSettings: DuotoneSettings;
   savedSwatches: ColorSwatch[];
+  savedDuotonePairs?: CustomDuotonePair[];
   recentColors: string[];
   favoriteColors: string[];
 }

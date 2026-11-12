@@ -86,6 +86,26 @@ describe('useColorTreatmentStore State Separation & Actions', () => {
     expect(useColorTreatmentStore.getState().savedSwatches.length).toBe(initialCount);
   });
 
+  it('saves and removes custom duotone pairs without duplicates', () => {
+    const store = useColorTreatmentStore.getState();
+    expect(store.savedDuotonePairs).toEqual([]);
+
+    store.saveDuotonePair('#1A1829', '#F4E8D0', 'Night Archival');
+    expect(useColorTreatmentStore.getState().savedDuotonePairs.length).toBe(1);
+
+    // Duplicate save should be ignored
+    store.saveDuotonePair('#1A1829', '#F4E8D0');
+    expect(useColorTreatmentStore.getState().savedDuotonePairs.length).toBe(1);
+
+    const saved = useColorTreatmentStore.getState().savedDuotonePairs[0];
+    expect(saved.shadowColor).toBe('#1A1829');
+    expect(saved.highlightColor).toBe('#F4E8D0');
+    expect(saved.label).toBe('Night Archival');
+
+    store.removeDuotonePair(saved.id);
+    expect(useColorTreatmentStore.getState().savedDuotonePairs.length).toBe(0);
+  });
+
   it('manages recent colors FIFO queue capped at 12', () => {
     const store = useColorTreatmentStore.getState();
     for (let i = 0; i < 15; i++) {

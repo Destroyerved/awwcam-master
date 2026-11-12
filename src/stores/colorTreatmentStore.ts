@@ -5,6 +5,7 @@ import {
   MonochromeSettings,
   DuotoneSettings,
   ColorSwatch,
+  CustomDuotonePair,
   DEFAULT_MONOCHROME_SETTINGS,
   DEFAULT_DUOTONE_SETTINGS,
   DEFAULT_FAVORITE_COLORS,
@@ -16,6 +17,7 @@ export interface ColorTreatmentStoreState {
   monochromeSettings: MonochromeSettings;
   duotoneSettings: DuotoneSettings;
   savedSwatches: ColorSwatch[];
+  savedDuotonePairs: CustomDuotonePair[];
   recentColors: string[];
   favoriteColors: string[];
 
@@ -34,6 +36,8 @@ export interface ColorTreatmentStoreState {
   // Swatches, Recents & Favorites
   saveSwatch: (hex: string, label?: string) => void;
   removeSwatch: (id: string) => void;
+  saveDuotonePair: (shadowColor: string, highlightColor: string, label?: string) => void;
+  removeDuotonePair: (id: string) => void;
   addRecentColor: (hex: string) => void;
   removeRecentColor: (hex: string) => void;
   clearRecentColors: () => void;
@@ -52,6 +56,7 @@ const initialState = {
   monochromeSettings: { ...DEFAULT_MONOCHROME_SETTINGS },
   duotoneSettings: { ...DEFAULT_DUOTONE_SETTINGS },
   savedSwatches: [...CURATED_SWATCHES],
+  savedDuotonePairs: [] as CustomDuotonePair[],
   recentColors: [] as string[],
   favoriteColors: [...DEFAULT_FAVORITE_COLORS] as string[],
 };
@@ -235,6 +240,40 @@ export const useColorTreatmentStore = create<ColorTreatmentStoreState>()(
           savedSwatches: state.savedSwatches.filter((s) => s.id !== id),
         })),
 
+      saveDuotonePair: (shadowColor, highlightColor, label) => {
+        const cleanShadow = shadowColor.trim().toUpperCase();
+        const cleanHighlight = highlightColor.trim().toUpperCase();
+        if (!cleanShadow || !cleanHighlight) return;
+
+        set((state) => {
+          // Prevent exact duplicate pairs
+          if (
+            state.savedDuotonePairs.some(
+              (p) =>
+                p.shadowColor.toUpperCase() === cleanShadow &&
+                p.highlightColor.toUpperCase() === cleanHighlight
+            )
+          ) {
+            return state;
+          }
+          const newPair: CustomDuotonePair = {
+            id: `duo-pair-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+            shadowColor: cleanShadow,
+            highlightColor: cleanHighlight,
+            label: label?.trim() || `${cleanShadow} / ${cleanHighlight}`,
+            createdAt: Date.now(),
+          };
+          return {
+            savedDuotonePairs: [newPair, ...state.savedDuotonePairs],
+          };
+        });
+      },
+
+      removeDuotonePair: (id) =>
+        set((state) => ({
+          savedDuotonePairs: state.savedDuotonePairs.filter((p) => p.id !== id),
+        })),
+
       addRecentColor: (hex) => {
         const cleanHex = hex.trim().toUpperCase();
         if (!cleanHex) return;
@@ -318,6 +357,7 @@ export const useColorTreatmentStore = create<ColorTreatmentStoreState>()(
         monochromeSettings: state.monochromeSettings,
         duotoneSettings: state.duotoneSettings,
         savedSwatches: state.savedSwatches,
+        savedDuotonePairs: state.savedDuotonePairs,
         recentColors: state.recentColors,
         favoriteColors: state.favoriteColors,
       }),

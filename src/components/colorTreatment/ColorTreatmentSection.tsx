@@ -623,6 +623,7 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
                   : duotoneSettings.highlightColor
               }
               onSelectColor={handleSelectDuotoneSwatch}
+              onApplyDuotonePair={handleApplyRelationship}
             />
           </div>
 
