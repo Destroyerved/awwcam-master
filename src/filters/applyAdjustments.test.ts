@@ -218,4 +218,49 @@ describe('applyAdjustments pure function', () => {
       expect(blendToneParameters(a, b, 0.6).ditherMode).toBe(1.0);
     });
   });
+
+  describe('Color Treatment parameter mapping', () => {
+    it('defaults to colorTreatmentType 0.0 when none is provided', () => {
+      const params = applyAdjustments(original);
+      expect(params.colorTreatmentType).toBe(0.0);
+      expect(params.monoHasTint).toBe(0.0);
+    });
+
+    it('maps monochrome treatment correctly', () => {
+      const params = applyAdjustments(original, {}, null, 1.0, null, 1.0, {
+        type: 'monochrome',
+        monochrome: {
+          color: '#829CB8',
+          strength: 0.8,
+          contrast: 1.25,
+          blackPoint: 0.05,
+          whitePoint: 0.95,
+        },
+      });
+
+      expect(params.colorTreatmentType).toBe(1.0);
+      expect(params.monoHasTint).toBe(1.0);
+      expect(params.monoStrength).toBeCloseTo(0.8);
+      expect(params.monoContrast).toBeCloseTo(1.25);
+      expect(params.monoBlackPoint).toBeCloseTo(0.05);
+      expect(params.monoWhitePoint).toBeCloseTo(0.95);
+      // #829CB8 -> 130/255, 156/255, 184/255
+      expect(params.monoColor![0]).toBeCloseTo(130 / 255);
+      expect(params.monoColor![1]).toBeCloseTo(156 / 255);
+      expect(params.monoColor![2]).toBeCloseTo(184 / 255);
+    });
+
+    it('handles neutral monochrome with no tint', () => {
+      const params = applyAdjustments(original, {}, null, 1.0, null, 1.0, {
+        type: 'monochrome',
+        monochrome: {
+          color: '',
+          strength: 1.0,
+        },
+      });
+
+      expect(params.colorTreatmentType).toBe(1.0);
+      expect(params.monoHasTint).toBe(0.0);
+    });
+  });
 });

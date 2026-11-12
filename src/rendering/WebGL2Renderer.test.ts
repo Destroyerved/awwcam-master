@@ -368,5 +368,112 @@ describe('WebGL2Renderer with Full Shader Pipeline and Photo Modes', () => {
     // No new shader programs compiled
     expect(mockGl.createProgram).toHaveBeenCalledTimes(initialProgramCount);
   });
+
+  describe('Color Treatment WebGL2 Integration', () => {
+    it('uploads Monochrome treatment uniforms and does not recompile shader on color changes', () => {
+      const renderer = new WebGL2Renderer(mockCanvas);
+      const mockVideo = {
+        readyState: 4,
+        videoWidth: 1920,
+        videoHeight: 1080,
+      } as unknown as HTMLVideoElement;
+
+      // Render with Monochrome Color Treatment
+      renderer.setToneParameters(
+        {
+          colorTreatmentType: 1.0,
+          monoHasTint: 1.0,
+          monoColor: [0.1, 0.4, 0.8],
+          monoStrength: 0.75,
+          monoContrast: 1.2,
+          monoBlackPoint: 0.05,
+          monoWhitePoint: 0.95,
+        },
+        0
+      );
+
+      renderer.render(mockVideo);
+
+      expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_colorTreatmentType' }, 1.0);
+      expect(mockGl.uniform3f).toHaveBeenCalledWith({ name: 'u_monoColor' }, 0.1, 0.4, 0.8);
+      expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_monoHasTint' }, 1.0);
+      expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_monoStrength' }, 0.75);
+      expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_monoContrast' }, 1.2);
+      expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_monoBlackPoint' }, 0.05);
+      expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_monoWhitePoint' }, 0.95);
+
+      const programCount = mockGl.createProgram.mock.calls.length;
+
+      // Rapidly update color without recompiling
+      renderer.setToneParameters({ monoColor: [0.9, 0.2, 0.1] }, 0);
+      renderer.render(mockVideo);
+
+      expect(mockGl.uniform3f).toHaveBeenCalledWith({ name: 'u_monoColor' }, 0.9, 0.2, 0.1);
+      expect(mockGl.createProgram).toHaveBeenCalledTimes(programCount);
+    });
+
+    it('uploads Duotone treatment uniforms and applies them during renderAtResolution (capture parity)', () => {
+      const renderer = new WebGL2Renderer(mockCanvas);
+      const mockVideo = {
+        readyState: 4,
+        videoWidth: 1920,
+        videoHeight: 1080,
+      } as unknown as HTMLVideoElement;
+
+      renderer.setToneParameters({
+        colorTreatmentType: 2.0,
+        duoShadowColor: [0.05, 0.02, 0.15],
+        duoHighlightColor: [0.98, 0.92, 0.80],
+        duoStrength: 0.9,
+        duoMidpoint: 0.45,
+        duoContrast: 1.3,
+        duoBlackPoint: 0.02,
+        duoWhitePoint: 0.98,
+      });
+
+      // Capture rendering at full target resolution (e.g. 4000 x 3000)
+      renderer.renderAtResolution(mockVideo, 4000, 3000);
+
+      expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_colorTreatmentType' }, 2.0);
+      expect(mockGl.uniform3f).toHaveBeenCalledWith({ name: 'u_duoShadowColor' }, 0.05, 0.02, 0.15);
+      expect(mockGl.uniform3f).toHaveBeenCalledWith({ name: 'u_duoHighlightColor' }, 0.98, 0.92, 0.80);
+      expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_duoStrength' }, 0.9);
+      expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_duoMidpoint' }, 0.45);
+      expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_duoContrast' }, 1.3);
+      expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_duoBlackPoint' }, 0.02);
+      expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_duoWhitePoint' }, 0.98);
+      expect(mockCanvas.width).toBe(4000);
+      expect(mockCanvas.height).toBe(3000);
+    });
+
+    it('maintains compatibility across photo modes without uniform corruption', () => {
+      const renderer = new WebGL2Renderer(mockCanvas);
+      const mockVideo = {
+        readyState: 4,
+        videoWidth: 1920,
+        videoHeight: 1080,
+      } as unknown as HTMLVideoElement;
+
+      // Set Duotone Color Treatment
+      renderer.setToneParameters(
+        {
+          colorTreatmentType: 2.0,
+          duoShadowColor: [0.2, 0.1, 0.0],
+          duoHighlightColor: [1.0, 0.9, 0.7],
+        },
+        0
+      );
+
+      // Switch Photo Mode to CRT
+      renderer.setPhotoMode('crt');
+      expect(renderer.getPhotoMode()).toBe('crt');
+
+      renderer.render(mockVideo);
+
+      // Duotone parameters preserved in Pass 1
+      expect(mockGl.uniform1f).toHaveBeenCalledWith({ name: 'u_colorTreatmentType' }, 2.0);
+      expect(mockGl.uniform3f).toHaveBeenCalledWith({ name: 'u_duoShadowColor' }, 0.2, 0.1, 0.0);
+    });
+  });
 });
 

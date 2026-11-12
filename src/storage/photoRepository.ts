@@ -51,6 +51,15 @@ export interface SavePhotoInput {
   digicamProfile?: string;
   photoMode?: string;
   filterName?: string;
+
+  // Color Treatment metadata
+  colorTreatmentType?: 'none' | 'monochrome' | 'duotone';
+  monochromeColor?: string;
+  monochromeStrength?: number;
+  duotoneShadowColor?: string;
+  duotoneHighlightColor?: string;
+  duotoneStrength?: number;
+  duotoneMidpoint?: number;
 }
 
 function loadImageFromBlob(blob: Blob): Promise<HTMLImageElement> {
@@ -171,6 +180,20 @@ export const photoRepository = {
       photoMode: input.photoMode,
       filterName: input.filterName,
     };
+
+    // Retain only relevant Color Treatment metadata (no redundant null fields)
+    if (input.colorTreatmentType && input.colorTreatmentType !== 'none') {
+      record.colorTreatmentType = input.colorTreatmentType;
+      if (input.colorTreatmentType === 'monochrome') {
+        if (input.monochromeColor) record.monochromeColor = input.monochromeColor;
+        if (typeof input.monochromeStrength === 'number') record.monochromeStrength = input.monochromeStrength;
+      } else if (input.colorTreatmentType === 'duotone') {
+        if (input.duotoneShadowColor) record.duotoneShadowColor = input.duotoneShadowColor;
+        if (input.duotoneHighlightColor) record.duotoneHighlightColor = input.duotoneHighlightColor;
+        if (typeof input.duotoneStrength === 'number') record.duotoneStrength = input.duotoneStrength;
+        if (typeof input.duotoneMidpoint === 'number') record.duotoneMidpoint = input.duotoneMidpoint;
+      }
+    }
 
     let attempt = 0;
     while (true) {

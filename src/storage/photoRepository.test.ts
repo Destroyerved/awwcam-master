@@ -11,6 +11,7 @@ describe('photoRepository', () => {
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     await closeDB();
   });
 
@@ -208,5 +209,67 @@ describe('photoRepository', () => {
         2
       )
     ).rejects.toThrow('Persistent IDB failure');
+  });
+
+  it('retains monochrome color treatment metadata and omits redundant null/duotone fields', async () => {
+    const photoBlob = new Blob(['mono-bytes'], { type: 'image/jpeg' });
+    const saved = await photoRepository.savePhoto({
+      blob: photoBlob,
+      filterId: 'classic',
+      adjustments: DEFAULT_ADJUSTMENT_VALUES,
+      aspectRatio: '4:3',
+      width: 1920,
+      height: 1440,
+      colorTreatmentType: 'monochrome',
+      monochromeColor: '#829CB8',
+      monochromeStrength: 0.85,
+    });
+
+    expect(saved.colorTreatmentType).toBe('monochrome');
+    expect(saved.monochromeColor).toBe('#829CB8');
+    expect(saved.monochromeStrength).toBe(0.85);
+    // Crucial: no redundant null/undefined duotone fields
+    expect(saved.duotoneShadowColor).toBeUndefined();
+    expect(saved.duotoneHighlightColor).toBeUndefined();
+    expect(saved.duotoneStrength).toBeUndefined();
+    expect(saved.duotoneMidpoint).toBeUndefined();
+
+    const fetched = await photoRepository.getPhoto(saved.id);
+    expect(fetched?.colorTreatmentType).toBe('monochrome');
+    expect(fetched?.monochromeColor).toBe('#829CB8');
+    expect(fetched?.monochromeStrength).toBe(0.85);
+    expect(fetched?.duotoneShadowColor).toBeUndefined();
+  });
+
+  it('retains duotone color treatment metadata and omits redundant null/monochrome fields', async () => {
+    const photoBlob = new Blob(['duo-bytes'], { type: 'image/jpeg' });
+    const saved = await photoRepository.savePhoto({
+      blob: photoBlob,
+      filterId: 'classic',
+      adjustments: DEFAULT_ADJUSTMENT_VALUES,
+      aspectRatio: '16:9',
+      width: 1920,
+      height: 1080,
+      colorTreatmentType: 'duotone',
+      duotoneShadowColor: '#0A1B2C',
+      duotoneHighlightColor: '#F4E8D0',
+      duotoneStrength: 0.9,
+      duotoneMidpoint: 0.45,
+    });
+
+    expect(saved.colorTreatmentType).toBe('duotone');
+    expect(saved.duotoneShadowColor).toBe('#0A1B2C');
+    expect(saved.duotoneHighlightColor).toBe('#F4E8D0');
+    expect(saved.duotoneStrength).toBe(0.9);
+    expect(saved.duotoneMidpoint).toBe(0.45);
+    // Crucial: no redundant null/undefined monochrome fields
+    expect(saved.monochromeColor).toBeUndefined();
+    expect(saved.monochromeStrength).toBeUndefined();
+
+    const fetched = await photoRepository.getPhoto(saved.id);
+    expect(fetched?.colorTreatmentType).toBe('duotone');
+    expect(fetched?.duotoneShadowColor).toBe('#0A1B2C');
+    expect(fetched?.duotoneHighlightColor).toBe('#F4E8D0');
+    expect(fetched?.monochromeColor).toBeUndefined();
   });
 });

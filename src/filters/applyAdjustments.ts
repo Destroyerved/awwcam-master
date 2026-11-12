@@ -5,7 +5,19 @@ import {
   TintDefinition,
   PaletteDefinition,
 } from '../types/filter';
+import {
+  ColorTreatmentType,
+  MonochromeSettings,
+  DuotoneSettings,
+} from '../types/colorTreatment';
+import { hexToRgbNormalized } from './tints';
 import { ToneParameters } from '../rendering/WebGL2Renderer';
+
+export interface ColorTreatmentParameters {
+  type?: ColorTreatmentType;
+  monochrome?: Partial<MonochromeSettings>;
+  duotone?: Partial<DuotoneSettings>;
+}
 
 /**
  * Pure function merging an active FilterDefinition with user AdjustmentValues
@@ -33,7 +45,8 @@ export function applyAdjustments(
   tint?: TintDefinition | PaletteDefinition | null,
   tintIntensity = 1.0,
   palette?: PaletteDefinition | null,
-  paletteStrength = 1.0
+  paletteStrength = 1.0,
+  colorTreatment?: ColorTreatmentParameters | null
 ): ToneParameters {
   const merged: AdjustmentValues = {
     ...DEFAULT_ADJUSTMENT_VALUES,
@@ -133,6 +146,29 @@ export function applyAdjustments(
       ? 1.0
       : 0.0;
 
+  // 13. Custom Color Treatment parameters (Monochrome & Duotone)
+  const treatmentType = colorTreatment?.type || 'none';
+  const colorTreatmentType =
+    treatmentType === 'monochrome' ? 1.0 : treatmentType === 'duotone' ? 2.0 : 0.0;
+
+  const monoHex = (colorTreatment?.monochrome?.color || '').trim();
+  const monoColor = monoHex ? hexToRgbNormalized(monoHex) : [0.0, 0.0, 0.0] as [number, number, number];
+  const monoHasTint = monoHex.length > 0 ? 1.0 : 0.0;
+  const monoStrength = Math.min(1.0, Math.max(0.0, colorTreatment?.monochrome?.strength ?? 1.0));
+  const monoContrast = Math.min(2.0, Math.max(0.5, colorTreatment?.monochrome?.contrast ?? 1.0));
+  const monoBlackPoint = Math.min(1.0, Math.max(0.0, colorTreatment?.monochrome?.blackPoint ?? 0.0));
+  const monoWhitePoint = Math.min(1.0, Math.max(0.0, colorTreatment?.monochrome?.whitePoint ?? 1.0));
+
+  const duoShadowHex = (colorTreatment?.duotone?.shadowColor || '#1A1829').trim();
+  const duoHighlightHex = (colorTreatment?.duotone?.highlightColor || '#F4E8D0').trim();
+  const duoShadowColor = hexToRgbNormalized(duoShadowHex);
+  const duoHighlightColor = hexToRgbNormalized(duoHighlightHex);
+  const duoStrength = Math.min(1.0, Math.max(0.0, colorTreatment?.duotone?.strength ?? 1.0));
+  const duoMidpoint = Math.min(0.99, Math.max(0.01, colorTreatment?.duotone?.midpoint ?? 0.5));
+  const duoContrast = Math.min(2.0, Math.max(0.0, colorTreatment?.duotone?.contrast ?? 1.0));
+  const duoBlackPoint = Math.min(1.0, Math.max(0.0, colorTreatment?.duotone?.blackPoint ?? 0.0));
+  const duoWhitePoint = Math.min(1.0, Math.max(0.0, colorTreatment?.duotone?.whitePoint ?? 1.0));
+
   return {
     intensity,
     exposure,
@@ -158,6 +194,20 @@ export function applyAdjustments(
     midtoneTintColor,
     highlightTintColor,
     paletteStrength: clampedPaletteStrength,
+    colorTreatmentType,
+    monoColor,
+    monoHasTint,
+    monoStrength,
+    monoContrast,
+    monoBlackPoint,
+    monoWhitePoint,
+    duoShadowColor,
+    duoHighlightColor,
+    duoStrength,
+    duoMidpoint,
+    duoContrast,
+    duoBlackPoint,
+    duoWhitePoint,
   };
 }
 
@@ -224,5 +274,31 @@ export function blendToneParameters(
       a.highlightTintColor[2] * invT + b.highlightTintColor[2] * t,
     ],
     paletteStrength: a.paletteStrength * invT + b.paletteStrength * t,
+    colorTreatmentType: alpha < 0.5 ? (a.colorTreatmentType ?? 0.0) : (b.colorTreatmentType ?? 0.0),
+    monoColor: [
+      (a.monoColor?.[0] ?? 0.0) * invT + (b.monoColor?.[0] ?? 0.0) * t,
+      (a.monoColor?.[1] ?? 0.0) * invT + (b.monoColor?.[1] ?? 0.0) * t,
+      (a.monoColor?.[2] ?? 0.0) * invT + (b.monoColor?.[2] ?? 0.0) * t,
+    ],
+    monoHasTint: alpha < 0.5 ? (a.monoHasTint ?? 0.0) : (b.monoHasTint ?? 0.0),
+    monoStrength: (a.monoStrength ?? 1.0) * invT + (b.monoStrength ?? 1.0) * t,
+    monoContrast: (a.monoContrast ?? 1.0) * invT + (b.monoContrast ?? 1.0) * t,
+    monoBlackPoint: (a.monoBlackPoint ?? 0.0) * invT + (b.monoBlackPoint ?? 0.0) * t,
+    monoWhitePoint: (a.monoWhitePoint ?? 1.0) * invT + (b.monoWhitePoint ?? 1.0) * t,
+    duoShadowColor: [
+      (a.duoShadowColor?.[0] ?? 0.0) * invT + (b.duoShadowColor?.[0] ?? 0.0) * t,
+      (a.duoShadowColor?.[1] ?? 0.0) * invT + (b.duoShadowColor?.[1] ?? 0.0) * t,
+      (a.duoShadowColor?.[2] ?? 0.0) * invT + (b.duoShadowColor?.[2] ?? 0.0) * t,
+    ],
+    duoHighlightColor: [
+      (a.duoHighlightColor?.[0] ?? 1.0) * invT + (b.duoHighlightColor?.[0] ?? 1.0) * t,
+      (a.duoHighlightColor?.[1] ?? 1.0) * invT + (b.duoHighlightColor?.[1] ?? 1.0) * t,
+      (a.duoHighlightColor?.[2] ?? 1.0) * invT + (b.duoHighlightColor?.[2] ?? 1.0) * t,
+    ],
+    duoStrength: (a.duoStrength ?? 1.0) * invT + (b.duoStrength ?? 1.0) * t,
+    duoMidpoint: (a.duoMidpoint ?? 0.5) * invT + (b.duoMidpoint ?? 0.5) * t,
+    duoContrast: (a.duoContrast ?? 1.0) * invT + (b.duoContrast ?? 1.0) * t,
+    duoBlackPoint: (a.duoBlackPoint ?? 0.0) * invT + (b.duoBlackPoint ?? 0.0) * t,
+    duoWhitePoint: (a.duoWhitePoint ?? 1.0) * invT + (b.duoWhitePoint ?? 1.0) * t,
   };
 }

@@ -7,6 +7,7 @@ import { applyAdjustments } from '../filters/applyAdjustments';
 import { CCD_01_COOL, CCD_02_FLASH, CCD_03_POCKET, CCD_04_LOWLIGHT, CCD_05_SUNNY, CCD_06_SNAP } from '../digicams/registry';
 import { useDigicamStore } from '../stores/digicamStore';
 import { useFilterStore } from '../stores/filterStore';
+import { useColorTreatmentStore } from '../stores/colorTreatmentStore';
 
 describe('Phase 07 — Renderer and Capture Integration', () => {
   let mockVideo: HTMLVideoElement;
@@ -53,6 +54,8 @@ describe('Phase 07 — Renderer and Capture Integration', () => {
         vignette: 0.0,
       },
     });
+
+    useColorTreatmentStore.getState().resetColorTreatment();
   });
 
   afterEach(() => {
@@ -428,6 +431,137 @@ describe('Phase 07 — Renderer and Capture Integration', () => {
       expect(reprocessedBlob.size).toBeGreaterThan(0);
       // Original raw frame blob remains pristine
       expect(captureResult.rawBlob).toBeInstanceOf(Blob);
+    });
+  });
+
+  describe('5. Color Treatment (Monochrome & Duotone) Capture Integration', () => {
+    it('captures frame with Monochrome Color Treatment at full target resolution', async () => {
+      const activeFilter = getFilterById('classic');
+      const toneParams = applyAdjustments(
+        activeFilter,
+        {},
+        null,
+        0,
+        null,
+        0,
+        {
+          type: 'monochrome',
+          monochrome: {
+            color: '#829CB8',
+            strength: 0.8,
+            contrast: 1.1,
+            blackPoint: 0.02,
+            whitePoint: 0.98,
+          },
+        }
+      );
+
+      expect(toneParams.colorTreatmentType).toBe(1.0);
+      expect(toneParams.monoHasTint).toBe(1.0);
+      expect(toneParams.monoStrength).toBeCloseTo(0.8);
+
+      const captureResult = await captureFrame(
+        mockVideo,
+        '4:3',
+        toneParams,
+        undefined,
+        'none',
+        {},
+        false,
+        'ccd-01',
+        CCD_01_COOL
+      );
+
+      expect(captureResult).toBeDefined();
+      expect(captureResult.blob).toBeInstanceOf(Blob);
+      expect(captureResult.width).toBe(1920);
+      expect(captureResult.height).toBe(1440);
+    });
+
+    it('captures frame with Duotone Color Treatment combining shadow and highlight mapping', async () => {
+      const activeFilter = getFilterById('classic');
+      const toneParams = applyAdjustments(
+        activeFilter,
+        {},
+        null,
+        0,
+        null,
+        0,
+        {
+          type: 'duotone',
+          duotone: {
+            shadowColor: '#1A1829',
+            highlightColor: '#F4E8D0',
+            strength: 1.0,
+            midpoint: 0.5,
+            contrast: 1.0,
+            blackPoint: 0.0,
+            whitePoint: 1.0,
+          },
+        }
+      );
+
+      expect(toneParams.colorTreatmentType).toBe(2.0);
+      expect(toneParams.duoStrength).toBe(1.0);
+      expect(toneParams.duoMidpoint).toBe(0.5);
+
+      const captureResult = await captureFrame(
+        mockVideo,
+        '16:9',
+        toneParams,
+        undefined,
+        'none',
+        {},
+        false,
+        'ccd-03',
+        CCD_03_POCKET
+      );
+
+      expect(captureResult).toBeDefined();
+      expect(captureResult.blob).toBeInstanceOf(Blob);
+      expect(captureResult.width).toBe(1920);
+      expect(captureResult.height).toBe(1080);
+    });
+
+    it('renders Duotone Color Treatment through Photo Modes (e.g. CRT, One-Bit)', async () => {
+      const activeFilter = getFilterById('classic');
+      const toneParams = applyAdjustments(
+        activeFilter,
+        {},
+        null,
+        0,
+        null,
+        0,
+        {
+          type: 'duotone',
+          duotone: {
+            shadowColor: '#002244',
+            highlightColor: '#FFDD88',
+            strength: 1.0,
+            midpoint: 0.55,
+            contrast: 1.2,
+            blackPoint: 0.0,
+            whitePoint: 1.0,
+          },
+        }
+      );
+
+      const captureResult = await captureFrame(
+        mockVideo,
+        '4:3',
+        toneParams,
+        undefined,
+        'crt',
+        { crtIntensity: 0.9 },
+        false,
+        'ccd-02',
+        CCD_02_FLASH
+      );
+
+      expect(captureResult).toBeDefined();
+      expect(captureResult.blob).toBeInstanceOf(Blob);
+      expect(captureResult.width).toBe(1920);
+      expect(captureResult.height).toBe(1440);
     });
   });
 });

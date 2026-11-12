@@ -301,6 +301,106 @@ export class Canvas2DFallback {
             finalB = finalB + (duotoneB - finalB) * tintInt;
           }
 
+          // 14. Custom Color Treatment stage (Monochrome & Duotone)
+          const treatmentType = this.toneParams.colorTreatmentType ?? 0.0;
+          if (treatmentType > 0.5) {
+            const treatBaseL = 0.2126 * finalR + 0.7152 * finalG + 0.0722 * finalB;
+
+            if (treatmentType < 1.5) {
+              // MONOCHROME TREATMENT
+              const monoBp = this.toneParams.monoBlackPoint ?? 0.0;
+              const monoWp = this.toneParams.monoWhitePoint ?? 1.0;
+              const monoContrast = this.toneParams.monoContrast ?? 1.0;
+              const monoStrength = Math.min(
+                Math.max(this.toneParams.monoStrength ?? 1.0, 0.0),
+                1.0
+              );
+              const monoHasTint = (this.toneParams.monoHasTint ?? 0.0) > 0.5;
+              const monoColor = this.toneParams.monoColor ?? [0.0, 0.0, 0.0];
+
+              // 1. Levels remap
+              let monoL = Math.min(
+                Math.max((treatBaseL - monoBp) / Math.max(monoWp - monoBp, 0.0001), 0.0),
+                1.0
+              );
+              // 2. Contrast adjustment
+              monoL = Math.min(Math.max((monoL - 0.5) * monoContrast + 0.5, 0.0), 1.0);
+
+              let outR = monoL;
+              let outG = monoL;
+              let outB = monoL;
+
+              if (monoHasTint && monoStrength > 0.0001) {
+                let tintedR: number;
+                let tintedG: number;
+                let tintedB: number;
+
+                if (monoL < 0.5) {
+                  const factor = monoL * 2.0;
+                  tintedR = monoColor[0] * factor;
+                  tintedG = monoColor[1] * factor;
+                  tintedB = monoColor[2] * factor;
+                } else {
+                  const factor = (monoL - 0.5) * 2.0;
+                  tintedR = monoColor[0] + (1.0 - monoColor[0]) * factor;
+                  tintedG = monoColor[1] + (1.0 - monoColor[1]) * factor;
+                  tintedB = monoColor[2] + (1.0 - monoColor[2]) * factor;
+                }
+
+                outR = monoL * (1.0 - monoStrength) + tintedR * monoStrength;
+                outG = monoL * (1.0 - monoStrength) + tintedG * monoStrength;
+                outB = monoL * (1.0 - monoStrength) + tintedB * monoStrength;
+              }
+
+              finalR = outR;
+              finalG = outG;
+              finalB = outB;
+            } else {
+              // DUOTONE TREATMENT
+              const duoBp = this.toneParams.duoBlackPoint ?? 0.0;
+              const duoWp = this.toneParams.duoWhitePoint ?? 1.0;
+              const duoContrast = this.toneParams.duoContrast ?? 1.0;
+              const duoMidpoint = Math.min(
+                Math.max(this.toneParams.duoMidpoint ?? 0.5, 0.01),
+                0.99
+              );
+              const duoStrength = Math.min(
+                Math.max(this.toneParams.duoStrength ?? 1.0, 0.0),
+                1.0
+              );
+              const duoShadow = this.toneParams.duoShadowColor ?? [0.1, 0.09, 0.16];
+              const duoHighlight = this.toneParams.duoHighlightColor ?? [0.96, 0.91, 0.82];
+
+              // 1. Levels remap
+              let duoL = Math.min(
+                Math.max((treatBaseL - duoBp) / Math.max(duoWp - duoBp, 0.0001), 0.0),
+                1.0
+              );
+              // 2. Contrast adjustment
+              duoL = Math.min(Math.max((duoL - 0.5) * duoContrast + 0.5, 0.0), 1.0);
+
+              // 3. Exponential midpoint gamma curve
+              let t: number;
+              if (duoL <= 0.0) {
+                t = 0.0;
+              } else if (duoL >= 1.0) {
+                t = 1.0;
+              } else {
+                const gamma = Math.log(0.5) / Math.log(duoMidpoint);
+                t = Math.min(Math.max(Math.pow(duoL, gamma), 0.0), 1.0);
+              }
+
+              // 4. Interpolate between shadow and highlight colors
+              const duoR = duoShadow[0] * (1.0 - t) + duoHighlight[0] * t;
+              const duoG = duoShadow[1] * (1.0 - t) + duoHighlight[1] * t;
+              const duoB = duoShadow[2] * (1.0 - t) + duoHighlight[2] * t;
+
+              finalR = finalR * (1.0 - duoStrength) + duoR * duoStrength;
+              finalG = finalG * (1.0 - duoStrength) + duoG * duoStrength;
+              finalB = finalB * (1.0 - duoStrength) + duoB * duoStrength;
+            }
+          }
+
           data[i] = Math.round(Math.min(Math.max(finalR, 0.0), 1.0) * 255.0);
           data[i + 1] = Math.round(Math.min(Math.max(finalG, 0.0), 1.0) * 255.0);
           data[i + 2] = Math.round(Math.min(Math.max(finalB, 0.0), 1.0) * 255.0);

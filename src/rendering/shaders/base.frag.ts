@@ -46,6 +46,27 @@ uniform float u_monochrome;
 // Ordered Dithering mode (0.0 = none, 1.0 = bayer4x4, 2.0 = bayer8x8)
 uniform float u_ditherMode;
 
+// --- COLOR TREATMENT UNIFORMS ---
+// 0.0 = none, 1.0 = monochrome, 2.0 = duotone
+uniform float u_colorTreatmentType;
+
+// Monochrome treatment uniforms
+uniform vec3 u_monoColor;
+uniform float u_monoHasTint;
+uniform float u_monoStrength;
+uniform float u_monoContrast;
+uniform float u_monoBlackPoint;
+uniform float u_monoWhitePoint;
+
+// Duotone treatment uniforms
+uniform vec3 u_duoShadowColor;
+uniform vec3 u_duoHighlightColor;
+uniform float u_duoStrength;
+uniform float u_duoMidpoint;
+uniform float u_duoContrast;
+uniform float u_duoBlackPoint;
+uniform float u_duoWhitePoint;
+
 // --- DIGICAM UNIFORMS ---
 uniform float u_digicamEnable;
 uniform mat3 u_digicamColorMatrix;
@@ -314,6 +335,46 @@ void main() {
     finalColorRgb = mix(finalColorRgb, duotoneColor, clamp(u_tintIntensity, 0.0, 1.0));
   }
 
+  // 17. Custom Color Treatment stage (Monochrome & Duotone)
+  if (u_colorTreatmentType > 0.5) {
+    float treatBaseL = dot(finalColorRgb, vec3(0.2126, 0.7152, 0.0722));
+
+    if (u_colorTreatmentType < 1.5) {
+      // MONOCHROME TREATMENT
+      // 1. Levels remap using blackPoint and whitePoint
+      float monoL = clamp((treatBaseL - u_monoBlackPoint) / max(u_monoWhitePoint - u_monoBlackPoint, 0.0001), 0.0, 1.0);
+      // 2. Contrast adjustment pivoted around midpoint (0.5)
+      monoL = clamp((monoL - 0.5) * u_monoContrast + 0.5, 0.0, 1.0);
+
+      // 3. Luminance-preserving colorization
+      vec3 monoOutput = vec3(monoL);
+      if (u_monoHasTint > 0.5 && u_monoStrength > 0.0001) {
+        vec3 tinted;
+        if (monoL < 0.5) {
+          // Shadows smoothly anchor to pure black (0,0,0)
+          tinted = mix(vec3(0.0), u_monoColor, monoL * 2.0);
+        } else {
+          // Highlights smoothly anchor to pure white (1,1,1)
+          tinted = mix(u_monoColor, vec3(1.0), (monoL - 0.5) * 2.0);
+        }
+        monoOutput = mix(vec3(monoL), tinted, clamp(u_monoStrength, 0.0, 1.0));
+      }
+      finalColorRgb = monoOutput;
+    } else {
+      // DUOTONE TREATMENT
+      float duoL = clamp((treatBaseL - u_duoBlackPoint) / max(u_duoWhitePoint - u_duoBlackPoint, 0.0001), 0.0, 1.0);
+      duoL = clamp((duoL - 0.5) * u_duoContrast + 0.5, 0.0, 1.0);
+
+      float m = clamp(u_duoMidpoint, 0.01, 0.99);
+      float gamma = log(0.5) / log(m);
+      float t = duoL <= 0.0 ? 0.0 : (duoL >= 1.0 ? 1.0 : clamp(pow(duoL, gamma), 0.0, 1.0));
+
+      vec3 duoColor = mix(u_duoShadowColor, u_duoHighlightColor, t);
+      finalColorRgb = mix(finalColorRgb, duoColor, clamp(u_duoStrength, 0.0, 1.0));
+    }
+  }
+
+  finalColorRgb = clamp(finalColorRgb, 0.0, 1.0);
   fragColor = vec4(finalColorRgb, color.a);
 }
 `;

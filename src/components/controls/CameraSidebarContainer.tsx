@@ -218,7 +218,7 @@ export const CameraSidebarContainer: FC<CameraSidebarContainerProps> = ({
         {/* ── SECTION: FILTERS ── */}
         {activeSidebar === 'filters' && (
           <div data-testid="sidebar-filters-view" className="space-y-4">
-            <FiltersPanel />
+            <FiltersPanel rendererPush={rendererPush} />
           </div>
         )}
 

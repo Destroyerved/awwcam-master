@@ -37,6 +37,15 @@ export interface StoredPhotoRecord {
   digicamProfile?: string;
   photoMode?: string;
   filterName?: string;
+
+  // Color Treatment metadata
+  colorTreatmentType?: 'none' | 'monochrome' | 'duotone';
+  monochromeColor?: string;
+  monochromeStrength?: number;
+  duotoneShadowColor?: string;
+  duotoneHighlightColor?: string;
+  duotoneStrength?: number;
+  duotoneMidpoint?: number;
 }
 
 export interface SyncQueueItem {

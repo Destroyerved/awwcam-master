@@ -1,10 +1,12 @@
 import { useEffect, useRef, type FC } from 'react';
 import { useUIStore } from '../../stores/uiStore';
 import { FiltersPanel } from './FiltersPanel';
+import type { ToneParameters } from '../../rendering/WebGL2Renderer';
 
 export interface FiltersSidebarProps {
   className?: string;
   onClose?: () => void;
+  rendererPush?: (params: Partial<ToneParameters>, durationMs?: number) => void;
 }
 
 /**
@@ -13,7 +15,11 @@ export interface FiltersSidebarProps {
  * Desktop width: 300–340px (`w-[85vw] max-w-[340px] sm:w-[320px] md:w-[340px]`).
  * Renders the vertical list of photographic presets.
  */
-export const FiltersSidebar: FC<FiltersSidebarProps> = ({ className = '', onClose }) => {
+export const FiltersSidebar: FC<FiltersSidebarProps> = ({
+  className = '',
+  onClose,
+  rendererPush,
+}) => {
   const isOpen = useUIStore((state) => state.isFiltersSidebarOpen);
   const setOpen = useUIStore((state) => state.setFiltersSidebarOpen);
   const sidebarRef = useRef<HTMLDivElement>(null);
@@ -89,7 +95,7 @@ export const FiltersSidebar: FC<FiltersSidebarProps> = ({ className = '', onClos
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-4 hide-scrollbar">
-          <FiltersPanel />
+          <FiltersPanel rendererPush={rendererPush} />
         </div>
       </aside>
 

@@ -91,6 +91,22 @@ export const GalleryView: FC<GalleryViewProps> = ({
           digicamProfile: r.digicamProfile,
           photoMode: r.photoMode,
           filterName: r.filterName,
+          ...(r.colorTreatmentType && r.colorTreatmentType !== 'none'
+            ? {
+                colorTreatmentType: r.colorTreatmentType,
+                ...(r.colorTreatmentType === 'monochrome'
+                  ? {
+                      monochromeColor: r.monochromeColor,
+                      monochromeStrength: r.monochromeStrength,
+                    }
+                  : {
+                      duotoneShadowColor: r.duotoneShadowColor,
+                      duotoneHighlightColor: r.duotoneHighlightColor,
+                      duotoneStrength: r.duotoneStrength,
+                      duotoneMidpoint: r.duotoneMidpoint,
+                    }),
+              }
+            : {}),
         }));
 
         setPhotoMetadataList(metadataList);

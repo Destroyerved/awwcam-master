@@ -9,6 +9,7 @@ import { CRT_PHOSPHOR_COLORS } from '../../photoModes/crt';
 import { getDepthRampFloats } from '../../photoModes/depthMap';
 import { NIGHT_VISION_PHOSPHOR_COLORS } from '../../photoModes/nightVision';
 import { applyAdjustments } from '../../filters/applyAdjustments';
+import { useColorTreatmentStore } from '../../stores/colorTreatmentStore';
 import { reprocessFrame, type CaptureResult } from '../../capture/capturePipeline';
 import { photoRepository, isQuotaExceededError } from '../../storage';
 import { syncEngine } from '../../services/api/syncEngine';
@@ -75,6 +76,11 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     customPalette,
     setAdjustmentOverrides,
   } = useFilterStore();
+  const {
+    activeColorTreatment,
+    monochromeSettings,
+    duotoneSettings,
+  } = useColorTreatmentStore();
 
   const result = propResult ?? lastCapturedResult;
 
@@ -343,7 +349,12 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
       activeTone,
       tintIntensity,
       activePalette,
-      paletteStrength
+      paletteStrength,
+      {
+        type: activeColorTreatment,
+        monochrome: monochromeSettings,
+        duotone: duotoneSettings,
+      }
     );
     renderer.setToneParameters(targetParams, 0); // immediate render
 
@@ -359,6 +370,9 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     customTint,
     customPalette,
     editAdjustments,
+    activeColorTreatment,
+    monochromeSettings,
+    duotoneSettings,
   ]);
 
   useEffect(() => {
@@ -385,6 +399,22 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     }
   }, [propOnRetake, setLastCapturedResult, resetFlow]);
 
+  // Restore color treatment settings from captured result if provided
+  useEffect(() => {
+    if (!result?.colorTreatmentType || result.colorTreatmentType === 'none') return;
+    const store = useColorTreatmentStore.getState();
+    store.setActiveColorTreatment(result.colorTreatmentType);
+    if (result.colorTreatmentType === 'monochrome') {
+      if (result.monochromeColor) store.setMonochromeColor(result.monochromeColor);
+      if (typeof result.monochromeStrength === 'number') store.setMonochromeStrength(result.monochromeStrength);
+    } else if (result.colorTreatmentType === 'duotone') {
+      if (result.duotoneShadowColor) store.setDuotoneShadowColor(result.duotoneShadowColor);
+      if (result.duotoneHighlightColor) store.setDuotoneHighlightColor(result.duotoneHighlightColor);
+      if (typeof result.duotoneStrength === 'number') store.setDuotoneStrength(result.duotoneStrength);
+      if (typeof result.duotoneMidpoint === 'number') store.setDuotoneMidpoint(result.duotoneMidpoint);
+    }
+  }, [result]);
+
   // Reset Frame: removes active frame style
   const handleResetFrame = useCallback(() => {
     setFrameId('none');
@@ -397,10 +427,11 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     showFeedback('TEXTURE RESET');
   }, [resetTexture, showFeedback]);
 
-  // Restore Original: resets frame, texture, and reverts to clean captured photo
+  // Restore Original: resets frame, texture, color treatment and reverts to clean captured photo
   const handleRestoreOriginal = useCallback(() => {
     setFrameId('none');
     resetTexture();
+    useColorTreatmentStore.getState().resetColorTreatment();
     showFeedback('ORIGINAL RESTORED');
   }, [setFrameId, resetTexture, showFeedback]);
 
@@ -594,6 +625,25 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
       const grainPresetDef = getGrainPreset(currentGrainSettings.presetId);
       const formatLabel = getFormatLabel(aspectRatio, customDimensions);
 
+      // Color treatment metadata - retain only relevant non-null parameters
+      const treatmentType = result.colorTreatmentType ?? (activeColorTreatment !== 'none' ? activeColorTreatment : undefined);
+      const treatmentMetadata = treatmentType && treatmentType !== 'none'
+        ? {
+            colorTreatmentType: treatmentType,
+            ...(treatmentType === 'monochrome'
+              ? {
+                  monochromeColor: result.monochromeColor ?? monochromeSettings.color,
+                  monochromeStrength: result.monochromeStrength ?? monochromeSettings.strength,
+                }
+              : {
+                  duotoneShadowColor: result.duotoneShadowColor ?? duotoneSettings.shadowColor,
+                  duotoneHighlightColor: result.duotoneHighlightColor ?? duotoneSettings.highlightColor,
+                  duotoneStrength: result.duotoneStrength ?? duotoneSettings.strength,
+                  duotoneMidpoint: result.duotoneMidpoint ?? duotoneSettings.midpoint,
+                }),
+          }
+        : {};
+
       const saved = await photoRepository.savePhoto({
         blob: blobToSave,
         rawBlob: result.blob, // Keep pristine capture for restoring
@@ -610,6 +660,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
         digicamProfile: activeDigicam.name,
         photoMode: activeMode.name,
         filterName: activeFilter.label,
+        ...treatmentMetadata,
       });
 
       // Synchronize metadata with galleryStore
@@ -635,6 +686,22 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
         digicamProfile: saved.digicamProfile,
         photoMode: saved.photoMode,
         filterName: saved.filterName,
+        ...(saved.colorTreatmentType && saved.colorTreatmentType !== 'none'
+          ? {
+              colorTreatmentType: saved.colorTreatmentType,
+              ...(saved.colorTreatmentType === 'monochrome'
+                ? {
+                    monochromeColor: saved.monochromeColor,
+                    monochromeStrength: saved.monochromeStrength,
+                  }
+                : {
+                    duotoneShadowColor: saved.duotoneShadowColor,
+                    duotoneHighlightColor: saved.duotoneHighlightColor,
+                    duotoneStrength: saved.duotoneStrength,
+                    duotoneMidpoint: saved.duotoneMidpoint,
+                  }),
+            }
+          : {}),
       });
 
       setIsSaveConfirmed(true);
@@ -703,6 +770,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     useFilterStore.getState().setTintIntensity(1.0);
     useFilterStore.getState().setCustomTint({ ...DEFAULT_CUSTOM_TINT });
     useFilterStore.getState().setCustomPalette({ ...DEFAULT_CUSTOM_PALETTE });
+    useColorTreatmentStore.getState().resetColorTreatment();
   }, []);
 
   const handleCancelEdit = useCallback(() => {
@@ -724,7 +792,12 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
         activeTone,
         tintIntensity,
         activePalette,
-        paletteStrength
+        paletteStrength,
+        {
+          type: activeColorTreatment,
+          monochrome: monochromeSettings,
+          duotone: duotoneSettings,
+        }
       );
 
       // Acquire full-res raw source
@@ -1183,12 +1256,27 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
                 </button>
               )}
 
-              {(frameSettings.frameId !== 'none' || grainSettings.density > 0) && (
+              {activeColorTreatment !== 'none' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    useColorTreatmentStore.getState().resetColorTreatment();
+                    showFeedback('COLOR TREATMENT RESET');
+                  }}
+                  data-testid="review-reset-color-treatment-btn"
+                  aria-label="Reset color treatment"
+                  className="px-2.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase text-gray-400 hover:text-white border border-transparent hover:border-gray-800 transition-fade-120 cursor-pointer rounded-none"
+                >
+                  RESET COLOR
+                </button>
+              )}
+
+              {(frameSettings.frameId !== 'none' || grainSettings.density > 0 || activeColorTreatment !== 'none') && (
                 <button
                   type="button"
                   onClick={handleRestoreOriginal}
                   data-testid="review-restore-original-btn"
-                  aria-label="Restore pristine capture without frame or grain"
+                  aria-label="Restore pristine capture without frame or grain or treatment"
                   className="px-2.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase text-amber-400/90 hover:text-amber-300 border border-transparent hover:border-amber-400/30 transition-fade-120 cursor-pointer rounded-none"
                 >
                   RESTORE ORIGINAL

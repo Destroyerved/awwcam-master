@@ -94,6 +94,21 @@ export interface ToneParameters {
   midtoneTintColor: [number, number, number];
   highlightTintColor: [number, number, number];
   paletteStrength: number;
+  // Custom Color Treatment parameters (Monochrome & Duotone)
+  colorTreatmentType?: number; // 0.0 = none, 1.0 = monochrome, 2.0 = duotone
+  monoColor?: [number, number, number];
+  monoHasTint?: number;
+  monoStrength?: number;
+  monoContrast?: number;
+  monoBlackPoint?: number;
+  monoWhitePoint?: number;
+  duoShadowColor?: [number, number, number];
+  duoHighlightColor?: [number, number, number];
+  duoStrength?: number;
+  duoMidpoint?: number;
+  duoContrast?: number;
+  duoBlackPoint?: number;
+  duoWhitePoint?: number;
 }
 
 export const NONE_PRESET: ToneParameters = {
@@ -121,6 +136,20 @@ export const NONE_PRESET: ToneParameters = {
   midtoneTintColor: [0.5, 0.5, 0.5],
   highlightTintColor: [1.0, 1.0, 1.0],
   paletteStrength: 0.0,
+  colorTreatmentType: 0.0,
+  monoColor: [0.0, 0.0, 0.0],
+  monoHasTint: 0.0,
+  monoStrength: 1.0,
+  monoContrast: 1.0,
+  monoBlackPoint: 0.0,
+  monoWhitePoint: 1.0,
+  duoShadowColor: [0.1, 0.09, 0.16],
+  duoHighlightColor: [0.96, 0.91, 0.82],
+  duoStrength: 1.0,
+  duoMidpoint: 0.5,
+  duoContrast: 1.0,
+  duoBlackPoint: 0.0,
+  duoWhitePoint: 1.0,
 };
 
 export const CLASSIC_PRESET: ToneParameters = {
@@ -148,6 +177,20 @@ export const CLASSIC_PRESET: ToneParameters = {
   midtoneTintColor: [0.5, 0.5, 0.5],
   highlightTintColor: [1.0, 1.0, 1.0],
   paletteStrength: 0.0,
+  colorTreatmentType: 0.0,
+  monoColor: [0.0, 0.0, 0.0],
+  monoHasTint: 0.0,
+  monoStrength: 1.0,
+  monoContrast: 1.0,
+  monoBlackPoint: 0.0,
+  monoWhitePoint: 1.0,
+  duoShadowColor: [0.1, 0.09, 0.16],
+  duoHighlightColor: [0.96, 0.91, 0.82],
+  duoStrength: 1.0,
+  duoMidpoint: 0.5,
+  duoContrast: 1.0,
+  duoBlackPoint: 0.0,
+  duoWhitePoint: 1.0,
 };
 
 export type RenderSource =
@@ -833,6 +876,48 @@ export class WebGL2Renderer {
     if (uMidtoneTintColorLoc) gl.uniform3f(uMidtoneTintColorLoc, p.midtoneTintColor[0], p.midtoneTintColor[1], p.midtoneTintColor[2]);
     if (uHighlightTintColorLoc) gl.uniform3f(uHighlightTintColorLoc, p.highlightTintColor[0], p.highlightTintColor[1], p.highlightTintColor[2]);
     if (uPaletteStrengthLoc) gl.uniform1f(uPaletteStrengthLoc, p.paletteStrength);
+
+    // Color Treatment Uniforms
+    const uColorTreatmentTypeLoc = this.getUniformLocation(info, 'u_colorTreatmentType');
+    const uMonoColorLoc = this.getUniformLocation(info, 'u_monoColor');
+    const uMonoHasTintLoc = this.getUniformLocation(info, 'u_monoHasTint');
+    const uMonoStrengthLoc = this.getUniformLocation(info, 'u_monoStrength');
+    const uMonoContrastLoc = this.getUniformLocation(info, 'u_monoContrast');
+    const uMonoBlackPointLoc = this.getUniformLocation(info, 'u_monoBlackPoint');
+    const uMonoWhitePointLoc = this.getUniformLocation(info, 'u_monoWhitePoint');
+
+    const uDuoShadowColorLoc = this.getUniformLocation(info, 'u_duoShadowColor');
+    const uDuoHighlightColorLoc = this.getUniformLocation(info, 'u_duoHighlightColor');
+    const uDuoStrengthLoc = this.getUniformLocation(info, 'u_duoStrength');
+    const uDuoMidpointLoc = this.getUniformLocation(info, 'u_duoMidpoint');
+    const uDuoContrastLoc = this.getUniformLocation(info, 'u_duoContrast');
+    const uDuoBlackPointLoc = this.getUniformLocation(info, 'u_duoBlackPoint');
+    const uDuoWhitePointLoc = this.getUniformLocation(info, 'u_duoWhitePoint');
+
+    if (uColorTreatmentTypeLoc) gl.uniform1f(uColorTreatmentTypeLoc, p.colorTreatmentType ?? 0.0);
+    if (uMonoColorLoc) {
+      const mc = p.monoColor ?? [0.0, 0.0, 0.0];
+      gl.uniform3f(uMonoColorLoc, mc[0], mc[1], mc[2]);
+    }
+    if (uMonoHasTintLoc) gl.uniform1f(uMonoHasTintLoc, p.monoHasTint ?? 0.0);
+    if (uMonoStrengthLoc) gl.uniform1f(uMonoStrengthLoc, p.monoStrength ?? 1.0);
+    if (uMonoContrastLoc) gl.uniform1f(uMonoContrastLoc, p.monoContrast ?? 1.0);
+    if (uMonoBlackPointLoc) gl.uniform1f(uMonoBlackPointLoc, p.monoBlackPoint ?? 0.0);
+    if (uMonoWhitePointLoc) gl.uniform1f(uMonoWhitePointLoc, p.monoWhitePoint ?? 1.0);
+
+    if (uDuoShadowColorLoc) {
+      const dsc = p.duoShadowColor ?? [0.1, 0.09, 0.16];
+      gl.uniform3f(uDuoShadowColorLoc, dsc[0], dsc[1], dsc[2]);
+    }
+    if (uDuoHighlightColorLoc) {
+      const dhc = p.duoHighlightColor ?? [0.96, 0.91, 0.82];
+      gl.uniform3f(uDuoHighlightColorLoc, dhc[0], dhc[1], dhc[2]);
+    }
+    if (uDuoStrengthLoc) gl.uniform1f(uDuoStrengthLoc, p.duoStrength ?? 1.0);
+    if (uDuoMidpointLoc) gl.uniform1f(uDuoMidpointLoc, p.duoMidpoint ?? 0.5);
+    if (uDuoContrastLoc) gl.uniform1f(uDuoContrastLoc, p.duoContrast ?? 1.0);
+    if (uDuoBlackPointLoc) gl.uniform1f(uDuoBlackPointLoc, p.duoBlackPoint ?? 0.0);
+    if (uDuoWhitePointLoc) gl.uniform1f(uDuoWhitePointLoc, p.duoWhitePoint ?? 1.0);
   }
 
   private uploadPhotoModeUniforms(

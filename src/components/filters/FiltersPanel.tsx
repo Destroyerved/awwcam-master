@@ -2,10 +2,13 @@ import { useRef, type FC, type KeyboardEvent } from 'react';
 import { FILTER_REGISTRY, FilterDefinition } from '../../filters/registry';
 import { useFilterStore } from '../../stores/filterStore';
 import { getFilterPreviewUrl } from './filterPreviewEngine';
+import { ColorTreatmentSection } from '../colorTreatment/ColorTreatmentSection';
+import type { ToneParameters } from '../../rendering/WebGL2Renderer';
 
 export interface FiltersPanelProps {
   className?: string;
   onFilterSelect?: (filter: FilterDefinition) => void;
+  rendererPush?: (params: Partial<ToneParameters>, durationMs?: number) => void;
 }
 
 /**
@@ -82,7 +85,11 @@ export const FILTER_DESCRIPTIONS: Record<string, string> = {
  * - Subtle RESET action restoring default LOOK (Classic) without altering other camera systems
  * - Full keyboard navigation (ArrowUp, ArrowDown, Home, End, Enter, Space) and touch target support
  */
-export const FiltersPanel: FC<FiltersPanelProps> = ({ className = '', onFilterSelect }) => {
+export const FiltersPanel: FC<FiltersPanelProps> = ({
+  className = '',
+  onFilterSelect,
+  rendererPush,
+}) => {
   const { activeFilterId, setActiveFilterId, resetLookPreset } = useFilterStore();
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -230,6 +237,9 @@ export const FiltersPanel: FC<FiltersPanelProps> = ({ className = '', onFilterSe
           );
         })}
       </div>
+
+      {/* ── COLOR TREATMENT SECTION ── */}
+      <ColorTreatmentSection rendererPush={rendererPush} />
     </div>
   );
 };

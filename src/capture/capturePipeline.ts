@@ -20,6 +20,13 @@ export interface CaptureResult {
   framedWidth?: number;
   framedHeight?: number;
   frameId?: FrameId;
+  colorTreatmentType?: 'none' | 'monochrome' | 'duotone';
+  monochromeColor?: string;
+  monochromeStrength?: number;
+  duotoneShadowColor?: string;
+  duotoneHighlightColor?: string;
+  duotoneStrength?: number;
+  duotoneMidpoint?: number;
 }
 
 export class CaptureError extends Error {

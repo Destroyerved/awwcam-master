@@ -14,6 +14,7 @@ import { getDepthRampFloats } from '../../photoModes/depthMap';
 
 import { NIGHT_VISION_PHOSPHOR_COLORS } from '../../photoModes/nightVision';
 import { applyAdjustments } from '../../filters/applyAdjustments';
+import { useColorTreatmentStore } from '../../stores/colorTreatmentStore';
 import { captureFrame, CaptureError } from '../../capture/capturePipeline';
 import { triggerFlash } from '../camera/FlashOverlay';
 import { unlockAudio, playShutterSound, playCountdownPip } from '../../utils/shutterAudio';
@@ -80,6 +81,11 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
     customTint,
     customPalette,
   } = useFilterStore();
+  const {
+    activeColorTreatment,
+    monochromeSettings,
+    duotoneSettings,
+  } = useColorTreatmentStore();
   const { soundEnabled } = useUIStore();
   const { facingMode, mirrorSelfies } = useCameraStore();
   const { activeDigicamId, digicamSettings } = useDigicamStore();
@@ -128,7 +134,12 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
         activeTone,
         tintIntensity,
         activePalette,
-        paletteStrength
+        paletteStrength,
+        {
+          type: activeColorTreatment,
+          monochrome: monochromeSettings,
+          duotone: duotoneSettings,
+        }
       );
 
       setFlowState('processing');
@@ -193,6 +204,20 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
         frameSettings,
         DIGICAM_REGISTRY.find((d) => d.id === activeDigicamId)?.name
       );
+
+      // Attach relevant Color Treatment metadata
+      if (activeColorTreatment && activeColorTreatment !== 'none') {
+        result.colorTreatmentType = activeColorTreatment;
+        if (activeColorTreatment === 'monochrome') {
+          result.monochromeColor = monochromeSettings.color;
+          result.monochromeStrength = monochromeSettings.strength;
+        } else if (activeColorTreatment === 'duotone') {
+          result.duotoneShadowColor = duotoneSettings.shadowColor;
+          result.duotoneHighlightColor = duotoneSettings.highlightColor;
+          result.duotoneStrength = duotoneSettings.strength;
+          result.duotoneMidpoint = duotoneSettings.midpoint;
+        }
+      }
 
       // Save to store and transition to reviewing
       setLastCapturedResult(result);

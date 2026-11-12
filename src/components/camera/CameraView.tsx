@@ -8,6 +8,7 @@ import { useCameraStore } from '../../stores/cameraStore';
 import { useDigicamStore } from '../../stores/digicamStore';
 import { getFilterById } from '../../filters/registry';
 import { getTintById, getPaletteById } from '../../filters/tints';
+import { useColorTreatmentStore } from '../../stores/colorTreatmentStore';
 import { CRT_PHOSPHOR_COLORS } from '../../photoModes/crt';
 import { ONE_BIT_PALETTES } from '../../photoModes/oneBit';
 import { getDepthRampFloats } from '../../photoModes/depthMap';
@@ -107,6 +108,11 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       customTint,
       customPalette,
     } = useFilterStore();
+    const {
+      activeColorTreatment,
+      monochromeSettings,
+      duotoneSettings,
+    } = useColorTreatmentStore();
     const { mirrorSelfies } = useCameraStore();
     const { activeDigicamId, digicamSettings } = useDigicamStore();
     const isFrontFacing = facingMode === 'user';
@@ -268,7 +274,12 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
         tintDef,
         tintIntensity,
         isPalette ? (tintDef as any) : null,
-        paletteStrength
+        paletteStrength,
+        {
+          type: activeColorTreatment,
+          monochrome: monochromeSettings,
+          duotone: duotoneSettings,
+        }
       );
       rendererRef.current.setToneParameters(params, 0);
     }, [
@@ -280,6 +291,9 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       paletteStrength,
       customTint,
       customPalette,
+      activeColorTreatment,
+      monochromeSettings,
+      duotoneSettings,
     ]);
 
     // 2b. Sync Active Photo Mode & Parameters with WebGL2 Renderer

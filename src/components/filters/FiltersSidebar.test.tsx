@@ -361,4 +361,32 @@ describe('DEDICATED FILTERS SIDEBAR', () => {
     expect(highContrastParams.gamma).toBe(1.0);
     expect(highContrastParams.vignetteStrength).toBe(0.08);
   });
+
+  it('13. Color Treatment: renders inside FILTERS sidebar with Monochrome controls and visual swatches', () => {
+    act(() => {
+      useUIStore.setState({ isFiltersSidebarOpen: true });
+    });
+
+    render(<FiltersSidebar />);
+
+    // Verify COLOR TREATMENT section exists
+    expect(screen.getByText('COLOR TREATMENT')).toBeInTheDocument();
+    expect(screen.getByTestId('treatment-mode-monochrome')).toBeInTheDocument();
+    expect(screen.getByTestId('treatment-mode-duotone')).toBeInTheDocument();
+
+    // Select MONOCHROME
+    fireEvent.click(screen.getByTestId('treatment-mode-monochrome'));
+
+    // Check all required Monochrome UI elements
+    expect(screen.getByText('SELECTED COLOR')).toBeInTheDocument();
+    expect(screen.getByTestId('selected-color-swatch-large')).toBeInTheDocument();
+    expect(screen.getByText('PALETTE')).toBeInTheDocument();
+    expect(screen.getByTestId('monochrome-palette-grid')).toBeInTheDocument();
+    expect(screen.getByTestId('monochrome-choose-color-btn')).toBeInTheDocument();
+    expect(screen.getByText('STRENGTH')).toBeInTheDocument();
+    expect(screen.getByTestId('monochrome-strength-slider')).toBeInTheDocument();
+    expect(screen.getByText('CONTRAST')).toBeInTheDocument();
+    expect(screen.getByTestId('monochrome-contrast-slider')).toBeInTheDocument();
+    expect(screen.getByTestId('monochrome-reset-btn')).toBeInTheDocument();
+  });
 });

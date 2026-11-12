@@ -121,4 +121,79 @@ describe('Canvas2DFallback', () => {
     expect(pixelData[1]).toBe(54);
     expect(pixelData[2]).toBe(54);
   });
+
+  it('applies custom Monochrome treatment with tint in Canvas2D fallback', () => {
+    // White pixel: [255, 255, 255, 255]
+    const pixelData = new Uint8ClampedArray([128, 128, 128, 255]);
+    const mockImageData = {
+      data: pixelData,
+      width: 1,
+      height: 1,
+    };
+    mockCtx.getImageData = vi.fn().mockReturnValue(mockImageData);
+    mockCtx.putImageData = vi.fn();
+
+    const fallback = new Canvas2DFallback(mockCanvas, {
+      ...NONE_PRESET,
+      colorTreatmentType: 1.0,
+      monoHasTint: 1.0,
+      monoColor: [0.0, 0.5, 1.0], // Cyan tint
+      monoStrength: 1.0,
+      monoContrast: 1.0,
+      monoBlackPoint: 0.0,
+      monoWhitePoint: 1.0,
+    });
+
+    const mockImg = { width: 1, height: 1 } as unknown as HTMLImageElement;
+    fallback.render(mockImg);
+
+    // Midtone tinted: G and B should be elevated relative to R
+    expect(pixelData[0]).toBeLessThan(pixelData[2]);
+    expect(mockCtx.putImageData).toHaveBeenCalled();
+  });
+
+  it('applies custom Duotone treatment mapping shadows and highlights in Canvas2D fallback', () => {
+    // Pure black pixel -> maps to shadow color
+    const blackPixel = new Uint8ClampedArray([0, 0, 0, 255]);
+    mockCtx.getImageData = vi.fn().mockReturnValue({
+      data: blackPixel,
+      width: 1,
+      height: 1,
+    });
+    mockCtx.putImageData = vi.fn();
+
+    const fallback = new Canvas2DFallback(mockCanvas, {
+      ...NONE_PRESET,
+      colorTreatmentType: 2.0,
+      duoShadowColor: [0.1, 0.0, 0.2], // Deep violet shadow
+      duoHighlightColor: [1.0, 0.9, 0.8], // Warm cream highlight
+      duoStrength: 1.0,
+      duoMidpoint: 0.5,
+      duoContrast: 1.0,
+      duoBlackPoint: 0.0,
+      duoWhitePoint: 1.0,
+    });
+
+    const mockImg = { width: 1, height: 1 } as unknown as HTMLImageElement;
+    fallback.render(mockImg);
+
+    // Black pixel mapped to shadow: R=~26, G=0, B=~51
+    expect(blackPixel[0]).toBeCloseTo(26, -1);
+    expect(blackPixel[1]).toBe(0);
+    expect(blackPixel[2]).toBeCloseTo(51, -1);
+
+    // Pure white pixel -> maps to highlight color
+    const whitePixel = new Uint8ClampedArray([255, 255, 255, 255]);
+    mockCtx.getImageData = vi.fn().mockReturnValue({
+      data: whitePixel,
+      width: 1,
+      height: 1,
+    });
+    fallback.render(mockImg);
+
+    // White pixel mapped to highlight: R=255, G=~230, B=~204
+    expect(whitePixel[0]).toBe(255);
+    expect(whitePixel[1]).toBeGreaterThan(200);
+    expect(whitePixel[2]).toBeGreaterThan(180);
+  });
 });
