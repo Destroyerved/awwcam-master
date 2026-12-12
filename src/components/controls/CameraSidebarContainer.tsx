@@ -1,4 +1,4 @@
-import { useEffect, useRef, type FC } from 'react';
+import { Fragment, useEffect, useRef, type FC } from 'react';
 import { SidebarSection } from './CameraNavigationRail';
 import { useDigicamStore } from '../../stores/digicamStore';
 import { useFilterStore } from '../../stores/filterStore';
@@ -142,17 +142,27 @@ export const CameraSidebarContainer: FC<CameraSidebarContainerProps> = ({
         {activeSidebar === 'digicam' && (
           <div data-testid="sidebar-digicam-view" className="space-y-3">
             <p className="font-mono text-[9px] text-gray-400 leading-relaxed border-b border-white/5 pb-2">
-              Authentic early-2000s CCD color science, sensor response curves, and hardware white balance.
+              Early-2000s CCD color science, plus film stocks with halation, fade and light leaks.
             </p>
 
             <div data-testid="digicam-profile-list" className="space-y-2">
-              {DIGICAM_REGISTRY.map((camera) => {
+              {DIGICAM_REGISTRY.map((camera, index) => {
                 const isSelected = activeDigicamId === camera.id;
                 const displayName = camera.title || `${camera.code || '00'} — ${camera.name}`;
+                const isFirstFilm =
+                  camera.category === 'film' && DIGICAM_REGISTRY[index - 1]?.category !== 'film';
 
                 return (
+                  <Fragment key={camera.id}>
+                  {isFirstFilm && (
+                    <p
+                      data-testid="digicam-film-section-label"
+                      className="pt-3 pb-1 px-1 font-mono text-[9px] font-bold tracking-widest uppercase text-[#E8492A]"
+                    >
+                      FILM STOCKS
+                    </p>
+                  )}
                   <div
-                    key={camera.id}
                     data-testid={`digicam-card-container-${camera.id}`}
                     className={`rounded-sm border transition-all duration-150 overflow-hidden ${
                       isSelected
@@ -209,6 +219,7 @@ export const CameraSidebarContainer: FC<CameraSidebarContainerProps> = ({
                       <DigicamSettingsPanel profile={camera} />
                     )}
                   </div>
+                  </Fragment>
                 );
               })}
             </div>

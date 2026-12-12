@@ -82,6 +82,20 @@ uniform float u_digicamFlash;
 uniform float u_digicamLensDistortion;
 uniform float u_digicamChromaticAberration;
 
+// Analog film character (all 0 for CCD profiles)
+uniform float u_filmFade;
+uniform float u_filmHalation;
+uniform float u_filmLightLeak;
+uniform vec3 u_filmLeakColor;
+uniform vec2 u_filmLeakOrigin;
+uniform float u_filmVignette;
+uniform vec3 u_filmShadowTint;
+uniform vec3 u_filmHighlightTint;
+
+// Crop transform shared with the vertex shader, used to place film effects in frame space
+uniform vec2 u_uvScale;
+uniform vec2 u_uvOffset;
+
 in vec2 v_texCoord;
 out vec4 fragColor;
 
@@ -192,6 +206,48 @@ void main() {
       float cornerDist = length(tc - 0.5);
       float lensFalloff = 1.0 - smoothstep(0.35, 0.85, cornerDist) * (u_digicamLensDistortion * 2.2);
       color.rgb *= clamp(lensFalloff, 0.0, 1.0);
+    }
+
+    // 11. Analog film character, positioned in frame space so leaks and vignettes hug the visible frame
+    vec2 filmScale = length(u_uvScale) > 0.0001 ? u_uvScale : vec2(1.0);
+    vec2 frameUv = (v_texCoord - 0.5 - u_uvOffset) / filmScale + 0.5;
+    // Halation: light scattering back through the film base paints a warm glow around highlights
+    if (u_filmHalation > 0.0001) {
+      float glow = 0.0;
+      vec2 radius = u_texelSize * 9.0;
+      for (int i = 0; i < 8; i++) {
+        float angle = float(i) * 0.785398;
+        vec2 dir = vec2(cos(angle), sin(angle));
+        vec3 near = texture(u_videoTexture, clamp(tc + dir * radius, 0.0, 1.0)).rgb;
+        vec3 far = texture(u_videoTexture, clamp(tc + dir * radius * 2.5, 0.0, 1.0)).rgb;
+        glow += smoothstep(0.72, 1.0, dot(near, vec3(0.2126, 0.7152, 0.0722)));
+        glow += 0.6 * smoothstep(0.72, 1.0, dot(far, vec3(0.2126, 0.7152, 0.0722)));
+      }
+      glow /= 12.8;
+      color.rgb += vec3(1.0, 0.32, 0.12) * glow * u_filmHalation * 0.9;
+    }
+
+    // Split tint: shadows and highlights drift toward the stock's dye response
+    float filmLum = dot(color.rgb, vec3(0.2126, 0.7152, 0.0722));
+    color.rgb += u_filmShadowTint * (1.0 - smoothstep(0.0, 0.55, filmLum));
+    color.rgb += u_filmHighlightTint * smoothstep(0.45, 1.0, filmLum);
+
+    // Matte fade: lifted blacks, highlights untouched
+    color.rgb = color.rgb * (1.0 - u_filmFade) + u_filmFade;
+
+    // Light leak: screen-blended bleed from one corner plus a soft streak along the nearest edge
+    if (u_filmLightLeak > 0.0001) {
+      vec2 fromOrigin = (frameUv - u_filmLeakOrigin) * vec2(1.0, 1.4);
+      float bloom = exp(-dot(fromOrigin, fromOrigin) * 5.0);
+      float streak = exp(-pow(abs(frameUv.x - u_filmLeakOrigin.x), 2.0) * 60.0) * (0.6 + 0.4 * sin(frameUv.y * 9.0 + u_filmLeakOrigin.y * 3.0));
+      float leak = clamp(bloom + streak * 0.5, 0.0, 1.0) * u_filmLightLeak;
+      color.rgb = 1.0 - (1.0 - color.rgb) * (1.0 - u_filmLeakColor * leak);
+    }
+
+    // Plastic-lens vignette
+    if (u_filmVignette > 0.0001) {
+      float edge = smoothstep(0.25, 0.85, length((frameUv - 0.5) * vec2(1.15, 1.0)));
+      color.rgb *= 1.0 - edge * u_filmVignette;
     }
 
     color.rgb = clamp(color.rgb, 0.0, 1.0);

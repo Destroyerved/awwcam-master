@@ -15,6 +15,15 @@ import {
 import { TrackedBlob } from '../photoModes/blobTracker';
 import { getDigicamById } from '../digicams/registry';
 import type { DigicamSettings } from '../stores/digicamStore';
+import type { FilmLook } from '../digicams/types';
+
+/** Light leak origins in texture space, indexed by FilmLook.leakCorner (the quad maps v = 0 to the top edge). */
+const FILM_LEAK_ORIGINS: ReadonlyArray<readonly [number, number]> = [
+  [0.0, 0.0], // top-left
+  [1.0, 0.0], // top-right
+  [1.0, 1.0], // bottom-right
+  [0.0, 1.0], // bottom-left
+];
 
 export interface RendererOptions {
   /** Set true for capture-mode renderers that need readback via toBlob/toDataURL */
@@ -557,6 +566,32 @@ export class WebGL2Renderer {
     this.setPhotoModeParameters({ [id]: value } as Partial<PhotoModeParameters>);
   }
 
+  /** Binds the analog film stage; profiles without `film` get every effect switched off. */
+  private applyFilmUniforms(info: ProgramInfo, film: FilmLook | undefined): void {
+    const gl = this.gl;
+    if (!gl) return;
+    const set1 = (name: string, value: number) => {
+      const loc = this.getUniformLocation(info, name);
+      if (loc) gl.uniform1f(loc, value);
+    };
+    const set3 = (name: string, value: readonly [number, number, number]) => {
+      const loc = this.getUniformLocation(info, name);
+      if (loc) gl.uniform3f(loc, value[0], value[1], value[2]);
+    };
+
+    set1('u_filmFade', film?.fade ?? 0);
+    set1('u_filmHalation', film?.halation ?? 0);
+    set1('u_filmLightLeak', film?.lightLeak ?? 0);
+    set1('u_filmVignette', film?.vignette ?? 0);
+    set3('u_filmLeakColor', film?.leakColor ?? [1, 0.4, 0.1]);
+    set3('u_filmShadowTint', film?.shadowTint ?? [0, 0, 0]);
+    set3('u_filmHighlightTint', film?.highlightTint ?? [0, 0, 0]);
+
+    const origin = FILM_LEAK_ORIGINS[film?.leakCorner ?? 0];
+    const originLoc = this.getUniformLocation(info, 'u_filmLeakOrigin');
+    if (originLoc) gl.uniform2f(originLoc, origin[0], origin[1]);
+  }
+
   public setDigicamProfile(id: string | null, settings?: Partial<DigicamSettings>): void {
     let changed = false;
     if (this.activeDigicamId !== id) {
@@ -816,6 +851,8 @@ export class WebGL2Renderer {
 
         const uDigicamChromaticAberrationLoc = this.getUniformLocation(info, 'u_digicamChromaticAberration');
         if (uDigicamChromaticAberrationLoc) gl.uniform1f(uDigicamChromaticAberrationLoc, chromAberr);
+
+        this.applyFilmUniforms(info, digicam.film);
       } else {
         gl.uniform1f(uDigicamEnableLoc, 0.0);
       }

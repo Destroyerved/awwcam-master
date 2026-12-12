@@ -2,6 +2,34 @@ import { create } from 'zustand';
 import { DigicamProfile } from '../digicams/types';
 import { getDigicamById, CCD_03_POCKET } from '../digicams/registry';
 import { useCaptureStore } from './captureStore';
+import { useFilterStore } from './filterStore';
+import { DEFAULT_FILTER_ID, getFilterById } from '../filters/registry';
+
+/**
+ * Side effects of picking a camera: switch to its native format (never overriding a locked one)
+ * and, for color film stocks, leave any monochrome filter so the film color actually shows.
+ */
+function applyProfileDefaults(profile: DigicamProfile): void {
+  try {
+    const captureStore = useCaptureStore.getState();
+    if (!captureStore.isFormatLocked) {
+      captureStore.setAspectRatio(profile.format ?? '4:3', false);
+    }
+  } catch {
+    // Safe fallback in isolated store contexts
+  }
+
+  if (profile.category === 'film') {
+    try {
+      const filterStore = useFilterStore.getState();
+      if (getFilterById(filterStore.activeFilterId).monochrome) {
+        filterStore.setActiveFilterId(DEFAULT_FILTER_ID, true);
+      }
+    } catch {
+      // Safe fallback in isolated store contexts
+    }
+  }
+}
 
 export interface DigicamSettings {
   color: number;            // 0.0 to 2.0 (color saturation/balance multiplier, baseline 1.0)
@@ -60,16 +88,7 @@ export const useDigicamStore = create<DigicamState>((set, get) => {
         digicamSettings: getInitialSettingsForProfile(profile),
       });
 
-      // Digicam compatibility: 4:3 is the default for Digicam profiles,
-      // but never silently override a manually locked aspect ratio.
-      try {
-        const captureStore = useCaptureStore.getState();
-        if (!captureStore.isFormatLocked) {
-          captureStore.setAspectRatio('4:3', false);
-        }
-      } catch {
-        // Safe fallback in isolated store contexts
-      }
+      applyProfileDefaults(profile);
     },
 
     setActiveDigicam: (profile: DigicamProfile) => {
@@ -79,14 +98,7 @@ export const useDigicamStore = create<DigicamState>((set, get) => {
         digicamSettings: getInitialSettingsForProfile(profile),
       });
 
-      try {
-        const captureStore = useCaptureStore.getState();
-        if (!captureStore.isFormatLocked) {
-          captureStore.setAspectRatio('4:3', false);
-        }
-      } catch {
-        // Safe fallback
-      }
+      applyProfileDefaults(profile);
     },
 
     setDigicamSidebarOpen: (isOpen: boolean) => set({ isDigicamSidebarOpen: isOpen }),

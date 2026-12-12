@@ -1,4 +1,5 @@
 import { DigicamProfile } from './types';
+import { FILM_STOCKS } from './filmStocks';
 
 // Shared base profiles
 export const CCD_01_COOL: DigicamProfile = {
@@ -182,6 +183,7 @@ export const DIGICAM_REGISTRY: DigicamProfile[] = [
   CCD_04_LOWLIGHT,
   CCD_05_SUNNY,
   CCD_06_SNAP,
+  ...FILM_STOCKS,
 ];
 
 export function getDigicamById(id: string): DigicamProfile {

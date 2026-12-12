@@ -1,4 +1,4 @@
-import { useEffect, useRef, type FC } from 'react';
+import { Fragment, useEffect, useRef, type FC } from 'react';
 import { useDigicamStore } from '../../stores/digicamStore';
 import { DIGICAM_REGISTRY } from '../../digicams/registry';
 import { DigicamMark } from './DigicamMarks';
@@ -85,17 +85,27 @@ export const DigicamSidebar: FC<DigicamSidebarProps> = ({ className = '', onClos
         className="flex-1 overflow-y-auto p-3 space-y-2 hide-scrollbar"
       >
         <p className="font-mono text-[9px] text-gray-400 px-1 pb-1 border-b border-white/5">
-          Original CCD sensor response, early-2000s color science, and optical flash simulation.
+          Early-2000s CCD color science, plus film stocks with halation, fade and light leaks.
         </p>
 
         <div className="space-y-1.5">
-          {DIGICAM_REGISTRY.map((profile) => {
+          {DIGICAM_REGISTRY.map((profile, index) => {
             const isSelected = activeDigicamId === profile.id;
             const displayName = profile.title || `${profile.code || '00'} — ${profile.name}`;
+            const isFirstFilm =
+              profile.category === 'film' && DIGICAM_REGISTRY[index - 1]?.category !== 'film';
 
             return (
+              <Fragment key={profile.id}>
+              {isFirstFilm && (
+                <p
+                  data-testid="digicam-film-section-label"
+                  className="pt-3 pb-1 px-1 font-mono text-[9px] font-bold tracking-widest uppercase text-[#E8492A]"
+                >
+                  FILM STOCKS
+                </p>
+              )}
               <div
-                key={profile.id}
                 data-testid={`digicam-card-container-${profile.id}`}
                 className={`rounded-sm border transition-all duration-150 overflow-hidden ${
                   isSelected
@@ -153,6 +163,7 @@ export const DigicamSidebar: FC<DigicamSidebarProps> = ({ className = '', onClos
                   <DigicamSettingsPanel profile={profile} />
                 )}
               </div>
+              </Fragment>
             );
           })}
         </div>

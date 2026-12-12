@@ -1,4 +1,5 @@
 import { type FC } from 'react';
+import { DIGICAM_REGISTRY } from '../../digicams/registry';
 
 export interface DigicamPreviewProps {
   id: string;
@@ -7,6 +8,8 @@ export interface DigicamPreviewProps {
 }
 
 export const DigicamPreview: FC<DigicamPreviewProps> = ({ id, className = '', isSelected = false }) => {
+  const swatch = DIGICAM_REGISTRY.find((profile) => profile.id === id)?.swatch;
+
   return (
     <div
       data-testid={`digicam-preview-${id}`}
@@ -76,6 +79,20 @@ export const DigicamPreview: FC<DigicamPreviewProps> = ({ id, className = '', is
           <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.06)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.06)_1px,transparent_1px)] bg-[size:4px_4px]" />
           <span className="absolute bottom-0.5 right-1 font-mono text-[6px] text-rose-100/90 font-bold uppercase tracking-wider">
             SNAP·JPG
+          </span>
+        </div>
+      )}
+
+      {swatch && (
+        // Film stocks describe their chip in data (see src/digicams/filmStocks.ts)
+        <div className="w-full h-full relative" style={{ background: swatch.background }}>
+          {/* Film edge perforations */}
+          <div className="absolute top-0 inset-x-0 h-1 bg-[repeating-linear-gradient(90deg,rgba(0,0,0,0.55)_0_2px,transparent_2px_5px)]" />
+          <span
+            className="absolute bottom-0.5 right-1 font-mono text-[6px] font-bold uppercase tracking-wider"
+            style={{ color: swatch.ink }}
+          >
+            {swatch.label}
           </span>
         </div>
       )}
