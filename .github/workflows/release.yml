@@ -1,0 +1,143 @@
+# Push a tag like v1.2.0 to publish a GitHub Release with the Android APK and the web build.
+#   npm version 1.2.0 --no-git-tag-version   # bump package.json (also sets the APK version)
+#   git commit -am "Release 1.2.0" && git tag v1.2.0 && git push origin main v1.2.0
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to (re)publish, e.g. v1.0.0
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify version and tests
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Tag must match package.json
+        id: version
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "$TAG" != "v$VERSION" ]; then
+            echo "::error title=Version mismatch::Tag $TAG does not match package.json version $VERSION. Bump package.json first so the APK version matches."
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npx tsc -b
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build PWA
+        run: npm run build
+
+      - name: Package web build
+        run: cd dist && zip -qr "../awwcam-web-${{ steps.version.outputs.version }}.zip" .
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: awwcam-web-zip
+          path: awwcam-web-${{ steps.version.outputs.version }}.zip
+          if-no-files-found: error
+
+  android:
+    name: Android
+    needs: verify
+    uses: ./.github/workflows/android.yml
+    with:
+      ref: ${{ needs.verify.outputs.tag }}
+    secrets: inherit
+
+  publish:
+    name: Publish GitHub Release
+    needs: [verify, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.verify.outputs.tag }}
+      VERSION: ${{ needs.verify.outputs.version }}
+      SIGNING: ${{ needs.android.outputs.signing }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.verify.outputs.tag }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: awwcam-android-apk
+          path: artifacts
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: awwcam-web-zip
+          path: artifacts
+
+      - name: Name release files
+        run: |
+          mv artifacts/app-release.apk "artifacts/Awwcam-$VERSION.apk"
+          (cd artifacts && sha256sum "Awwcam-$VERSION.apk" "awwcam-web-$VERSION.zip" > SHA256SUMS.txt)
+          ls -la artifacts
+
+      - name: Write release notes
+        run: |
+          {
+            echo "## Install"
+            echo
+            echo "**iPhone / iPad:** open the hosted app in Safari, tap **Share → Add to Home Screen**. It runs full screen and offline."
+            echo
+            echo "**Android:** download \`Awwcam-$VERSION.apk\` below, open it and allow installs from your browser or file manager. Updates install over the previous version and keep your photos."
+            echo
+            if [ "$SIGNING" = "release" ]; then
+              echo "_This APK is signed with the project's private release key._"
+            else
+              echo "_This APK is signed with the public sideload key committed in \`android/app\`. Fine for personal installs; see the README before publishing to a store._"
+            fi
+            echo
+            echo "**Self-host the web app:** unzip \`awwcam-web-$VERSION.zip\` onto any static host that serves HTTPS."
+            echo
+            echo "Checksums are in \`SHA256SUMS.txt\`."
+          } > release-notes.md
+
+      - name: Create or update the release
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" artifacts/* --clobber
+          else
+            gh release create "$TAG" artifacts/* \
+              --title "Awwcam $VERSION" \
+              --notes-file release-notes.md \
+              --generate-notes \
+              --verify-tag
+          fi
