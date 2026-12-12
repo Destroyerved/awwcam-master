@@ -7,6 +7,11 @@ updates:
     groups:
       web-minor-and-patch:
         update-types: [minor, patch]
+    # Major versions need a deliberate upgrade (API changes, migrations), so only minor
+    # and patch updates are proposed automatically.
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
     open-pull-requests-limit: 5
 
   - package-ecosystem: npm
@@ -16,6 +21,11 @@ updates:
     groups:
       server-minor-and-patch:
         update-types: [minor, patch]
+    # Major versions need a deliberate upgrade (API changes, migrations), so only minor
+    # and patch updates are proposed automatically.
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
     open-pull-requests-limit: 5
 
   - package-ecosystem: github-actions
