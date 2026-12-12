@@ -1,10 +1,57 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
 import path from 'path';
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    VitePWA({
+      // Updates wait for the user to tap "Reload" so a capture in progress is never interrupted
+      registerType: 'prompt',
+      injectRegister: false,
+      pwaAssets: {
+        config: true,
+        overrideManifestIcons: true,
+      },
+      manifest: {
+        id: '/',
+        name: 'Awwcam — Retro Film Camera',
+        short_name: 'Awwcam',
+        description:
+          'Retro film and digicam camera with real-time WebGL looks, frames, grain and on-device storage.',
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        orientation: 'any',
+        background_color: '#0A0A0A',
+        theme_color: '#0A0A0A',
+        categories: ['photo', 'lifestyle'],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
+        navigateFallback: 'index.html',
+        cleanupOutdatedCaches: true,
+        runtimeCaching: [
+          {
+            urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'google-fonts-stylesheets' },
+          },
+          {
+            urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'google-fonts-webfonts',
+              expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+        ],
+      },
+    }),
+  ],
   server: {
     host: 'localhost',
     port: 5173,

@@ -1,45 +1,29 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
+import { PwaPrompts } from './pwa/PwaPrompts';
 import './styles/index.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <App />
+    <PwaPrompts />
   </React.StrictMode>
 );
 
-// Register Service Worker for offline app-shell if supported (production only)
-if ('serviceWorker' in navigator) {
-  const isDevOrLocalhost = Boolean(
-    import.meta.env.DEV ||
-    window.location.hostname === 'localhost' ||
-    window.location.hostname === '[::1]' ||
-    window.location.hostname === '127.0.0.1'
-  );
-
-  if (isDevOrLocalhost) {
-    // In local dev, unregister service workers and purge caches to prevent stale shell caching
-    navigator.serviceWorker.getRegistrations().then((registrations) => {
-      for (const registration of registrations) {
-        registration.unregister();
-      }
-    });
-    if ('caches' in window) {
-      caches.keys().then((keys) => {
-        for (const key of keys) {
-          caches.delete(key);
-        }
-      });
+// In local dev, drop service workers and caches left by production builds so the shell is never stale.
+// Production registration happens in <PwaPrompts /> via vite-plugin-pwa.
+if (import.meta.env.DEV && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations().then((registrations) => {
+    for (const registration of registrations) {
+      registration.unregister();
     }
-  } else if (!window.location.hostname.includes('test')) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker
-        .register('/sw.js')
-        .catch((err) => {
-          // Non-blocking offline warning
-          console.debug('[PWA] Service worker registration ignored:', err);
-        });
+  });
+  if ('caches' in window) {
+    caches.keys().then((keys) => {
+      for (const key of keys) {
+        caches.delete(key);
+      }
     });
   }
 }

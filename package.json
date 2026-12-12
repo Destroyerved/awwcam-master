@@ -14,7 +14,8 @@
     "server:build": "npm --prefix server run build",
     "server:test": "npm --prefix server run test",
     "server:cleanup": "npm --prefix server run maintenance:cleanup",
-    "server:start": "npm --prefix server start"
+    "server:start": "npm --prefix server start",
+    "deploy:web": "npm run build && npx --yes netlify-cli@27.29.0 deploy --prod --dir=dist"
   },
   "dependencies": {
     "idb": "^8.0.2",
@@ -29,6 +30,7 @@
     "@types/node": "^22.13.1",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
+    "@vite-pwa/assets-generator": "^2.0.0",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
     "fake-indexeddb": "^6.2.5",
@@ -37,6 +39,8 @@
     "tailwindcss": "^3.4.17",
     "typescript": "~5.7.2",
     "vite": "^6.1.0",
-    "vitest": "^4.1.11"
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^4.1.11",
+    "workbox-window": "^7.4.1"
   }
 }
