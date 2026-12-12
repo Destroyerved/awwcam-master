@@ -56,7 +56,8 @@ export function usePreferencesSync() {
         if (prefs.customPalette) {
           useFilterStore.getState().setCustomPalette(prefs.customPalette);
         }
-        useCaptureStore.getState().setAspectRatio(prefs.aspectRatio);
+        // Restoring the last format must not count as a manual lock, or picking a camera could never change it
+        useCaptureStore.getState().setAspectRatio(prefs.aspectRatio, false);
         useUIStore.getState().setSoundEnabled(prefs.sound);
         useUIStore.getState().setHasSeenFirstTimeHint(prefs.hasSeenFirstTimeHint ?? false);
         useUIStore.getState().setHasSeenDatamoshHint(prefs.hasSeenDatamoshHint ?? false);

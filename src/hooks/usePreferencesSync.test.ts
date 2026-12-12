@@ -44,6 +44,25 @@ describe('usePreferencesSync Hook', () => {
     expect(useCameraStore.getState().mirrorSelfies).toBe(false);
   });
 
+  it('restores the saved format without locking it, so picking a camera can still change it', async () => {
+    useCaptureStore.setState({ aspectRatio: '4:3', isFormatLocked: false });
+    await preferencesRepository.savePreferences({
+      filter: 'none',
+      aspectRatio: '1:1',
+      sound: false,
+      mirrorSelfies: true,
+    });
+
+    renderHook(() => usePreferencesSync());
+
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    expect(useCaptureStore.getState().aspectRatio).toBe('1:1');
+    expect(useCaptureStore.getState().isFormatLocked).toBe(false);
+  });
+
   it('persists store updates to IndexedDB on change', async () => {
     renderHook(() => usePreferencesSync());
 
