@@ -161,6 +161,44 @@ describe('App Component', () => {
     expect(screen.getByTestId('landing-view')).toBeInTheDocument();
   });
 
+  it('starts the demo sensor at full resolution after camera permission is denied', async () => {
+    const denied = Object.assign(new Error('Permission denied'), { name: 'NotAllowedError' });
+    (navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>).mockRejectedValue(denied);
+
+    const capturedSizes: string[] = [];
+    const fakeTrack = { stop: vi.fn(), readyState: 'live', getSettings: () => ({}) };
+    const proto = HTMLCanvasElement.prototype as HTMLCanvasElement & { captureStream?: unknown };
+    const originalCaptureStream = proto.captureStream;
+    proto.captureStream = function (this: HTMLCanvasElement) {
+      capturedSizes.push(`${this.width}x${this.height}`);
+      return { getTracks: () => [fakeTrack], getVideoTracks: () => [fakeTrack] } as unknown as MediaStream;
+    };
+
+    // The demo sensor paints gradients, which the shared 2D context mock lacks
+    const ctxProto = (globalThis as unknown as { CanvasRenderingContext2D: { prototype: Record<string, unknown> } })
+      .CanvasRenderingContext2D.prototype;
+    const gradient = () => ({ addColorStop() {} });
+    ctxProto.createLinearGradient = gradient;
+    ctxProto.createRadialGradient = gradient;
+
+    try {
+      useUIStore.setState({ currentScreen: 'camera' });
+      render(<App />);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('error-secondary-btn')).toBeInTheDocument();
+      });
+      fireEvent.click(screen.getByTestId('error-secondary-btn'));
+
+      // The click event must not leak into the width argument
+      expect(capturedSizes).toEqual(['1920x1080']);
+    } finally {
+      proto.captureStream = originalCaptureStream;
+      delete ctxProto.createLinearGradient;
+      delete ctxProto.createRadialGradient;
+    }
+  });
+
   it('returns to landing cabinet when pressing Escape in camera view', async () => {
     useUIStore.setState({ currentScreen: 'camera' });
     render(<App />);

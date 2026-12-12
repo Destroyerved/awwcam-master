@@ -179,8 +179,11 @@ export const FramingGuide: FC<FramingGuideProps> = ({ className = '', videoEleme
           <div className="h-2.5 w-[1px] bg-white absolute" />
         </div>
 
-        {/* Subtle Framing Badge */}
-        <div className="absolute top-2 left-2 bg-black/60 backdrop-blur-md px-1.5 py-0.5 rounded border border-white/10 font-mono text-[8px] font-bold text-amber-300 tracking-wider">
+        {/* Subtle Framing Badge (pushed below the top HUD bar when the frame starts under it) */}
+        <div
+          className="absolute left-2 bg-black/60 backdrop-blur-md px-1.5 py-0.5 rounded border border-white/10 font-mono text-[8px] font-bold text-amber-300 tracking-wider"
+          style={{ top: `max(0.5rem, calc(4rem + env(safe-area-inset-top) - ${top}px))` }}
+        >
           {badgeLabel}
         </div>
       </div>

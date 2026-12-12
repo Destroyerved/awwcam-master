@@ -31,6 +31,7 @@ export default function App() {
     isPhotoModeSidebarOpen,
     isAdjustOpen,
     isFiltersSidebarOpen,
+    activeSidebar,
   } = useUIStore();
   const isDigicamSidebarOpen = useDigicamStore((state) => state.isDigicamSidebarOpen);
   
@@ -55,7 +56,7 @@ export default function App() {
     const hasOverlay =
       (typeof window !== 'undefined' && window.location.search.includes('hud=always')) ||
       activePanel !== 'none' ||
-      useUIStore.getState().activeSidebar !== 'none' ||
+      activeSidebar !== 'none' ||
       isDigicamSidebarOpen ||
       isFiltersSidebarOpen ||
       isPhotoModeSidebarOpen ||
@@ -78,7 +79,7 @@ export default function App() {
       events.forEach((evt) => window.removeEventListener(evt, resetIdleTimer));
       if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
     };
-  }, [currentScreen, activePanel, isFiltersSidebarOpen, isPhotoModeSidebarOpen, isAdjustOpen, flowState, isGalleryOpen, resetIdleTimer]);
+  }, [currentScreen, activePanel, activeSidebar, isDigicamSidebarOpen, isFiltersSidebarOpen, isPhotoModeSidebarOpen, isAdjustOpen, flowState, isGalleryOpen, resetIdleTimer]);
 
   // Global Escape keydown handler
   useEffect(() => {
@@ -108,7 +109,7 @@ export default function App() {
     return () => {
       window.removeEventListener('keydown', handleGlobalKeyDown);
     };
-  }, [currentScreen, activePanel, isPhotoModeSidebarOpen, isAdjustOpen, lastCapturedResult, closeAllPanels, setCurrentScreen]);
+  }, [currentScreen, activePanel, isFiltersSidebarOpen, isPhotoModeSidebarOpen, isAdjustOpen, lastCapturedResult, closeAllPanels, setCurrentScreen]);
 
   // 1. Top-Level Entry Screen: Art-Directed Camera Cabinet
   if (currentScreen === 'landing') {
@@ -141,7 +142,7 @@ export default function App() {
         status={status}
         errorMessage={errorMessage}
         onRetry={retry}
-        onUseDemoSensor={useVirtualCamera}
+        onUseDemoSensor={() => useVirtualCamera()}
       >
         <CameraExperienceShell
           stream={stream}
