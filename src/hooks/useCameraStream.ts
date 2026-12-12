@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useCameraStore } from '../stores/cameraStore';
+import { NATIVE_RESUME_EVENT } from '../native/events';
 import { CameraDeviceInfo, CameraFacingMode, CameraStatus } from '../types/camera';
 
 /**
@@ -287,6 +288,22 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
     },
     [stopTracks, setStatus, setErrorMessage, setDevices, setActiveDeviceId, setTrackResolution]
   );
+
+  // Android app: a camera request still pending (or denied) when the app comes back to the
+  // foreground is retried. This covers the WebView leaving the first getUserMedia() pending after
+  // the permission dialog, and users who enable the camera in Settings and switch back.
+  const statusRef = useRef(status);
+  statusRef.current = status;
+  useEffect(() => {
+    if (!enabled) return;
+    const handleResume = () => {
+      if (statusRef.current === 'requesting' || statusRef.current === 'denied') {
+        requestCamera(null);
+      }
+    };
+    window.addEventListener(NATIVE_RESUME_EVENT, handleResume);
+    return () => window.removeEventListener(NATIVE_RESUME_EVENT, handleResume);
+  }, [enabled, requestCamera]);
 
   // Listen to devicechange events
   useEffect(() => {

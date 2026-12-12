@@ -7,6 +7,7 @@ const gallery = vi.hoisted(() => ({
 
 const app = vi.hoisted(() => ({
   backHandler: null as null | (() => void),
+  resumeHandler: null as null | (() => void),
   minimizeApp: vi.fn().mockResolvedValue(undefined),
 }));
 
@@ -27,6 +28,7 @@ vi.mock('@capacitor/app', () => ({
   App: {
     addListener: vi.fn(async (event: string, handler: () => void) => {
       if (event === 'backButton') app.backHandler = handler;
+      if (event === 'resume') app.resumeHandler = handler;
       return { remove: vi.fn() };
     }),
     minimizeApp: app.minimizeApp,
@@ -43,6 +45,7 @@ describe('Android app shell', () => {
     gallery.savePhoto.mockReset();
     gallery.savePhoto.mockResolvedValue({ uri: 'content://media/external/images/media/42' });
     app.backHandler = null;
+    app.resumeHandler = null;
     app.minimizeApp.mockClear();
   });
 
@@ -100,6 +103,20 @@ describe('Android app shell', () => {
     expect(escapes).toEqual(['Escape']);
 
     window.removeEventListener('keydown', onKey);
+  });
+
+  it('re-broadcasts the activity resume so the camera can retry', async () => {
+    setNative(true);
+    const { initNativeShell } = await import('./nativeShell');
+    const { NATIVE_RESUME_EVENT } = await import('./events');
+    await initNativeShell();
+
+    const onResume = vi.fn();
+    window.addEventListener(NATIVE_RESUME_EVENT, onResume);
+    app.resumeHandler!();
+    window.removeEventListener(NATIVE_RESUME_EVENT, onResume);
+
+    expect(onResume).toHaveBeenCalledTimes(1);
   });
 
   it('does nothing in the browser', async () => {

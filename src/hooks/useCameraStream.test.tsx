@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { useCameraStream, mapCameraErrorToStatus } from './useCameraStream';
 import { useCameraStore } from '../stores/cameraStore';
+import { NATIVE_RESUME_EVENT } from '../native/events';
 
 describe('mapCameraErrorToStatus', () => {
   it('maps NotAllowedError to denied', () => {
@@ -99,6 +100,34 @@ describe('useCameraStream lifecycle, track cleanup and device switching', () => 
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('retries a request the Android WebView left pending once the app resumes after the permission dialog', async () => {
+    const getUserMedia = navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>;
+    // First call hangs forever, like the WebView after the system permission dialog
+    getUserMedia.mockImplementationOnce(() => new Promise<MediaStream>(() => {}));
+
+    const { result } = renderHook(() => useCameraStream());
+    await waitFor(() => expect(result.current.status).toBe('requesting'));
+
+    await act(async () => {
+      window.dispatchEvent(new Event(NATIVE_RESUME_EVENT));
+    });
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(getUserMedia).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores app resumes once the camera is running', async () => {
+    const getUserMedia = navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>;
+    const { result } = renderHook(() => useCameraStream());
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+
+    await act(async () => {
+      window.dispatchEvent(new Event(NATIVE_RESUME_EVENT));
+    });
+
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
   });
 
   it('grants camera access and enumerates devices into cameraStore', async () => {
