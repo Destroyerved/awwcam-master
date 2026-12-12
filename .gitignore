@@ -36,3 +36,9 @@ data/uploads
 *.njsproj
 *.sln
 *.sw?
+
+# Throwaway Chrome profile created by scripts/capture_qa_cdp.cjs
+temp_chrome_cdp/
+
+# TypeScript incremental build caches
+*.tsbuildinfo
