@@ -2,6 +2,7 @@ import { useState, useEffect, type FC } from 'react';
 import { useGalleryStore } from '../../stores/galleryStore';
 import { useUIStore } from '../../stores/uiStore';
 import { syncEngine, SyncEngineStatus } from '../../services/api/syncEngine';
+import { isCloudSyncEnabled } from '../../services/api/syncConfig';
 import { photoRepository } from '../../storage/photoRepository';
 import { PhotoMetadata } from '../../types/gallery';
 
@@ -122,7 +123,8 @@ export const GallerySidebarPanel: FC<GallerySidebarPanelProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5">
-          {/* Cloud Sync Status */}
+          {/* Cloud Sync Status (only when a sync backend is configured) */}
+          {isCloudSyncEnabled() && (
           <button
             type="button"
             onClick={handleManualSync}
@@ -139,6 +141,7 @@ export const GallerySidebarPanel: FC<GallerySidebarPanelProps> = ({
           >
             {syncStatus.isSyncing ? 'SYNCING…' : 'SYNC'}
           </button>
+          )}
 
           {/* View Full Darkroom */}
           <button

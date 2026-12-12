@@ -3,6 +3,8 @@ import { useGalleryStore } from '../../stores/galleryStore';
 import { useUIStore } from '../../stores/uiStore';
 import { photoRepository } from '../../storage/photoRepository';
 import { syncEngine, SyncEngineStatus } from '../../services/api/syncEngine';
+import { isCloudSyncEnabled } from '../../services/api/syncConfig';
+import { formatBytes, useDeviceStorageInfo } from '../../storage/persistence';
 import { EmptyState } from './EmptyState';
 import { GalleryGrid } from './GalleryGrid';
 import { GalleryViewer } from './GalleryViewer';
@@ -26,6 +28,8 @@ export const GalleryView: FC<GalleryViewProps> = ({
     setLoading,
   } = useGalleryStore();
   const { setActivePanel } = useUIStore();
+  const syncEnabled = isCloudSyncEnabled();
+  const storageInfo = useDeviceStorageInfo(photoMetadataList.length);
 
   const [syncStatus, setSyncStatus] = useState<SyncEngineStatus>({
     isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
@@ -171,9 +175,30 @@ export const GalleryView: FC<GalleryViewProps> = ({
           </div>
         </div>
 
-        {/* Sync Status HUD Control */}
+        {/* Storage + Sync Status HUD Controls */}
         <div className="flex items-center space-x-2">
+          {/* On-device storage meter: green dot = protected from eviction */}
+          {storageInfo && (
+            <div
+              data-testid="gallery-storage-meter"
+              title={
+                storageInfo.persisted
+                  ? 'Photos are protected: the browser will not clear them when space runs low.'
+                  : 'The browser may clear photos when the device runs low on space. Add Awwcam to your home screen to protect them.'
+              }
+              className="px-2.5 py-1 min-h-[36px] flex items-center space-x-1.5 border border-gray-850 bg-gray-950 font-mono text-[11px] tracking-hud uppercase text-gray-400"
+            >
+              <span
+                aria-hidden="true"
+                className={`w-1.5 h-1.5 rounded-full ${storageInfo.persisted ? 'bg-emerald-400' : 'bg-amber-400'}`}
+              />
+              <span>{formatBytes(storageInfo.usage)}</span>
+              <span className="hidden sm:inline text-gray-500">ON DEVICE</span>
+            </div>
+          )}
+
           {/* Manual Sync Button */}
+          {syncEnabled && (
           <button
             type="button"
             onClick={handleManualSync}
@@ -203,6 +228,7 @@ export const GalleryView: FC<GalleryViewProps> = ({
                 : 'SYNC NOW'}
             </span>
           </button>
+          )}
 
           {/* Local-First Disclosure Badge */}
           <div
@@ -210,7 +236,7 @@ export const GalleryView: FC<GalleryViewProps> = ({
             className="hidden md:flex items-center space-x-1.5 px-2.5 py-1 bg-gray-900/80 border border-gray-800 text-[10px] text-gray-400 font-mono tracking-hud uppercase"
           >
             <span aria-hidden="true">🔒</span>
-            <span>LOCAL-FIRST • OPTIONAL SYNC</span>
+            <span>{syncEnabled ? 'LOCAL-FIRST • OPTIONAL SYNC' : 'LOCAL-ONLY • NOTHING UPLOADED'}</span>
           </div>
         </div>
       </header>

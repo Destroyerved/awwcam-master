@@ -1,5 +1,7 @@
 import { getDB, closeDB, StoredPhotoRecord, LocalPhotoSyncStatus } from './db';
 import { syncQueueRepository } from './syncQueueRepository';
+import { requestPersistentStorage } from './persistence';
+import { isCloudSyncEnabled } from '../services/api/syncConfig';
 import { AspectRatio } from '../types/capture';
 import { AdjustmentValues } from '../types/filter';
 import { calculateCappedDimensions } from '../rendering/resolution';
@@ -201,8 +203,11 @@ export const photoRepository = {
         const db = await getDB();
         await db.put('photos', record);
 
-        // Enqueue to persistent background sync queue if it's local
-        if (syncStatus === 'LOCAL') {
+        // Ask the browser not to evict the photo library under storage pressure (fire and forget)
+        void requestPersistentStorage();
+
+        // Enqueue to persistent background sync queue if it's local and a sync backend exists
+        if (syncStatus === 'LOCAL' && isCloudSyncEnabled()) {
           try {
             await syncQueueRepository.enqueue({
               localId: id,

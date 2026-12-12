@@ -4,6 +4,7 @@ import { syncQueueRepository } from '../../storage/syncQueueRepository';
 import { SyncQueueItem } from '../../storage/db';
 import { useGalleryStore } from '../../stores/galleryStore';
 import { getFriendlyErrorMessage } from '../../utils/errorMessages';
+import { isCloudSyncEnabled } from './syncConfig';
 
 export const MAX_SYNC_RETRIES = 5;
 
@@ -140,7 +141,7 @@ export class SyncEngine {
    * Processes ready items from the persistent IndexedDB queue.
    */
   public async processQueue(): Promise<void> {
-    if (this.isProcessing) return;
+    if (this.isProcessing || !isCloudSyncEnabled()) return;
 
     this.isProcessing = true;
     this.emitStatus();

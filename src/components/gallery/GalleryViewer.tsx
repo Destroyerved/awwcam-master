@@ -4,6 +4,7 @@ import { photoRepository } from '../../storage/photoRepository';
 import { useGalleryStore } from '../../stores/galleryStore';
 import { StoredPhotoRecord } from '../../storage/db';
 import { syncEngine } from '../../services/api/syncEngine';
+import { isCloudSyncEnabled } from '../../services/api/syncConfig';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useCanShareFiles, savePhotoToDevice } from '../../utils/fileSaver';
 import { getFriendlyErrorMessage } from '../../utils/errorMessages';
@@ -521,7 +522,8 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
             </span>
           )}
 
-          {/* Sync Status Badge in Header */}
+          {/* Sync Status Badge in Header (only when a sync backend is configured) */}
+          {isCloudSyncEnabled() && (
           <div
             data-testid="viewer-sync-badge"
             className="bg-gray-950/85 border border-gray-800 px-2.5 py-1.5 backdrop-blur-sm shadow-scrim font-mono text-xs text-gray-300 hud-label tracking-hud flex items-center space-x-1"
@@ -536,6 +538,7 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
               <span className="text-gray-400">● LOCAL</span>
             )}
           </div>
+          )}
 
           {/* Photo Index Counter */}
           <div
@@ -715,7 +718,7 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
           </button>
 
           {/* Optional Individual Sync Button if not synced */}
-          {syncStatus !== 'SYNCED' && (
+          {isCloudSyncEnabled() && syncStatus !== 'SYNCED' && (
             <button
               type="button"
               onClick={handleSyncPhoto}
