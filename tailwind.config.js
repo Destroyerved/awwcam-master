@@ -79,6 +79,8 @@ export default {
         'snap': 'cubic-bezier(0.34, 1.56, 0.64, 1)',
       },
       spacing: {
+        // 18px icon size used by the camera rail (not in Tailwind's default scale)
+        '4.5': '1.125rem',
         'safe-top': 'var(--sat)',
         'safe-right': 'var(--sar)',
         'safe-bottom': 'var(--sab)',
