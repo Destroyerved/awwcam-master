@@ -480,7 +480,11 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
         title: filenameToExport,
       });
 
-      if (res.method === 'shared') {
+      if (!res.success) {
+        showFeedback('SAVE FAILED');
+      } else if (res.method === 'saved_to_gallery') {
+        showFeedback('SAVED TO GALLERY');
+      } else if (res.method === 'shared') {
         if (!res.cancelled) {
           showFeedback('PHOTO SAVED');
         }
@@ -555,7 +559,11 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
         title: exportFilename,
       });
 
-      if (res.method === 'shared') {
+      if (!res.success) {
+        showFeedback('SAVE FAILED');
+      } else if (res.method === 'saved_to_gallery') {
+        showFeedback('SAVED TO GALLERY');
+      } else if (res.method === 'shared') {
         if (!res.cancelled) {
           showFeedback('PHOTO SAVED');
         }

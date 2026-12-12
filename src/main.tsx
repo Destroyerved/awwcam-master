@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import { PwaPrompts } from './pwa/PwaPrompts';
+import { initNativeShell } from './native/nativeShell';
 import './styles/index.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
@@ -10,6 +11,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <PwaPrompts />
   </React.StrictMode>
 );
+
+void initNativeShell();
 
 // In local dev, drop service workers and caches left by production builds so the shell is never stale.
 // Production registration happens in <PwaPrompts /> via vite-plugin-pwa.

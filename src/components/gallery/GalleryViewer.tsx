@@ -400,7 +400,11 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
         title: filename,
       });
 
-      if (res.method === 'shared') {
+      if (!res.success) {
+        showFeedback('SAVE FAILED');
+      } else if (res.method === 'saved_to_gallery') {
+        showFeedback('SAVED TO GALLERY');
+      } else if (res.method === 'shared') {
         if (!res.cancelled) {
           showFeedback('PHOTO SAVED');
         }

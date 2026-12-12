@@ -15,15 +15,23 @@
     "server:test": "npm --prefix server run test",
     "server:cleanup": "npm --prefix server run maintenance:cleanup",
     "server:start": "npm --prefix server start",
-    "deploy:web": "npm run build && npx --yes netlify-cli@27.29.0 deploy --prod --dir=dist"
+    "deploy:web": "npm run build && npx --yes netlify-cli@27.29.0 deploy --prod --dir=dist",
+    "android:assets": "node scripts/generate-android-assets.mjs",
+    "android:sync": "npm run build && cap sync android",
+    "android:apk": "npm run android:sync && node scripts/gradle.mjs assembleRelease",
+    "android:open": "cap open android"
   },
   "dependencies": {
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.7.1",
     "idb": "^8.0.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "zustand": "^5.0.3"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
     "@types/jsdom": "^30.0.0",
@@ -36,6 +44,7 @@
     "fake-indexeddb": "^6.2.5",
     "jsdom": "^29.1.1",
     "postcss": "^8.5.1",
+    "sharp": "^0.35.6",
     "tailwindcss": "^3.4.17",
     "typescript": "~5.7.2",
     "vite": "^6.1.0",

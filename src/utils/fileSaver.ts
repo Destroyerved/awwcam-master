@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react';
+import { isNativeApp } from '../pwa/platform';
+import { saveToNativeGallery } from '../native/nativeGallery';
 
 export interface SavePhotoOptions {
   blob: Blob;
@@ -8,7 +10,7 @@ export interface SavePhotoOptions {
 
 export interface SavePhotoResult {
   success: boolean;
-  method: 'shared' | 'downloaded' | 'opened_in_tab';
+  method: 'shared' | 'downloaded' | 'opened_in_tab' | 'saved_to_gallery';
   cancelled?: boolean;
   error?: unknown;
 }
@@ -44,7 +46,8 @@ export function useCanShareFiles(): boolean {
   const [canShare, setCanShare] = useState<boolean>(false);
 
   useEffect(() => {
-    setCanShare(canShareFiles());
+    // The Android app saves straight to the gallery, so it shows SAVE rather than DOWNLOAD
+    setCanShare(isNativeApp() || canShareFiles());
   }, []);
 
   return canShare;
@@ -115,6 +118,17 @@ export async function savePhotoToDevice({
     : formatPhotoFilename();
 
   const mimeType = blob.type || 'image/jpeg';
+
+  // 0. Android app: write into the "Awwcam" gallery album
+  if (isNativeApp()) {
+    try {
+      await saveToNativeGallery(blob, safeFilename);
+      return { success: true, method: 'saved_to_gallery', cancelled: false };
+    } catch (err) {
+      console.warn('[savePhotoToDevice] Saving to the Android gallery failed:', err);
+      return { success: false, method: 'saved_to_gallery', cancelled: false, error: err };
+    }
+  }
 
   let file: File | null = null;
   try {
