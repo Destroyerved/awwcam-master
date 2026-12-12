@@ -4,11 +4,13 @@ import { useFilterStore } from '../stores/filterStore';
 import { useCaptureStore } from '../stores/captureStore';
 import { useUIStore } from '../stores/uiStore';
 import { useCameraStore } from '../stores/cameraStore';
+import { useDigicamStore } from '../stores/digicamStore';
 
 export function usePreferencesSync() {
   const isInitializedRef = useRef(false);
 
   const activeFilterId = useFilterStore((state) => state.activeFilterId);
+  const activeDigicamId = useDigicamStore((state) => state.activeDigicamId);
   const activeTintId = useFilterStore((state) => state.activeTintId);
   const activePaletteId = useFilterStore((state) => state.activePaletteId);
   const toneMode = useFilterStore((state) => state.toneMode);
@@ -35,6 +37,7 @@ export function usePreferencesSync() {
         if (isCancelled) return;
 
         useFilterStore.getState().setActiveFilterId(prefs.filter);
+        useDigicamStore.getState().hydrateDigicamId(prefs.digicam);
         if (prefs.tint) {
           useFilterStore.getState().setActiveTintId(prefs.tint);
         }
@@ -92,6 +95,12 @@ export function usePreferencesSync() {
     if (!isInitializedRef.current) return;
     preferencesRepository.savePreference('filter', activeFilterId);
   }, [activeFilterId]);
+
+  // 2b. Save on change: Camera profile
+  useEffect(() => {
+    if (!isInitializedRef.current) return;
+    preferencesRepository.savePreference('digicam', activeDigicamId);
+  }, [activeDigicamId]);
 
   // 3. Save on change: Tint & Palette & Custom values
   useEffect(() => {

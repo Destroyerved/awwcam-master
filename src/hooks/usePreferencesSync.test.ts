@@ -6,6 +6,7 @@ import { useFilterStore } from '../stores/filterStore';
 import { useCaptureStore } from '../stores/captureStore';
 import { useUIStore } from '../stores/uiStore';
 import { useCameraStore } from '../stores/cameraStore';
+import { useDigicamStore } from '../stores/digicamStore';
 import { getDB, closeDB } from '../storage/db';
 
 describe('usePreferencesSync Hook', () => {
@@ -61,6 +62,33 @@ describe('usePreferencesSync Hook', () => {
 
     expect(useCaptureStore.getState().aspectRatio).toBe('1:1');
     expect(useCaptureStore.getState().isFormatLocked).toBe(false);
+  });
+
+  it('remembers the picked camera across launches without touching the saved filter or format', async () => {
+    await preferencesRepository.savePreferences({
+      filter: 'noir',
+      digicam: 'film-12',
+      aspectRatio: '1:1',
+      sound: false,
+      mirrorSelfies: true,
+    });
+
+    renderHook(() => usePreferencesSync());
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    expect(useDigicamStore.getState().activeDigicamId).toBe('film-12');
+    expect(useFilterStore.getState().activeFilterId).toBe('noir');
+    expect(useCaptureStore.getState().aspectRatio).toBe('1:1');
+
+    act(() => {
+      useDigicamStore.getState().setActiveDigicamId('film-09');
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 10));
+    });
+    expect((await preferencesRepository.getPreferences()).digicam).toBe('film-09');
   });
 
   it('persists store updates to IndexedDB on change', async () => {

@@ -89,6 +89,7 @@ describe('preferencesRepository', () => {
     const fullPrefs = await preferencesRepository.getPreferences();
     expect(fullPrefs).toEqual({
       filter: 'noir',
+      digicam: 'ccd-03',
       toneMode: 'palette',
       palette: 'golden-hour',
       tint: 'custom',
@@ -159,6 +160,7 @@ describe('preferencesRepository', () => {
     const reloadedPrefs = await preferencesRepository.getPreferences();
     expect(reloadedPrefs).toEqual({
       filter: 'high-contrast',
+      digicam: 'ccd-03',
       toneMode: 'tint',
       tint: 'cyanotype',
       palette: 'cyberpunk',

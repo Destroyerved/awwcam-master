@@ -12,6 +12,8 @@ import {
 
 export interface UserPreferences {
   filter: string;
+  /** Last picked camera profile (CCD or film stock). */
+  digicam: string;
   tint: string;
   palette: string;
   toneMode: 'tint' | 'palette';
@@ -31,6 +33,7 @@ export interface UserPreferences {
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
   filter: DEFAULT_FILTER_ID,
+  digicam: 'ccd-03',
   tint: DEFAULT_TINT_ID,
   palette: DEFAULT_PALETTE_ID,
   toneMode: 'tint',
@@ -66,6 +69,8 @@ export const preferencesRepository = {
       for (const rec of records) {
         if (rec.key === 'filter' && typeof rec.value === 'string') {
           result.filter = rec.value;
+        } else if (rec.key === 'digicam' && typeof rec.value === 'string') {
+          result.digicam = rec.value;
         } else if (rec.key === 'tint' && typeof rec.value === 'string') {
           result.tint = rec.value;
         } else if (rec.key === 'palette' && typeof rec.value === 'string') {

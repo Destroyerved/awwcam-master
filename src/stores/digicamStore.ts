@@ -66,6 +66,8 @@ export interface DigicamState {
 
   setActiveDigicamId: (id: string) => void;
   setActiveDigicam: (profile: DigicamProfile) => void;
+  /** Restores a saved camera without the format/filter side effects of picking one by hand. */
+  hydrateDigicamId: (id: string) => void;
   setDigicamSidebarOpen: (isOpen: boolean) => void;
   toggleDigicamSidebar: () => void;
   setDigicamSetting: <K extends keyof DigicamSettings>(key: K, value: DigicamSettings[K]) => void;
@@ -89,6 +91,15 @@ export const useDigicamStore = create<DigicamState>((set, get) => {
       });
 
       applyProfileDefaults(profile);
+    },
+
+    hydrateDigicamId: (id: string) => {
+      const profile = getDigicamById(id);
+      set({
+        activeDigicamId: profile.id,
+        activeDigicam: profile,
+        digicamSettings: getInitialSettingsForProfile(profile),
+      });
     },
 
     setActiveDigicam: (profile: DigicamProfile) => {
