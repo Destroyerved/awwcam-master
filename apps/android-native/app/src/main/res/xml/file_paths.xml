@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <files-path name="photos" path="photos/" />
+    <files-path name="originals" path="originals/" />
+    <files-path name="dng" path="dng/" />
+    <files-path name="thumbs" path="thumbs/" />
+    <cache-path name="cache" path="." />
+</paths>

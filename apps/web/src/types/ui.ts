@@ -14,6 +14,8 @@ export type UIPanel =
 
 export type AppScreen = 'landing' | 'camera';
 
+export type WorkspaceMode = 'camera' | 'studio' | 'gallery';
+
 export type TerminalAccent = 'cyan' | 'amber' | 'red' | 'green';
 
 export type TerminalTheme = TerminalAccent | 'orange';

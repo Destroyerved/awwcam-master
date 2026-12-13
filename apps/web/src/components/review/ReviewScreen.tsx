@@ -666,8 +666,23 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
         grainPreset: grainPresetDef.name,
         grainDensity: currentGrainSettings.density,
         digicamProfile: activeDigicam.name,
+        filmProfileId: activeDigicam.id,
         photoMode: activeMode.name,
         filterName: activeFilter.label,
+        editRecipe: {
+          schemaVersion: 1,
+          filmProfileId: activeDigicam.id,
+          filmStrength: useDigicamStore.getState().digicamSettings.filmStrength ?? activeDigicam.defaultStrength ?? 1,
+          filterId: activeFilterId,
+          photoMode: activePhotoModeId,
+          paletteId: activePaletteId,
+          aspectRatio,
+          frameStyle: currentFrameSettings.frameId,
+          grainPreset: currentGrainSettings.presetId,
+          grainDensity: currentGrainSettings.density,
+          adjustments: { ...adjustmentOverrides },
+          mirrorSelfie: false,
+        },
         ...treatmentMetadata,
       });
 
@@ -825,7 +840,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
         throw new Error('Retained raw source frame is not available.');
       }
 
-      const { activeDigicamId, digicamSettings } = useDigicamStore.getState();
+      const { activeDigicamId, activeDigicam, digicamSettings } = useDigicamStore.getState();
 
       const newBlob = await reprocessFrame(
         source,
@@ -848,7 +863,8 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
           nvHexGrid: nightVisionHexGrid ? 1.0 : 0.0,
         },
         activeDigicamId,
-        digicamSettings
+        digicamSettings,
+        activeDigicam?.id === activeDigicamId ? activeDigicam : undefined
       );
 
       const updatedResult: CaptureResult = {

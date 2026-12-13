@@ -8,12 +8,14 @@ export interface GalleryGridProps {
     photoId: string,
     rect?: { top: number; left: number; width: number; height: number }
   ) => void;
+  onToggleFavorite?: (photoId: string) => void;
   className?: string;
 }
 
 export const GalleryGrid: FC<GalleryGridProps> = ({
   photos,
   onSelectPhoto,
+  onToggleFavorite,
   className = '',
 }) => {
   return (
@@ -27,6 +29,7 @@ export const GalleryGrid: FC<GalleryGridProps> = ({
             key={photo.id}
             photo={photo}
             onClick={onSelectPhoto}
+            onToggleFavorite={onToggleFavorite}
           />
         ))}
       </div>

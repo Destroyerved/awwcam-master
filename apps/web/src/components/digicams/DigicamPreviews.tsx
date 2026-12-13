@@ -1,5 +1,6 @@
 import { type FC } from 'react';
-import { DIGICAM_REGISTRY } from '../../digicams/registry';
+import { ALL_FILM_PROFILES } from '../../digicams/registry';
+import { useDigicamStore } from '../../stores/digicamStore';
 
 export interface DigicamPreviewProps {
   id: string;
@@ -8,7 +9,11 @@ export interface DigicamPreviewProps {
 }
 
 export const DigicamPreview: FC<DigicamPreviewProps> = ({ id, className = '', isSelected = false }) => {
-  const swatch = DIGICAM_REGISTRY.find((profile) => profile.id === id)?.swatch;
+  const customProfiles = useDigicamStore((state) => state.customProfiles);
+  const profile =
+    customProfiles.find((p) => p.id === id) ??
+    ALL_FILM_PROFILES.find((p) => p.id === id);
+  const swatch = !id.startsWith('ccd-') ? profile?.swatch : undefined;
 
   return (
     <div

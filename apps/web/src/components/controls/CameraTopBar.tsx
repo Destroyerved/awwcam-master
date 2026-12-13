@@ -5,8 +5,10 @@ import { useCameraStore } from '../../stores/cameraStore';
 import { useDigicamStore } from '../../stores/digicamStore';
 import { useFilterStore } from '../../stores/filterStore';
 import { useFullscreen } from '../../hooks/useFullscreen';
+import { usePlatformExperience } from '../../hooks/usePlatformExperience';
 import { getDigicamById } from '../../digicams/registry';
 import { getPhotoModeById } from '../../photoModes';
+import { isCloudSyncEnabled } from '../../services/api/syncConfig';
 
 export interface CameraTopBarProps {
   className?: string;
@@ -14,15 +16,35 @@ export interface CameraTopBarProps {
 }
 
 export const CameraTopBar: FC<CameraTopBarProps> = ({ className = '', onToggleFacing }) => {
-  const { togglePanel, activePanel, activeSidebar, hudVisible, setCurrentScreen, isPhotoModeSidebarOpen, isAdjustOpen, isFiltersSidebarOpen } = useUIStore();
+  const {
+    togglePanel,
+    activePanel,
+    activeSidebar,
+    hudVisible,
+    setCurrentScreen,
+    isPhotoModeSidebarOpen,
+    isAdjustOpen,
+    isFiltersSidebarOpen,
+    desktopWorkspaceMode,
+    setDesktopWorkspaceMode,
+    toggleShortcutHelp,
+    setDiagnosticsOpen,
+    setAuthModalOpen,
+  } = useUIStore();
   const { timerMode, setTimerMode, flashMode, cycleFlashMode } = useCaptureStore();
   const { facingMode, toggleFacingMode } = useCameraStore();
-  const { activeDigicamId, isDigicamSidebarOpen } = useDigicamStore();
+  const { activeDigicamId, isDigicamSidebarOpen, customProfiles } = useDigicamStore();
   const { activePhotoModeId } = useFilterStore();
   const { isFullscreen, toggleFullscreen } = useFullscreen();
+  const { isDesktopStudio } = usePlatformExperience();
 
-  const isSidebarOpen = activeSidebar !== 'none' || isDigicamSidebarOpen || isFiltersSidebarOpen || isPhotoModeSidebarOpen || isAdjustOpen;
-  const activeDigicam = activeDigicamId ? getDigicamById(activeDigicamId) : null;
+  const isSidebarOpen =
+    activeSidebar !== 'none' ||
+    isDigicamSidebarOpen ||
+    isFiltersSidebarOpen ||
+    isPhotoModeSidebarOpen ||
+    isAdjustOpen;
+  const activeDigicam = activeDigicamId ? getDigicamById(activeDigicamId, customProfiles) : null;
   const isPhotoModeActive = Boolean(activePhotoModeId && activePhotoModeId !== 'none');
   const activePhotoMode = isPhotoModeActive ? getPhotoModeById(activePhotoModeId) : null;
 
@@ -83,6 +105,59 @@ export const CameraTopBar: FC<CameraTopBarProps> = ({ className = '', onToggleFa
             </span>
           </div>
         </button>
+
+        {/* Desktop Mode Switcher: CAMERA | STUDIO | GALLERY */}
+        {isDesktopStudio && (
+          <div
+            data-testid="desktop-mode-switcher"
+            role="tablist"
+            aria-label="Workspace Mode"
+            className="hidden lg:flex items-center bg-black/75 backdrop-blur-xl border border-white/15 p-0.5 rounded-full"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={desktopWorkspaceMode === 'camera'}
+              data-testid="mode-switch-camera"
+              onClick={() => setDesktopWorkspaceMode('camera')}
+              className={`px-2.5 py-1 rounded-full font-mono text-[9px] uppercase tracking-wider cursor-pointer ${
+                desktopWorkspaceMode === 'camera'
+                  ? 'bg-[#F5F5F0] text-black font-bold'
+                  : 'text-gray-300 hover:text-white'
+              }`}
+            >
+              CAMERA
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={desktopWorkspaceMode === 'studio'}
+              data-testid="mode-switch-studio"
+              onClick={() => setDesktopWorkspaceMode('studio')}
+              className={`px-2.5 py-1 rounded-full font-mono text-[9px] uppercase tracking-wider cursor-pointer ${
+                desktopWorkspaceMode === 'studio'
+                  ? 'bg-[#E8492A] text-white font-bold'
+                  : 'text-gray-300 hover:text-white'
+              }`}
+            >
+              STUDIO
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={desktopWorkspaceMode === 'gallery'}
+              data-testid="mode-switch-gallery"
+              onClick={() => setDesktopWorkspaceMode('gallery')}
+              className={`px-2.5 py-1 rounded-full font-mono text-[9px] uppercase tracking-wider cursor-pointer ${
+                desktopWorkspaceMode === 'gallery'
+                  ? 'bg-[#F5F5F0] text-black font-bold'
+                  : 'text-gray-300 hover:text-white'
+              }`}
+            >
+              GALLERY
+            </button>
+          </div>
+        )}
       </div>
 
       {/* ── RIGHT CLUSTER: Minimal Camera Function Controls ── */}
@@ -144,6 +219,43 @@ export const CameraTopBar: FC<CameraTopBarProps> = ({ className = '', onToggleFa
           </svg>
           <span className="hidden sm:inline text-[9px]">{isFront ? 'FRONT' : 'REAR'}</span>
         </button>
+
+        {/* Diagnostics Button */}
+        <button
+          type="button"
+          onClick={() => setDiagnosticsOpen(true)}
+          data-testid="top-diagnostics-btn"
+          aria-label="Open Device Capabilities & Diagnostics"
+          className="hidden md:flex items-center gap-1 px-2.5 py-1.5 rounded-full font-mono text-[10px] tracking-widest uppercase bg-black/40 text-gray-300 border border-white/10 hover:text-white hover:border-white/20 transition-all cursor-pointer min-h-[38px]"
+        >
+          <span>DIAG</span>
+        </button>
+
+        {/* Optional Sync / Account Button */}
+        {isCloudSyncEnabled() && (
+          <button
+            type="button"
+            onClick={() => setAuthModalOpen(true)}
+            data-testid="top-sync-btn"
+            aria-label="Open Optional Account & Sync"
+            className="hidden md:flex items-center gap-1 px-2.5 py-1.5 rounded-full font-mono text-[10px] tracking-widest uppercase bg-black/40 text-gray-300 border border-white/10 hover:text-white hover:border-white/20 transition-all cursor-pointer min-h-[38px]"
+          >
+            <span>SYNC</span>
+          </button>
+        )}
+
+        {/* Keyboard Shortcuts Help (Desktop) */}
+        {isDesktopStudio && (
+          <button
+            type="button"
+            onClick={toggleShortcutHelp}
+            data-testid="top-shortcuts-btn"
+            aria-label="Open Keyboard Shortcuts"
+            className="hidden lg:flex items-center justify-center w-9 h-9 rounded-full font-mono text-xs bg-black/40 text-gray-300 border border-white/10 hover:text-white hover:border-white/20 cursor-pointer"
+          >
+            ?
+          </button>
+        )}
 
         {/* Fullscreen Button */}
         <button

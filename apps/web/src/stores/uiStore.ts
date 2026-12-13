@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { UIPanel, AppScreen, TerminalTheme, TerminalAccent } from '../types/ui';
+import { UIPanel, AppScreen, WorkspaceMode, TerminalTheme, TerminalAccent } from '../types/ui';
 import { useDigicamStore } from './digicamStore';
 
 export type ActiveSidebar = 'none' | 'digicam' | 'filters' | 'photo-mode' | 'adjust' | 'gallery' | 'frames';
@@ -9,6 +9,11 @@ export interface UIState {
   activePanel: UIPanel;
   activeSidebar: ActiveSidebar;
   activeCameraSection: 'look' | 'mode' | 'tone' | 'palette';
+  desktopWorkspaceMode: WorkspaceMode;
+  studioSelectedPhotoId: string | null;
+  isShortcutHelpOpen: boolean;
+  isDiagnosticsOpen: boolean;
+  isAuthModalOpen: boolean;
   isPhotoModeSidebarOpen: boolean;
   isAdjustOpen: boolean;
   isFiltersSidebarOpen: boolean;
@@ -32,6 +37,12 @@ export interface UIState {
   setActiveSidebar: (sidebar: ActiveSidebar) => void;
   toggleSidebar: (sidebar: ActiveSidebar) => void;
   setActiveCameraSection: (section: 'look' | 'mode' | 'tone' | 'palette') => void;
+  setDesktopWorkspaceMode: (mode: WorkspaceMode) => void;
+  setStudioSelectedPhotoId: (id: string | null) => void;
+  setShortcutHelpOpen: (open: boolean) => void;
+  toggleShortcutHelp: () => void;
+  setDiagnosticsOpen: (open: boolean) => void;
+  setAuthModalOpen: (open: boolean) => void;
   setPhotoModeSidebarOpen: (open: boolean) => void;
   togglePhotoModeSidebar: () => void;
   setAdjustOpen: (open: boolean) => void;
@@ -62,6 +73,11 @@ const initialState = {
   activePanel: 'none' as UIPanel,
   activeSidebar: 'none' as ActiveSidebar,
   activeCameraSection: 'look' as 'look' | 'mode' | 'tone' | 'palette',
+  desktopWorkspaceMode: 'camera' as WorkspaceMode,
+  studioSelectedPhotoId: null as string | null,
+  isShortcutHelpOpen: false,
+  isDiagnosticsOpen: false,
+  isAuthModalOpen: false,
   isPhotoModeSidebarOpen: false,
   isAdjustOpen: false,
   isFiltersSidebarOpen: false,
@@ -109,6 +125,17 @@ export const useUIStore = create<UIState>((set) => ({
     });
   },
   setActiveCameraSection: (activeCameraSection) => set({ activeCameraSection }),
+  setDesktopWorkspaceMode: (desktopWorkspaceMode) =>
+    set({
+      desktopWorkspaceMode,
+      activePanel: desktopWorkspaceMode === 'gallery' ? 'gallery' : 'none',
+    }),
+  setStudioSelectedPhotoId: (studioSelectedPhotoId) => set({ studioSelectedPhotoId }),
+  setShortcutHelpOpen: (isShortcutHelpOpen) => set({ isShortcutHelpOpen }),
+  toggleShortcutHelp: () =>
+    set((state) => ({ isShortcutHelpOpen: !state.isShortcutHelpOpen })),
+  setDiagnosticsOpen: (isDiagnosticsOpen) => set({ isDiagnosticsOpen }),
+  setAuthModalOpen: (isAuthModalOpen) => set({ isAuthModalOpen }),
   setPhotoModeSidebarOpen: (isPhotoModeSidebarOpen) => set({ isPhotoModeSidebarOpen }),
   togglePhotoModeSidebar: () =>
     set((state) => ({ isPhotoModeSidebarOpen: !state.isPhotoModeSidebarOpen })),
@@ -142,13 +169,15 @@ export const useUIStore = create<UIState>((set) => ({
   setHasBooted: (hasBooted) => set({ hasBooted }),
   closeAllPanels: () => {
     useDigicamStore.setState({ isDigicamSidebarOpen: false });
-    set({
+    set((state) => ({
       activePanel: 'none',
       activeSidebar: 'none',
       isPhotoModeSidebarOpen: false,
       isAdjustOpen: false,
       isFiltersSidebarOpen: false,
-    });
+      desktopWorkspaceMode:
+        state.desktopWorkspaceMode === 'gallery' ? 'camera' : state.desktopWorkspaceMode,
+    }));
   },
   resetUI: () => set(initialState),
 }));

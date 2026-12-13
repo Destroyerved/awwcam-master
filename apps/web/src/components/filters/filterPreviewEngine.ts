@@ -285,7 +285,7 @@ export function generateFilterPreview(filter: FilterDefinition): string {
 
     previewCache.set(filter.id, dataUrl);
     return dataUrl;
-  } catch (_e) {
+  } catch {
     const fallback = createFallbackVectorThumbnail(filter);
     previewCache.set(filter.id, fallback);
     return fallback;

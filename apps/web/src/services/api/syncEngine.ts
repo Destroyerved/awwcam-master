@@ -1,5 +1,8 @@
-import { apiClient } from './apiClient';
+import type { SyncDeltaResponse } from '@awwcam/shared-types';
+import { apiClient, sharedApiClient } from './apiClient';
+import { getClientId } from './clientIdentity';
 import { photoRepository } from '../../storage/photoRepository';
+import { preferencesRepository } from '../../storage/preferencesRepository';
 import { syncQueueRepository } from '../../storage/syncQueueRepository';
 import { SyncQueueItem } from '../../storage/db';
 import { useGalleryStore } from '../../stores/galleryStore';
@@ -34,6 +37,7 @@ export interface SyncEngineStatus {
   failedUploads: number;
   lastSyncTime?: number;
   lastError?: string;
+  isAuthenticated?: boolean;
 }
 
 export class SyncEngine {
@@ -71,6 +75,7 @@ export class SyncEngine {
       failedUploads,
       lastSyncTime: this.lastSyncTime,
       lastError: this.lastError,
+      isAuthenticated: sharedApiClient.isAuthenticated(),
     };
 
     for (const listener of this.listeners) {
@@ -108,23 +113,24 @@ export class SyncEngine {
    * Resets nextRetryAt for all queue items so pending items are retried right away.
    */
   public async syncNow(): Promise<SyncEngineStatus> {
-    // 1. Reset retry timers for all pending queue items
     const queue = await syncQueueRepository.getAllItems();
     for (const item of queue) {
       item.nextRetryAt = Date.now();
       await syncQueueRepository.updateItem(item);
     }
 
-    // 2. Process queue
     await this.processQueue();
 
-    // 3. Emit and return final status
+    if (sharedApiClient.isAuthenticated() && isCloudSyncEnabled()) {
+      await this.pullDeltaSync();
+    }
+
     const finalQueue = await syncQueueRepository.getAllItems();
     const pendingUploads = finalQueue.filter((q) => q.operation === 'upload').length;
     const pendingDeletes = finalQueue.filter((q) => q.operation === 'delete').length;
     const failedUploads = finalQueue.filter((q) => (q.retryCount || 0) >= MAX_SYNC_RETRIES).length;
 
-    const status: SyncEngineStatus = {
+    return {
       isOnline: this.isOnline,
       isSyncing: this.isProcessing,
       pendingUploads,
@@ -132,9 +138,56 @@ export class SyncEngine {
       failedUploads,
       lastSyncTime: this.lastSyncTime,
       lastError: this.lastError,
+      isAuthenticated: sharedApiClient.isAuthenticated(),
     };
+  }
 
-    return status;
+  /**
+   * Performs authenticated delta sync using @awwcam/api-client when signed in.
+   */
+  public async pullDeltaSync(): Promise<SyncDeltaResponse | null> {
+    if (!sharedApiClient.isAuthenticated() || !isCloudSyncEnabled()) {
+      return null;
+    }
+
+    try {
+      const sinceCursor = await preferencesRepository.getSyncCursor();
+      const res = await sharedApiClient.syncDelta({
+        sinceCursor,
+        deviceId: getClientId(),
+        mutations: [],
+      });
+
+      if (!res.ok || !res.data) {
+        return null;
+      }
+
+      if (typeof res.data.nextCursor === 'number') {
+        await preferencesRepository.saveSyncCursor(res.data.nextCursor);
+      }
+
+      // Reconcile server photo updates onto matching local records
+      for (const remote of res.data.photos) {
+        if (remote.uploadId) {
+          const allLocal = await photoRepository.getAllPhotos();
+          const match = allLocal.find(
+            (p) => p.serverId === remote.id || p.uploadId === remote.uploadId
+          );
+          if (match) {
+            await photoRepository.updatePhotoSyncStatus(match.id, {
+              syncStatus: 'SYNCED',
+              serverId: remote.id,
+            });
+          }
+        }
+      }
+
+      this.lastSyncTime = Date.now();
+      this.emitStatus();
+      return res.data;
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -177,20 +230,17 @@ export class SyncEngine {
       return;
     }
 
-    // If already synced with a serverId, remove from queue
     if (photo.syncStatus === 'SYNCED' && photo.serverId) {
       await syncQueueRepository.removeItem(item.id);
       return;
     }
 
-    // 1. Mark as UPLOADING in IndexedDB and update gallery store
     await photoRepository.updatePhotoSyncStatus(photo.id, {
       syncStatus: 'UPLOADING',
       lastSyncAttempt: Date.now(),
     });
     useGalleryStore.getState().updatePhotoSyncStatus?.(photo.id, 'UPLOADING');
 
-    // 2. Prepare multipart upload payload with idempotency key
     const uploadId = photo.uploadId || `up_${photo.id}`;
     const formData = new FormData();
     formData.append('id', uploadId);
@@ -199,9 +249,19 @@ export class SyncEngine {
     formData.append('height', String(photo.height));
     formData.append('aspectRatio', photo.aspectRatio);
     formData.append('look', photo.filterId || 'classic');
+    formData.append('filmProfileId', photo.filmProfileId || 'ccd-03');
     formData.append('adjustments', JSON.stringify(photo.adjustments || {}));
     formData.append('createdAt', String(photo.timestamp));
-    // Ensure blob is an instance of window.Blob for jsdom / browser FormData compatibility
+    if (photo.editRecipe) {
+      formData.append('editRecipe', JSON.stringify(photo.editRecipe));
+    }
+    if (photo.exifMetadata) {
+      formData.append('exif', JSON.stringify(photo.exifMetadata));
+    }
+    if (typeof photo.isFavorite === 'boolean') {
+      formData.append('isFavorite', String(photo.isFavorite));
+    }
+
     const fileBlob =
       typeof window !== 'undefined' && window.Blob
         ? new window.Blob([photo.blob], { type: photo.blob.type || 'image/jpeg' })
@@ -217,10 +277,11 @@ export class SyncEngine {
       formData.append('thumbnail', thumbBlob, 'thumbnail.jpg');
     }
 
-    const res = await apiClient.uploadPhoto(formData, uploadId);
+    const res = sharedApiClient.isAuthenticated()
+      ? await sharedApiClient.uploadPhoto(formData, uploadId)
+      : await apiClient.uploadPhoto(formData, uploadId);
 
     if (res.ok && res.data?.id) {
-      // SUCCESS: record serverId and mark as SYNCED
       const serverId = res.data.id;
       await photoRepository.updatePhotoSyncStatus(photo.id, {
         syncStatus: 'SYNCED',
@@ -239,10 +300,8 @@ export class SyncEngine {
       const effectiveErrorMsg = res.error?.message || friendlyErrorMsg;
 
       if (isTransientError(status, code)) {
-        // Transient network / server failure: increment retry count and schedule backoff
         const nextRetryCount = (item.retryCount || 0) + 1;
         if (nextRetryCount >= MAX_SYNC_RETRIES) {
-          // Reached max retries -> Mark FAILED
           await photoRepository.updatePhotoSyncStatus(photo.id, {
             syncStatus: 'FAILED',
             retryCount: nextRetryCount,
@@ -251,10 +310,9 @@ export class SyncEngine {
           useGalleryStore.getState().updatePhotoSyncStatus?.(photo.id, 'FAILED');
           item.retryCount = nextRetryCount;
           item.error = effectiveErrorMsg;
-          item.nextRetryAt = Date.now() + 86_400_000; // Hold retry until manual trigger
+          item.nextRetryAt = Date.now() + 86_400_000;
           await syncQueueRepository.updateItem(item);
         } else {
-          // Schedule exponential backoff
           const delay = calculateBackoffMs(nextRetryCount);
           await photoRepository.updatePhotoSyncStatus(photo.id, {
             syncStatus: 'LOCAL',
@@ -268,7 +326,6 @@ export class SyncEngine {
           await syncQueueRepository.updateItem(item);
         }
       } else {
-        // Permanent failure (400, 403, 413, invalid format) -> Mark FAILED and do not retry
         await photoRepository.updatePhotoSyncStatus(photo.id, {
           syncStatus: 'FAILED',
           syncError: effectiveErrorMsg,
@@ -281,16 +338,16 @@ export class SyncEngine {
 
   private async processDeleteItem(item: SyncQueueItem): Promise<void> {
     if (!item.serverId) {
-      // No server ID needed to delete, hard remove local record
       await photoRepository.purgePhoto(item.localId);
       await syncQueueRepository.removeItem(item.id);
       return;
     }
 
-    const res = await apiClient.delete(`/api/photos/${encodeURIComponent(item.serverId)}`);
+    const res = sharedApiClient.isAuthenticated()
+      ? await sharedApiClient.deletePhoto(item.serverId)
+      : await apiClient.delete(`/api/photos/${encodeURIComponent(item.serverId)}`);
 
     if (res.ok || res.status === 404) {
-      // Success or already deleted on server -> hard purge local record
       await photoRepository.purgePhoto(item.localId);
       await syncQueueRepository.removeItem(item.id);
       useGalleryStore.getState().removePhoto(item.localId);
@@ -306,7 +363,6 @@ export class SyncEngine {
         item.nextRetryAt = Date.now() + delay;
         await syncQueueRepository.updateItem(item);
       } else {
-        // Permanent error -> purge anyway to prevent stale state
         await photoRepository.purgePhoto(item.localId);
         await syncQueueRepository.removeItem(item.id);
         useGalleryStore.getState().removePhoto(item.localId);

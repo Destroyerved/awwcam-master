@@ -1,3 +1,4 @@
+import type { EditRecipe, ExifMetadata } from '@awwcam/shared-types';
 import { getDB, closeDB, StoredPhotoRecord, LocalPhotoSyncStatus } from './db';
 import { syncQueueRepository } from './syncQueueRepository';
 import { requestPersistentStorage } from './persistence';
@@ -21,7 +22,7 @@ export function isQuotaExceededError(err: unknown): boolean {
   if (err instanceof DOMException && (err.name === 'QuotaExceededError' || err.code === 22)) {
     return true;
   }
-  if (typeof err === 'object' && 'name' in err && (err as any).name === 'QuotaExceededError') {
+  if (typeof err === 'object' && 'name' in err && (err as { name?: unknown }).name === 'QuotaExceededError') {
     return true;
   }
   if (err instanceof Error && err.message.toLowerCase().includes('quota')) {
@@ -62,6 +63,13 @@ export interface SavePhotoInput {
   duotoneHighlightColor?: string;
   duotoneStrength?: number;
   duotoneMidpoint?: number;
+
+  // v3 Studio & Library metadata
+  filmProfileId?: string;
+  isFavorite?: boolean;
+  albumIds?: string[];
+  editRecipe?: EditRecipe;
+  exifMetadata?: ExifMetadata;
 }
 
 function loadImageFromBlob(blob: Blob): Promise<HTMLImageElement> {
@@ -181,6 +189,11 @@ export const photoRepository = {
       digicamProfile: input.digicamProfile,
       photoMode: input.photoMode,
       filterName: input.filterName,
+      ...(input.filmProfileId ? { filmProfileId: input.filmProfileId } : {}),
+      ...(typeof input.isFavorite === 'boolean' ? { isFavorite: input.isFavorite } : {}),
+      ...(input.albumIds ? { albumIds: input.albumIds } : {}),
+      ...(input.editRecipe ? { editRecipe: input.editRecipe } : {}),
+      ...(input.exifMetadata ? { exifMetadata: input.exifMetadata } : {}),
     };
 
     // Retain only relevant Color Treatment metadata (no redundant null fields)
@@ -202,6 +215,18 @@ export const photoRepository = {
       try {
         const db = await getDB();
         await db.put('photos', record);
+
+        if (input.editRecipe) {
+          try {
+            await db.put('editRecipes', {
+              photoId: id,
+              editRecipe: input.editRecipe,
+              updatedAt: Date.now(),
+            });
+          } catch {
+            // Non-critical secondary store mirror
+          }
+        }
 
         // Ask the browser not to evict the photo library under storage pressure (fire and forget)
         void requestPersistentStorage();
@@ -239,7 +264,6 @@ export const photoRepository = {
           // Ignore close error
         }
 
-        // Exponential backoff: 50ms, 150ms
         await new Promise((resolve) => setTimeout(resolve, attempt * 50));
       }
     }
@@ -271,6 +295,132 @@ export const photoRepository = {
     };
 
     await db.put('photos', updated);
+  },
+
+  /**
+   * Toggles isFavorite flag for a photo in IndexedDB.
+   */
+  async toggleFavorite(id: string): Promise<boolean> {
+    const db = await getDB();
+    const existing = await db.get('photos', id);
+    if (!existing) return false;
+    const nextFav = !existing.isFavorite;
+    await db.put('photos', {
+      ...existing,
+      isFavorite: nextFav,
+      version: (existing.version ?? 1) + 1,
+    });
+    return nextFav;
+  },
+
+  /**
+   * Updates EXIF / descriptive metadata (title, caption, tags, GPS strip) non-destructively.
+   */
+  async updatePhotoMetadata(
+    id: string,
+    exifMetadata: ExifMetadata
+  ): Promise<StoredPhotoRecord | undefined> {
+    const db = await getDB();
+    const existing = await db.get('photos', id);
+    if (!existing) return undefined;
+    const updated: StoredPhotoRecord = {
+      ...existing,
+      exifMetadata: {
+        ...existing.exifMetadata,
+        ...exifMetadata,
+      },
+      version: (existing.version ?? 1) + 1,
+    };
+    await db.put('photos', updated);
+    return updated;
+  },
+
+  /**
+   * Updates a photo's rendered blob + editRecipe non-destructively while keeping rawBlob pristine.
+   */
+  async updatePhotoRecipe(
+    id: string,
+    updates: {
+      blob?: Blob;
+      thumbnailBlob?: Blob;
+      editRecipe?: EditRecipe;
+      filterId?: string;
+      filterName?: string;
+      digicamProfile?: string;
+      filmProfileId?: string;
+      photoMode?: string;
+      adjustments?: AdjustmentValues;
+      aspectRatio?: AspectRatio;
+      aspectRatioLabel?: string;
+      frameStyle?: string;
+      grainPreset?: string;
+      grainDensity?: number;
+      width?: number;
+      height?: number;
+      colorTreatmentType?: 'none' | 'monochrome' | 'duotone';
+      monochromeColor?: string;
+      monochromeStrength?: number;
+      duotoneShadowColor?: string;
+      duotoneHighlightColor?: string;
+      duotoneStrength?: number;
+      duotoneMidpoint?: number;
+    }
+  ): Promise<StoredPhotoRecord | undefined> {
+    const db = await getDB();
+    const existing = await db.get('photos', id);
+    if (!existing) return undefined;
+
+    let nextThumb = updates.thumbnailBlob ?? existing.thumbnailBlob;
+    if (updates.blob && !updates.thumbnailBlob) {
+      try {
+        nextThumb = await generateThumbnail(updates.blob, 320);
+      } catch {
+        nextThumb = updates.blob;
+      }
+    }
+
+    const updated: StoredPhotoRecord = {
+      ...existing,
+      rawBlob: existing.rawBlob ?? existing.blob,
+      ...(updates.blob ? { blob: updates.blob } : {}),
+      thumbnailBlob: nextThumb,
+      ...(updates.editRecipe ? { editRecipe: updates.editRecipe } : {}),
+      ...(updates.filterId !== undefined ? { filterId: updates.filterId } : {}),
+      ...(updates.filterName !== undefined ? { filterName: updates.filterName } : {}),
+      ...(updates.digicamProfile !== undefined ? { digicamProfile: updates.digicamProfile } : {}),
+      ...(updates.filmProfileId !== undefined ? { filmProfileId: updates.filmProfileId } : {}),
+      ...(updates.photoMode !== undefined ? { photoMode: updates.photoMode } : {}),
+      ...(updates.adjustments ? { adjustments: updates.adjustments } : {}),
+      ...(updates.aspectRatio !== undefined ? { aspectRatio: updates.aspectRatio } : {}),
+      ...(updates.aspectRatioLabel !== undefined ? { aspectRatioLabel: updates.aspectRatioLabel } : {}),
+      ...(updates.frameStyle !== undefined ? { frameStyle: updates.frameStyle } : {}),
+      ...(updates.grainPreset !== undefined ? { grainPreset: updates.grainPreset } : {}),
+      ...(updates.grainDensity !== undefined ? { grainDensity: updates.grainDensity } : {}),
+      ...(updates.width !== undefined ? { width: updates.width } : {}),
+      ...(updates.height !== undefined ? { height: updates.height } : {}),
+      ...(updates.colorTreatmentType !== undefined
+        ? {
+            colorTreatmentType: updates.colorTreatmentType,
+            monochromeColor: updates.monochromeColor,
+            monochromeStrength: updates.monochromeStrength,
+            duotoneShadowColor: updates.duotoneShadowColor,
+            duotoneHighlightColor: updates.duotoneHighlightColor,
+            duotoneStrength: updates.duotoneStrength,
+            duotoneMidpoint: updates.duotoneMidpoint,
+          }
+        : {}),
+      version: (existing.version ?? 1) + 1,
+    };
+
+    await db.put('photos', updated);
+    if (updates.editRecipe) {
+      await db.put('editRecipes', {
+        photoId: id,
+        editRecipe: updates.editRecipe,
+        updatedAt: Date.now(),
+      });
+    }
+    return updated;
   },
 
   /**
@@ -320,6 +470,7 @@ export const photoRepository = {
     } else {
       // Local only photo: delete immediately from store and queue
       await db.delete('photos', id);
+      await db.delete('editRecipes', id).catch(() => {});
       await syncQueueRepository.removeItemsForPhoto(id);
     }
   },
@@ -330,6 +481,7 @@ export const photoRepository = {
   async purgePhoto(id: string): Promise<void> {
     const db = await getDB();
     await db.delete('photos', id);
+    await db.delete('editRecipes', id).catch(() => {});
     await syncQueueRepository.removeItemsForPhoto(id);
   },
 
@@ -339,6 +491,7 @@ export const photoRepository = {
   async clearAllPhotos(): Promise<void> {
     const db = await getDB();
     await db.clear('photos');
+    await db.clear('editRecipes');
     await syncQueueRepository.clearQueue();
   },
 };

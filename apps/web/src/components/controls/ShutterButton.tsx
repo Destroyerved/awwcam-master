@@ -5,7 +5,7 @@ import { useUIStore } from '../../stores/uiStore';
 import { useCameraStore } from '../../stores/cameraStore';
 import { useDigicamStore } from '../../stores/digicamStore';
 import { useFrameStore } from '../../stores/frameStore';
-import { DIGICAM_REGISTRY } from '../../digicams/registry';
+import { getDigicamById } from '../../digicams/registry';
 import { getFilterById } from '../../filters/registry';
 import { getTintById, getPaletteById } from '../../filters/tints';
 import { CRT_PHOSPHOR_COLORS } from '../../photoModes/crt';
@@ -88,7 +88,7 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
   } = useColorTreatmentStore();
   const { soundEnabled } = useUIStore();
   const { facingMode, mirrorSelfies } = useCameraStore();
-  const { activeDigicamId, digicamSettings } = useDigicamStore();
+  const { activeDigicamId, digicamSettings, customProfiles } = useDigicamStore();
   const frameSettings = useFrameStore((state) => state.settings);
   const isFrontFacing = facingMode === 'user';
   const shouldMirror = isFrontFacing && mirrorSelfies;
@@ -202,7 +202,7 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
         customDimensions,
         outputResolution,
         frameSettings,
-        DIGICAM_REGISTRY.find((d) => d.id === activeDigicamId)?.name
+        getDigicamById(activeDigicamId, customProfiles).name
       );
 
       // Attach relevant Color Treatment metadata

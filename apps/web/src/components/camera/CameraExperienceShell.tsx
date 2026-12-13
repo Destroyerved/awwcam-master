@@ -1,5 +1,6 @@
 import { useRef, useEffect, type FC } from 'react';
 import { CameraViewport } from './CameraViewport';
+import { HardwareCameraControls } from './HardwareCameraControls';
 import type { CameraViewHandle } from './CameraView';
 import { CameraTopBar } from '../controls/CameraTopBar';
 import { CameraNavigationRail, type SidebarSection } from '../controls/CameraNavigationRail';
@@ -9,8 +10,14 @@ import { AspectRatioControl, TimerControl, PrimaryImageControls } from '../contr
 import { ReviewScreen } from '../review';
 import { GalleryView } from '../gallery';
 import { FirstTimeHint, DatamoshHint } from './index';
+import { ShortcutCheatsheetModal } from '../studio/ShortcutCheatsheetModal';
+import { CapabilityDiagnosticsModal } from '../diagnostics/CapabilityDiagnosticsModal';
+import { AuthSyncModal } from '../auth/AuthSyncModal';
 import { useUIStore, type ActiveSidebar } from '../../stores/uiStore';
 import { useCaptureStore } from '../../stores/captureStore';
+import { useDigicamStore } from '../../stores/digicamStore';
+import { usePlatformExperience } from '../../hooks/usePlatformExperience';
+import { useStudioShortcuts } from '../../hooks/useStudioShortcuts';
 import { CameraFacingMode } from '../../types/camera';
 
 export interface CameraExperienceShellProps {
@@ -35,9 +42,21 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
     toggleSidebar,
     closeAllPanels,
     hudVisible,
+    setDesktopWorkspaceMode,
+    setStudioSelectedPhotoId,
+    isShortcutHelpOpen,
+    setShortcutHelpOpen,
+    toggleShortcutHelp,
+    isDiagnosticsOpen,
+    setDiagnosticsOpen,
+    isAuthModalOpen,
+    setAuthModalOpen,
   } = useUIStore();
 
   const { flowState, lastCapturedResult } = useCaptureStore();
+  const setActiveDigicamId = useDigicamStore((state) => state.setActiveDigicamId);
+  const { isDesktopStudio } = usePlatformExperience();
+
   const isGalleryOpen = activePanel === 'gallery';
 
   // Support URL query parameters for direct sidebar QA testing
@@ -61,6 +80,28 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
     }
   }, [setActiveSidebar]);
 
+  // Global desktop shortcuts while in Camera / Gallery view
+  useStudioShortcuts({
+    enabled: isDesktopStudio,
+    onCapture: () => {
+      if (!isGalleryOpen && flowState === 'idle') {
+        const shutterBtn = document.querySelector('[data-testid="shutter-button"]') as HTMLButtonElement | null;
+        shutterBtn?.click();
+      }
+    },
+    onModeCamera: () => setDesktopWorkspaceMode('camera'),
+    onModeStudio: () => setDesktopWorkspaceMode('studio'),
+    onModeGallery: () =>
+      setDesktopWorkspaceMode(isGalleryOpen ? 'camera' : 'gallery'),
+    onSelectProfileByIndex: (id) => setActiveDigicamId(id),
+    onToggleHelp: toggleShortcutHelp,
+    onEscape: () => {
+      if (isShortcutHelpOpen) setShortcutHelpOpen(false);
+      else if (isDiagnosticsOpen) setDiagnosticsOpen(false);
+      else if (isAuthModalOpen) setAuthModalOpen(false);
+    },
+  });
+
   const handleToggleSidebar = (section: SidebarSection) => {
     toggleSidebar(section as ActiveSidebar);
   };
@@ -80,7 +121,7 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
         height: '100dvh',
       }}
     >
-      {/* ── C. FULLSCREEN CAMERA VIEWFINDER (WebGL canvas occupying entire background) ── */}
+      {/* ── C. FULLSCREEN CAMERA VIEWFINDER ── */}
       <CameraViewport
         ref={cameraViewRef}
         stream={stream}
@@ -97,7 +138,7 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
         onToggleSidebar={handleToggleSidebar}
       />
 
-      {/* ── D. RIGHT CONTEXTUAL SIDEBAR (Independent overlay, live video uninterrupted) ── */}
+      {/* ── D. RIGHT CONTEXTUAL SIDEBAR ── */}
       <CameraSidebarContainer
         activeSidebar={activeSidebar}
         onClose={handleCloseSidebar}
@@ -105,6 +146,14 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
           cameraViewRef.current?.setToneParametersDirect(params, durationMs);
         }}
       />
+
+      {/* ── CAPABILITY-GATED HARDWARE TRACK CONTROLS (Zoom / EV / Torch when browser exposes them) ── */}
+      <div
+        className="fixed bottom-20 sm:bottom-24 left-1/2 -translate-x-1/2 z-30 pointer-events-none"
+        style={{ opacity: hudVisible ? 1 : 0 }}
+      >
+        <HardwareCameraControls stream={stream} />
+      </div>
 
       {/* ── E. BOTTOM SHOOTING CONTROLS DOCK ── */}
       <CameraBottomDock
@@ -148,17 +197,30 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
       )}
 
       {/* ── REVIEW MODAL ── */}
-      {flowState === 'reviewing' && lastCapturedResult && (
-        <ReviewScreen />
-      )}
+      {flowState === 'reviewing' && lastCapturedResult && <ReviewScreen />}
 
       {/* ── GALLERY MODAL OVERLAY ── */}
       {isGalleryOpen && (
         <GalleryView
           onBackToCamera={closeAllPanels}
+          onOpenInStudio={(photoId) => {
+            setStudioSelectedPhotoId(photoId);
+            setDesktopWorkspaceMode('studio');
+          }}
           className="viewfinder-cover-enter"
         />
       )}
+
+      <ShortcutCheatsheetModal
+        isOpen={isShortcutHelpOpen}
+        onClose={() => setShortcutHelpOpen(false)}
+      />
+      <CapabilityDiagnosticsModal
+        isOpen={isDiagnosticsOpen}
+        onClose={() => setDiagnosticsOpen(false)}
+        stream={stream}
+      />
+      <AuthSyncModal isOpen={isAuthModalOpen} onClose={() => setAuthModalOpen(false)} />
     </div>
   );
 };

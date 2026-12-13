@@ -114,7 +114,7 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       duotoneSettings,
     } = useColorTreatmentStore();
     const { mirrorSelfies } = useCameraStore();
-    const { activeDigicamId, digicamSettings } = useDigicamStore();
+    const { activeDigicamId, activeDigicam, digicamSettings } = useDigicamStore();
     const isFrontFacing = facingMode === 'user';
     const shouldMirror = isFrontFacing && mirrorSelfies;
 
@@ -384,10 +384,14 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
     useEffect(() => {
       if (!rendererRef.current) return;
       if ('setDigicamProfile' in rendererRef.current) {
-        const glRenderer = rendererRef.current as any;
-        glRenderer.setDigicamProfile(activeDigicamId, digicamSettings);
+        const glRenderer = rendererRef.current as WebGL2Renderer;
+        glRenderer.setDigicamProfile(
+          activeDigicamId,
+          digicamSettings,
+          activeDigicam?.id === activeDigicamId ? activeDigicam : undefined
+        );
       }
-    }, [activeDigicamId, digicamSettings]);
+    }, [activeDigicamId, activeDigicam, digicamSettings]);
 
     // Helper functions to manage the requestAnimationFrame render loop
     const startRenderLoop = useCallback(() => {

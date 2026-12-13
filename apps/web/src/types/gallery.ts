@@ -1,3 +1,4 @@
+import type { EditRecipe, ExifMetadata } from '@awwcam/shared-types';
 import { AspectRatio } from './capture';
 import { AdjustmentValues } from './filter';
 import { LocalPhotoSyncStatus } from '../storage/db';
@@ -39,4 +40,12 @@ export interface PhotoMetadata {
   duotoneHighlightColor?: string;
   duotoneStrength?: number;
   duotoneMidpoint?: number;
+
+  // IndexedDB v3 extensions
+  filmProfileId?: string;
+  isFavorite?: boolean;
+  albumIds?: string[];
+  editRecipe?: EditRecipe;
+  exifMetadata?: ExifMetadata;
+  version?: number;
 }

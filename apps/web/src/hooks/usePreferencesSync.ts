@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { preferencesRepository } from '../storage/preferencesRepository';
+import { customProfileRepository } from '../storage/customProfileRepository';
 import { useFilterStore } from '../stores/filterStore';
 import { useCaptureStore } from '../stores/captureStore';
 import { useUIStore } from '../stores/uiStore';
@@ -11,6 +12,7 @@ export function usePreferencesSync() {
 
   const activeFilterId = useFilterStore((state) => state.activeFilterId);
   const activeDigicamId = useDigicamStore((state) => state.activeDigicamId);
+  const favoriteProfileIds = useDigicamStore((state) => state.favoriteProfileIds);
   const activeTintId = useFilterStore((state) => state.activeTintId);
   const activePaletteId = useFilterStore((state) => state.activePaletteId);
   const toneMode = useFilterStore((state) => state.toneMode);
@@ -27,14 +29,25 @@ export function usePreferencesSync() {
   const terminalAccent = useUIStore((state) => state.terminalAccent);
   const mirrorSelfies = useCameraStore((state) => state.mirrorSelfies);
 
-  // 1. Load preferences on start and hydrate Zustand stores
+  // 1. Load preferences, custom profiles, and favorite profiles on start and hydrate Zustand stores
   useEffect(() => {
     let isCancelled = false;
 
     async function loadInitialPreferences() {
       try {
-        const prefs = await preferencesRepository.getPreferences();
+        const [prefs, customProfiles, favoriteIds] = await Promise.all([
+          preferencesRepository.getPreferences(),
+          customProfileRepository.listCustomProfiles(),
+          preferencesRepository.getFavoriteProfiles(),
+        ]);
         if (isCancelled) return;
+
+        if (customProfiles.length > 0) {
+          useDigicamStore.getState().setCustomProfiles(customProfiles);
+        }
+        if (favoriteIds.length > 0) {
+          useDigicamStore.getState().setFavoriteProfileIds(favoriteIds);
+        }
 
         useFilterStore.getState().setActiveFilterId(prefs.filter);
         useDigicamStore.getState().hydrateDigicamId(prefs.digicam);
@@ -101,6 +114,12 @@ export function usePreferencesSync() {
     if (!isInitializedRef.current) return;
     preferencesRepository.savePreference('digicam', activeDigicamId);
   }, [activeDigicamId]);
+
+  // 2c. Save on change: Favorite profiles
+  useEffect(() => {
+    if (!isInitializedRef.current) return;
+    preferencesRepository.saveFavoriteProfiles(favoriteProfileIds);
+  }, [favoriteProfileIds]);
 
   // 3. Save on change: Tint & Palette & Custom values
   useEffect(() => {

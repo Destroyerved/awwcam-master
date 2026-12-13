@@ -2,6 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useCameraStore } from '../stores/cameraStore';
 import { NATIVE_RESUME_EVENT } from '../native/events';
 import { CameraDeviceInfo, CameraFacingMode, CameraStatus } from '../types/camera';
+import { webPermissionManager } from '../permissions/webPermissionManager';
+import {
+  applyTrackConstraint,
+  inspectTrackCapabilities,
+  type TrackHardwareCapabilities,
+} from '../capabilities/browserCapabilities';
 
 /**
  * Maps standard DOMException error names to application CameraStatus states.
@@ -62,11 +68,16 @@ export function mapCameraErrorToStatus(error: unknown): {
 
 export interface UseCameraStreamOptions {
   enabled?: boolean;
+  /** When true, holds at 'idle' until user triggers retry/explainAndRequest if permission is not yet requested. */
+  contextualPrePrompt?: boolean;
 }
 
 export function useCameraStream(options: UseCameraStreamOptions = {}) {
-  const { enabled = true } = options;
+  const { enabled = true, contextualPrePrompt = false } = options;
   const [stream, setStream] = useState<MediaStream | null>(null);
+  const [trackCapabilities, setTrackCapabilities] = useState<TrackHardwareCapabilities>(() =>
+    inspectTrackCapabilities(null)
+  );
   const streamRef = useRef<MediaStream | null>(null);
   const isMountedRef = useRef<boolean>(true);
   const operationIdRef = useRef<number>(0);
@@ -129,6 +140,11 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
     }
   }, [setDevices]);
 
+  const refreshTrackCapabilities = useCallback((mediaStream: MediaStream | null) => {
+    const videoTrack = mediaStream?.getVideoTracks?.()[0] ?? null;
+    setTrackCapabilities(inspectTrackCapabilities(videoTrack));
+  }, []);
+
   // Main stream acquisition with anti-leak and race condition protection
   const requestCamera = useCallback(
     async (targetDeviceId?: string | null, targetFacing?: CameraFacingMode) => {
@@ -139,7 +155,10 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
         stopTracks(streamRef.current);
         streamRef.current = null;
         activeDeviceTrackRef.current = null;
-        if (isMountedRef.current) setStream(null);
+        if (isMountedRef.current) {
+          setStream(null);
+          setTrackCapabilities(inspectTrackCapabilities(null));
+        }
       }
 
       if (!navigator?.mediaDevices?.getUserMedia) {
@@ -151,6 +170,7 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
         return;
       }
 
+      webPermissionManager.markExplained();
       setStatus('requesting');
       setErrorMessage(null);
 
@@ -177,17 +197,16 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
 
         // Check if unmounted or if another switch request supersedes this one
         if (!isMountedRef.current || operationIdRef.current !== currentOpId) {
-          // Immediately stop orphaned tracks to prevent leaks
           stopTracks(newStream);
           return;
         }
 
+        webPermissionManager.recordOutcome('granted');
         streamRef.current = newStream;
         setStream(newStream);
         setStatus('ready');
         setErrorMessage(null);
 
-        // Inspect active video track settings for deviceId, facingMode, and native resolution
         const videoTrack = newStream.getVideoTracks()[0];
         if (videoTrack) {
           const trackSettings = videoTrack.getSettings?.() || {};
@@ -208,13 +227,12 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
             setTrackResolution({ width: trackSettings.width, height: trackSettings.height });
           }
         }
+        refreshTrackCapabilities(newStream);
 
-        // Enumerate devices on grant to update labels and available inputs
         await enumerateVideoDevices();
       } catch (err) {
         if (!isMountedRef.current || operationIdRef.current !== currentOpId) return;
 
-        // If a specific device switch was requested and failed, flag as switch-failure
         if (deviceIdToUse) {
           setStatus('switch-failure');
           setErrorMessage(
@@ -222,6 +240,9 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
           );
         } else {
           const { status: mappedStatus, message } = mapCameraErrorToStatus(err);
+          if (mappedStatus === 'denied') {
+            webPermissionManager.recordOutcome('denied');
+          }
           setStatus(mappedStatus);
           setErrorMessage(message);
         }
@@ -229,6 +250,7 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
         streamRef.current = null;
         activeDeviceTrackRef.current = null;
         setStream(null);
+        setTrackCapabilities(inspectTrackCapabilities(null));
       }
     },
     [
@@ -241,6 +263,7 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
       setFacingMode,
       setTrackResolution,
       enumerateVideoDevices,
+      refreshTrackCapabilities,
     ]
   );
 
@@ -261,12 +284,23 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
   const toggleFacing = useCallback(async () => {
     const nextFacing: CameraFacingMode = facingMode === 'user' ? 'environment' : 'user';
     setFacingMode(nextFacing);
-    // Find matching device if available
     const matchingDevice = devices.find((d) => d.facingMode === nextFacing);
     const targetDeviceId = matchingDevice ? matchingDevice.deviceId : null;
     setActiveDeviceId(targetDeviceId);
     await requestCamera(targetDeviceId, nextFacing);
   }, [facingMode, devices, setFacingMode, setActiveDeviceId, requestCamera]);
+
+  const applyHardwareConstraint = useCallback(
+    async (patch: Record<string, unknown>): Promise<boolean> => {
+      const track = streamRef.current?.getVideoTracks?.()[0];
+      const ok = await applyTrackConstraint(track, patch);
+      if (ok) {
+        refreshTrackCapabilities(streamRef.current);
+      }
+      return ok;
+    },
+    [refreshTrackCapabilities]
+  );
 
   // Activate virtual test camera stream (for devices without webcams or restricted browser permissions)
   const useVirtualCamera = useCallback(
@@ -285,13 +319,19 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
       ]);
       setActiveDeviceId('virtual-test-cam');
       setTrackResolution({ width: customWidth, height: customHeight });
+      refreshTrackCapabilities(virtualStream);
     },
-    [stopTracks, setStatus, setErrorMessage, setDevices, setActiveDeviceId, setTrackResolution]
+    [
+      stopTracks,
+      setStatus,
+      setErrorMessage,
+      setDevices,
+      setActiveDeviceId,
+      setTrackResolution,
+      refreshTrackCapabilities,
+    ]
   );
 
-  // Android app: a camera request still pending (or denied) when the app comes back to the
-  // foreground is retried. This covers the WebView leaving the first getUserMedia() pending after
-  // the permission dialog, and users who enable the camera in Settings and switch back.
   const statusRef = useRef(status);
   statusRef.current = status;
   useEffect(() => {
@@ -305,7 +345,6 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
     return () => window.removeEventListener(NATIVE_RESUME_EVENT, handleResume);
   }, [enabled, requestCamera]);
 
-  // Listen to devicechange events
   useEffect(() => {
     const handleDeviceChange = () => {
       enumerateVideoDevices();
@@ -322,25 +361,54 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
     };
   }, [enumerateVideoDevices]);
 
-  // Initial mount and enabled status trigger
+  // Initial mount and enabled status trigger with request-once permission awareness
   useEffect(() => {
     isMountedRef.current = true;
-    if (enabled) {
-      if (typeof window !== 'undefined' && (window.location.search.includes('sensor=demo') || window.location.search.includes('demo=1'))) {
+    let cancelled = false;
+
+    const startup = async () => {
+      if (!enabled) {
+        if (streamRef.current) {
+          stopTracks(streamRef.current);
+          streamRef.current = null;
+          activeDeviceTrackRef.current = null;
+          setStream(null);
+          setTrackCapabilities(inspectTrackCapabilities(null));
+        }
+        return;
+      }
+
+      if (
+        typeof window !== 'undefined' &&
+        (window.location.search.includes('sensor=demo') || window.location.search.includes('demo=1'))
+      ) {
         useVirtualCamera();
-      } else {
-        requestCamera();
+        return;
       }
-    } else {
-      if (streamRef.current) {
-        stopTracks(streamRef.current);
-        streamRef.current = null;
-        activeDeviceTrackRef.current = null;
-        setStream(null);
+
+      // Check persisted / browser permission state to avoid auto-prompt loops on denial
+      const permissionCheck = await webPermissionManager.shouldAutoRequestCamera();
+      if (cancelled || !isMountedRef.current) return;
+
+      if (!permissionCheck.allowAutoRequest) {
+        setStatus('denied');
+        setErrorMessage(webPermissionManager.getGuidanceText(permissionCheck.flowState));
+        return;
       }
-    }
+
+      if (contextualPrePrompt && permissionCheck.flowState === 'not-requested') {
+        setStatus('idle');
+        setErrorMessage(null);
+        return;
+      }
+
+      await requestCamera();
+    };
+
+    void startup();
 
     return () => {
+      cancelled = true;
       isMountedRef.current = false;
       operationIdRef.current++;
       if (streamRef.current) {
@@ -349,7 +417,6 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
         activeDeviceTrackRef.current = null;
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled]);
 
   return {
@@ -360,6 +427,8 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
     activeDeviceId,
     facingMode,
     trackResolution,
+    trackCapabilities,
+    applyHardwareConstraint,
     retry: () => requestCamera(null),
     useVirtualCamera,
     switchDevice,
@@ -371,6 +440,7 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
         streamRef.current = null;
         activeDeviceTrackRef.current = null;
         setStream(null);
+        setTrackCapabilities(inspectTrackCapabilities(null));
       }
     },
   };
@@ -385,7 +455,7 @@ export function createVirtualCameraStream(
   customHeight = 1080
 ): MediaStream {
   if (typeof document === 'undefined') return {} as MediaStream;
-  
+
   const canvas = document.createElement('canvas');
   canvas.width = customWidth;
   canvas.height = customHeight;
@@ -400,7 +470,6 @@ export function createVirtualCameraStream(
     const w = canvas.width;
     const h = canvas.height;
 
-    // Rich retro scene gradient
     const bgGrad = ctx.createLinearGradient(0, 0, w, h);
     bgGrad.addColorStop(0, '#1E293B');
     bgGrad.addColorStop(0.5, '#0F172A');
@@ -408,7 +477,6 @@ export function createVirtualCameraStream(
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // Animated sun / light source
     const sunX = w * 0.5 + Math.sin(frame * 0.02) * 260;
     const sunY = h * 0.45 + Math.cos(frame * 0.02) * 90;
     const sunGrad = ctx.createRadialGradient(sunX, sunY, 20, sunX, sunY, 320);
@@ -420,7 +488,6 @@ export function createVirtualCameraStream(
     ctx.arc(sunX, sunY, 320, 0, Math.PI * 2);
     ctx.fill();
 
-    // Perspective horizon grid
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
     ctx.lineWidth = 1.5;
     const horizon = h * 0.65;
@@ -433,7 +500,6 @@ export function createVirtualCameraStream(
     }
     ctx.stroke();
 
-    // Center Focus Reticle
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
     ctx.lineWidth = 1.5;
     ctx.strokeRect(w * 0.5 - 70, h * 0.5 - 50, 140, 100);
@@ -444,7 +510,6 @@ export function createVirtualCameraStream(
     ctx.lineTo(w * 0.5, h * 0.5 + 20);
     ctx.stroke();
 
-    // HUD Watermark
     ctx.fillStyle = '#F5F5F0';
     ctx.font = 'bold 24px monospace';
     ctx.fillText('AWWCAM // VIRTUAL TEST SENSOR', 60, 80);

@@ -144,6 +144,12 @@ export const DigicamMark: FC<DigicamMarkProps> = ({ id, className = '', isSelect
     case 'film-10':
     case 'film-11':
     case 'film-12':
+    case 'film-13':
+    case 'film-14':
+    case 'film-15':
+    case 'film-16':
+    case 'film-17':
+    case 'film-18':
       // Film stocks share a 35mm canister mark
       return (
         <svg
@@ -165,6 +171,26 @@ export const DigicamMark: FC<DigicamMarkProps> = ({ id, className = '', isSelect
       );
 
     default:
+      if (id.startsWith('film-') || id.startsWith('custom-')) {
+        return (
+          <svg
+            data-testid="mark-film-canister"
+            className={`w-6 h-6 shrink-0 ${className}`}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke={strokeColor}
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <rect x="4" y="5" width="10" height="15" rx="2" />
+            <path d="M7 5V3h4v2" />
+            <path d="M14 8h6v9h-6" />
+            <path d="M16 8v9M18 8v9" strokeDasharray="1 1.5" />
+            <circle cx="9" cy="12.5" r="2" fill={isSelected ? fillColor : 'none'} />
+          </svg>
+        );
+      }
       return (
         <svg className={`w-6 h-6 shrink-0 ${className}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
           <rect x="3" y="6" width="18" height="14" rx="2" />

@@ -1,8 +1,10 @@
 import { useRef, useEffect, useCallback } from 'react';
 import { CameraExperienceShell, PermissionGate } from './components/camera';
+import { DesktopStudioWorkspace } from './components/studio';
 import { LandingView } from './components/landing';
 import { useCameraStream } from './hooks/useCameraStream';
 import { usePreferencesSync } from './hooks/usePreferencesSync';
+import { usePlatformExperience } from './hooks/usePlatformExperience';
 import { useUIStore } from './stores/uiStore';
 import { useDigicamStore } from './stores/digicamStore';
 import { useCaptureStore } from './stores/captureStore';
@@ -13,6 +15,10 @@ export default function App() {
   usePreferencesSync();
 
   const currentScreen = useUIStore((state) => state.currentScreen);
+  const desktopWorkspaceMode = useUIStore((state) => state.desktopWorkspaceMode);
+  const { isDesktopStudio } = usePlatformExperience();
+
+  const isStudioMode = isDesktopStudio && desktopWorkspaceMode === 'studio';
 
   const {
     stream,
@@ -21,7 +27,10 @@ export default function App() {
     retry,
     useVirtualCamera,
     facingMode,
-  } = useCameraStream({ enabled: currentScreen === 'camera' });
+    toggleFacing,
+  } = useCameraStream({
+    enabled: currentScreen === 'camera' && !isStudioMode,
+  });
 
   const {
     activePanel,
@@ -34,7 +43,7 @@ export default function App() {
     activeSidebar,
   } = useUIStore();
   const isDigicamSidebarOpen = useDigicamStore((state) => state.isDigicamSidebarOpen);
-  
+
   const { flowState, lastCapturedResult } = useCaptureStore();
 
   const isGalleryOpen = activePanel === 'gallery';
@@ -50,9 +59,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (currentScreen !== 'camera') return;
+    if (currentScreen !== 'camera' || isStudioMode) return;
 
-    // Don't fade while panels, overlays, or sidebars are open
     const hasOverlay =
       (typeof window !== 'undefined' && window.location.search.includes('hud=always')) ||
       activePanel !== 'none' ||
@@ -79,11 +87,23 @@ export default function App() {
       events.forEach((evt) => window.removeEventListener(evt, resetIdleTimer));
       if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
     };
-  }, [currentScreen, activePanel, activeSidebar, isDigicamSidebarOpen, isFiltersSidebarOpen, isPhotoModeSidebarOpen, isAdjustOpen, flowState, isGalleryOpen, resetIdleTimer]);
+  }, [
+    currentScreen,
+    isStudioMode,
+    activePanel,
+    activeSidebar,
+    isDigicamSidebarOpen,
+    isFiltersSidebarOpen,
+    isPhotoModeSidebarOpen,
+    isAdjustOpen,
+    flowState,
+    isGalleryOpen,
+    resetIdleTimer,
+  ]);
 
   // Global Escape keydown handler
   useEffect(() => {
-    if (currentScreen !== 'camera') return;
+    if (currentScreen !== 'camera' || isStudioMode) return;
 
     const handleGlobalKeyDown = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -109,7 +129,17 @@ export default function App() {
     return () => {
       window.removeEventListener('keydown', handleGlobalKeyDown);
     };
-  }, [currentScreen, activePanel, isFiltersSidebarOpen, isPhotoModeSidebarOpen, isAdjustOpen, lastCapturedResult, closeAllPanels, setCurrentScreen]);
+  }, [
+    currentScreen,
+    isStudioMode,
+    activePanel,
+    isFiltersSidebarOpen,
+    isPhotoModeSidebarOpen,
+    isAdjustOpen,
+    lastCapturedResult,
+    closeAllPanels,
+    setCurrentScreen,
+  ]);
 
   // 1. Top-Level Entry Screen: Art-Directed Camera Cabinet
   if (currentScreen === 'landing') {
@@ -127,6 +157,16 @@ export default function App() {
     );
   }
 
+  // 2. Desktop Studio Mode (3-pane dedicated desktop photography workspace)
+  if (isStudioMode) {
+    return (
+      <main className="fixed inset-0 w-full h-full bg-[#080808] text-foreground select-none overflow-hidden">
+        <DesktopStudioWorkspace />
+      </main>
+    );
+  }
+
+  // 3. Camera Viewfinder & Gallery Shell
   return (
     <main
       className="camera-viewport-fullscreen h-dvh-screen bg-background text-foreground select-none"
@@ -147,6 +187,7 @@ export default function App() {
         <CameraExperienceShell
           stream={stream}
           facingMode={facingMode}
+          onToggleFacing={toggleFacing}
         />
       </PermissionGate>
     </main>

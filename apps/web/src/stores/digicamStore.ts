@@ -1,6 +1,11 @@
 import { create } from 'zustand';
 import { DigicamProfile } from '../digicams/types';
-import { getDigicamById, CCD_03_POCKET } from '../digicams/registry';
+import {
+  getDigicamById,
+  CCD_03_POCKET,
+  registerCustomProfilesLookup,
+  type FilmProfileFilter,
+} from '../digicams/registry';
 import { useCaptureStore } from './captureStore';
 import { useFilterStore } from './filterStore';
 import { DEFAULT_FILTER_ID, getFilterById } from '../filters/registry';
@@ -42,6 +47,9 @@ export interface DigicamSettings {
   lensDistortion: number;   // 0.0 to 0.1 (barrel distortion)
   chromaticAberration: number; // 0.0 to 0.01
   jpegStrength: number;     // 0.0 to 1.0 (compression artifacting)
+  // Film engine extensions
+  filmStrength?: number;    // 0.0 to 1.0 (intensity mix for film/CCD profile)
+  bloomStrength?: number;   // 0.0 to 1.0 (override bloom intensity)
 }
 
 export function getInitialSettingsForProfile(profile: DigicamProfile): DigicamSettings {
@@ -55,6 +63,8 @@ export function getInitialSettingsForProfile(profile: DigicamProfile): DigicamSe
     lensDistortion: profile.lensDistortion,
     chromaticAberration: profile.chromaticAberration,
     jpegStrength: profile.jpegStrength,
+    filmStrength: profile.defaultStrength ?? 1.0,
+    bloomStrength: profile.film?.bloom ?? profile.bloom?.strength ?? 0.0,
   };
 }
 
@@ -63,6 +73,9 @@ export interface DigicamState {
   activeDigicam: DigicamProfile;
   digicamSettings: DigicamSettings;
   isDigicamSidebarOpen: boolean;
+  favoriteProfileIds: string[];
+  customProfiles: DigicamProfile[];
+  activeCategoryFilter: FilmProfileFilter;
 
   setActiveDigicamId: (id: string) => void;
   setActiveDigicam: (profile: DigicamProfile) => void;
@@ -72,6 +85,12 @@ export interface DigicamState {
   toggleDigicamSidebar: () => void;
   setDigicamSetting: <K extends keyof DigicamSettings>(key: K, value: DigicamSettings[K]) => void;
   resetDigicamSettings: () => void;
+  setFavoriteProfileIds: (ids: string[]) => void;
+  toggleFavoriteProfile: (id: string) => void;
+  setCustomProfiles: (profiles: DigicamProfile[]) => void;
+  addCustomProfile: (profile: DigicamProfile) => void;
+  removeCustomProfile: (id: string) => void;
+  setActiveCategoryFilter: (filter: FilmProfileFilter) => void;
 }
 
 export const useDigicamStore = create<DigicamState>((set, get) => {
@@ -81,9 +100,12 @@ export const useDigicamStore = create<DigicamState>((set, get) => {
     activeDigicam: defaultProfile,
     digicamSettings: getInitialSettingsForProfile(defaultProfile),
     isDigicamSidebarOpen: false,
+    favoriteProfileIds: [],
+    customProfiles: [],
+    activeCategoryFilter: 'all',
 
     setActiveDigicamId: (id: string) => {
-      const profile = getDigicamById(id);
+      const profile = getDigicamById(id, get().customProfiles);
       set({
         activeDigicamId: profile.id,
         activeDigicam: profile,
@@ -94,7 +116,7 @@ export const useDigicamStore = create<DigicamState>((set, get) => {
     },
 
     hydrateDigicamId: (id: string) => {
-      const profile = getDigicamById(id);
+      const profile = getDigicamById(id, get().customProfiles);
       set({
         activeDigicamId: profile.id,
         activeDigicam: profile,
@@ -130,5 +152,46 @@ export const useDigicamStore = create<DigicamState>((set, get) => {
         digicamSettings: getInitialSettingsForProfile(active),
       });
     },
+
+    setFavoriteProfileIds: (favoriteProfileIds) => set({ favoriteProfileIds }),
+
+    toggleFavoriteProfile: (id: string) => {
+      set((state) => {
+        const exists = state.favoriteProfileIds.includes(id);
+        return {
+          favoriteProfileIds: exists
+            ? state.favoriteProfileIds.filter((f) => f !== id)
+            : [...state.favoriteProfileIds, id],
+        };
+      });
+    },
+
+    setCustomProfiles: (customProfiles) => set({ customProfiles }),
+
+    addCustomProfile: (profile: DigicamProfile) => {
+      set((state) => ({
+        customProfiles: [
+          profile,
+          ...state.customProfiles.filter((p) => p.id !== profile.id),
+        ],
+      }));
+    },
+
+    removeCustomProfile: (id: string) => {
+      set((state) => ({
+        customProfiles: state.customProfiles.filter((p) => p.id !== id),
+        ...(state.activeDigicamId === id
+          ? {
+              activeDigicamId: CCD_03_POCKET.id,
+              activeDigicam: CCD_03_POCKET,
+              digicamSettings: getInitialSettingsForProfile(CCD_03_POCKET),
+            }
+          : {}),
+      }));
+    },
+
+    setActiveCategoryFilter: (activeCategoryFilter) => set({ activeCategoryFilter }),
   };
 });
+
+registerCustomProfilesLookup(() => useDigicamStore.getState().customProfiles);

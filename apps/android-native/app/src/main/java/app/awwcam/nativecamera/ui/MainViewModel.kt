@@ -1,0 +1,659 @@
+package app.awwcam.nativecamera.ui
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.Application
+import android.content.Context
+import android.location.Location
+import android.location.LocationManager
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import app.awwcam.nativecamera.AwwcamApplication
+import app.awwcam.nativecamera.camera.capabilities.CameraDeviceCapabilities
+import app.awwcam.nativecamera.camera.capabilities.DeviceCapabilityReport
+import app.awwcam.nativecamera.camera.capabilities.LensCapability
+import app.awwcam.nativecamera.camera.capabilities.LensFacing
+import app.awwcam.nativecamera.camera.controller.ActiveCameraParameters
+import app.awwcam.nativecamera.camera.controller.CameraSessionController
+import app.awwcam.nativecamera.camera.controller.CaptureFormat
+import app.awwcam.nativecamera.camera.controller.CaptureMode
+import app.awwcam.nativecamera.camera.controller.FlashSetting
+import app.awwcam.nativecamera.camera.controller.FocusModeSetting
+import app.awwcam.nativecamera.camera.controller.GridOverlayMode
+import app.awwcam.nativecamera.camera.controller.LiveAnalysisMetrics
+import app.awwcam.nativecamera.camera.controller.WhiteBalancePreset
+import app.awwcam.nativecamera.data.UserCameraPreferences
+import app.awwcam.nativecamera.data.db.AlbumEntity
+import app.awwcam.nativecamera.data.db.AlbumPhotoCrossRef
+import app.awwcam.nativecamera.data.db.PhotoEntity
+import app.awwcam.nativecamera.data.db.SyncStatus
+import app.awwcam.nativecamera.imaging.EditRecipe
+import app.awwcam.nativecamera.imaging.FilmProfile
+import app.awwcam.nativecamera.permissions.AppPermission
+import app.awwcam.nativecamera.permissions.ContextualTriggerAction
+import app.awwcam.nativecamera.permissions.PermissionSnapshot
+import app.awwcam.nativecamera.permissions.PermissionStatus
+import app.awwcam.nativecamera.procontrols.CameraControlLayout
+import app.awwcam.nativecamera.procontrols.ControlPresetId
+import app.awwcam.nativecamera.procontrols.PresetCatalog
+import app.awwcam.nativecamera.procontrols.ProControlId
+import app.awwcam.nativecamera.procontrols.ProControlResolver
+import app.awwcam.nativecamera.procontrols.ProControlRuntimeState
+import app.awwcam.nativecamera.procontrols.ResolvedProControl
+import app.awwcam.nativecamera.sync.ApiResponse
+import app.awwcam.nativecamera.sync.StorageQuotaDto
+import app.awwcam.nativecamera.sync.StoredAuthSession
+import app.awwcam.nativecamera.sync.SyncScheduler
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.io.File
+import java.util.UUID
+
+sealed class PermissionUiPrompt {
+    data class Rationale(val permission: AppPermission) : PermissionUiPrompt()
+    data class SettingsGuidance(val permission: AppPermission) : PermissionUiPrompt()
+}
+
+class MainViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val awwcamApp = application as AwwcamApplication
+    private val container = awwcamApp.container
+    val cameraController: CameraSessionController = container.createCameraSessionController(application)
+    val orientationSensor = container.orientationSensor
+
+    private val _capabilities = MutableStateFlow(container.capabilityInspector.inspect())
+    val capabilities: StateFlow<CameraDeviceCapabilities> = _capabilities.asStateFlow()
+
+    private val _capabilityReport = MutableStateFlow(container.capabilityInspector.generateReport())
+    val capabilityReport: StateFlow<DeviceCapabilityReport> = _capabilityReport.asStateFlow()
+
+    private val _cameraParams = MutableStateFlow(ActiveCameraParameters())
+    val cameraParams: StateFlow<ActiveCameraParameters> = _cameraParams.asStateFlow()
+
+    private val _activePermissionPrompt = MutableStateFlow<PermissionUiPrompt?>(null)
+    val activePermissionPrompt: StateFlow<PermissionUiPrompt?> = _activePermissionPrompt.asStateFlow()
+
+    private val _pendingOsPermissionRequest = MutableSharedFlow<Pair<AppPermission, Array<String>>>(extraBufferCapacity = 1)
+    val pendingOsPermissionRequest = _pendingOsPermissionRequest.asSharedFlow()
+
+    private val _isCapturing = MutableStateFlow(false)
+    val isCapturing: StateFlow<Boolean> = _isCapturing.asStateFlow()
+
+    private val _countdownRemainingSec = MutableStateFlow(0)
+    val countdownRemainingSec: StateFlow<Int> = _countdownRemainingSec.asStateFlow()
+
+    private val _shutterFlashTick = MutableStateFlow(0L)
+    val shutterFlashTick: StateFlow<Long> = _shutterFlashTick.asStateFlow()
+
+    private val _statusBanner = MutableStateFlow<String?>(null)
+    val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
+
+    private val _quota = MutableStateFlow<StorageQuotaDto?>(null)
+    val quota: StateFlow<StorageQuotaDto?> = _quota.asStateFlow()
+
+    private val _authBusy = MutableStateFlow(false)
+    val authBusy: StateFlow<Boolean> = _authBusy.asStateFlow()
+
+    private val _authError = MutableStateFlow<String?>(null)
+    val authError: StateFlow<String?> = _authError.asStateFlow()
+
+    val permissions: StateFlow<PermissionSnapshot> = container.permissionManager.snapshot
+    val analysisMetrics: StateFlow<LiveAnalysisMetrics> = cameraController.analysisMetrics
+    val isCameraBound: StateFlow<Boolean> = cameraController.isBound
+    val isRecordingVideo: StateFlow<Boolean> = cameraController.isRecording
+    val recordingDurationMs: StateFlow<Long> = cameraController.recordingDurationMs
+    val rollDegrees: StateFlow<Float> = orientationSensor.rollDegrees
+    val deviceRotationDegrees: StateFlow<Int> = orientationSensor.deviceRotationDegrees
+
+    val userPrefs: StateFlow<UserCameraPreferences> = container.preferencesRepository.preferences
+        .stateIn(viewModelScope, SharingStarted.Eagerly, UserCameraPreferences())
+
+    val filmProfiles: StateFlow<List<FilmProfile>> = container.filmProfileRepository.observeAllProfiles()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, container.filmProfileRepository.getBundledProfiles())
+
+    val favoriteFilmIds: StateFlow<Set<String>> = container.filmProfileRepository.observeFavoriteIds()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    val controlLayout: StateFlow<CameraControlLayout> = container.controlLayoutRepository
+        .observeLayout(container.deviceKey)
+        .stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            PresetCatalog.forPreset(ControlPresetId.PROFESSIONAL)
+        )
+
+    val customControlPresets: StateFlow<Map<String, CameraControlLayout>> =
+        container.controlLayoutRepository.observeCustomPresets()
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    val photos: StateFlow<List<PhotoEntity>> = container.database.photoDao().observeAll()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val albums: StateFlow<List<AlbumEntity>> = container.database.albumDao().observeAll()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val albumCrossRefs: StateFlow<List<AlbumPhotoCrossRef>> = container.database.albumDao().observeAllCrossRefs()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val pendingSyncCount: StateFlow<Int> = container.database.syncQueueDao().observePendingCount()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
+    val authSession: StateFlow<StoredAuthSession?> = container.authTokenStore.session
+
+    val activeLens: StateFlow<LensCapability?> = combine(_capabilities, _cameraParams) { caps, params ->
+        caps.findLens(params.selectedLensId)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, _capabilities.value.findLens(null))
+
+    val resolvedControls: StateFlow<List<ResolvedProControl>> = combine(
+        controlLayout,
+        activeLens,
+        _capabilities,
+        _cameraParams
+    ) { layout, lens, caps, params ->
+        val runtime = ProControlRuntimeState(
+            isManualExposureActive = lens?.supportsManualExposure == true &&
+                params.manualIso != null &&
+                params.manualExposureTimeNs != null,
+            isManualFocusActive = lens?.supportsManualFocus == true &&
+                params.focusMode == FocusModeSetting.MANUAL,
+            isManualKelvinWbActive = lens?.supportsKelvinWhiteBalance == true &&
+                params.wbPreset == WhiteBalancePreset.MANUAL_KELVIN,
+            totalDeviceLenses = caps.lenses.size,
+            isVideoMode = params.captureMode == CaptureMode.VIDEO
+        )
+        ProControlResolver.resolveAll(layout, lens, caps.lenses, runtime)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    init {
+        viewModelScope.launch {
+            val saved = container.preferencesRepository.preferences.first()
+            container.preferencesRepository.getOrCreateLocalDeviceId()
+            val caps = container.capabilityInspector.inspect()
+            _capabilities.value = caps
+            _capabilityReport.value = container.capabilityInspector.generateReport()
+
+            val restoredLens = caps.findLens(saved.activeLensId)
+            val restoredMode = runCatching { CaptureMode.valueOf(saved.lastCaptureMode) }
+                .getOrDefault(CaptureMode.PHOTO)
+            val restoredGrid = runCatching { GridOverlayMode.valueOf(saved.gridOverlayMode) }
+                .getOrDefault(GridOverlayMode.THIRDS)
+
+            _cameraParams.value = ActiveCameraParameters(
+                selectedLensId = restoredLens?.id,
+                captureMode = restoredMode,
+                filmProfileId = saved.defaultFilmProfileId,
+                filmStrength = saved.defaultFilmStrength,
+                aspectRatio = saved.defaultAspectRatio,
+                gridOverlayMode = restoredGrid,
+                levelEnabled = saved.levelEnabled,
+                histogramEnabled = saved.histogramEnabled,
+                zebraEnabled = saved.zebraEnabled,
+                focusPeakingEnabled = saved.focusPeakingEnabled,
+                dateStampEnabled = saved.dateStampEnabled,
+                mirrorFrontCamera = saved.mirrorFrontCamera
+            )
+
+            container.permissionManager.refreshFromOs()
+            if (container.authTokenStore.isAuthenticated) {
+                refreshStorageQuota()
+            }
+        }
+    }
+
+    fun onAppForegrounded(activity: Activity?) {
+        orientationSensor.start()
+        viewModelScope.launch {
+            val snapshot = container.permissionManager.refreshFromOs(activity)
+            val camRec = snapshot.records[AppPermission.CAMERA]
+            if (camRec != null && camRec.status != PermissionStatus.GRANTED &&
+                !camRec.hasPromptedBefore && !camRec.rationaleDismissedByUser
+            ) {
+                requestPermissionContextually(AppPermission.CAMERA, activity)
+            }
+        }
+    }
+
+    fun onAppBackgrounded() {
+        orientationSensor.stop()
+    }
+
+    fun requestPermissionContextually(permission: AppPermission, activity: Activity?) {
+        viewModelScope.launch {
+            when (container.permissionManager.triggerContextual(permission, activity)) {
+                is ContextualTriggerAction.AlreadyGranted -> Unit
+                is ContextualTriggerAction.ShowPrePromptRationale -> {
+                    _activePermissionPrompt.value = PermissionUiPrompt.Rationale(permission)
+                }
+                is ContextualTriggerAction.ShowSettingsGuidance -> {
+                    _activePermissionPrompt.value = PermissionUiPrompt.SettingsGuidance(permission)
+                }
+            }
+        }
+    }
+
+    fun acceptPermissionRationale(permission: AppPermission) {
+        viewModelScope.launch {
+            _activePermissionPrompt.value = null
+            container.permissionManager.markRationaleAccepted(permission)
+            val manifestPerms = container.permissionManager.manifestPermissionsFor(permission)
+            if (manifestPerms.isNotEmpty()) {
+                _pendingOsPermissionRequest.tryEmit(permission to manifestPerms)
+            } else {
+                container.permissionManager.refreshFromOs()
+            }
+        }
+    }
+
+    fun dismissPermissionPrompt(permission: AppPermission, wasRationale: Boolean) {
+        viewModelScope.launch {
+            _activePermissionPrompt.value = null
+            if (wasRationale) {
+                container.permissionManager.markRationaleDismissed(permission)
+            }
+        }
+    }
+
+    fun handleOsPermissionResult(permission: AppPermission, results: Map<String, Boolean>, activity: Activity?) {
+        viewModelScope.launch {
+            val updated = container.permissionManager.recordOsResult(permission, results, activity)
+            if (permission == AppPermission.LOCATION &&
+                updated.status == PermissionStatus.GRANTED
+            ) {
+                container.preferencesRepository.setGeotagPhotos(true)
+            } else if (permission == AppPermission.NOTIFICATIONS &&
+                updated.status == PermissionStatus.GRANTED
+            ) {
+                container.preferencesRepository.setSyncNotificationsEnabled(true)
+            }
+        }
+    }
+
+    fun openAppSettings() {
+        _activePermissionPrompt.value = null
+        container.permissionManager.openAppSettings()
+    }
+
+    fun updateCameraParameters(transform: (ActiveCameraParameters) -> ActiveCameraParameters) {
+        val next = transform(_cameraParams.value)
+        _cameraParams.value = next
+        cameraController.applyParameters(next, activeLens.value)
+
+        viewModelScope.launch {
+            container.preferencesRepository.updateActiveCameraState(
+                lensId = next.selectedLensId,
+                mode = next.captureMode.name,
+                filmId = next.filmProfileId,
+                filmStrength = next.filmStrength,
+                aspectRatio = next.aspectRatio
+            )
+            container.preferencesRepository.updateOverlayPrefs(
+                gridMode = next.gridOverlayMode.name,
+                levelEnabled = next.levelEnabled,
+                histogramEnabled = next.histogramEnabled,
+                zebraEnabled = next.zebraEnabled,
+                focusPeakingEnabled = next.focusPeakingEnabled,
+                dateStampEnabled = next.dateStampEnabled,
+                mirrorFrontCamera = next.mirrorFrontCamera
+            )
+        }
+    }
+
+    fun switchLens(lensId: String) {
+        val target = _capabilities.value.findLens(lensId) ?: return
+        updateCameraParameters {
+            it.copy(
+                selectedLensId = target.id,
+                zoomRatio = 1f,
+                manualIso = if (target.supportsManualExposure) it.manualIso else null,
+                manualExposureTimeNs = if (target.supportsManualExposure) it.manualExposureTimeNs else null,
+                manualFocusDiopters = if (target.supportsManualFocus) it.manualFocusDiopters else null
+            )
+        }
+    }
+
+    fun flipFrontBackCamera() {
+        val currentFacing = activeLens.value?.facing ?: LensFacing.BACK
+        val targetFacing = if (currentFacing == LensFacing.FRONT) LensFacing.BACK else LensFacing.FRONT
+        val target = _capabilities.value.lensesForFacing(targetFacing).firstOrNull() ?: return
+        switchLens(target.id)
+    }
+
+    fun selectFilmProfile(profile: FilmProfile) {
+        updateCameraParameters {
+            it.copy(
+                filmProfileId = profile.id,
+                aspectRatio = profile.format
+            )
+        }
+    }
+
+    fun toggleFavoriteFilm(profileId: String) {
+        viewModelScope.launch {
+            container.filmProfileRepository.toggleFavorite(profileId)
+        }
+    }
+
+    fun triggerCapture(burstCount: Int = 1) {
+        val params = _cameraParams.value
+        if (params.captureMode == CaptureMode.VIDEO) {
+            toggleVideoRecording(null)
+            return
+        }
+        if (_isCapturing.value || !cameraController.isBound.value) return
+
+        viewModelScope.launch {
+            _isCapturing.value = true
+            try {
+                if (params.timerSeconds > 0 && burstCount == 1) {
+                    for (sec in params.timerSeconds downTo 1) {
+                        _countdownRemainingSec.value = sec
+                        delay(1000L)
+                    }
+                    _countdownRemainingSec.value = 0
+                }
+
+                _shutterFlashTick.value = System.currentTimeMillis()
+                val location = if (userPrefs.value.geotagPhotos) readLastLocationSafely() else null
+                val frames = cameraController.capturePhotoSet(
+                    params = params,
+                    lens = activeLens.value,
+                    rotationDegrees = orientationSensor.deviceRotationDegrees.value,
+                    burstCount = burstCount,
+                    location = location
+                )
+                val saved = container.capturePipeline.processAndSaveCapture(frames, params)
+                val profileName = filmProfiles.value.firstOrNull { it.id == saved.filmProfileId }?.name ?: "Film"
+                showBanner("Saved $profileName (${saved.width}×${saved.height})")
+            } catch (t: Throwable) {
+                showBanner("Capture error: ${t.message ?: "unknown"}")
+            } finally {
+                _countdownRemainingSec.value = 0
+                _isCapturing.value = false
+            }
+        }
+    }
+
+    fun toggleVideoRecording(activity: Activity?) {
+        if (isRecordingVideo.value) {
+            cameraController.stopVideoRecording()
+            return
+        }
+        val micGranted = container.permissionManager.isGrantedInOs(AppPermission.MICROPHONE)
+        if (!micGranted) {
+            val rec = permissions.value.records[AppPermission.MICROPHONE]
+            if (rec != null && !rec.hasPromptedBefore && !rec.rationaleDismissedByUser) {
+                requestPermissionContextually(AppPermission.MICROPHONE, activity)
+                return
+            }
+        }
+        cameraController.startVideoRecording(withAudio = micGranted) { uri, err ->
+            if (err != null) {
+                showBanner("Video failed: ${err.message}")
+            } else if (uri != null) {
+                showBanner(if (micGranted) "Video saved to Movies/Awwcam" else "Silent video saved (mic off)")
+            }
+        }
+    }
+
+    // ── Control Layout Actions ───────────────────────────────────────────────
+    fun selectControlPreset(presetId: ControlPresetId) {
+        viewModelScope.launch {
+            container.controlLayoutRepository.selectPreset(container.deviceKey, presetId)
+        }
+    }
+
+    fun applyCustomControlPreset(name: String) {
+        viewModelScope.launch {
+            container.controlLayoutRepository.applyCustomPreset(container.deviceKey, name)
+        }
+    }
+
+    fun toggleControlEnabled(controlId: ProControlId, enabled: Boolean) {
+        viewModelScope.launch {
+            container.controlLayoutRepository.toggleControl(container.deviceKey, controlId, enabled)
+        }
+    }
+
+    fun moveControl(controlId: ProControlId, delta: Int) {
+        viewModelScope.launch {
+            container.controlLayoutRepository.moveControl(container.deviceKey, controlId, delta)
+        }
+    }
+
+    fun toggleQuickAccessPin(controlId: ProControlId) {
+        viewModelScope.launch {
+            container.controlLayoutRepository.togglePinQuickAccess(container.deviceKey, controlId)
+        }
+    }
+
+    fun setHideAdvancedControls(hide: Boolean) {
+        viewModelScope.launch {
+            container.controlLayoutRepository.setHideAdvancedControls(container.deviceKey, hide)
+        }
+    }
+
+    fun saveCustomControlPreset(name: String) {
+        viewModelScope.launch {
+            container.controlLayoutRepository.saveCustomPreset(container.deviceKey, name)
+            showBanner("Saved control preset '$name'")
+        }
+    }
+
+    fun restoreDefaultControlLayout() {
+        viewModelScope.launch {
+            container.controlLayoutRepository.restoreDefault(container.deviceKey)
+            showBanner("Restored default Professional layout")
+        }
+    }
+
+    // ── Gallery & Non-Destructive Re-Edit Actions ────────────────────────────
+    fun togglePhotoFavorite(photo: PhotoEntity) {
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            container.database.photoDao().setFavorite(photo.id, !photo.isFavorite, now)
+            if (container.authTokenStore.isAuthenticated) {
+                SyncScheduler.enqueuePhotoOperation(awwcamApp, container.database.syncQueueDao(), photo.id, "update")
+            }
+        }
+    }
+
+    fun reprocessPhoto(photoId: String, newRecipe: EditRecipe) {
+        viewModelScope.launch {
+            _isCapturing.value = true
+            try {
+                val updated = container.capturePipeline.reprocessPhotoNonDestructively(photoId, newRecipe)
+                if (updated != null) showBanner("Updated non-destructive edit")
+            } finally {
+                _isCapturing.value = false
+            }
+        }
+    }
+
+    fun exportPhotoToGallery(photoId: String) {
+        viewModelScope.launch {
+            val ok = container.capturePipeline.exportPhotoToMediaStore(photoId)
+            showBanner(if (ok) "Exported copy to Pictures/Awwcam" else "Export failed")
+        }
+    }
+
+    fun getShareUri(photo: PhotoEntity) =
+        runCatching { container.mediaStoreRepository.getShareableUri(File(photo.processedPath)) }.getOrNull()
+
+    fun deletePhoto(photo: PhotoEntity) {
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            if (container.authTokenStore.isAuthenticated && photo.serverId != null) {
+                container.database.photoDao().markDeleted(photo.id, SyncStatus.DELETING, now)
+                SyncScheduler.enqueuePhotoOperation(awwcamApp, container.database.syncQueueDao(), photo.id, "delete")
+            } else {
+                container.database.photoDao().hardDelete(photo.id)
+                listOfNotNull(photo.processedPath, photo.originalPath, photo.dngPath, photo.thumbnailPath)
+                    .forEach { runCatching { File(it).delete() } }
+            }
+            showBanner("Photo deleted")
+        }
+    }
+
+    fun createAlbum(name: String) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            container.database.albumDao().upsert(
+                AlbumEntity(
+                    id = "alb_${UUID.randomUUID().toString().replace("-", "").take(12)}",
+                    name = clean,
+                    createdAt = now,
+                    updatedAt = now
+                )
+            )
+        }
+    }
+
+    fun addPhotoToAlbum(albumId: String, photoId: String) {
+        viewModelScope.launch {
+            container.database.albumDao().addPhotoToAlbum(
+                AlbumPhotoCrossRef(albumId, photoId, System.currentTimeMillis())
+            )
+            showBanner("Added to album")
+        }
+    }
+
+    // ── Settings & Optional Account Sync ─────────────────────────────────────
+    fun toggleGeotagging(enabled: Boolean, activity: Activity?) {
+        if (!enabled) {
+            viewModelScope.launch { container.preferencesRepository.setGeotagPhotos(false) }
+            return
+        }
+        if (container.permissionManager.isGrantedInOs(AppPermission.LOCATION)) {
+            viewModelScope.launch { container.preferencesRepository.setGeotagPhotos(true) }
+        } else {
+            requestPermissionContextually(AppPermission.LOCATION, activity)
+        }
+    }
+
+    fun setStripGpsOnUpload(enabled: Boolean) {
+        viewModelScope.launch { container.preferencesRepository.setStripGpsOnUpload(enabled) }
+    }
+
+    fun setSaveOriginalCopy(enabled: Boolean) {
+        viewModelScope.launch { container.preferencesRepository.setSaveOriginalCopy(enabled) }
+    }
+
+    fun setApiBaseUrl(url: String) {
+        viewModelScope.launch {
+            container.preferencesRepository.setApiBaseUrl(url)
+            showBanner("Updated sync server URL")
+        }
+    }
+
+    fun refreshCapabilities() {
+        _capabilities.value = container.capabilityInspector.inspect(forceRefresh = true)
+        _capabilityReport.value = container.capabilityInspector.generateReport(forceRefresh = false)
+    }
+
+    fun login(email: String, password: String) {
+        viewModelScope.launch {
+            _authBusy.value = true
+            _authError.value = null
+            when (val res = container.apiService.login(email, password)) {
+                is ApiResponse.Success -> {
+                    container.apiService.registerDeviceCapabilities(_capabilityReport.value)
+                    refreshStorageQuota()
+                    SyncScheduler.triggerImmediateSync(awwcamApp)
+                    showBanner("Signed in as ${res.data.email}")
+                }
+                is ApiResponse.Error -> _authError.value = res.message
+            }
+            _authBusy.value = false
+        }
+    }
+
+    fun register(email: String, password: String, displayName: String) {
+        viewModelScope.launch {
+            _authBusy.value = true
+            _authError.value = null
+            when (val res = container.apiService.register(email, password, displayName)) {
+                is ApiResponse.Success -> {
+                    container.apiService.registerDeviceCapabilities(_capabilityReport.value)
+                    refreshStorageQuota()
+                    SyncScheduler.triggerImmediateSync(awwcamApp)
+                    showBanner("Account created & device registered")
+                }
+                is ApiResponse.Error -> _authError.value = res.message
+            }
+            _authBusy.value = false
+        }
+    }
+
+    fun logout() {
+        viewModelScope.launch {
+            _authBusy.value = true
+            container.apiService.logout()
+            _quota.value = null
+            _authBusy.value = false
+            showBanner("Signed out (local photos kept safely)")
+        }
+    }
+
+    fun triggerSyncNow() {
+        viewModelScope.launch {
+            if (!container.authTokenStore.isAuthenticated) {
+                showBanner("Sign in optionally in Settings to sync to cloud")
+                return@launch
+            }
+            photos.value.filter { it.syncStatus == SyncStatus.LOCAL || it.syncStatus == SyncStatus.FAILED }
+                .forEach {
+                    SyncScheduler.enqueuePhotoOperation(awwcamApp, container.database.syncQueueDao(), it.id, "upload")
+                }
+            SyncScheduler.triggerImmediateSync(awwcamApp)
+            showBanner("Background sync scheduled")
+        }
+    }
+
+    private fun refreshStorageQuota() {
+        viewModelScope.launch {
+            when (val res = container.apiService.getStorageQuota()) {
+                is ApiResponse.Success -> _quota.value = res.data
+                is ApiResponse.Error -> Unit
+            }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun readLastLocationSafely(): Location? {
+        if (!container.permissionManager.isGrantedInOs(AppPermission.LOCATION)) return null
+        val lm = awwcamApp.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
+        return runCatching {
+            lm.getLastKnownLocation(LocationManager.FUSED_PROVIDER)
+                ?: lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+        }.getOrNull()
+    }
+
+    private fun showBanner(message: String) {
+        _statusBanner.value = message
+        viewModelScope.launch {
+            delay(2600L)
+            if (_statusBanner.value == message) {
+                _statusBanner.value = null
+            }
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        orientationSensor.stop()
+        cameraController.shutdown()
+    }
+}

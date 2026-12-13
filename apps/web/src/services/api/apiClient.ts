@@ -1,3 +1,4 @@
+import { AwwcamApiClient, BrowserTokenStorage } from '@awwcam/api-client';
 import { getClientId } from './clientIdentity';
 
 export interface ApiClientOptions {
@@ -5,16 +6,20 @@ export interface ApiClientOptions {
   timeoutMs?: number;
 }
 
+export function resolveApiBaseUrl(override?: string): string {
+  if (override) return override;
+  if (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL) {
+    return import.meta.env.VITE_API_URL;
+  }
+  return 'http://localhost:3000';
+}
+
 export class ApiClient {
   private readonly baseUrl: string;
   private readonly timeoutMs: number;
 
   constructor(options?: ApiClientOptions) {
-    this.baseUrl =
-      options?.baseUrl ??
-      (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL
-        ? import.meta.env.VITE_API_URL
-        : 'http://localhost:3000');
+    this.baseUrl = resolveApiBaseUrl(options?.baseUrl);
     this.timeoutMs = options?.timeoutMs ?? 10000;
   }
 
@@ -109,3 +114,12 @@ export class ApiClient {
 }
 
 export const apiClient = new ApiClient();
+
+/**
+ * Shared @awwcam/api-client instance with browser token storage for optional
+ * authenticated multi-device sync, albums, custom profiles, and device management.
+ */
+export const sharedApiClient = new AwwcamApiClient({
+  baseUrl: resolveApiBaseUrl(),
+  tokenStorage: new BrowserTokenStorage(),
+});

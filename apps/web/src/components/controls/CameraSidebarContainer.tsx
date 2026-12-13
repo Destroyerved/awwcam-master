@@ -1,11 +1,7 @@
-import { Fragment, useEffect, useRef, type FC } from 'react';
+import { useEffect, useRef, type FC } from 'react';
 import { SidebarSection } from './CameraNavigationRail';
-import { useDigicamStore } from '../../stores/digicamStore';
 import { useFilterStore } from '../../stores/filterStore';
-import { DIGICAM_REGISTRY } from '../../digicams/registry';
-import { DigicamMark } from '../digicams/DigicamMarks';
-import { DigicamPreview } from '../digicams/DigicamPreviews';
-import { DigicamSettingsPanel } from '../digicams/DigicamSettingsPanel';
+import { DigicamCollectionList } from '../digicams/DigicamCollectionList';
 import { PhotoModeList, PhotoModeControls } from '../photoModes';
 import { getPhotoModeById } from '../../photoModes';
 import { AdjustPanel } from '../adjust';
@@ -28,7 +24,6 @@ export const CameraSidebarContainer: FC<CameraSidebarContainerProps> = ({
   className = '',
 }) => {
   const sidebarRef = useRef<HTMLDivElement>(null);
-  const { activeDigicamId, setActiveDigicamId } = useDigicamStore();
   const {
     activePhotoModeId,
   } = useFilterStore();
@@ -142,87 +137,10 @@ export const CameraSidebarContainer: FC<CameraSidebarContainerProps> = ({
         {activeSidebar === 'digicam' && (
           <div data-testid="sidebar-digicam-view" className="space-y-3">
             <p className="font-mono text-[9px] text-gray-400 leading-relaxed border-b border-white/5 pb-2">
-              Early-2000s CCD color science, plus film stocks with halation, fade and light leaks.
+              Early-2000s CCD color science &amp; 18 film stocks with halation, bloom, fade and light leaks.
             </p>
 
-            <div data-testid="digicam-profile-list" className="space-y-2">
-              {DIGICAM_REGISTRY.map((camera, index) => {
-                const isSelected = activeDigicamId === camera.id;
-                const displayName = camera.title || `${camera.code || '00'} — ${camera.name}`;
-                const isFirstFilm =
-                  camera.category === 'film' && DIGICAM_REGISTRY[index - 1]?.category !== 'film';
-
-                return (
-                  <Fragment key={camera.id}>
-                  {isFirstFilm && (
-                    <p
-                      data-testid="digicam-film-section-label"
-                      className="pt-3 pb-1 px-1 font-mono text-[9px] font-bold tracking-widest uppercase text-[#E8492A]"
-                    >
-                      FILM STOCKS
-                    </p>
-                  )}
-                  <div
-                    data-testid={`digicam-card-container-${camera.id}`}
-                    className={`rounded-sm border transition-all duration-150 overflow-hidden ${
-                      isSelected
-                        ? 'bg-neutral-900/90 border-[#E8492A]/60 shadow-lg'
-                        : 'bg-black/40 border-white/5 hover:border-white/20 hover:bg-neutral-900/30'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setActiveDigicamId(camera.id)}
-                      data-testid={`digicam-card-${camera.id}`}
-                      aria-pressed={isSelected}
-                      aria-label={`Select ${displayName}`}
-                      className="w-full p-2.5 flex items-center gap-3 text-left transition-colors cursor-pointer group"
-                    >
-                      {/* Small Representative Preview */}
-                      <DigicamPreview id={camera.id} isSelected={isSelected} />
-
-                      {/* Profile Info */}
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5 mb-0.5">
-                          {/* Original Awwcam Camera Mark */}
-                          <DigicamMark id={camera.id} isSelected={isSelected} className="w-4 h-4" />
-                          <h3
-                            className={`font-mono text-[11px] font-bold tracking-wider truncate uppercase ${
-                              isSelected ? 'text-[#F5F5F0]' : 'text-gray-300 group-hover:text-white'
-                            }`}
-                          >
-                            {displayName}
-                          </h3>
-                        </div>
-
-                        <p className="font-mono text-[8px] text-gray-400 line-clamp-1 leading-tight">
-                          {camera.description}
-                        </p>
-                      </div>
-
-                      {/* Selected Indicator */}
-                      <div className="shrink-0 flex items-center pr-1">
-                        {isSelected ? (
-                          <span
-                            data-testid={`digicam-selected-indicator-${camera.id}`}
-                            className="w-2 h-2 rounded-full bg-[#E8492A] shadow-[0_0_8px_#E8492A]"
-                            aria-label="Selected"
-                          />
-                        ) : (
-                          <span className="w-1.5 h-1.5 rounded-full bg-neutral-800 group-hover:bg-neutral-700" />
-                        )}
-                      </div>
-                    </button>
-
-                    {/* Contextual Settings Area below selected profile */}
-                    {isSelected && (
-                      <DigicamSettingsPanel profile={camera} />
-                    )}
-                  </div>
-                  </Fragment>
-                );
-              })}
-            </div>
+            <DigicamCollectionList />
           </div>
         )}
 

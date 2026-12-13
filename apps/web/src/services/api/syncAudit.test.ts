@@ -79,7 +79,7 @@ describe('Frontend Client Sync Audit & Integration Test Suite', () => {
 
       await syncEngine.processQueue();
 
-      let queueItems = await syncQueueRepository.getAllItems();
+      const queueItems = await syncQueueRepository.getAllItems();
       expect(queueItems).toHaveLength(1);
       expect(queueItems[0].retryCount).toBe(1);
 

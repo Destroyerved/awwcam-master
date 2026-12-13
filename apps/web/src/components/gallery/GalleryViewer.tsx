@@ -8,6 +8,7 @@ import { isCloudSyncEnabled } from '../../services/api/syncConfig';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useCanShareFiles, savePhotoToDevice } from '../../utils/fileSaver';
 import { getFriendlyErrorMessage } from '../../utils/errorMessages';
+import { BeforeAfterSlider } from '../review/BeforeAfterSlider';
 
 export interface GalleryViewerProps {
   photoId: string;
@@ -15,6 +16,7 @@ export interface GalleryViewerProps {
   sourceRect?: { top: number; left: number; width: number; height: number } | null;
   onClose: () => void;
   onSelectPhoto: (id: string) => void;
+  onOpenInStudio?: (photoId: string) => void;
   className?: string;
 }
 
@@ -24,6 +26,7 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
   sourceRect,
   onClose,
   onSelectPhoto,
+  onOpenInStudio,
   className = '',
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -31,18 +34,13 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [isSyncingPhoto, setIsSyncingPhoto] = useState(false);
+  const [isExifOpen, setIsExifOpen] = useState(false);
+  const [isCompareMode, setIsCompareMode] = useState(false);
   const isExportingRef = useRef(false);
 
-  // Capability detection once on mount
   const canShare = useCanShareFiles();
   const [isShowingOriginal, setIsShowingOriginal] = useState(false);
   const [rawPhotoUrl, setRawPhotoUrl] = useState<string | null>(null);
-
-  // ── 1. Focus Trap ────────────────────────────────────────────────────────
-  useFocusTrap(dialogRef, {
-    isActive: true,
-    onEscape: () => handleClose(),
-  });
 
   const currentIndex = useMemo(() => {
     return photos.findIndex((p) => p.id === photoId);
@@ -54,6 +52,7 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
 
   useEffect(() => {
     setIsShowingOriginal(false);
+    setIsCompareMode(false);
   }, [photoId]);
 
   useEffect(() => {
@@ -77,7 +76,7 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
     }
   }, [activeRecord, currentPhotoMeta]);
 
-  // ── 2. Sliding 3-Photo Preloading Window (Zero-Flash Swipes) ──────────────
+  // ── Sliding 3-Photo Preloading Window ───────────────────────────────────
   const urlCacheRef = useRef<Map<string, string>>(new Map());
   const thumbUrlCacheRef = useRef<Map<string, string>>(new Map());
   const [, setCacheTick] = useState(0);
@@ -86,13 +85,11 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
     let isCancelled = false;
     if (currentIndex < 0) return;
 
-    // Window of at most 3 photos: [prev, current, next]
     const indicesToLoad = [currentIndex - 1, currentIndex, currentIndex + 1].filter(
       (idx) => idx >= 0 && idx < photos.length
     );
     const idsToKeep = new Set(indicesToLoad.map((i) => photos[i].id));
 
-    // 1. Evict and revoke URLs outside the 3-photo sliding window
     for (const [cachedId, url] of urlCacheRef.current.entries()) {
       if (!idsToKeep.has(cachedId)) {
         URL.revokeObjectURL(url);
@@ -106,12 +103,10 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
       }
     }
 
-    // 2. Fetch missing full-res photos concurrently in background
     indicesToLoad.forEach(async (idx) => {
       const p = photos[idx];
       if (!p) return;
 
-      // Preload thumbnail immediately for progressive display
       if (p.thumbnailBlob && !thumbUrlCacheRef.current.has(p.id)) {
         try {
           const tBlob = p.thumbnailBlob instanceof Blob
@@ -152,7 +147,6 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
     };
   }, [currentIndex, photos, photoId]);
 
-  // Cleanup all cached URLs on unmount
   useEffect(() => {
     return () => {
       for (const [, url] of urlCacheRef.current.entries()) {
@@ -173,7 +167,7 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
   const prevUrl = prevPhoto ? urlCacheRef.current.get(prevPhoto.id) || null : null;
   const nextUrl = nextPhoto ? urlCacheRef.current.get(nextPhoto.id) || null : null;
 
-  // ── 3. Shared-Element Expand & Collapse Animation ────────────────────────
+  // ── Shared-Element Expand & Collapse Animation ──────────────────────────
   const [isExpanding, setIsExpanding] = useState(Boolean(sourceRect));
   const [isClosing, setIsClosing] = useState(false);
   const [collapseStyle, setCollapseStyle] = useState<React.CSSProperties>({});
@@ -236,7 +230,12 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
     }
   }, [isClosing, photoId, onClose]);
 
-  // ── 4. Full-Screen Swipe Carousel with Momentum ──────────────────────────
+  useFocusTrap(dialogRef, {
+    isActive: true,
+    onEscape: () => handleClose(),
+  });
+
+  // ── Full-Screen Swipe Carousel with Momentum ────────────────────────────
   const [dragOffset, setDragOffset] = useState(0);
   const isDraggingRef = useRef(false);
   const startXRef = useRef(0);
@@ -244,7 +243,7 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
   const [isTransitioning, setIsTransitioning] = useState(false);
 
   const handlePointerDown = (e: ReactPointerEvent) => {
-    if (isClosing) return;
+    if (isClosing || isCompareMode) return;
     isDraggingRef.current = true;
     setIsTransitioning(false);
     startXRef.current = e.clientX;
@@ -287,7 +286,7 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
       const last = samples[samples.length - 1];
       const dt = last.time - first.time;
       if (dt > 8) {
-        velocity = (last.x - first.x) / dt; // px/ms
+        velocity = (last.x - first.x) / dt;
       }
     }
 
@@ -296,7 +295,6 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
 
     setIsTransitioning(true);
 
-    // Swipe Left -> Next Photo
     if ((dragOffset < -threshold || velocity < -0.3) && currentIndex < photos.length - 1) {
       setDragOffset(-vw);
       setTimeout(() => {
@@ -307,7 +305,6 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
       return;
     }
 
-    // Swipe Right -> Prev Photo
     if ((dragOffset > threshold || velocity > 0.3) && currentIndex > 0) {
       setDragOffset(vw);
       setTimeout(() => {
@@ -318,11 +315,9 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
       return;
     }
 
-    // Settle back to center
     setDragOffset(0);
   };
 
-  // Keyboard Navigation
   const handlePrev = useCallback(() => {
     if (currentIndex > 0) {
       setIsTransitioning(true);
@@ -360,7 +355,6 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handlePrev, handleNext]);
 
-  // ── 5. Feedback & Actions ────────────────────────────────────────────────
   const showFeedback = useCallback((msg: string) => {
     setFeedbackMessage(msg);
     const timer = setTimeout(() => {
@@ -368,6 +362,13 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
     }, 2400);
     return () => clearTimeout(timer);
   }, []);
+
+  const handleToggleFavorite = useCallback(async () => {
+    const nextFav = await photoRepository.toggleFavorite(photoId);
+    useGalleryStore.getState().togglePhotoFavoriteInStore(photoId, nextFav);
+    setActiveRecord((prev) => (prev ? { ...prev, isFavorite: nextFav } : prev));
+    showFeedback(nextFav ? 'FAVORITED' : 'UNFAVORITED');
+  }, [photoId, showFeedback]);
 
   const handleDownload = useCallback(async () => {
     if (isExportingRef.current) return;
@@ -422,7 +423,6 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
     }
   }, [activeRecord, currentPhotoMeta, photoId, showFeedback]);
 
-  // Sync single photo manually
   const handleSyncPhoto = useCallback(async () => {
     if (isSyncingPhoto) return;
     setIsSyncingPhoto(true);
@@ -438,7 +438,6 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
     }
   }, [isSyncingPhoto, showFeedback]);
 
-  // ── 6. Animated Deletion ─────────────────────────────────────────────────
   const [isDeleting, setIsDeleting] = useState(false);
 
   const handleDelete = useCallback(async () => {
@@ -446,11 +445,9 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
     const idToDelete = photoId;
     const targetIndex = currentIndex;
 
-    // 1. Animate current photo out
     setIsDeleting(true);
 
     setTimeout(async () => {
-      // 2. Remove from store
       useGalleryStore.getState().removePhoto(idToDelete);
 
       const remainingPhotos = photos.filter((p) => p.id !== idToDelete);
@@ -462,7 +459,6 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
         setIsDeleting(false);
       }
 
-      // 3. IDB deletion + deletion sync queue in background
       try {
         await photoRepository.deletePhoto(idToDelete);
         syncEngine.processQueue();
@@ -491,6 +487,8 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
     minute: '2-digit',
   });
 
+  const isFavorite = Boolean(activeRecord?.isFavorite ?? currentPhotoMeta?.isFavorite);
+  const exif = activeRecord?.exifMetadata || currentPhotoMeta?.exifMetadata;
   const syncStatus = currentPhotoMeta?.syncStatus || 'LOCAL';
 
   return (
@@ -526,25 +524,23 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
             </span>
           )}
 
-          {/* Sync Status Badge in Header (only when a sync backend is configured) */}
           {isCloudSyncEnabled() && (
-          <div
-            data-testid="viewer-sync-badge"
-            className="bg-gray-950/85 border border-gray-800 px-2.5 py-1.5 backdrop-blur-sm shadow-scrim font-mono text-xs text-gray-300 hud-label tracking-hud flex items-center space-x-1"
-          >
-            {syncStatus === 'SYNCED' ? (
-              <span className="text-emerald-400">✓ SYNCED</span>
-            ) : syncStatus === 'UPLOADING' ? (
-              <span className="text-sky-400 animate-pulse">↻ SYNCING</span>
-            ) : syncStatus === 'FAILED' ? (
-              <span className="text-rose-400">▲ FAILED</span>
-            ) : (
-              <span className="text-gray-400">● LOCAL</span>
-            )}
-          </div>
+            <div
+              data-testid="viewer-sync-badge"
+              className="bg-gray-950/85 border border-gray-800 px-2.5 py-1.5 backdrop-blur-sm shadow-scrim font-mono text-xs text-gray-300 hud-label tracking-hud flex items-center space-x-1"
+            >
+              {syncStatus === 'SYNCED' ? (
+                <span className="text-emerald-400">✓ SYNCED</span>
+              ) : syncStatus === 'UPLOADING' ? (
+                <span className="text-sky-400 animate-pulse">↻ SYNCING</span>
+              ) : syncStatus === 'FAILED' ? (
+                <span className="text-rose-400">▲ FAILED</span>
+              ) : (
+                <span className="text-gray-400">● LOCAL</span>
+              )}
+            </div>
           )}
 
-          {/* Photo Index Counter */}
           <div
             data-testid="viewer-index-counter"
             className="bg-gray-950/85 border border-gray-800 px-2.5 py-1.5 backdrop-blur-sm shadow-scrim font-tabular text-xs text-gray-300 hud-label tracking-hud"
@@ -554,7 +550,6 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
             <span className="text-gray-400">{photos.length}</span>
           </div>
 
-          {/* Detailed Photographic Metadata Badge (No internal IDs) */}
           <div
             data-testid="viewer-photo-metadata"
             className="bg-gray-950/85 border border-gray-800 px-3 py-1.5 backdrop-blur-sm shadow-scrim font-mono text-xs text-gray-300 hidden lg:flex items-center space-x-3 hud-label tracking-hud"
@@ -567,7 +562,6 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
             <div><span className="text-gray-500">FILTER:</span> <span className="text-purple-300">{displayFilter}</span></div>
           </div>
 
-          {/* Metadata HUD Tag */}
           <div
             data-testid="viewer-metadata"
             className="bg-gray-950/85 border border-gray-800 px-3 py-1.5 backdrop-blur-sm shadow-scrim font-tabular text-xs text-gray-300 hud-label tracking-hud hidden sm:flex items-center"
@@ -583,7 +577,7 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
         </div>
       </header>
 
-      {/* Center Image Swipe Track with Progressive Loading */}
+      {/* Center Image Swipe Track or Before/After Comparison */}
       <main
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -591,7 +585,6 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
         onPointerCancel={handlePointerUp}
         className="relative w-full h-full flex items-center justify-center overflow-hidden bg-[#0A0A0A] touch-none cursor-grab active:cursor-grabbing"
       >
-        {/* Previous Arrow Button */}
         <button
           type="button"
           onClick={handlePrev}
@@ -607,86 +600,86 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
           </svg>
         </button>
 
-        {/* Carousel Slide Track */}
-        <div
-          className="relative w-full h-full flex items-center justify-center will-change-transform"
-          style={{
-            transform: `translate3d(${dragOffset}px, 0, 0)`,
-            transition: isTransitioning
-              ? 'transform 200ms cubic-bezier(0.16, 1, 0.3, 1)'
-              : 'none',
-          }}
-        >
-          {/* Previous Frame (preloaded) */}
-          {prevPhoto && (
+        {isCompareMode && rawPhotoUrl && currentUrl ? (
+          <div className="w-full h-full p-4 sm:p-12">
+            <BeforeAfterSlider rawSrc={rawPhotoUrl} processedSrc={currentUrl} />
+          </div>
+        ) : (
+          <div
+            className="relative w-full h-full flex items-center justify-center will-change-transform"
+            style={{
+              transform: `translate3d(${dragOffset}px, 0, 0)`,
+              transition: isTransitioning
+                ? 'transform 200ms cubic-bezier(0.16, 1, 0.3, 1)'
+                : 'none',
+            }}
+          >
+            {prevPhoto && (
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 flex items-center justify-center pointer-events-none"
+                style={{ transform: 'translate3d(-100%, 0, 0)' }}
+              >
+                {prevUrl && (
+                  <img
+                    src={prevUrl}
+                    alt=""
+                    className="w-full h-full object-contain select-none"
+                  />
+                )}
+              </div>
+            )}
+
             <div
-              aria-hidden="true"
-              className="absolute inset-0 flex items-center justify-center pointer-events-none"
-              style={{ transform: 'translate3d(-100%, 0, 0)' }}
+              className={`w-full h-full flex items-center justify-center transition-all duration-180 ease-out ${
+                isDeleting ? 'scale-90 opacity-0' : isExpanding ? 'scale-95 opacity-90' : 'scale-100 opacity-100'
+              }`}
             >
-              {prevUrl && (
+              {(currentUrl || (isShowingOriginal && rawPhotoUrl)) ? (
                 <img
-                  src={prevUrl}
-                  alt=""
+                  src={isShowingOriginal && rawPhotoUrl ? rawPhotoUrl : (currentUrl || '')}
+                  alt={`Photo ${photoId}`}
+                  data-testid="viewer-main-image"
                   className="w-full h-full object-contain select-none"
                 />
+              ) : currentThumbUrl ? (
+                <div className="relative w-full h-full flex items-center justify-center">
+                  <img
+                    src={currentThumbUrl}
+                    alt={`Loading Photo ${photoId}`}
+                    className="w-full h-full object-contain filter blur-sm select-none opacity-80"
+                  />
+                  <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/30">
+                    <div className="w-8 h-8 border-2 border-gray-600 border-t-gray-100 rounded-full animate-spin mb-3" />
+                    <span className="hud-label text-xs tracking-hud text-gray-300">DEVELOPING FULL RES…</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center p-4">
+                  <div className="w-8 h-8 border-2 border-gray-600 border-t-gray-100 rounded-full animate-spin mb-3" />
+                  <span className="hud-label text-xs tracking-hud text-gray-400">DEVELOPING PHOTO…</span>
+                </div>
               )}
             </div>
-          )}
 
-          {/* Current Frame with Progressive Loading */}
-          <div
-            className={`w-full h-full flex items-center justify-center transition-all duration-180 ease-out ${
-              isDeleting ? 'scale-90 opacity-0' : isExpanding ? 'scale-95 opacity-90' : 'scale-100 opacity-100'
-            }`}
-          >
-            {(currentUrl || (isShowingOriginal && rawPhotoUrl)) ? (
-              <img
-                src={isShowingOriginal && rawPhotoUrl ? rawPhotoUrl : (currentUrl || '')}
-                alt={`Photo ${photoId}`}
-                data-testid="viewer-main-image"
-                className="w-full h-full object-contain select-none"
-              />
-            ) : currentThumbUrl ? (
-              /* Progressive thumbnail placeholder while full image is decoding */
-              <div className="relative w-full h-full flex items-center justify-center">
-                <img
-                  src={currentThumbUrl}
-                  alt={`Loading Photo ${photoId}`}
-                  className="w-full h-full object-contain filter blur-sm select-none opacity-80"
-                />
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/30">
-                  <div className="w-8 h-8 border-2 border-gray-600 border-t-gray-100 rounded-full animate-spin mb-3" />
-                  <span className="hud-label text-xs tracking-hud text-gray-300">DEVELOPING FULL RES…</span>
-                </div>
-              </div>
-            ) : (
-              <div className="flex flex-col items-center justify-center p-4">
-                <div className="w-8 h-8 border-2 border-gray-600 border-t-gray-100 rounded-full animate-spin mb-3" />
-                <span className="hud-label text-xs tracking-hud text-gray-400">DEVELOPING PHOTO…</span>
+            {nextPhoto && (
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 flex items-center justify-center pointer-events-none"
+                style={{ transform: 'translate3d(100%, 0, 0)' }}
+              >
+                {nextUrl && (
+                  <img
+                    src={nextUrl}
+                    alt=""
+                    className="w-full h-full object-contain select-none"
+                  />
+                )}
               </div>
             )}
           </div>
+        )}
 
-          {/* Next Frame (preloaded) */}
-          {nextPhoto && (
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 flex items-center justify-center pointer-events-none"
-              style={{ transform: 'translate3d(100%, 0, 0)' }}
-            >
-              {nextUrl && (
-                <img
-                  src={nextUrl}
-                  alt=""
-                  className="w-full h-full object-contain select-none"
-                />
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Next Arrow Button */}
         <button
           type="button"
           onClick={handleNext}
@@ -701,6 +694,56 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
           </svg>
         </button>
+
+        {/* EXIF & Photo Info Drawer */}
+        {isExifOpen && (
+          <aside
+            data-testid="viewer-exif-drawer"
+            className="absolute right-3 sm:right-6 top-16 bottom-20 w-72 bg-black/92 border border-white/15 p-4 z-30 overflow-y-auto font-mono text-[10px] space-y-3 pointer-events-auto"
+          >
+            <div className="flex items-center justify-between border-b border-white/10 pb-2">
+              <span className="font-bold tracking-widest uppercase text-white">EXIF &amp; RECIPE</span>
+              <button
+                type="button"
+                onClick={() => setIsExifOpen(false)}
+                className="text-gray-400 hover:text-white cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="space-y-1.5 text-gray-300">
+              <div><span className="text-gray-500">TITLE:</span> {exif?.title || activeRecord?.filename || photoId}</div>
+              <div><span className="text-gray-500">DIMENSIONS:</span> {displayWidth}×{displayHeight} ({displayRatio})</div>
+              <div><span className="text-gray-500">PROFILE:</span> {displayDigicam}</div>
+              <div><span className="text-gray-500">FILTER:</span> {displayFilter}</div>
+              <div><span className="text-gray-500">FRAME:</span> {displayFrame}</div>
+              <div><span className="text-gray-500">CAMERA:</span> {[exif?.make, exif?.model].filter(Boolean).join(' ') || 'Web Sensor'}</div>
+              {exif?.lensModel && <div><span className="text-gray-500">LENS:</span> {exif.lensModel}</div>}
+              {(exif?.iso || exif?.shutterSpeedDisplay || exif?.apertureFNumber || exif?.focalLengthMm) && (
+                <div className="pt-1 border-t border-white/10 text-amber-300">
+                  {[
+                    exif.focalLengthMm ? `${exif.focalLengthMm}mm` : null,
+                    exif.apertureFNumber ? `f/${exif.apertureFNumber}` : null,
+                    exif.shutterSpeedDisplay || null,
+                    exif.iso ? `ISO ${exif.iso}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </div>
+              )}
+              {exif?.caption && <div className="pt-1 text-gray-400">{exif.caption}</div>}
+              {exif?.tags && exif.tags.length > 0 && (
+                <div className="flex flex-wrap gap-1 pt-1">
+                  {exif.tags.map((tag) => (
+                    <span key={tag} className="px-1.5 py-0.5 bg-white/5 border border-white/10 text-[9px]">
+                      #{tag}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </aside>
+        )}
       </main>
 
       {/* Bottom Actions Bar */}
@@ -708,20 +751,58 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
         <div
           role="toolbar"
           aria-label="Photo Actions"
-          className="pointer-events-auto flex items-center space-x-2 bg-gray-950/90 border border-gray-800 p-1.5 backdrop-blur-md shadow-scrim"
+          className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 bg-gray-950/90 border border-gray-800 p-1.5 backdrop-blur-md shadow-scrim"
         >
-          {/* Delete Photo */}
           <button
             type="button"
             onClick={handleDelete}
             data-testid="viewer-delete-btn"
             aria-label="Delete photo"
-            className="px-3.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase text-red-400 hover:text-red-300 hover:bg-red-950/30 border border-transparent hover:border-red-900/50 transition-fade-120 cursor-pointer rounded-none"
+            className="px-3 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase text-red-400 hover:text-red-300 hover:bg-red-950/30 border border-transparent hover:border-red-900/50 transition-fade-120 cursor-pointer rounded-none"
           >
             DELETE
           </button>
 
-          {/* Optional Individual Sync Button if not synced */}
+          <button
+            type="button"
+            onClick={() => void handleToggleFavorite()}
+            data-testid="viewer-favorite-btn"
+            aria-label={isFavorite ? 'Remove favorite' : 'Mark favorite'}
+            aria-pressed={isFavorite}
+            className={`px-3 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer rounded-none ${
+              isFavorite
+                ? 'bg-amber-400/20 border-amber-400 text-amber-300 font-bold'
+                : 'text-gray-300 hover:text-white border-transparent hover:border-gray-800'
+            }`}
+          >
+            {isFavorite ? '★ FAV' : '☆ FAV'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsExifOpen((prev) => !prev)}
+            data-testid="viewer-exif-btn"
+            aria-label="Toggle EXIF info drawer"
+            className={`px-3 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer rounded-none ${
+              isExifOpen
+                ? 'bg-white/15 border-white/30 text-white font-bold'
+                : 'text-gray-300 hover:text-white border-transparent hover:border-gray-800'
+            }`}
+          >
+            EXIF
+          </button>
+
+          {onOpenInStudio && (
+            <button
+              type="button"
+              onClick={() => onOpenInStudio(photoId)}
+              data-testid="viewer-edit-studio-btn"
+              className="px-3 py-2 min-h-[44px] sm:min-h-[38px] hidden lg:flex items-center hud-label text-xs tracking-hud uppercase text-cyan-300 hover:text-cyan-200 border border-transparent hover:border-cyan-900/50 transition-fade-120 cursor-pointer rounded-none"
+            >
+              STUDIO
+            </button>
+          )}
+
           {isCloudSyncEnabled() && syncStatus !== 'SYNCED' && (
             <button
               type="button"
@@ -735,24 +816,40 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
             </button>
           )}
 
-          {/* Restore / Toggle Original Capture */}
           {rawPhotoUrl && (
-            <button
-              type="button"
-              onClick={() => setIsShowingOriginal((prev) => !prev)}
-              data-testid="viewer-toggle-original-btn"
-              aria-label="Toggle between original pristine capture and edited variation"
-              className={`px-3 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer rounded-none ${
-                isShowingOriginal
-                  ? 'bg-amber-400 text-black font-bold border-amber-400'
-                  : 'text-gray-300 hover:text-white border-transparent hover:border-gray-800'
-              }`}
-            >
-              {isShowingOriginal ? 'ORIGINAL' : 'RESTORE / ORIGINAL'}
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setIsCompareMode((prev) => !prev)}
+                data-testid="viewer-compare-btn"
+                aria-label="Compare original and edited with wipe slider"
+                className={`px-3 py-2 min-h-[44px] sm:min-h-[38px] hidden sm:flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer rounded-none ${
+                  isCompareMode
+                    ? 'bg-cyan-400 text-black font-bold border-cyan-400'
+                    : 'text-gray-300 hover:text-white border-transparent hover:border-gray-800'
+                }`}
+              >
+                COMPARE
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsCompareMode(false);
+                  setIsShowingOriginal((prev) => !prev);
+                }}
+                data-testid="viewer-toggle-original-btn"
+                aria-label="Toggle between original pristine capture and edited variation"
+                className={`px-3 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer rounded-none ${
+                  isShowingOriginal
+                    ? 'bg-amber-400 text-black font-bold border-amber-400'
+                    : 'text-gray-300 hover:text-white border-transparent hover:border-gray-800'
+                }`}
+              >
+                {isShowingOriginal ? 'ORIGINAL' : 'RESTORE / ORIGINAL'}
+              </button>
+            </>
           )}
 
-          {/* Save / Download Photo */}
           <button
             type="button"
             onClick={handleDownload}

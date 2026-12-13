@@ -9,6 +9,10 @@ import {
   DEFAULT_PALETTE_ID,
   DEFAULT_CUSTOM_PALETTE,
 } from '../filters/tints';
+import {
+  webPermissionManager,
+  type PermissionStateRecord,
+} from '../permissions/webPermissionManager';
 
 export interface UserPreferences {
   filter: string;
@@ -208,6 +212,63 @@ export const preferencesRepository = {
     }
   },
 
+  async getFavoriteProfiles(): Promise<string[]> {
+    try {
+      const db = await getDB();
+      const rec = await db.get('preferences', 'favoriteProfiles');
+      return Array.isArray(rec?.value) ? (rec.value as string[]) : [];
+    } catch {
+      return [];
+    }
+  },
+
+  async saveFavoriteProfiles(ids: string[]): Promise<void> {
+    try {
+      const db = await getDB();
+      await db.put('preferences', { key: 'favoriteProfiles', value: ids });
+    } catch {
+      // Ignore
+    }
+  },
+
+  async getPermissionState(): Promise<PermissionStateRecord | null> {
+    try {
+      const db = await getDB();
+      const rec = await db.get('preferences', 'permissionState');
+      return rec?.value ? (rec.value as PermissionStateRecord) : null;
+    } catch {
+      return null;
+    }
+  },
+
+  async savePermissionState(record: PermissionStateRecord): Promise<void> {
+    try {
+      const db = await getDB();
+      await db.put('preferences', { key: 'permissionState', value: record });
+    } catch {
+      // Ignore
+    }
+  },
+
+  async getSyncCursor(): Promise<number> {
+    try {
+      const db = await getDB();
+      const rec = await db.get('preferences', 'syncCursor');
+      return typeof rec?.value === 'number' ? rec.value : 0;
+    } catch {
+      return 0;
+    }
+  },
+
+  async saveSyncCursor(cursor: number): Promise<void> {
+    try {
+      const db = await getDB();
+      await db.put('preferences', { key: 'syncCursor', value: cursor });
+    } catch {
+      // Ignore
+    }
+  },
+
   /**
    * Clears all stored preferences.
    */
@@ -218,5 +279,6 @@ export const preferencesRepository = {
     } catch (err) {
       console.error('[preferencesRepository] Failed to clear preferences:', err);
     }
+    webPermissionManager.reset();
   },
 };

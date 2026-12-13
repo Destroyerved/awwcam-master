@@ -84,7 +84,7 @@ export const GallerySidebarPanel: FC<GallerySidebarPanelProps> = ({
           }));
           setPhotoMetadataList(metadataList);
         }
-      } catch (_err) {
+      } catch {
         // Handled silently
       } finally {
         if (!isCancelled) {

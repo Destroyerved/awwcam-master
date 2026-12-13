@@ -1,274 +1,26 @@
-import { DigicamProfile } from './types';
+import { FILM_PROFILES } from '@awwcam/film-profiles';
+import { mapFilmProfileToDigicam, mustMapFilmProfile } from './filmProfileAdapter';
+import type { DigicamProfile } from './types';
 
 /**
- * Original Awwcam film looks. Each one pairs a sensor color response with analog character
- * (fade, halation, light leaks, plastic-lens vignette, split tint) rendered in the same
- * WebGL pass as the live preview, so the saved photo matches what was on screen.
+ * Film stock profiles backed by the canonical `@awwcam/film-profiles` catalog.
+ * FILM_STOCKS retains the original 6 stocks (`film-07`..`film-12`) for backward compatibility,
+ * while EXTENDED_FILM_STOCKS includes all 12 film stocks (`film-07`..`film-18`).
  */
 
-export const FILM_07_SUNDAY: DigicamProfile = {
-  id: 'film-07',
-  category: 'film',
-  code: '07',
-  name: 'SUNDAY 200',
-  title: '07 — SUNDAY 200',
-  mark: 'sunday-200',
-  description: 'Warm everyday color negative with golden highlights.',
-  icon: 'FILM 07',
-  preview: '',
-  aspectRatio: 3 / 2,
-  format: '3:2',
-  colorMatrix: [
-    1.06, -0.02, -0.04,
-    -0.02, 1.04, -0.02,
-    -0.04, -0.02, 1.0,
-  ],
-  whiteBalance: [1.08, 1.0, 0.9],
-  contrast: 1.08,
-  saturation: 1.12,
-  highlightResponse: 0.97,
-  shadowResponse: 0.0,
-  sharpening: 0.2,
-  noise: 0.05,
-  jpegStrength: 0.0,
-  lensDistortion: 0.015,
-  chromaticAberration: 0.001,
-  flashProfile: 0.0,
-  dateStampSupport: true,
-  film: {
-    fade: 0.06,
-    halation: 0.25,
-    vignette: 0.25,
-    shadowTint: [-0.01, 0.0, 0.02],
-    highlightTint: [0.04, 0.02, -0.02],
-  },
-  swatch: {
-    background: 'linear-gradient(160deg, #F2C46B 0%, #D98A3D 45%, #5B3A22 100%)',
-    label: 'SUN·200',
-    ink: 'rgba(255, 244, 214, 0.9)',
-  },
-};
+export const FILM_07_SUNDAY: DigicamProfile = mustMapFilmProfile('film-07');
+export const FILM_08_PARTY_FLASH: DigicamProfile = mustMapFilmProfile('film-08');
+export const FILM_09_MILKY_INSTANT: DigicamProfile = mustMapFilmProfile('film-09');
+export const FILM_10_NEON_NIGHT: DigicamProfile = mustMapFilmProfile('film-10');
+export const FILM_11_VIVID_SLIDE: DigicamProfile = mustMapFilmProfile('film-11');
+export const FILM_12_LOST_ROLL: DigicamProfile = mustMapFilmProfile('film-12');
 
-export const FILM_08_PARTY_FLASH: DigicamProfile = {
-  id: 'film-08',
-  category: 'film',
-  code: '08',
-  name: 'PARTY FLASH',
-  title: '08 — PARTY FLASH',
-  mark: 'party-flash',
-  description: 'Single-use camera: hard flash, green shadows, edge leak.',
-  icon: 'FILM 08',
-  preview: '',
-  aspectRatio: 3 / 2,
-  format: '3:2',
-  colorMatrix: [
-    1.04, -0.02, -0.02,
-    -0.03, 1.08, -0.05,
-    -0.02, 0.0, 1.02,
-  ],
-  whiteBalance: [1.0, 1.02, 0.95],
-  contrast: 1.22,
-  saturation: 1.15,
-  highlightResponse: 0.98,
-  shadowResponse: 0.0,
-  sharpening: 0.1,
-  noise: 0.07,
-  jpegStrength: 0.0,
-  lensDistortion: 0.04,
-  chromaticAberration: 0.004,
-  flashProfile: 0.8,
-  dateStampSupport: true,
-  film: {
-    fade: 0.04,
-    halation: 0.15,
-    lightLeak: 0.2,
-    leakColor: [1.0, 0.45, 0.15],
-    leakCorner: 1,
-    vignette: 0.55,
-    shadowTint: [-0.02, 0.03, 0.0],
-  },
-  swatch: {
-    background:
-      'radial-gradient(circle at 50% 55%, rgba(255,248,232,0.95) 0%, rgba(236,196,150,0.55) 28%, #1E2A1C 72%), linear-gradient(90deg, transparent 70%, rgba(255,120,40,0.6))',
-    label: 'PARTY·FX',
-    ink: 'rgba(254, 240, 138, 0.9)',
-  },
-};
-
-export const FILM_09_MILKY_INSTANT: DigicamProfile = {
-  id: 'film-09',
-  category: 'film',
-  code: '09',
-  name: 'MILKY INSTANT',
-  title: '09 — MILKY INSTANT',
-  mark: 'milky-instant',
-  description: 'Soft instant print: creamy whites, cool shadows, low contrast.',
-  icon: 'FILM 09',
-  preview: '',
-  aspectRatio: 1,
-  format: '1:1',
-  colorMatrix: [
-    1.0, 0.02, -0.02,
-    0.0, 1.0, 0.0,
-    0.02, 0.02, 0.96,
-  ],
-  whiteBalance: [1.03, 1.0, 0.97],
-  contrast: 0.88,
-  saturation: 0.85,
-  highlightResponse: 0.93,
-  shadowResponse: 0.0,
-  sharpening: 0.0,
-  noise: 0.03,
-  jpegStrength: 0.0,
-  lensDistortion: 0.02,
-  chromaticAberration: 0.001,
-  flashProfile: 0.0,
-  dateStampSupport: true,
-  film: {
-    fade: 0.12,
-    halation: 0.1,
-    vignette: 0.3,
-    shadowTint: [-0.02, 0.01, 0.04],
-    highlightTint: [0.04, 0.03, 0.0],
-  },
-  swatch: {
-    background: 'linear-gradient(170deg, #F3E9D2 0%, #C9C1AE 45%, #6E7C82 100%)',
-    label: 'INSTANT',
-    ink: 'rgba(60, 70, 74, 0.85)',
-  },
-};
-
-export const FILM_10_NEON_NIGHT: DigicamProfile = {
-  id: 'film-10',
-  category: 'film',
-  code: '10',
-  name: 'NEON NIGHT 800',
-  title: '10 — NEON NIGHT 800',
-  mark: 'neon-night',
-  description: 'Tungsten cinema stock with red halation around lights.',
-  icon: 'FILM 10',
-  preview: '',
-  aspectRatio: 16 / 9,
-  format: '16:9',
-  colorMatrix: [
-    1.08, -0.04, -0.04,
-    -0.04, 1.04, 0.0,
-    -0.02, 0.04, 1.02,
-  ],
-  whiteBalance: [0.88, 0.98, 1.15],
-  contrast: 1.12,
-  saturation: 1.05,
-  highlightResponse: 0.98,
-  shadowResponse: 0.0,
-  sharpening: 0.15,
-  noise: 0.09,
-  jpegStrength: 0.0,
-  lensDistortion: 0.02,
-  chromaticAberration: 0.002,
-  flashProfile: 0.0,
-  dateStampSupport: true,
-  film: {
-    fade: 0.05,
-    halation: 0.75,
-    vignette: 0.35,
-    shadowTint: [-0.02, 0.01, 0.03],
-    highlightTint: [0.03, 0.0, -0.02],
-  },
-  swatch: {
-    background:
-      'radial-gradient(circle at 30% 40%, rgba(255,90,60,0.85) 0%, transparent 30%), radial-gradient(circle at 72% 60%, rgba(80,200,255,0.6) 0%, transparent 32%), #0B1220',
-    label: 'NIGHT·800',
-    ink: 'rgba(165, 243, 252, 0.85)',
-  },
-};
-
-export const FILM_11_VIVID_SLIDE: DigicamProfile = {
-  id: 'film-11',
-  category: 'film',
-  code: '11',
-  name: 'VIVID SLIDE',
-  title: '11 — VIVID SLIDE',
-  mark: 'vivid-slide',
-  description: 'Punchy transparency film: rich color, deep blue-black shadows.',
-  icon: 'FILM 11',
-  preview: '',
-  aspectRatio: 3 / 2,
-  format: '3:2',
-  colorMatrix: [
-    1.1, -0.05, -0.05,
-    -0.04, 1.1, -0.06,
-    -0.04, -0.04, 1.08,
-  ],
-  whiteBalance: [1.0, 1.0, 1.02],
-  contrast: 1.3,
-  saturation: 1.35,
-  highlightResponse: 0.96,
-  shadowResponse: 0.0,
-  sharpening: 0.3,
-  noise: 0.03,
-  jpegStrength: 0.0,
-  lensDistortion: 0.01,
-  chromaticAberration: 0.001,
-  flashProfile: 0.0,
-  dateStampSupport: true,
-  film: {
-    halation: 0.05,
-    vignette: 0.45,
-    shadowTint: [0.0, 0.0, 0.03],
-  },
-  swatch: {
-    background: 'linear-gradient(150deg, #1F6FD1 0%, #22B07D 40%, #F2B634 75%, #C2261C 100%)',
-    label: 'SLIDE',
-    ink: 'rgba(255, 255, 255, 0.9)',
-  },
-};
-
-export const FILM_12_LOST_ROLL: DigicamProfile = {
-  id: 'film-12',
-  category: 'film',
-  code: '12',
-  name: 'LOST ROLL',
-  title: '12 — LOST ROLL',
-  mark: 'lost-roll',
-  description: 'Expired film found in a drawer: magenta drift, big light leak.',
-  icon: 'FILM 12',
-  preview: '',
-  aspectRatio: 3 / 2,
-  format: '3:2',
-  colorMatrix: [
-    1.04, 0.0, -0.04,
-    -0.03, 0.98, 0.05,
-    0.02, -0.02, 1.02,
-  ],
-  whiteBalance: [1.06, 0.96, 1.0],
-  contrast: 0.95,
-  saturation: 0.8,
-  highlightResponse: 0.92,
-  shadowResponse: 0.0,
-  sharpening: 0.0,
-  noise: 0.1,
-  jpegStrength: 0.0,
-  lensDistortion: 0.02,
-  chromaticAberration: 0.002,
-  flashProfile: 0.0,
-  dateStampSupport: true,
-  film: {
-    fade: 0.15,
-    halation: 0.2,
-    lightLeak: 0.55,
-    leakColor: [1.0, 0.32, 0.08],
-    leakCorner: 0,
-    vignette: 0.35,
-    shadowTint: [0.03, -0.01, 0.03],
-    highlightTint: [0.03, 0.02, -0.03],
-  },
-  swatch: {
-    background:
-      'linear-gradient(115deg, rgba(255,96,24,0.95) 0%, rgba(255,160,60,0.55) 22%, transparent 45%), linear-gradient(170deg, #B8869A 0%, #7D6170 55%, #3A2C34 100%)',
-    label: 'EXPIRED',
-    ink: 'rgba(255, 228, 230, 0.9)',
-  },
-};
+export const FILM_13_TRI_MONO: DigicamProfile = mustMapFilmProfile('film-13');
+export const FILM_14_SILVER_NOCTURNE: DigicamProfile = mustMapFilmProfile('film-14');
+export const FILM_15_DAYLIGHT_NATURAL: DigicamProfile = mustMapFilmProfile('film-15');
+export const FILM_16_GOLDEN_70S: DigicamProfile = mustMapFilmProfile('film-16');
+export const FILM_17_ANAMORPHIC_TEAL: DigicamProfile = mustMapFilmProfile('film-17');
+export const FILM_18_PRISM_SHIFT: DigicamProfile = mustMapFilmProfile('film-18');
 
 export const FILM_STOCKS: DigicamProfile[] = [
   FILM_07_SUNDAY,
@@ -278,3 +30,24 @@ export const FILM_STOCKS: DigicamProfile[] = [
   FILM_11_VIVID_SLIDE,
   FILM_12_LOST_ROLL,
 ];
+
+export const ADDITIONAL_FILM_STOCKS: DigicamProfile[] = [
+  FILM_13_TRI_MONO,
+  FILM_14_SILVER_NOCTURNE,
+  FILM_15_DAYLIGHT_NATURAL,
+  FILM_16_GOLDEN_70S,
+  FILM_17_ANAMORPHIC_TEAL,
+  FILM_18_PRISM_SHIFT,
+];
+
+export const EXTENDED_FILM_STOCKS: DigicamProfile[] = [
+  ...FILM_STOCKS,
+  ...ADDITIONAL_FILM_STOCKS,
+];
+
+export const CATALOG_FALLBACK_FILMS: DigicamProfile[] = FILM_PROFILES
+  .filter((p) => p.engineGroup === 'film')
+  .map((p) => {
+    const existing = EXTENDED_FILM_STOCKS.find((s) => s.id === p.id);
+    return existing ?? mapFilmProfileToDigicam(p);
+  });

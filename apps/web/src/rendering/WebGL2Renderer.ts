@@ -15,7 +15,7 @@ import {
 import { TrackedBlob } from '../photoModes/blobTracker';
 import { getDigicamById } from '../digicams/registry';
 import type { DigicamSettings } from '../stores/digicamStore';
-import type { FilmLook } from '../digicams/types';
+import type { DigicamProfile, FilmLook } from '../digicams/types';
 
 /** Light leak origins in texture space, indexed by FilmLook.leakCorner (the quad maps v = 0 to the top edge). */
 const FILM_LEAK_ORIGINS: ReadonlyArray<readonly [number, number]> = [
@@ -287,6 +287,7 @@ export class WebGL2Renderer {
   private programCache = new Map<string, ProgramInfo>();
   private activePhotoModeId: string = DEFAULT_PHOTO_MODE_ID;
   private activeDigicamId: string | null = 'ccd-03';
+  private activeDigicamOverride: DigicamProfile | null = null;
   private digicamSettings: Partial<DigicamSettings> | null = null;
 
   // Intermediate Framebuffer & Texture for Multi-Pass Pipelining (Base Pass -> Photo Mode Pass)
@@ -567,9 +568,14 @@ export class WebGL2Renderer {
   }
 
   /** Binds the analog film stage; profiles without `film` get every effect switched off. */
-  private applyFilmUniforms(info: ProgramInfo, film: FilmLook | undefined): void {
+  private applyFilmUniforms(
+    info: ProgramInfo,
+    profile: DigicamProfile,
+    custom?: Partial<DigicamSettings> | null
+  ): void {
     const gl = this.gl;
     if (!gl) return;
+    const film: FilmLook | undefined = profile.film;
     const set1 = (name: string, value: number) => {
       const loc = this.getUniformLocation(info, name);
       if (loc) gl.uniform1f(loc, value);
@@ -579,8 +585,32 @@ export class WebGL2Renderer {
       if (loc) gl.uniform3f(loc, value[0], value[1], value[2]);
     };
 
+    const bloomStrength =
+      custom?.bloomStrength !== undefined
+        ? custom.bloomStrength
+        : film?.bloom ?? (profile.category === 'film' ? profile.bloom?.strength ?? 0 : 0);
+    const filmStrength =
+      custom?.filmStrength !== undefined
+        ? custom.filmStrength
+        : profile.defaultStrength ?? 1.0;
+
     set1('u_filmFade', film?.fade ?? 0);
     set1('u_filmHalation', film?.halation ?? 0);
+    set1('u_filmHalationThreshold', film?.halationThreshold ?? profile.halation?.threshold ?? 0.72);
+    set3('u_filmHalationColor', film?.halationColor ?? profile.halation?.color ?? [1.0, 0.32, 0.12]);
+    set1('u_filmBloom', bloomStrength);
+    set1('u_filmBloomThreshold', film?.bloomThreshold ?? profile.bloom?.threshold ?? 0.75);
+    set1('u_filmStrength', filmStrength);
+    set1('u_filmMonochrome', film?.monochrome || profile.monochrome ? 1.0 : 0.0);
+
+    const tc = film?.toneCurve ?? profile.toneCurve;
+    set1('u_filmToneBlackPoint', tc?.blackPoint ?? 0.0);
+    set1('u_filmToneWhitePoint', tc?.whitePoint ?? 1.0);
+    set1('u_filmToneGamma', tc?.gamma ?? 1.0);
+    set1('u_filmToneShadows', tc?.shadows ?? 0.0);
+    set1('u_filmToneMidtones', tc?.midtones ?? 0.0);
+    set1('u_filmToneHighlights', tc?.highlights ?? 0.0);
+
     set1('u_filmLightLeak', film?.lightLeak ?? 0);
     set1('u_filmVignette', film?.vignette ?? 0);
     set3('u_filmLeakColor', film?.leakColor ?? [1, 0.4, 0.1]);
@@ -592,11 +622,21 @@ export class WebGL2Renderer {
     if (originLoc) gl.uniform2f(originLoc, origin[0], origin[1]);
   }
 
-  public setDigicamProfile(id: string | null, settings?: Partial<DigicamSettings>): void {
+  public setDigicamProfile(
+    id: string | null,
+    settings?: Partial<DigicamSettings>,
+    profileOverride?: DigicamProfile | null
+  ): void {
     let changed = false;
     if (this.activeDigicamId !== id) {
       this.activeDigicamId = id;
       changed = true;
+    }
+    if (profileOverride !== undefined && this.activeDigicamOverride !== profileOverride) {
+      this.activeDigicamOverride = profileOverride;
+      changed = true;
+    } else if (profileOverride === undefined && id !== this.activeDigicamOverride?.id) {
+      this.activeDigicamOverride = null;
     }
     if (settings) {
       this.digicamSettings = { ...this.digicamSettings, ...settings };
@@ -802,7 +842,10 @@ export class WebGL2Renderer {
     const uDigicamEnableLoc = this.getUniformLocation(info, 'u_digicamEnable');
     if (uDigicamEnableLoc) {
       if (this.activeDigicamId && this.activeDigicamId !== 'none') {
-        const digicam = getDigicamById(this.activeDigicamId);
+        const digicam =
+          this.activeDigicamOverride && this.activeDigicamOverride.id === this.activeDigicamId
+            ? this.activeDigicamOverride
+            : getDigicamById(this.activeDigicamId);
         gl.uniform1f(uDigicamEnableLoc, 1.0);
 
         const custom = this.digicamSettings;
@@ -813,36 +856,43 @@ export class WebGL2Renderer {
         const noise = custom?.noise !== undefined ? custom.noise : digicam.noise;
         const flash = custom?.flashSimulation !== undefined ? custom.flashSimulation : digicam.flashProfile;
         const jpeg = custom?.jpegStrength !== undefined ? custom.jpegStrength : digicam.jpegStrength;
-        const lensDist = digicam.lensDistortion ?? 0.0;
-        const chromAberr = digicam.chromaticAberration ?? 0.0;
-        
+        const lensDist = custom?.lensDistortion !== undefined ? custom.lensDistortion : (digicam.lensDistortion ?? 0.0);
+        const chromAberr = custom?.chromaticAberration !== undefined ? custom.chromaticAberration : (digicam.chromaticAberration ?? 0.0);
+
+        // Transpose row-major 3x3 matrix from profile catalog into column-major order for GLSL mat3
+        const m = digicam.colorMatrix;
+        const colMajorMatrix = new Float32Array([
+          m[0], m[3], m[6],
+          m[1], m[4], m[7],
+          m[2], m[5], m[8],
+        ]);
         const uDigicamColorMatrixLoc = this.getUniformLocation(info, 'u_digicamColorMatrix');
-        if (uDigicamColorMatrixLoc) gl.uniformMatrix3fv(uDigicamColorMatrixLoc, false, new Float32Array(digicam.colorMatrix));
-        
+        if (uDigicamColorMatrixLoc) gl.uniformMatrix3fv(uDigicamColorMatrixLoc, false, colMajorMatrix);
+
         const uDigicamWhiteBalanceLoc = this.getUniformLocation(info, 'u_digicamWhiteBalance');
         if (uDigicamWhiteBalanceLoc) gl.uniform3f(uDigicamWhiteBalanceLoc, digicam.whiteBalance[0], digicam.whiteBalance[1], digicam.whiteBalance[2]);
-        
+
         const uDigicamContrastLoc = this.getUniformLocation(info, 'u_digicamContrast');
         if (uDigicamContrastLoc) gl.uniform1f(uDigicamContrastLoc, contrast);
-        
+
         const uDigicamSaturationLoc = this.getUniformLocation(info, 'u_digicamSaturation');
         if (uDigicamSaturationLoc) gl.uniform1f(uDigicamSaturationLoc, saturation);
-        
+
         const uDigicamHighlightClipLoc = this.getUniformLocation(info, 'u_digicamHighlightClip');
         if (uDigicamHighlightClipLoc) gl.uniform1f(uDigicamHighlightClipLoc, digicam.highlightResponse);
-        
+
         const uDigicamShadowClipLoc = this.getUniformLocation(info, 'u_digicamShadowClip');
         if (uDigicamShadowClipLoc) gl.uniform1f(uDigicamShadowClipLoc, digicam.shadowResponse);
-        
+
         const uDigicamSharpeningLoc = this.getUniformLocation(info, 'u_digicamSharpening');
         if (uDigicamSharpeningLoc) gl.uniform1f(uDigicamSharpeningLoc, sharpening);
-        
+
         const uDigicamNoiseLoc = this.getUniformLocation(info, 'u_digicamNoise');
         if (uDigicamNoiseLoc) gl.uniform1f(uDigicamNoiseLoc, noise);
-        
+
         const uDigicamJpegStrengthLoc = this.getUniformLocation(info, 'u_digicamJpegStrength');
         if (uDigicamJpegStrengthLoc) gl.uniform1f(uDigicamJpegStrengthLoc, jpeg);
-        
+
         const uDigicamFlashLoc = this.getUniformLocation(info, 'u_digicamFlash');
         if (uDigicamFlashLoc) gl.uniform1f(uDigicamFlashLoc, flash);
 
@@ -852,7 +902,7 @@ export class WebGL2Renderer {
         const uDigicamChromaticAberrationLoc = this.getUniformLocation(info, 'u_digicamChromaticAberration');
         if (uDigicamChromaticAberrationLoc) gl.uniform1f(uDigicamChromaticAberrationLoc, chromAberr);
 
-        this.applyFilmUniforms(info, digicam.film);
+        this.applyFilmUniforms(info, digicam, custom);
       } else {
         gl.uniform1f(uDigicamEnableLoc, 0.0);
       }

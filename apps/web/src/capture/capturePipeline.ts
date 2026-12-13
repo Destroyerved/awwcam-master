@@ -1,14 +1,17 @@
+import type { EditRecipe } from '@awwcam/shared-types';
 import { AspectRatio, CustomDimensions, OutputResolution } from '../types/capture';
 import { ToneParameters, WebGL2Renderer, RenderSource, PhotoModeParameters } from '../rendering/WebGL2Renderer';
 import { Canvas2DFallback } from '../rendering/Canvas2DFallback';
-import { getTrackDimensions } from '../rendering/resolution';
+import { getTrackDimensions, calculateCappedDimensions } from '../rendering/resolution';
 import { computeCropRect, calculateOutputDimensions, generateFilename } from './captureUtils';
 import { compositeReceiptImage } from '../photoModes/receiptPaper';
 import { renderBlobOverlay } from '../photoModes/blobTracker';
 import { renderNightVisionHUD } from '../photoModes/nightVision';
 import type { DigicamSettings } from '../stores/digicamStore';
+import type { DigicamProfile } from '../digicams/types';
 import { compositeFrame } from '../frames/frameCompositor';
 import type { FrameSettings, FrameId } from '../types/frame';
+import { stripApp1ExifFromJpegBlob } from '../utils/exifParser';
 
 export interface CaptureResult {
   blob: Blob;
@@ -125,10 +128,16 @@ async function encodeCanvasToBlob(canvas: HTMLCanvasElement, quality = 0.92): Pr
   return canvasToBlob(canvas, quality);
 }
 
+export type ExportImageFormat = 'image/jpeg' | 'image/png' | 'image/webp';
+
 /**
- * Helper to encode an HTMLCanvasElement into a JPEG Blob.
+ * Helper to encode an HTMLCanvasElement into a JPEG, PNG, or WebP Blob.
  */
-export function canvasToBlob(canvas: HTMLCanvasElement, quality = 0.92): Promise<Blob> {
+export function canvasToFormattedBlob(
+  canvas: HTMLCanvasElement,
+  format: ExportImageFormat = 'image/jpeg',
+  quality = 0.92
+): Promise<Blob> {
   return new Promise<Blob>((resolve, reject) => {
     try {
       canvas.toBlob(
@@ -137,15 +146,15 @@ export function canvasToBlob(canvas: HTMLCanvasElement, quality = 0.92): Promise
             reject(
               new CaptureError(
                 'ENCODE_FAILED',
-                'JPEG encoding returned null. The image may be too large or the canvas is tainted.'
+                `Image encoding (${format}) returned null. The image may be too large or the canvas is tainted.`
               )
             );
             return;
           }
           resolve(result);
         },
-        'image/jpeg',
-        quality
+        format,
+        format === 'image/png' ? undefined : quality
       );
     } catch (err) {
       if (err instanceof DOMException && err.name === 'SecurityError') {
@@ -159,12 +168,19 @@ export function canvasToBlob(canvas: HTMLCanvasElement, quality = 0.92): Promise
         reject(
           new CaptureError(
             'ENCODE_FAILED',
-            `JPEG encoding failed: ${err instanceof Error ? err.message : 'Unknown error'}`
+            `Image encoding failed: ${err instanceof Error ? err.message : 'Unknown error'}`
           )
         );
       }
     }
   });
+}
+
+/**
+ * Helper to encode an HTMLCanvasElement into a JPEG Blob.
+ */
+export function canvasToBlob(canvas: HTMLCanvasElement, quality = 0.92): Promise<Blob> {
+  return canvasToFormattedBlob(canvas, 'image/jpeg', quality);
 }
 
 /**
@@ -189,7 +205,8 @@ function acquirePooledRenderer(
   photoModeId?: string,
   photoModeParams?: Partial<PhotoModeParameters>,
   digicamId?: string | null,
-  digicamSettings?: Partial<DigicamSettings>
+  digicamSettings?: Partial<DigicamSettings>,
+  digicamProfileOverride?: DigicamProfile | null
 ): { canvas: HTMLCanvasElement; renderer: WebGL2Renderer } | null {
   if (poolInUse) return null; // Already in use, caller must create a fresh one
 
@@ -210,7 +227,7 @@ function acquirePooledRenderer(
     pooledCanvas.height = height;
 
     pooledRenderer.setToneParameters(toneParams, 0);
-    pooledRenderer.setDigicamProfile(digicamId ?? null, digicamSettings);
+    pooledRenderer.setDigicamProfile(digicamId ?? null, digicamSettings, digicamProfileOverride);
     if (photoModeId) {
       pooledRenderer.setPhotoMode(photoModeId);
       if (photoModeParams) {
@@ -237,7 +254,7 @@ function releasePooledRenderer(): void {
 
 /**
  * Reprocesses a full-res raw source (e.g. HTMLImageElement, HTMLCanvasElement, ImageBitmap)
- * through the WebGL2 shader pipeline (with Canvas2D fallback) and encodes to a JPEG Blob.
+ * through the WebGL2 shader pipeline (with Canvas2D fallback) and encodes to a Blob.
  * Uses a pooled WebGL context to avoid context thrashing on repeated calls.
  */
 export async function reprocessFrame(
@@ -248,10 +265,22 @@ export async function reprocessFrame(
   photoModeId?: string,
   photoModeParams?: Partial<PhotoModeParameters>,
   digicamId?: string | null,
-  digicamSettings?: Partial<DigicamSettings>
+  digicamSettings?: Partial<DigicamSettings>,
+  digicamProfileOverride?: DigicamProfile | null,
+  format: ExportImageFormat = 'image/jpeg',
+  quality = 0.92
 ): Promise<Blob> {
   // Try pooled renderer first
-  const pooled = acquirePooledRenderer(toneParams, width, height, photoModeId, photoModeParams, digicamId, digicamSettings);
+  const pooled = acquirePooledRenderer(
+    toneParams,
+    width,
+    height,
+    photoModeId,
+    photoModeParams,
+    digicamId,
+    digicamSettings,
+    digicamProfileOverride
+  );
 
   if (pooled) {
     try {
@@ -260,7 +289,10 @@ export async function reprocessFrame(
       if (photoModeId === 'receipt' || photoModeId === 'receipt-paper') {
         renderCanvas = compositeReceiptImage(renderCanvas);
       }
-      const blob = await encodeCanvasToBlob(renderCanvas, 0.92);
+      const blob =
+        format === 'image/jpeg'
+          ? await encodeCanvasToBlob(renderCanvas, quality)
+          : await canvasToFormattedBlob(renderCanvas, format, quality);
       return blob;
     } finally {
       releasePooledRenderer();
@@ -280,7 +312,7 @@ export async function reprocessFrame(
         maxEdge: Infinity,
       });
       glRenderer.setToneParameters(toneParams, 0);
-      glRenderer.setDigicamProfile(digicamId ?? null, digicamSettings);
+      glRenderer.setDigicamProfile(digicamId ?? null, digicamSettings, digicamProfileOverride);
       if (photoModeId) {
         glRenderer.setPhotoMode(photoModeId);
         if (photoModeParams) {
@@ -302,7 +334,10 @@ export async function reprocessFrame(
       outCanvas = compositeReceiptImage(outCanvas);
     }
 
-    const blob = await encodeCanvasToBlob(outCanvas, 0.92);
+    const blob =
+      format === 'image/jpeg'
+        ? await encodeCanvasToBlob(outCanvas, quality)
+        : await canvasToFormattedBlob(outCanvas, format, quality);
     return blob;
   } finally {
     renderer?.destroy();
@@ -335,7 +370,8 @@ export async function captureFrame(
   customDimensions?: CustomDimensions,
   outputResolution: OutputResolution = 'maximum',
   frameSettings?: FrameSettings,
-  activeDigicamName?: string
+  activeDigicamName?: string,
+  digicamProfileOverride?: DigicamProfile | null
 ): Promise<CaptureResult> {
   // 1. Validate video readiness
   if (
@@ -361,7 +397,16 @@ export async function captureFrame(
   let usingPool = false;
 
   try {
-    const pooled = acquirePooledRenderer(toneParams, nativeWidth, nativeHeight, photoModeId, photoModeParams, digicamId, digicamSettings);
+    const pooled = acquirePooledRenderer(
+      toneParams,
+      nativeWidth,
+      nativeHeight,
+      photoModeId,
+      photoModeParams,
+      digicamId,
+      digicamSettings,
+      digicamProfileOverride
+    );
     if (pooled) {
       offscreenGLCanvas = pooled.canvas;
       offscreenRenderer = pooled.renderer;
@@ -376,7 +421,7 @@ export async function captureFrame(
           maxEdge: Infinity,
         });
         glRenderer.setToneParameters(toneParams, 0);
-        glRenderer.setDigicamProfile(digicamId ?? null, digicamSettings);
+        glRenderer.setDigicamProfile(digicamId ?? null, digicamSettings, digicamProfileOverride);
         if (photoModeId) {
           glRenderer.setPhotoMode(photoModeId);
           if (photoModeParams) {
@@ -638,4 +683,191 @@ export function downloadCapture(result: CaptureResult, withFrame = false): void 
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
   });
+}
+
+export interface StudioExportOptions {
+  sourceBlob: Blob;
+  rawBlob?: Blob;
+  sourceType: 'edited' | 'original';
+  format: ExportImageFormat;
+  quality: number; // 0.5 - 1.0
+  maxEdge: number; // 0 = original native size
+  includeFrame: boolean;
+  stripGps: boolean;
+  width: number;
+  height: number;
+  toneParams?: ToneParameters;
+  photoModeId?: string;
+  photoModeParams?: Partial<PhotoModeParameters>;
+  digicamId?: string | null;
+  digicamSettings?: Partial<DigicamSettings>;
+  digicamProfileOverride?: DigicamProfile | null;
+  frameSettings?: FrameSettings;
+  activeDigicamName?: string;
+  crop?: EditRecipe['crop'];
+  aspectRatio?: AspectRatio;
+}
+
+async function decodeBlobToSource(blob: Blob): Promise<{
+  source: ImageBitmap | HTMLImageElement;
+  width: number;
+  height: number;
+  cleanup: () => void;
+}> {
+  const safeBlob =
+    blob instanceof Blob
+      ? blob
+      : new Blob([blob as BlobPart], {
+          type: (blob as { type?: string }).type || 'image/jpeg',
+        });
+
+  if (typeof createImageBitmap === 'function') {
+    try {
+      const bitmap = await createImageBitmap(safeBlob);
+      return {
+        source: bitmap,
+        width: bitmap.width || 1920,
+        height: bitmap.height || 1080,
+        cleanup: () => bitmap.close?.(),
+      };
+    } catch {
+      // Fall back to HTMLImageElement
+    }
+  }
+
+  const url = URL.createObjectURL(safeBlob);
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve({
+        source: img,
+        width: img.naturalWidth || img.width || 1920,
+        height: img.naturalHeight || img.height || 1080,
+        cleanup: () => {},
+      });
+    };
+    img.onerror = (err) => {
+      URL.revokeObjectURL(url);
+      reject(err);
+    };
+    img.src = url;
+  });
+}
+
+/**
+ * Exports a Studio image with configurable format (JPEG/PNG/WebP), quality, max edge,
+ * edited vs original source, optional framing, crop, and GPS privacy scrubbing.
+ */
+export async function exportStudioImage(options: StudioExportOptions): Promise<{
+  blob: Blob;
+  width: number;
+  height: number;
+  extension: 'jpg' | 'png' | 'webp';
+}> {
+  const extension: 'jpg' | 'png' | 'webp' =
+    options.format === 'image/png' ? 'png' : options.format === 'image/webp' ? 'webp' : 'jpg';
+
+  if (
+    options.sourceType === 'original' &&
+    !options.includeFrame &&
+    options.maxEdge === 0 &&
+    options.format === 'image/jpeg' &&
+    options.rawBlob
+  ) {
+    const safeBlob = options.stripGps
+      ? await stripApp1ExifFromJpegBlob(options.rawBlob)
+      : options.rawBlob;
+    return {
+      blob: safeBlob,
+      width: options.width,
+      height: options.height,
+      extension,
+    };
+  }
+
+  const activeBlob =
+    options.sourceType === 'original' && options.rawBlob
+      ? options.rawBlob
+      : options.sourceBlob;
+
+  const decoded = await decodeBlobToSource(activeBlob);
+  try {
+    let targetW = decoded.width;
+    let targetH = decoded.height;
+
+    if (options.maxEdge > 0 && Math.max(targetW, targetH) > options.maxEdge) {
+      const capped = calculateCappedDimensions(targetW, targetH, options.maxEdge);
+      targetW = capped.width;
+      targetH = capped.height;
+    }
+
+    let workingCanvas = document.createElement('canvas');
+    workingCanvas.width = Math.max(1, targetW);
+    workingCanvas.height = Math.max(1, targetH);
+
+    if (options.sourceType === 'edited' && options.toneParams && options.rawBlob) {
+      const renderedBlob = await reprocessFrame(
+        decoded.source,
+        workingCanvas.width,
+        workingCanvas.height,
+        options.toneParams,
+        options.photoModeId,
+        options.photoModeParams,
+        options.digicamId,
+        options.digicamSettings,
+        options.digicamProfileOverride,
+        'image/png',
+        1.0
+      );
+      const renderedDecoded = await decodeBlobToSource(renderedBlob);
+      try {
+        const wCtx = workingCanvas.getContext('2d');
+        wCtx?.drawImage(renderedDecoded.source, 0, 0, workingCanvas.width, workingCanvas.height);
+      } finally {
+        renderedDecoded.cleanup();
+      }
+    } else {
+      const wCtx = workingCanvas.getContext('2d');
+      wCtx?.drawImage(decoded.source, 0, 0, workingCanvas.width, workingCanvas.height);
+    }
+
+    if (options.crop && (options.crop.width < 1 || options.crop.height < 1 || options.crop.x > 0 || options.crop.y > 0)) {
+      const sx = Math.max(0, Math.round(options.crop.x * workingCanvas.width));
+      const sy = Math.max(0, Math.round(options.crop.y * workingCanvas.height));
+      const sw = Math.max(1, Math.round(options.crop.width * workingCanvas.width));
+      const sh = Math.max(1, Math.round(options.crop.height * workingCanvas.height));
+      const cropOut = document.createElement('canvas');
+      cropOut.width = sw;
+      cropOut.height = sh;
+      cropOut.getContext('2d')?.drawImage(workingCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+      releaseCanvas(workingCanvas);
+      workingCanvas = cropOut;
+    }
+
+    if (options.includeFrame && options.frameSettings && options.frameSettings.frameId !== 'none') {
+      const framed = compositeFrame({
+        sourceCanvas: workingCanvas,
+        settings: options.frameSettings,
+        activeDigicamName: options.activeDigicamName,
+      });
+      if (framed !== workingCanvas) {
+        releaseCanvas(workingCanvas);
+        workingCanvas = framed;
+      }
+    }
+
+    const outW = workingCanvas.width;
+    const outH = workingCanvas.height;
+    const blob = await canvasToFormattedBlob(workingCanvas, options.format, options.quality);
+    releaseCanvas(workingCanvas);
+    return {
+      blob,
+      width: outW,
+      height: outH,
+      extension,
+    };
+  } finally {
+    decoded.cleanup();
+  }
 }

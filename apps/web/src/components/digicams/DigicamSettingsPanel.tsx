@@ -38,6 +38,27 @@ export const DigicamSettingsPanel: FC<DigicamSettingsPanelProps> = ({ profile, c
       </div>
 
       <div className="space-y-2.5">
+        {/* 0. FILM STRENGTH */}
+        <div className="space-y-1">
+          <div className="flex items-center justify-between font-mono text-[9px]">
+            <span className="text-gray-400 uppercase tracking-wider">Film Strength</span>
+            <span className="text-[#E8492A] font-tabular">
+              {Math.round((digicamSettings.filmStrength ?? profile.defaultStrength ?? 1.0) * 100)}%
+            </span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={digicamSettings.filmStrength ?? profile.defaultStrength ?? 1.0}
+            onChange={(e) => setDigicamSetting('filmStrength', parseFloat(e.target.value))}
+            data-testid="digicam-setting-strength"
+            aria-label="Film Strength"
+            className="w-full h-1 bg-neutral-800 rounded appearance-none cursor-pointer accent-[#E8492A]"
+          />
+        </div>
+
         {/* 1. COLOR RESPONSE */}
         <div className="space-y-1">
           <div className="flex items-center justify-between font-mono text-[9px]">

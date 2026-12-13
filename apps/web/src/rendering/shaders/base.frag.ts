@@ -85,6 +85,18 @@ uniform float u_digicamChromaticAberration;
 // Analog film character (all 0 for CCD profiles)
 uniform float u_filmFade;
 uniform float u_filmHalation;
+uniform float u_filmHalationThreshold;
+uniform vec3 u_filmHalationColor;
+uniform float u_filmBloom;
+uniform float u_filmBloomThreshold;
+uniform float u_filmStrength;
+uniform float u_filmMonochrome;
+uniform float u_filmToneBlackPoint;
+uniform float u_filmToneWhitePoint;
+uniform float u_filmToneGamma;
+uniform float u_filmToneShadows;
+uniform float u_filmToneMidtones;
+uniform float u_filmToneHighlights;
 uniform float u_filmLightLeak;
 uniform vec3 u_filmLeakColor;
 uniform vec2 u_filmLeakOrigin;
@@ -152,6 +164,8 @@ void main() {
 
   // --- DIGICAM SENSOR & COLOR PIPELINE ---
   if (u_digicamEnable > 0.5) {
+    vec3 rawSensorRgb = color.rgb;
+
     // 1. White Balance
     color.rgb *= u_digicamWhiteBalance;
 
@@ -170,7 +184,31 @@ void main() {
       color.rgb -= smoothstep(0.4, 0.9, dist) * u_digicamFlash * 0.3;
     }
 
-    // 5. Digicam Contrast
+    // 5. Film Tone Curve & Digicam Contrast
+    float tcDenom = max(u_filmToneWhitePoint - u_filmToneBlackPoint, 0.0001);
+    if (
+      u_filmToneBlackPoint > 0.0001 ||
+      u_filmToneWhitePoint < 0.9999 ||
+      abs(u_filmToneGamma - 1.0) > 0.001 ||
+      abs(u_filmToneShadows) > 0.0001 ||
+      abs(u_filmToneMidtones) > 0.0001 ||
+      abs(u_filmToneHighlights) > 0.0001
+    ) {
+      vec3 tc = clamp((color.rgb - u_filmToneBlackPoint) / tcDenom, 0.0, 1.0);
+      tc = pow(max(tc, vec3(0.0)), vec3(1.0 / max(u_filmToneGamma, 0.1)));
+      vec3 sW = 1.0 - smoothstep(0.0, 0.5, tc);
+      vec3 hW = smoothstep(0.5, 1.0, tc);
+      vec3 mW = max(vec3(0.0), 1.0 - sW - hW);
+      tc = clamp(
+        tc +
+          u_filmToneShadows * sW * (1.0 - tc) * 0.4 +
+          u_filmToneMidtones * mW * 0.25 +
+          u_filmToneHighlights * hW * tc * 0.4,
+        0.0,
+        1.0
+      );
+      color.rgb = tc;
+    }
     color.rgb = (color.rgb - 0.5) * u_digicamContrast + 0.5;
 
     // 6. Highlight & Shadow Clipping / Response
@@ -213,6 +251,8 @@ void main() {
     vec2 frameUv = (v_texCoord - 0.5 - u_uvOffset) / filmScale + 0.5;
     // Halation: light scattering back through the film base paints a warm glow around highlights
     if (u_filmHalation > 0.0001) {
+      float halThresh = u_filmHalationThreshold > 0.05 ? u_filmHalationThreshold : 0.72;
+      vec3 halColor = length(u_filmHalationColor) > 0.01 ? u_filmHalationColor : vec3(1.0, 0.32, 0.12);
       float glow = 0.0;
       vec2 radius = u_texelSize * 9.0;
       for (int i = 0; i < 8; i++) {
@@ -220,11 +260,28 @@ void main() {
         vec2 dir = vec2(cos(angle), sin(angle));
         vec3 near = texture(u_videoTexture, clamp(tc + dir * radius, 0.0, 1.0)).rgb;
         vec3 far = texture(u_videoTexture, clamp(tc + dir * radius * 2.5, 0.0, 1.0)).rgb;
-        glow += smoothstep(0.72, 1.0, dot(near, vec3(0.2126, 0.7152, 0.0722)));
-        glow += 0.6 * smoothstep(0.72, 1.0, dot(far, vec3(0.2126, 0.7152, 0.0722)));
+        glow += smoothstep(halThresh, 1.0, dot(near, vec3(0.2126, 0.7152, 0.0722)));
+        glow += 0.6 * smoothstep(halThresh, 1.0, dot(far, vec3(0.2126, 0.7152, 0.0722)));
       }
       glow /= 12.8;
-      color.rgb += vec3(1.0, 0.32, 0.12) * glow * u_filmHalation * 0.9;
+      color.rgb += halColor * glow * u_filmHalation * 0.9;
+    }
+
+    // Bloom: soft optical highlight glow around specular sources
+    if (u_filmBloom > 0.0001) {
+      float bloomThresh = u_filmBloomThreshold > 0.05 ? u_filmBloomThreshold : 0.75;
+      float bloomGlow = 0.0;
+      vec2 bRadius = u_texelSize * 12.0;
+      for (int i = 0; i < 8; i++) {
+        float angle = float(i) * 0.785398;
+        vec2 dir = vec2(cos(angle), sin(angle));
+        vec3 nearB = texture(u_videoTexture, clamp(tc + dir * bRadius, 0.0, 1.0)).rgb;
+        vec3 farB = texture(u_videoTexture, clamp(tc + dir * bRadius * 2.0, 0.0, 1.0)).rgb;
+        bloomGlow += smoothstep(bloomThresh, 1.0, dot(nearB, vec3(0.2126, 0.7152, 0.0722)));
+        bloomGlow += 0.5 * smoothstep(bloomThresh, 1.0, dot(farB, vec3(0.2126, 0.7152, 0.0722)));
+      }
+      bloomGlow /= 12.0;
+      color.rgb += vec3(bloomGlow * u_filmBloom * 0.65);
     }
 
     // Split tint: shadows and highlights drift toward the stock's dye response
@@ -250,6 +307,13 @@ void main() {
       color.rgb *= 1.0 - edge * u_filmVignette;
     }
 
+    // Monochrome stock output collapse (guarantees R == G == B for B&W films)
+    if (u_filmMonochrome > 0.5) {
+      float monoOut = dot(clamp(color.rgb, 0.0, 1.0), vec3(0.2126, 0.7152, 0.0722));
+      color.rgb = vec3(monoOut);
+    }
+
+    color.rgb = mix(rawSensorRgb, clamp(color.rgb, 0.0, 1.0), clamp(u_filmStrength, 0.0, 1.0));
     color.rgb = clamp(color.rgb, 0.0, 1.0);
   }
   // --- END DIGICAM PIPELINE ---

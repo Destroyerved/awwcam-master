@@ -1,3 +1,11 @@
+import type {
+  BloomConfig,
+  FilmCategory,
+  FilmProcessingStage,
+  GrainConfig,
+  HalationConfig,
+  ToneCurveConfig,
+} from '@awwcam/film-profiles';
 import type { StandardAspectRatio } from '../types/capture';
 
 /**
@@ -9,6 +17,14 @@ export interface FilmLook {
   fade?: number;
   /** Warm glow that bleeds around bright highlights, from light scattering off the film base (0–1). */
   halation?: number;
+  /** Halation threshold luminance (0.3–1.0). */
+  halationThreshold?: number;
+  /** Halation color in linear RGB. */
+  halationColor?: [number, number, number];
+  /** Soft optical highlight bloom (0–1). */
+  bloom?: number;
+  /** Bloom threshold luminance (0.3–1.0). */
+  bloomThreshold?: number;
   /** Strength of the light leak bleeding in from the frame edge (0–1). */
   lightLeak?: number;
   /** Light leak color in linear RGB. */
@@ -21,6 +37,10 @@ export interface FilmLook {
   shadowTint?: [number, number, number];
   /** Tint pushed into the highlights, e.g. cream for instant film (RGB offsets, ±0.1). */
   highlightTint?: [number, number, number];
+  /** Tone curve parameters applied inside film engine. */
+  toneCurve?: ToneCurveConfig;
+  /** Collapses output strictly to monochrome Rec.709 luminance. */
+  monochrome?: boolean;
 }
 
 /** How a profile is drawn in the camera list before the live view loads. */
@@ -38,11 +58,13 @@ export type DigicamCategory = 'ccd' | 'film';
 export interface DigicamProfile {
   /** Grouping in the camera list; defaults to 'ccd'. */
   category?: DigicamCategory;
+  /** Rich 8-category classification from @awwcam/film-profiles. */
+  filmCategory?: FilmCategory;
   id: string;
   name: string;
   title?: string; // e.g. "01 — COOL CCD"
-  code?: string;  // e.g. "01"
-  mark?: string;  // original Awwcam mark identifier
+  code?: string; // e.g. "01"
+  mark?: string; // original Awwcam mark identifier
   description: string;
   icon: string;
   preview: string; // url or path to a static image representing this camera
@@ -51,7 +73,7 @@ export interface DigicamProfile {
   format?: StandardAspectRatio;
 
   // Image Processing Characteristics
-  colorMatrix: [number, number, number, number, number, number, number, number, number]; // 3x3 matrix
+  colorMatrix: [number, number, number, number, number, number, number, number, number]; // 3x3 row-major matrix
   whiteBalance: [number, number, number]; // RGB multipliers
   contrast: number;
   saturation: number;
@@ -65,8 +87,20 @@ export interface DigicamProfile {
   flashProfile: number; // 0 = none, 1.0 = direct flash look
   dateStampSupport: boolean;
 
-  /** Optional analog film character (fade, halation, light leaks, vignette, split tint). */
+  /** Shared @awwcam/film-profiles parameters */
+  toneCurve?: ToneCurveConfig;
+  bloom?: BloomConfig;
+  halation?: HalationConfig;
+  grain?: GrainConfig;
+  defaultStrength?: number;
+  monochrome?: boolean;
+  supportedStages?: FilmProcessingStage[];
+
+  /** Optional analog film character (fade, halation, bloom, light leaks, vignette, split tint). */
   film?: FilmLook;
   /** Optional preview chip for profiles without a hand-drawn preview. */
   swatch?: DigicamSwatch;
+  /** Custom user variation metadata */
+  isCustom?: boolean;
+  baseProfileId?: string;
 }

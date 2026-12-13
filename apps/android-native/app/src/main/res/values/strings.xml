@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Awwcam</string>
+    <string name="camera_permission_title">Camera Access</string>
+    <string name="camera_permission_rationale">Awwcam uses your camera to render live analog film stocks and capture JPEG, HEIF, or RAW photos directly on your device.</string>
+    <string name="mic_permission_title">Microphone Access</string>
+    <string name="mic_permission_rationale">Allow microphone access only when recording video with audio. You can still record silent video or shoot photos without it.</string>
+    <string name="location_permission_title">Photo Geotagging</string>
+    <string name="location_permission_rationale">Optional GPS tags are embedded only in local photos when enabled. Location is stripped on cloud upload by default.</string>
+    <string name="notifications_permission_title">Sync Notifications</string>
+    <string name="notifications_permission_rationale">Show subtle background cloud upload and sync completion alerts when your account is signed in.</string>
+</resources>
