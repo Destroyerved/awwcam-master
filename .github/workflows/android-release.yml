@@ -260,20 +260,20 @@ jobs:
 
       - name: Download signed release bundle
         if: env.SIGNING_MODE == 'release'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: awwcam-android-release-bundle
           path: artifacts
 
       - name: Download preview debug bundle
         if: env.SIGNING_MODE == 'debug-preview'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: awwcam-android-preview-bundle
           path: artifacts
 
       - name: Download web zip
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: awwcam-web-zip
           path: artifacts
