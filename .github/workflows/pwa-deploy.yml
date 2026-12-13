@@ -25,7 +25,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v4
         with:
@@ -70,7 +70,7 @@ jobs:
         if: env.NETLIFY_AUTH_TOKEN == '' || env.NETLIFY_SITE_ID == ''
         run: echo "::notice title=Netlify deploy skipped::Configure NETLIFY_AUTH_TOKEN and NETLIFY_SITE_ID repository secrets to also deploy to Netlify; GitHub Pages deploys automatically via deploy-pages."
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: env.NETLIFY_AUTH_TOKEN != '' && env.NETLIFY_SITE_ID != ''
 
       - uses: actions/setup-node@v4
