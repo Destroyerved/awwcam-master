@@ -16,6 +16,8 @@ export interface CameraState {
   /** Current zoom factor; 1 is the lens's normal field of view */
   zoom: number;
   torchOn: boolean;
+  /** Exposure compensation in EV (0 = camera's own metering) */
+  exposure: number;
 
   // Actions
   setDevices: (devices: CameraDeviceInfo[]) => void;
@@ -30,6 +32,7 @@ export interface CameraState {
   setCapabilities: (capabilities: CameraTrackCapabilities) => void;
   setZoom: (zoom: number) => void;
   setTorchOn: (on: boolean) => void;
+  setExposure: (exposure: number) => void;
   reset: () => void;
 }
 
@@ -44,6 +47,7 @@ const initialState = {
   capabilities: { zoom: null, torch: false } as CameraTrackCapabilities,
   zoom: 1,
   torchOn: false,
+  exposure: 0,
 };
 
 /** The zoom range the UI offers: the hardware range when there is one, else 1× to MAX_DIGITAL_ZOOM. */
@@ -79,5 +83,11 @@ export const useCameraStore = create<CameraState>((set) => ({
       return { zoom: Math.min(max, Math.max(min, Number.isFinite(zoom) ? zoom : 1)) };
     }),
   setTorchOn: (torchOn) => set({ torchOn }),
+  setExposure: (exposure) =>
+    set((state) => {
+      const range = state.capabilities.exposure;
+      if (!range) return { exposure: 0 };
+      return { exposure: Math.min(range.max, Math.max(range.min, exposure)) };
+    }),
   reset: () => set(initialState),
 }));

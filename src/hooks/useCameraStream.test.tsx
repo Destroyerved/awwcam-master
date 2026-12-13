@@ -149,16 +149,28 @@ describe('useCameraStream lifecycle, track cleanup and device switching', () => 
     getUserMedia.mockImplementationOnce(async () => {
       const stream = createMockStream('dev-1');
       const track = stream.getVideoTracks()[0] as unknown as { getCapabilities: () => unknown };
-      track.getCapabilities = () => ({ zoom: { min: 1, max: 8, step: 0.1 }, torch: true });
+      track.getCapabilities = () => ({
+        zoom: { min: 1, max: 8, step: 0.1 },
+        torch: true,
+        focusMode: ['continuous', 'single-shot'],
+        exposureCompensation: { min: -2, max: 2, step: 0.3333 },
+      });
       return stream;
     });
+    const media = navigator.mediaDevices as unknown as { getSupportedConstraints?: () => unknown };
+    const originalSupported = media.getSupportedConstraints;
+    media.getSupportedConstraints = () => ({ pointsOfInterest: true });
 
     const { result } = renderHook(() => useCameraStream());
     await waitFor(() => expect(result.current.status).toBe('ready'));
+    media.getSupportedConstraints = originalSupported;
 
     expect(useCameraStore.getState().capabilities).toEqual({
       zoom: { min: 1, max: 8, step: 0.1 },
       torch: true,
+      focusModes: ['continuous', 'single-shot'],
+      pointsOfInterest: true,
+      exposure: { min: -2, max: 2, step: 0.3333 },
     });
   });
 

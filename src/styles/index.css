@@ -447,3 +447,15 @@
     transform: none !important;
   }
 }
+
+/* Tap-to-focus square: starts large and settles, like a phone camera */
+@keyframes focus-pop {
+  from {
+    transform: translate(-50%, -50%) scale(1.45);
+    opacity: 0.4;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+}

@@ -8,13 +8,20 @@ export function readTrackCapabilities(track: MediaStreamTrack): CameraTrackCapab
   const caps = (track.getCapabilities?.() ?? {}) as MediaTrackCapabilities & {
     zoom?: { min?: number; max?: number; step?: number };
     torch?: boolean;
+    focusMode?: string[];
+    exposureCompensation?: { min?: number; max?: number; step?: number };
   };
-  const zoom = caps.zoom;
-  const hasZoom =
-    zoom && typeof zoom.min === 'number' && typeof zoom.max === 'number' && zoom.max > zoom.min;
+  const range = (value: { min?: number; max?: number; step?: number } | undefined, fallbackStep: number) =>
+    value && typeof value.min === 'number' && typeof value.max === 'number' && value.max > value.min
+      ? { min: value.min, max: value.max, step: value.step && value.step > 0 ? value.step : fallbackStep }
+      : null;
+  const supported = (navigator.mediaDevices?.getSupportedConstraints?.() ?? {}) as Record<string, boolean>;
   return {
-    zoom: hasZoom ? { min: zoom.min!, max: zoom.max!, step: zoom.step && zoom.step > 0 ? zoom.step : 0.1 } : null,
+    zoom: range(caps.zoom, 0.1),
     torch: caps.torch === true,
+    focusModes: Array.isArray(caps.focusMode) ? caps.focusMode : [],
+    pointsOfInterest: supported.pointsOfInterest === true,
+    exposure: range(caps.exposureCompensation, 0.1),
   };
 }
 
@@ -214,6 +221,7 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
           setCapabilities(readTrackCapabilities(videoTrack));
           setZoom(1);
           setTorchOn(false);
+          useCameraStore.getState().setExposure(0);
           // The OS ends the track when another app takes the camera or the app is backgrounded;
           // restart it as soon as Awwcam is visible again instead of leaving a frozen viewfinder.
           videoTrack.addEventListener?.('ended', () => {

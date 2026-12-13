@@ -20,6 +20,7 @@ import {
 import { TrackedBlob } from '../../photoModes/blobTracker';
 import { applyAdjustments } from '../../filters/applyAdjustments';
 import { applyCameraZoom } from '../../camera/zoom';
+import { applyExposure } from '../../camera/focus';
 import {
   BlobTrackingOverlay,
   BlobTrackingOverlayHandle,
@@ -468,6 +469,13 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       const track = stream?.getVideoTracks?.()[0];
       void applyCameraZoom(track, capabilities, zoom, rendererRef.current);
     }, [stream, zoom, capabilities]);
+
+    // 3c. Brightness (exposure compensation) from the tap-to-focus sun slider
+    const exposure = useCameraStore((state) => state.exposure);
+    useEffect(() => {
+      if (!capabilities.exposure) return;
+      void applyExposure(stream?.getVideoTracks?.()[0], exposure);
+    }, [stream, exposure, capabilities]);
 
     // 4. Manage Render Loop pause/resume on paused prop changes
     useEffect(() => {

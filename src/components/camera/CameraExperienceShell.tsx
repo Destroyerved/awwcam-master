@@ -109,7 +109,7 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
       />
 
       {/* Pinch / wheel to zoom over the viewfinder, under every control */}
-      <ViewfinderGestureLayer />
+      <ViewfinderGestureLayer videoRef={cameraViewRef} />
 
       {/* Zoom steps and lens picker, then PHOTO / VIDEO, just above the shooting controls */}
       <ZoomControl className="fixed left-1/2 -translate-x-1/2 bottom-[calc(env(safe-area-inset-bottom)+8rem)] sm:bottom-[calc(env(safe-area-inset-bottom)+9.75rem)] z-30 pointer-events-auto" />
