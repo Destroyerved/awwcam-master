@@ -3,8 +3,18 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'path';
 
+function normalizeBase(rawBase?: string): string {
+  const trimmed = (rawBase || '/').trim();
+  if (!trimmed || trimmed === '/') return '/';
+  const withLeading = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  return withLeading.endsWith('/') ? withLeading : `${withLeading}/`;
+}
+
+const base = normalizeBase(process.env.VITE_BASE_PATH);
+
 // https://vite.dev/config/
 export default defineConfig({
+  base,
   plugins: [
     react(),
     VitePWA({
@@ -16,13 +26,13 @@ export default defineConfig({
         overrideManifestIcons: true,
       },
       manifest: {
-        id: '/',
+        id: base,
         name: 'Awwcam — Retro Film Camera',
         short_name: 'Awwcam',
         description:
           'Retro film and digicam camera with real-time WebGL looks, frames, grain and on-device storage.',
-        start_url: '/',
-        scope: '/',
+        start_url: base,
+        scope: base,
         display: 'standalone',
         orientation: 'any',
         background_color: '#0A0A0A',
@@ -31,7 +41,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
-        navigateFallback: 'index.html',
+        navigateFallback: `${base}index.html`,
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {

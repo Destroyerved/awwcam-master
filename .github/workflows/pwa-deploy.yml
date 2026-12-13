@@ -14,8 +14,53 @@ permissions:
   contents: read
 
 jobs:
-  deploy:
-    name: Deploy PWA to Netlify
+  deploy-pages:
+    name: Deploy PWA to GitHub Pages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Configure GitHub Pages
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Build shared packages & web PWA for Pages subpath
+        env:
+          VITE_BASE_PATH: /${{ github.event.repository.name }}/
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_ENABLE_SYNC: ${{ vars.VITE_ENABLE_SYNC }}
+        run: |
+          npm run build:packages
+          npm --workspace @awwcam/web run build
+          cp apps/web/dist/index.html apps/web/dist/404.html
+          touch apps/web/dist/.nojekyll
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/web/dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  deploy-netlify:
+    name: Deploy PWA to Netlify (Optional)
     runs-on: ubuntu-latest
     env:
       NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
@@ -23,7 +68,7 @@ jobs:
     steps:
       - name: Skip when Netlify secrets are not configured
         if: env.NETLIFY_AUTH_TOKEN == '' || env.NETLIFY_SITE_ID == ''
-        run: echo "::notice title=Netlify deploy skipped::Configure NETLIFY_AUTH_TOKEN and NETLIFY_SITE_ID repository secrets to deploy apps/web/dist automatically on pushes to main."
+        run: echo "::notice title=Netlify deploy skipped::Configure NETLIFY_AUTH_TOKEN and NETLIFY_SITE_ID repository secrets to also deploy to Netlify; GitHub Pages deploys automatically via deploy-pages."
 
       - uses: actions/checkout@v4
         if: env.NETLIFY_AUTH_TOKEN != '' && env.NETLIFY_SITE_ID != ''

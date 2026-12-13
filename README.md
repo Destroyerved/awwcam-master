@@ -58,6 +58,11 @@ npm run dev:backend      # Sync API at http://localhost:3000
 
 > Tip: On webcam-free machines, click **Use Demo Sensor** or visit `http://localhost:5173/?sensor=demo`.
 
+### Deploying the PWA & Cutting GitHub Releases
+- **GitHub Pages (Automatic & Free)**: Every push to `main` deploys the PWA automatically via [`.github/workflows/pwa-deploy.yml`](.github/workflows/pwa-deploy.yml) (`https://destroyerved.github.io/awwcam-master/`).
+- **Netlify / Cloudflare Pages / Vercel (Custom Domain)**: Build command `npm run build:web`, publish directory `apps/web/dist` (set `NETLIFY_AUTH_TOKEN` + `NETLIFY_SITE_ID` for automatic Netlify deploys).
+- **GitHub Releases**: Push a version tag matching `package.json` (`git tag -a v2.0.0 -m "Release v2.0.0" && git push public v2.0.0`) to publish APK + PWA web zip + `SHA256SUMS.txt` on GitHub Releases ([`docs/RELEASE.md`](docs/RELEASE.md)).
+
 ---
 
 ## Monorepo Layout

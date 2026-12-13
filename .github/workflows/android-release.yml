@@ -1,5 +1,6 @@
-# Push a tag like v2.1.0 (after running `node scripts/bump-version.mjs 2.1.0`) to publish a GitHub Release
-# containing the signed Android APK, Android App Bundle (AAB), PWA web zip, and SHA256SUMS.txt.
+# Push a tag like v2.0.0 (after running `node scripts/bump-version.mjs 2.0.0`) to publish a GitHub Release.
+# - When all 4 ANDROID_KEYSTORE_* secrets are configured, publishes signed `Awwcam-<version>.apk` + `.aab`.
+# - When signing secrets are unset, publishes a prerelease with `Awwcam-<version>-debug.apk` (ephemeral debug signing, never a committed keystore) alongside `awwcam-web-<version>.zip` and `SHA256SUMS.txt`.
 name: Android & Web Release
 
 on:
@@ -97,9 +98,11 @@ jobs:
           retention-days: 30
 
   android-release:
-    name: Build & Verify Signed Android APK/AAB
+    name: Build Android Release / Preview Artifact
     needs: verify-and-web
     runs-on: ubuntu-latest
+    outputs:
+      signing_mode: ${{ steps.signing.outputs.mode }}
     env:
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -110,7 +113,8 @@ jobs:
         with:
           ref: ${{ needs.verify-and-web.outputs.tag }}
 
-      - name: Require Android release signing secrets
+      - name: Determine Android signing mode
+        id: signing
         run: |
           missing=()
           [ -n "$ANDROID_KEYSTORE_BASE64" ] || missing+=("ANDROID_KEYSTORE_BASE64")
@@ -118,9 +122,12 @@ jobs:
           [ -n "$ANDROID_KEY_ALIAS" ] || missing+=("ANDROID_KEY_ALIAS")
           [ -n "$ANDROID_KEY_PASSWORD" ] || missing+=("ANDROID_KEY_PASSWORD")
 
-          if [ "${#missing[@]}" -gt 0 ]; then
-            echo "::error title=Missing Android signing secrets::Missing required GitHub Secrets: ${missing[*]}. Release builds refuse to fall back to an insecure committed keystore. Generate a release keystore via keytool, base64-encode it (base64 -w0 awwcam-release.jks), and configure all 4 ANDROID_KEYSTORE_* / ANDROID_KEY_* repository secrets."
-            exit 1
+          if [ "${#missing[@]}" -eq 0 ]; then
+            echo "mode=release" >> "$GITHUB_OUTPUT"
+            echo "All 4 Android signing secrets present — building signed release APK and AAB."
+          else
+            echo "mode=debug-preview" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Preview release mode::Missing signing secrets (${missing[*]}). Publishing prerelease with debug-signed preview APK ('Awwcam-${{ needs.verify-and-web.outputs.version }}-debug.apk'); configure all 4 ANDROID_KEYSTORE_* / ANDROID_KEY_* secrets for production release APK + AAB."
           fi
 
       - uses: actions/setup-java@v4
@@ -148,6 +155,7 @@ jobs:
           node scripts/validate-profiles.mjs --check-sync
 
       - name: Decode release keystore into runner temp directory
+        if: steps.signing.outputs.mode == 'release'
         run: |
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/awwcam-release.jks"
           test -s "$RUNNER_TEMP/awwcam-release.jks" || {
@@ -156,6 +164,7 @@ jobs:
           }
 
       - name: Run unit tests and build signed release APK & AAB
+        if: steps.signing.outputs.mode == 'release'
         working-directory: apps/android-native
         env:
           AWWCAM_KEYSTORE_FILE: ${{ runner.temp }}/awwcam-release.jks
@@ -167,7 +176,15 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:testDebugUnitTest :app:assembleRelease :app:bundleRelease --no-daemon --console=plain
 
-      - name: Verify APK signature and AAB output
+      - name: Run unit tests and build preview debug APK
+        if: steps.signing.outputs.mode == 'debug-preview'
+        working-directory: apps/android-native
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon --console=plain
+
+      - name: Verify release APK signature and AAB output
+        if: steps.signing.outputs.mode == 'release'
         run: |
           APK_PATH="apps/android-native/app/build/outputs/apk/release/app-release.apk"
           AAB_PATH="apps/android-native/app/build/outputs/bundle/release/app-release.aab"
@@ -205,19 +222,23 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Upload signed release APK
+      - name: Upload signed release APK & AAB
+        if: steps.signing.outputs.mode == 'release'
         uses: actions/upload-artifact@v4
         with:
-          name: awwcam-android-apk
-          path: apps/android-native/app/build/outputs/apk/release/app-release.apk
+          name: awwcam-android-release-bundle
+          path: |
+            apps/android-native/app/build/outputs/apk/release/app-release.apk
+            apps/android-native/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 30
 
-      - name: Upload signed release AAB
+      - name: Upload preview debug APK
+        if: steps.signing.outputs.mode == 'debug-preview'
         uses: actions/upload-artifact@v4
         with:
-          name: awwcam-android-aab
-          path: apps/android-native/app/build/outputs/bundle/release/app-release.aab
+          name: awwcam-android-preview-bundle
+          path: apps/android-native/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -230,32 +251,47 @@ jobs:
     env:
       TAG: ${{ needs.verify-and-web.outputs.tag }}
       VERSION: ${{ needs.verify-and-web.outputs.version }}
+      SIGNING_MODE: ${{ needs.android-release.outputs.signing_mode }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.verify-and-web.outputs.tag }}
 
-      - uses: actions/download-artifact@v4
+      - name: Download signed release bundle
+        if: env.SIGNING_MODE == 'release'
+        uses: actions/download-artifact@v4
         with:
-          name: awwcam-android-apk
+          name: awwcam-android-release-bundle
           path: artifacts
 
-      - uses: actions/download-artifact@v4
+      - name: Download preview debug bundle
+        if: env.SIGNING_MODE == 'debug-preview'
+        uses: actions/download-artifact@v4
         with:
-          name: awwcam-android-aab
+          name: awwcam-android-preview-bundle
           path: artifacts
 
-      - uses: actions/download-artifact@v4
+      - name: Download web zip
+        uses: actions/download-artifact@v4
         with:
           name: awwcam-web-zip
           path: artifacts
 
       - name: Stage release files and generate SHA256SUMS.txt
         run: |
-          mv artifacts/app-release.apk "artifacts/Awwcam-$VERSION.apk"
-          mv artifacts/app-release.aab "artifacts/Awwcam-$VERSION.aab"
-          (cd artifacts && sha256sum "Awwcam-$VERSION.apk" "Awwcam-$VERSION.aab" "awwcam-web-$VERSION.zip" > SHA256SUMS.txt)
+          if [ "$SIGNING_MODE" = "release" ]; then
+            APK_SRC=$(find artifacts -name "app-release.apk" -type f | head -n 1)
+            AAB_SRC=$(find artifacts -name "app-release.aab" -type f | head -n 1)
+            mv "$APK_SRC" "artifacts/Awwcam-$VERSION.apk"
+            mv "$AAB_SRC" "artifacts/Awwcam-$VERSION.aab"
+            (cd artifacts && sha256sum "Awwcam-$VERSION.apk" "Awwcam-$VERSION.aab" "awwcam-web-$VERSION.zip" > SHA256SUMS.txt)
+          else
+            APK_SRC=$(find artifacts -name "app-debug.apk" -type f | head -n 1)
+            mv "$APK_SRC" "artifacts/Awwcam-$VERSION-debug.apk"
+            (cd artifacts && sha256sum "Awwcam-$VERSION-debug.apk" "awwcam-web-$VERSION.zip" > SHA256SUMS.txt)
+          fi
+          rm -rf artifacts/apk artifacts/bundle artifacts/app-release* artifacts/app-debug* 2>/dev/null || true
           ls -la artifacts
           cat artifacts/SHA256SUMS.txt
 
@@ -273,8 +309,12 @@ jobs:
             echo "## Install"
             echo
             echo "### Native Android"
-            echo "- **Direct APK:** Download \`Awwcam-$VERSION.apk\` below, open it on Android, and allow installs from your browser or file manager. Signed with the project's private release key and verified with \`apksigner verify --verbose\`."
-            echo "- **App Bundle:** \`Awwcam-$VERSION.aab\` is attached for Play Console distribution."
+            if [ "$SIGNING_MODE" = "release" ]; then
+              echo "- **Direct APK:** Download \`Awwcam-$VERSION.apk\` below, open it on Android, and allow installs from your browser or file manager. Signed with the repository release key and verified with \`apksigner verify --verbose\`."
+              echo "- **App Bundle:** \`Awwcam-$VERSION.aab\` is attached for Play Console distribution."
+            else
+              echo "- **Preview APK:** Download \`Awwcam-$VERSION-debug.apk\` below to test on an Android device. This preview build uses ephemeral Gradle debug signing because the 4 production signing secrets (\`ANDROID_KEYSTORE_BASE64\`, \`ANDROID_KEYSTORE_PASSWORD\`, \`ANDROID_KEY_ALIAS\`, \`ANDROID_KEY_PASSWORD\`) are not yet configured in repository secrets."
+            fi
             echo
             echo "### iPhone, iPad & Desktop PWA"
             echo "- Open the hosted HTTPS app in **Safari** (iPhone/iPad: **Share → Add to Home Screen**) or a desktop Chromium/Safari browser (**Install**)."
@@ -289,12 +329,18 @@ jobs:
 
       - name: Create or update GitHub Release
         run: |
+          PRERELEASE_FLAG=""
+          if [ "$SIGNING_MODE" = "debug-preview" ]; then
+            PRERELEASE_FLAG="--prerelease"
+          fi
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" artifacts/* --clobber
+            gh release edit "$TAG" --notes-file release-notes.md $PRERELEASE_FLAG
           else
             gh release create "$TAG" artifacts/* \
               --title "Awwcam $VERSION" \
               --notes-file release-notes.md \
               --generate-notes \
-              --verify-tag
+              --verify-tag \
+              $PRERELEASE_FLAG
           fi
