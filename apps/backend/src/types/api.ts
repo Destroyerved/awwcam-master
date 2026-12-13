@@ -3,6 +3,9 @@ export type ErrorCode =
   | 'INVALID_IMAGE'
   | 'PHOTO_TOO_LARGE'
   | 'PHOTO_NOT_FOUND'
+  | 'NOT_FOUND'
+  | 'CONFLICT'
+  | 'UPLOAD_EXPIRED'
   | 'FORBIDDEN'
   | 'STORAGE_ERROR'
   | 'DATABASE_ERROR'
@@ -15,14 +18,15 @@ export interface ApiErrorResponse {
   error: {
     code: ErrorCode;
     message: string;
-    details?: any;
+    details?: unknown;
     requestId?: string;
   };
+  serverRecord?: unknown;
 }
 
 export interface ApiSuccessResponse<T> {
   data: T;
-  meta?: Record<string, any>;
+  meta?: Record<string, unknown>;
 }
 
 export interface PaginationParams {
@@ -33,7 +37,7 @@ export interface PaginationParams {
 export interface PaginatedResult<T> {
   items: T[];
   total: number;
+  page: number;
   limit: number;
-  offset: number;
   hasMore: boolean;
 }

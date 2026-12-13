@@ -1,0 +1,53 @@
+name: Deploy PWA
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: pwa-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy PWA to Netlify
+    runs-on: ubuntu-latest
+    env:
+      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+    steps:
+      - name: Skip when Netlify secrets are not configured
+        if: env.NETLIFY_AUTH_TOKEN == '' || env.NETLIFY_SITE_ID == ''
+        run: echo "::notice title=Netlify deploy skipped::Configure NETLIFY_AUTH_TOKEN and NETLIFY_SITE_ID repository secrets to deploy apps/web/dist automatically on pushes to main."
+
+      - uses: actions/checkout@v4
+        if: env.NETLIFY_AUTH_TOKEN != '' && env.NETLIFY_SITE_ID != ''
+
+      - uses: actions/setup-node@v4
+        if: env.NETLIFY_AUTH_TOKEN != '' && env.NETLIFY_SITE_ID != ''
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        if: env.NETLIFY_AUTH_TOKEN != '' && env.NETLIFY_SITE_ID != ''
+        run: npm ci
+
+      - name: Build shared packages & web PWA
+        if: env.NETLIFY_AUTH_TOKEN != '' && env.NETLIFY_SITE_ID != ''
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_ENABLE_SYNC: ${{ vars.VITE_ENABLE_SYNC }}
+        run: |
+          npm run build:packages
+          npm --workspace @awwcam/web run build
+
+      - name: Deploy apps/web/dist to Netlify production
+        if: env.NETLIFY_AUTH_TOKEN != '' && env.NETLIFY_SITE_ID != ''
+        working-directory: apps/web
+        run: npx --yes netlify-cli@27.29.0 deploy --prod --dir=dist --no-build --message "${{ github.sha }}"

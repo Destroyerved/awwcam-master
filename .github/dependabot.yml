@@ -1,11 +1,12 @@
 version: 2
 updates:
+  # Root package-lock.json covers all npm workspaces (packages/*, apps/web, apps/backend)
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
     groups:
-      web-minor-and-patch:
+      monorepo-npm-minor-and-patch:
         update-types: [minor, patch]
     # Major versions need a deliberate upgrade (API changes, migrations), so only minor
     # and patch updates are proposed automatically.
@@ -14,15 +15,13 @@ updates:
         update-types: ['version-update:semver-major']
     open-pull-requests-limit: 5
 
-  - package-ecosystem: npm
-    directory: /server
+  - package-ecosystem: gradle
+    directory: /apps/android-native
     schedule:
       interval: weekly
     groups:
-      server-minor-and-patch:
+      android-gradle-minor-and-patch:
         update-types: [minor, patch]
-    # Major versions need a deliberate upgrade (API changes, migrations), so only minor
-    # and patch updates are proposed automatically.
     ignore:
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
@@ -32,3 +31,4 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    open-pull-requests-limit: 5

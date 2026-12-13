@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { PhotoUpdateRequestSchema } from '@awwcam/shared-types';
 import { photoService } from '../services/photo.service.js';
 import { syncService } from '../services/sync.service.js';
 import { quotaService } from '../services/quota.service.js';
@@ -14,34 +15,46 @@ import { AppError } from '../utils/errors.js';
 export class PhotoController {
   public async createPhoto(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const clientId = req.clientId!;
+      const userId = req.auth!.userId;
+      const deviceId = req.auth!.deviceId;
       const files = req.files as { [fieldname: string]: Express.Multer.File[] } | undefined;
       const singleFile = req.file;
 
-      let imageBuffer: Buffer | undefined;
+      let processedBuffer: Buffer | undefined;
+      let originalBuffer: Buffer | undefined;
       let thumbnailBuffer: Buffer | undefined;
-      let mimeType = 'image/jpeg';
+      let declaredMimeType = 'image/jpeg';
+      let declaredOriginalMimeType: string | undefined;
 
-      // 1. Check multipart files: 'file' or 'image'
-      if (files?.file?.[0]) {
-        imageBuffer = files.file[0].buffer;
-        mimeType = files.file[0].mimetype || 'image/jpeg';
+      if (files?.processed?.[0]) {
+        processedBuffer = files.processed[0].buffer;
+        declaredMimeType = files.processed[0].mimetype || 'image/jpeg';
+      } else if (files?.file?.[0]) {
+        processedBuffer = files.file[0].buffer;
+        declaredMimeType = files.file[0].mimetype || 'image/jpeg';
       } else if (files?.image?.[0]) {
-        imageBuffer = files.image[0].buffer;
-        mimeType = files.image[0].mimetype || 'image/jpeg';
+        processedBuffer = files.image[0].buffer;
+        declaredMimeType = files.image[0].mimetype || 'image/jpeg';
       } else if (singleFile) {
-        imageBuffer = singleFile.buffer;
-        mimeType = singleFile.mimetype || 'image/jpeg';
+        processedBuffer = singleFile.buffer;
+        declaredMimeType = singleFile.mimetype || 'image/jpeg';
+      } else if (files?.original?.[0]) {
+        processedBuffer = files.original[0].buffer;
+        declaredMimeType = files.original[0].mimetype || 'image/jpeg';
       } else if (req.body.imageBase64) {
-        // Direct Base64 payload support
         const raw = String(req.body.imageBase64);
         const match = raw.match(/^data:([^;]+);base64,(.*)$/);
         if (match) {
-          mimeType = match[1];
-          imageBuffer = Buffer.from(match[2], 'base64');
+          declaredMimeType = match[1];
+          processedBuffer = Buffer.from(match[2], 'base64');
         } else {
-          imageBuffer = Buffer.from(raw, 'base64');
+          processedBuffer = Buffer.from(raw, 'base64');
         }
+      }
+
+      if (files?.original?.[0] && (files.processed?.[0] || files.file?.[0] || files.image?.[0] || singleFile)) {
+        originalBuffer = files.original[0].buffer;
+        declaredOriginalMimeType = files.original[0].mimetype || 'image/jpeg';
       }
 
       if (files?.thumbnail?.[0]) {
@@ -49,28 +62,31 @@ export class PhotoController {
       } else if (req.body.thumbnailBase64) {
         const rawThumb = String(req.body.thumbnailBase64);
         const match = rawThumb.match(/^data:([^;]+);base64,(.*)$/);
-        thumbnailBuffer = match ? Buffer.from(match[2], 'base64') : Buffer.from(rawThumb, 'base64');
+        thumbnailBuffer = match
+          ? Buffer.from(match[2], 'base64')
+          : Buffer.from(rawThumb, 'base64');
       }
 
-      if (!imageBuffer || imageBuffer.length === 0) {
+      if (!processedBuffer || processedBuffer.length === 0) {
         throw AppError.invalidImage('Photo file or image payload is required.');
       }
 
       const bodyParsed = createPhotoBodySchema.parse(req.body);
 
-      // Support Idempotency-Key / X-Upload-ID headers as fallback if not in form body
-      const idempotencyHeader = (req.header('Idempotency-Key') || req.header('X-Upload-ID'))?.trim();
+      const idempotencyHeader = (
+        req.header('Idempotency-Key') || req.header('X-Upload-ID')
+      )?.trim();
       if (idempotencyHeader && !bodyParsed.uploadId) {
         bodyParsed.uploadId = idempotencyHeader;
       }
 
-      const created = await photoService.createPhoto(
-        clientId,
-        bodyParsed,
-        imageBuffer,
+      const created = await photoService.createPhoto(userId, deviceId, bodyParsed, processedBuffer, {
+        originalBuffer,
         thumbnailBuffer,
-        mimeType
-      );
+        declaredMimeType,
+        declaredOriginalMimeType,
+        ipAddress: req.ip,
+      });
 
       res.status(201).json({ data: created });
     } catch (err) {
@@ -81,8 +97,25 @@ export class PhotoController {
   public async getPhoto(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const { id } = photoIdParamSchema.parse(req.params);
-      const photo = await photoService.getPhoto(req.clientId!, id);
+      const photo = await photoService.getPhoto(req.auth!.userId, id);
       res.status(200).json({ data: photo });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  public async updatePhoto(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = photoIdParamSchema.parse(req.params);
+      const body = PhotoUpdateRequestSchema.parse(req.body);
+      const updated = await photoService.updatePhoto(
+        req.auth!.userId,
+        req.auth!.deviceId,
+        id,
+        body,
+        req.ip
+      );
+      res.status(200).json({ data: updated });
     } catch (err) {
       next(err);
     }
@@ -91,7 +124,21 @@ export class PhotoController {
   public async getPhotoImage(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const { id } = photoIdParamSchema.parse(req.params);
-      const { data, mimeType } = await photoService.getPhotoImage(req.clientId!, id);
+      const { data, mimeType } = await photoService.getPhotoImage(req.auth!.userId, id);
+
+      res.setHeader('Content-Type', mimeType);
+      res.setHeader('Content-Length', data.length);
+      res.setHeader('Cache-Control', 'private, max-age=86400');
+      res.status(200).send(data);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  public async getPhotoOriginal(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = photoIdParamSchema.parse(req.params);
+      const { data, mimeType } = await photoService.getPhotoOriginal(req.auth!.userId, id);
 
       res.setHeader('Content-Type', mimeType);
       res.setHeader('Content-Length', data.length);
@@ -105,7 +152,7 @@ export class PhotoController {
   public async getPhotoThumbnail(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const { id } = photoIdParamSchema.parse(req.params);
-      const { data, mimeType } = await photoService.getPhotoThumbnail(req.clientId!, id);
+      const { data, mimeType } = await photoService.getPhotoThumbnail(req.auth!.userId, id);
 
       res.setHeader('Content-Type', mimeType);
       res.setHeader('Content-Length', data.length);
@@ -119,13 +166,14 @@ export class PhotoController {
   public async listPhotos(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const query = listPhotosQuerySchema.parse(req.query);
-      const result = await photoService.listPhotos(req.clientId!, query.page, query.limit);
+      const result = await photoService.listPhotos(req.auth!.userId, query);
 
       res.status(200).json({
         items: result.items,
         page: result.page,
         limit: result.limit,
         total: result.total,
+        hasMore: result.hasMore,
       });
     } catch (err) {
       next(err);
@@ -135,13 +183,10 @@ export class PhotoController {
   public async deletePhoto(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const { id } = photoIdParamSchema.parse(req.params);
-      await photoService.deletePhoto(req.clientId!, id);
+      const result = await photoService.deletePhoto(req.auth!.userId, req.auth!.deviceId, id, req.ip);
 
       res.status(200).json({
-        data: {
-          success: true,
-          id,
-        },
+        data: result,
       });
     } catch (err) {
       next(err);
@@ -151,7 +196,7 @@ export class PhotoController {
   public async syncManifest(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const body = syncManifestBodySchema.parse(req.body);
-      const manifest = await syncService.reconcileManifest(req.clientId!, body.clientPhotoIds);
+      const manifest = await syncService.reconcileManifest(req.auth!.userId, body.clientPhotoIds);
 
       res.status(200).json({ data: manifest });
     } catch (err) {
@@ -161,7 +206,7 @@ export class PhotoController {
 
   public async getClientStats(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const stats = await quotaService.getStats(req.clientId!);
+      const stats = await quotaService.getStats(req.auth!.userId);
       res.status(200).json({ data: stats });
     } catch (err) {
       next(err);

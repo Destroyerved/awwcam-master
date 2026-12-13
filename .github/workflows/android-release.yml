@@ -1,0 +1,294 @@
+# Push a tag like v2.1.0 (after running `node scripts/bump-version.mjs 2.1.0`) to publish a GitHub Release
+# containing the signed Android APK, Android App Bundle (AAB), PWA web zip, and SHA256SUMS.txt.
+name: Android & Web Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to build and publish (e.g. v2.0.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify-and-web:
+    name: Verify Version, Tests & Web Bundle
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Verify tag matches workspace package.json versions
+        id: version
+        env:
+          RAW_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          TAG="${RAW_TAG#refs/tags/}"
+          ROOT_VERSION=$(node -p "require('./package.json').version")
+          WEB_VERSION=$(node -p "require('./apps/web/package.json').version")
+          BACKEND_VERSION=$(node -p "require('./apps/backend/package.json').version")
+
+          if [ "$TAG" != "v$ROOT_VERSION" ]; then
+            echo "::error title=Version mismatch::Tag $TAG does not match root package.json version $ROOT_VERSION. Run 'node scripts/bump-version.mjs <version>' before tagging."
+            exit 1
+          fi
+          if [ "$WEB_VERSION" != "$ROOT_VERSION" ] || [ "$BACKEND_VERSION" != "$ROOT_VERSION" ]; then
+            echo "::error title=Workspace version drift::package.json ($ROOT_VERSION), apps/web ($WEB_VERSION), and apps/backend ($BACKEND_VERSION) must match. Run 'node scripts/bump-version.mjs $ROOT_VERSION'."
+            exit 1
+          fi
+
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$ROOT_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared packages
+        run: npm run build:packages
+
+      - name: Validate film profiles & Android asset sync
+        run: node scripts/validate-profiles.mjs --check-sync
+
+      - name: Typecheck & lint
+        run: |
+          npm run typecheck
+          npm run lint
+
+      - name: Run package, web, backend & contract suites
+        run: |
+          npm run test:packages
+          npm --workspace @awwcam/web run test
+          npm --workspace @awwcam/backend run build
+          npm --workspace @awwcam/backend run test
+          npm run test:contracts
+
+      - name: Build web PWA
+        run: npm --workspace @awwcam/web run build
+
+      - name: Package web release zip
+        run: |
+          (cd apps/web/dist && zip -qr "${{ github.workspace }}/awwcam-web-${{ steps.version.outputs.version }}.zip" .)
+
+      - name: Upload web zip artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: awwcam-web-zip
+          path: awwcam-web-${{ steps.version.outputs.version }}.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  android-release:
+    name: Build & Verify Signed Android APK/AAB
+    needs: verify-and-web
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify-and-web.outputs.tag }}
+
+      - name: Require Android release signing secrets
+        run: |
+          missing=()
+          [ -n "$ANDROID_KEYSTORE_BASE64" ] || missing+=("ANDROID_KEYSTORE_BASE64")
+          [ -n "$ANDROID_KEYSTORE_PASSWORD" ] || missing+=("ANDROID_KEYSTORE_PASSWORD")
+          [ -n "$ANDROID_KEY_ALIAS" ] || missing+=("ANDROID_KEY_ALIAS")
+          [ -n "$ANDROID_KEY_PASSWORD" ] || missing+=("ANDROID_KEY_PASSWORD")
+
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error title=Missing Android signing secrets::Missing required GitHub Secrets: ${missing[*]}. Release builds refuse to fall back to an insecure committed keystore. Generate a release keystore via keytool, base64-encode it (base64 -w0 awwcam-release.jks), and configure all 4 ANDROID_KEYSTORE_* / ANDROID_KEY_* repository secrets."
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Sync shared film profiles & design tokens to Android
+        run: |
+          node scripts/sync-shared-assets.mjs
+          node scripts/validate-profiles.mjs --check-sync
+
+      - name: Decode release keystore into runner temp directory
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/awwcam-release.jks"
+          test -s "$RUNNER_TEMP/awwcam-release.jks" || {
+            echo "::error title=Invalid keystore::Decoded keystore at $RUNNER_TEMP/awwcam-release.jks is empty."
+            exit 1
+          }
+
+      - name: Run unit tests and build signed release APK & AAB
+        working-directory: apps/android-native
+        env:
+          AWWCAM_KEYSTORE_FILE: ${{ runner.temp }}/awwcam-release.jks
+          AWWCAM_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          AWWCAM_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          AWWCAM_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/awwcam-release.jks
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest :app:assembleRelease :app:bundleRelease --no-daemon --console=plain
+
+      - name: Verify APK signature and AAB output
+        run: |
+          APK_PATH="apps/android-native/app/build/outputs/apk/release/app-release.apk"
+          AAB_PATH="apps/android-native/app/build/outputs/bundle/release/app-release.aab"
+
+          test -s "$APK_PATH" || {
+            echo "::error title=Missing release APK::Expected signed APK at $APK_PATH"
+            exit 1
+          }
+          test -s "$AAB_PATH" || {
+            echo "::error title=Missing release AAB::Expected signed AAB at $AAB_PATH"
+            exit 1
+          }
+
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          APKSIGNER=$(find "$SDK_ROOT/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -n 1 || true)
+          test -n "$APKSIGNER" || {
+            echo "::error title=Missing apksigner::Could not locate apksigner inside Android SDK build-tools ($SDK_ROOT)."
+            exit 1
+          }
+
+          "$APKSIGNER" verify --verbose "$APK_PATH"
+
+      - name: Remove decoded release keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/awwcam-release.jks"
+
+      - name: Upload Android unit test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release-unit-test-reports
+          path: |
+            apps/android-native/app/build/test-results/
+            apps/android-native/app/build/reports/tests/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload signed release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: awwcam-android-apk
+          path: apps/android-native/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload signed release AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: awwcam-android-aab
+          path: apps/android-native/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: Publish GitHub Release
+    needs: [verify-and-web, android-release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.verify-and-web.outputs.tag }}
+      VERSION: ${{ needs.verify-and-web.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify-and-web.outputs.tag }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: awwcam-android-apk
+          path: artifacts
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: awwcam-android-aab
+          path: artifacts
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: awwcam-web-zip
+          path: artifacts
+
+      - name: Stage release files and generate SHA256SUMS.txt
+        run: |
+          mv artifacts/app-release.apk "artifacts/Awwcam-$VERSION.apk"
+          mv artifacts/app-release.aab "artifacts/Awwcam-$VERSION.aab"
+          (cd artifacts && sha256sum "Awwcam-$VERSION.apk" "Awwcam-$VERSION.aab" "awwcam-web-$VERSION.zip" > SHA256SUMS.txt)
+          ls -la artifacts
+          cat artifacts/SHA256SUMS.txt
+
+      - name: Upload release checksums artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-checksums
+          path: artifacts/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Generate release notes
+        run: |
+          {
+            echo "## Install"
+            echo
+            echo "### Native Android"
+            echo "- **Direct APK:** Download \`Awwcam-$VERSION.apk\` below, open it on Android, and allow installs from your browser or file manager. Signed with the project's private release key and verified with \`apksigner verify --verbose\`."
+            echo "- **App Bundle:** \`Awwcam-$VERSION.aab\` is attached for Play Console distribution."
+            echo
+            echo "### iPhone, iPad & Desktop PWA"
+            echo "- Open the hosted HTTPS app in **Safari** (iPhone/iPad: **Share → Add to Home Screen**) or a desktop Chromium/Safari browser (**Install**)."
+            echo "- **Self-host the web app:** Unzip \`awwcam-web-$VERSION.zip\` onto any HTTPS static host configured for SPA fallback (\`index.html\`) and \`no-cache\` on \`sw.js\`."
+            echo
+            echo "## Integrity Verification"
+            echo "Verify downloads against \`SHA256SUMS.txt\`:"
+            echo "\`\`\`bash"
+            echo "sha256sum -c SHA256SUMS.txt"
+            echo "\`\`\`"
+          } > release-notes.md
+
+      - name: Create or update GitHub Release
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" artifacts/* --clobber
+          else
+            gh release create "$TAG" artifacts/* \
+              --title "Awwcam $VERSION" \
+              --notes-file release-notes.md \
+              --generate-notes \
+              --verify-tag
+          fi

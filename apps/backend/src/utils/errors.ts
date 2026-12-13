@@ -3,9 +3,9 @@ import { ErrorCode } from '../types/api.js';
 export class AppError extends Error {
   public readonly code: ErrorCode;
   public readonly statusCode: number;
-  public readonly details?: any;
+  public readonly details?: unknown;
 
-  constructor(code: ErrorCode, message: string, statusCode = 400, details?: any) {
+  constructor(code: ErrorCode, message: string, statusCode = 400, details?: unknown) {
     super(message);
     this.name = 'AppError';
     this.code = code;
@@ -14,11 +14,11 @@ export class AppError extends Error {
     Object.setPrototypeOf(this, new.target.prototype);
   }
 
-  static invalidRequest(message: string, details?: any) {
+  static invalidRequest(message: string, details?: unknown) {
     return new AppError('INVALID_REQUEST', message, 400, details);
   }
 
-  static unauthorized(message = 'Missing or invalid client identity header (X-Client-ID).') {
+  static unauthorized(message = 'Authentication required.') {
     return new AppError('UNAUTHORIZED', message, 401);
   }
 
@@ -26,8 +26,20 @@ export class AppError extends Error {
     return new AppError('FORBIDDEN', message, 403);
   }
 
+  static notFound(message = 'Resource not found.') {
+    return new AppError('NOT_FOUND', message, 404);
+  }
+
   static photoNotFound(message = 'Photo not found.') {
     return new AppError('PHOTO_NOT_FOUND', message, 404);
+  }
+
+  static conflict(message: string, details?: unknown) {
+    return new AppError('CONFLICT', message, 409, details);
+  }
+
+  static uploadExpired(message = 'Upload session has expired.') {
+    return new AppError('UPLOAD_EXPIRED', message, 410);
   }
 
   static invalidImage(message = 'Invalid image payload or unsupported format.') {
@@ -38,7 +50,7 @@ export class AppError extends Error {
     return new AppError('PHOTO_TOO_LARGE', message, 413);
   }
 
-  static quotaExceeded(message = 'Storage or photo count quota exceeded for this client.') {
+  static quotaExceeded(message = 'Storage or photo count quota exceeded.') {
     return new AppError('QUOTA_EXCEEDED', message, 429);
   }
 

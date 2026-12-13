@@ -1,10 +1,344 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "Awwcam Film Profile Catalog (Draft Stub)",
+  "$id": "https://awwcam.app/schemas/film-profile.schema.json",
+  "title": "Awwcam Film Profile Catalog",
+  "description": "Canonical JSON Schema draft-07 specification synchronized with packages/film-profiles/src/schema.ts for cross-platform WebGL2, WebGPU, and Android OpenGL ES 3.0 film simulation.",
   "type": "object",
+  "additionalProperties": false,
   "required": ["schemaVersion", "profiles"],
   "properties": {
-    "schemaVersion": { "type": "integer", "minimum": 1 },
-    "profiles": { "type": "array", "minItems": 1 }
+    "schemaVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "profiles": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/definitions/FilmProfile"
+      }
+    }
+  },
+  "definitions": {
+    "FilmCategory": {
+      "type": "string",
+      "enum": [
+        "analog",
+        "vintage",
+        "cinematic",
+        "disposable",
+        "retro",
+        "black-and-white",
+        "experimental",
+        "natural"
+      ]
+    },
+    "FilmProcessingStage": {
+      "type": "string",
+      "enum": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ]
+    },
+    "Vec3": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "Mat3": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 9,
+      "maxItems": 9
+    },
+    "ToneCurveConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "blackPoint",
+        "whitePoint",
+        "gamma",
+        "shadows",
+        "midtones",
+        "highlights",
+        "fade"
+      ],
+      "properties": {
+        "blackPoint": { "type": "number", "minimum": 0, "maximum": 0.5 },
+        "whitePoint": { "type": "number", "minimum": 0.5, "maximum": 1.0 },
+        "gamma": { "type": "number", "minimum": 0.4, "maximum": 2.5 },
+        "shadows": { "type": "number", "minimum": -0.5, "maximum": 0.5 },
+        "midtones": { "type": "number", "minimum": -0.5, "maximum": 0.5 },
+        "highlights": { "type": "number", "minimum": -0.5, "maximum": 0.5 },
+        "fade": { "type": "number", "minimum": 0, "maximum": 0.35 }
+      }
+    },
+    "GrainConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["amount", "size", "roughness"],
+      "properties": {
+        "amount": { "type": "number", "minimum": 0, "maximum": 0.3 },
+        "size": { "type": "number", "minimum": 0.5, "maximum": 4.0 },
+        "roughness": { "type": "number", "minimum": 0, "maximum": 1.0 }
+      }
+    },
+    "HalationConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["strength", "threshold", "radius", "color"],
+      "properties": {
+        "strength": { "type": "number", "minimum": 0, "maximum": 1.0 },
+        "threshold": { "type": "number", "minimum": 0.3, "maximum": 1.0 },
+        "radius": { "type": "number", "minimum": 1, "maximum": 32 },
+        "color": { "$ref": "#/definitions/Vec3" }
+      }
+    },
+    "BloomConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["strength", "threshold", "radius"],
+      "properties": {
+        "strength": { "type": "number", "minimum": 0, "maximum": 1.0 },
+        "threshold": { "type": "number", "minimum": 0.3, "maximum": 1.0 },
+        "radius": { "type": "number", "minimum": 1, "maximum": 32 }
+      }
+    },
+    "VignetteConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["strength", "radius", "softness"],
+      "properties": {
+        "strength": { "type": "number", "minimum": 0, "maximum": 1.0 },
+        "radius": { "type": "number", "minimum": 0.1, "maximum": 1.0 },
+        "softness": { "type": "number", "minimum": 0.05, "maximum": 1.0 }
+      }
+    },
+    "LightLeakConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["strength", "color", "corner"],
+      "properties": {
+        "strength": { "type": "number", "minimum": 0, "maximum": 1.0 },
+        "color": { "$ref": "#/definitions/Vec3" },
+        "corner": { "type": "integer", "enum": [0, 1, 2, 3] }
+      }
+    },
+    "SwatchConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["background", "label", "ink"],
+      "properties": {
+        "background": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "ink": { "type": "string", "minLength": 1 }
+      }
+    },
+    "FilmProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "code",
+        "name",
+        "title",
+        "mark",
+        "category",
+        "engineGroup",
+        "description",
+        "aspectRatio",
+        "format",
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "contrast",
+        "saturation",
+        "highlightResponse",
+        "shadowResponse",
+        "grain",
+        "halation",
+        "bloom",
+        "vignette",
+        "lightLeak",
+        "shadowTint",
+        "highlightTint",
+        "sharpening",
+        "noise",
+        "jpegStrength",
+        "lensDistortion",
+        "chromaticAberration",
+        "flashProfile",
+        "dateStampSupport",
+        "monochrome",
+        "lutRef",
+        "defaultStrength",
+        "supportedStages",
+        "swatch"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "mark": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "category": {
+          "$ref": "#/definitions/FilmCategory"
+        },
+        "engineGroup": {
+          "type": "string",
+          "enum": ["ccd", "film"]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "aspectRatio": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "format": {
+          "type": "string",
+          "enum": ["4:3", "3:2", "1:1", "16:9", "3:4", "4:5"]
+        },
+        "colorMatrix": {
+          "$ref": "#/definitions/Mat3"
+        },
+        "whiteBalance": {
+          "$ref": "#/definitions/Vec3"
+        },
+        "toneCurve": {
+          "$ref": "#/definitions/ToneCurveConfig"
+        },
+        "contrast": {
+          "type": "number",
+          "minimum": 0.4,
+          "maximum": 2.2
+        },
+        "saturation": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2.2
+        },
+        "highlightResponse": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1.0
+        },
+        "shadowResponse": {
+          "type": "number",
+          "minimum": -0.3,
+          "maximum": 0.3
+        },
+        "grain": {
+          "$ref": "#/definitions/GrainConfig"
+        },
+        "halation": {
+          "$ref": "#/definitions/HalationConfig"
+        },
+        "bloom": {
+          "$ref": "#/definitions/BloomConfig"
+        },
+        "vignette": {
+          "$ref": "#/definitions/VignetteConfig"
+        },
+        "lightLeak": {
+          "$ref": "#/definitions/LightLeakConfig"
+        },
+        "shadowTint": {
+          "$ref": "#/definitions/Vec3"
+        },
+        "highlightTint": {
+          "$ref": "#/definitions/Vec3"
+        },
+        "sharpening": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1.5
+        },
+        "noise": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.5
+        },
+        "jpegStrength": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1.0
+        },
+        "lensDistortion": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.2
+        },
+        "chromaticAberration": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.05
+        },
+        "flashProfile": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1.0
+        },
+        "dateStampSupport": {
+          "type": "boolean"
+        },
+        "monochrome": {
+          "type": "boolean"
+        },
+        "lutRef": {
+          "type": ["string", "null"]
+        },
+        "defaultStrength": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1.0
+        },
+        "supportedStages": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/FilmProcessingStage"
+          }
+        },
+        "swatch": {
+          "$ref": "#/definitions/SwatchConfig"
+        }
+      }
+    }
   }
 }

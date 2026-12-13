@@ -1,12 +1,17 @@
 import { storageService } from './storage.service.js';
 import { photoRepository } from '../repositories/photo.repository.js';
+import { uploadRepository } from '../repositories/upload.repository.js';
 import { logger } from '../utils/logger.js';
 
 export interface OrphanAuditResult {
   totalStorageFiles: number;
   totalDbRecords: number;
-  unreferencedFiles: string[]; // Files in storage not in DB
-  missingFiles: { photoId: string; missingKey: string; type: 'original' | 'thumbnail' }[]; // DB rows missing files
+  unreferencedFiles: string[];
+  missingFiles: {
+    photoId: string;
+    missingKey: string;
+    type: 'original' | 'processed' | 'thumbnail';
+  }[];
 }
 
 export interface OrphanCleanupResult {
@@ -17,19 +22,20 @@ export interface OrphanCleanupResult {
 
 export class MaintenanceService {
   /**
-   * Audits storage vs database to detect inconsistencies and orphaned assets.
+   * Audits storage vs database to detect inconsistencies, orphaned assets, and expired upload chunks.
    */
   public async auditOrphans(): Promise<OrphanAuditResult> {
     const allStorageKeys = await storageService.listKeys();
     const dbRecords = await photoRepository.getAllRecordedStorageKeys();
+    const activeChunkKeys = uploadRepository.listActiveChunkKeys();
 
-    const validDbKeys = new Set<string>();
+    const validDbKeys = new Set<string>(activeChunkKeys);
     for (const record of dbRecords) {
-      if (record.storageKey) validDbKeys.add(record.storageKey);
+      if (record.processedStorageKey) validDbKeys.add(record.processedStorageKey);
+      if (record.originalStorageKey) validDbKeys.add(record.originalStorageKey);
       if (record.thumbnailKey) validDbKeys.add(record.thumbnailKey);
     }
 
-    // 1. Detect storage files not in DB
     const unreferencedFiles: string[] = [];
     for (const key of allStorageKeys) {
       if (!validDbKeys.has(key)) {
@@ -37,16 +43,33 @@ export class MaintenanceService {
       }
     }
 
-    // 2. Detect DB rows missing storage files
-    const missingFiles: { photoId: string; missingKey: string; type: 'original' | 'thumbnail' }[] = [];
+    const missingFiles: OrphanAuditResult['missingFiles'] = [];
     const storageKeysSet = new Set(allStorageKeys);
 
     for (const record of dbRecords) {
-      if (!storageKeysSet.has(record.storageKey)) {
-        missingFiles.push({ photoId: record.id, missingKey: record.storageKey, type: 'original' });
+      if (!storageKeysSet.has(record.processedStorageKey)) {
+        missingFiles.push({
+          photoId: record.id,
+          missingKey: record.processedStorageKey,
+          type: 'processed',
+        });
+      }
+      if (
+        record.originalStorageKey !== record.processedStorageKey &&
+        !storageKeysSet.has(record.originalStorageKey)
+      ) {
+        missingFiles.push({
+          photoId: record.id,
+          missingKey: record.originalStorageKey,
+          type: 'original',
+        });
       }
       if (record.thumbnailKey && !storageKeysSet.has(record.thumbnailKey)) {
-        missingFiles.push({ photoId: record.id, missingKey: record.thumbnailKey, type: 'thumbnail' });
+        missingFiles.push({
+          photoId: record.id,
+          missingKey: record.thumbnailKey,
+          type: 'thumbnail',
+        });
       }
     }
 
@@ -58,16 +81,16 @@ export class MaintenanceService {
     };
   }
 
-  /**
-   * Cleans up orphaned files from storage and optionally fixes broken DB entries.
-   */
-  public async cleanupOrphans(options: { deleteUnreferenced?: boolean; purgeMissingDbRecords?: boolean } = { deleteUnreferenced: true }): Promise<OrphanCleanupResult> {
+  public async cleanupOrphans(
+    options: { deleteUnreferenced?: boolean; purgeMissingDbRecords?: boolean } = {
+      deleteUnreferenced: true,
+    }
+  ): Promise<OrphanCleanupResult> {
     const audit = await this.auditOrphans();
     const deletedStorageFiles: string[] = [];
     const purgedDbPhotoIds: string[] = [];
     const errors: string[] = [];
 
-    // Delete unreferenced files from storage
     if (options.deleteUnreferenced !== false) {
       for (const key of audit.unreferencedFiles) {
         try {
@@ -82,17 +105,10 @@ export class MaintenanceService {
       }
     }
 
-    // Optional: purge DB records whose original file is missing
     if (options.purgeMissingDbRecords) {
       for (const missing of audit.missingFiles) {
-        if (missing.type === 'original') {
-          try {
-            // Note: photoRepository.deletePhoto requires clientId or we can run direct delete
-            purgedDbPhotoIds.push(missing.photoId);
-            logger.info(`[Maintenance] Flagged missing file DB photo: ${missing.photoId}`);
-          } catch (err: any) {
-            errors.push(`Failed to purge DB row for ${missing.photoId}: ${err.message}`);
-          }
+        if (missing.type === 'processed') {
+          purgedDbPhotoIds.push(missing.photoId);
         }
       }
     }

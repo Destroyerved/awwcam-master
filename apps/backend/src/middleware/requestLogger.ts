@@ -18,7 +18,8 @@ export function requestLogger(req: Request, res: Response, next: NextFunction): 
       route: req.originalUrl || req.url,
       status: res.statusCode,
       durationMs,
-      clientId: req.clientId,
+      userId: req.auth?.userId,
+      deviceId: req.auth?.deviceId,
       ip: req.ip,
     };
 

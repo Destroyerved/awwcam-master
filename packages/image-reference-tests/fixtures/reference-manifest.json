@@ -1,0 +1,551 @@
+{
+  "schemaVersion": 1,
+  "chart": {
+    "width": 192,
+    "height": 128,
+    "sha256": "909da3d14ec5aad57b5c0046c802a06827425a811b5ed323f31356d1e9799a26",
+    "file": "fixtures/chart.png"
+  },
+  "profiles": [
+    {
+      "id": "ccd-01",
+      "code": "01",
+      "name": "COOL CCD",
+      "category": "retro",
+      "engineGroup": "ccd",
+      "monochrome": false,
+      "defaultStrength": 1,
+      "renderFile": "fixtures/renders/ccd-01.png",
+      "metrics": {
+        "width": 192,
+        "height": 128,
+        "channelMeans": [
+          81.5607,
+          83.0889,
+          98.387
+        ],
+        "rmsContrast": 0.28399,
+        "specularHalationEnergy": 0.004235,
+        "monochromeDelta": {
+          "maxRG": 253,
+          "maxGB": 236,
+          "maxRB": 251,
+          "maxDiff": 253
+        },
+        "nanCount": 0,
+        "outOfRangeCount": 0,
+        "checksum": "c064439f7a6395d2c8c9f913324f0bfe6581217fb7cdce2e118f61865fbaead6"
+      }
+    },
+    {
+      "id": "ccd-02",
+      "code": "02",
+      "name": "DIRECT FLASH",
+      "category": "retro",
+      "engineGroup": "ccd",
+      "monochrome": false,
+      "defaultStrength": 1,
+      "renderFile": "fixtures/renders/ccd-02.png",
+      "metrics": {
+        "width": 192,
+        "height": 128,
+        "channelMeans": [
+          116.9491,
+          111.8274,
+          109.847
+        ],
+        "rmsContrast": 0.334408,
+        "specularHalationEnergy": 0.035155,
+        "monochromeDelta": {
+          "maxRG": 240,
+          "maxGB": 234,
+          "maxRB": 252,
+          "maxDiff": 252
+        },
+        "nanCount": 0,
+        "outOfRangeCount": 0,
+        "checksum": "b3143445cd1cfd806db479575da014488ef261ed66c0b25185d5002894adb3de"
+      }
+    },
+    {
+      "id": "ccd-03",
+      "code": "03",
+      "name": "POCKET COLOR",
+      "category": "retro",
+      "engineGroup": "ccd",
+      "monochrome": false,
+      "defaultStrength": 1,
+      "renderFile": "fixtures/renders/ccd-03.png",
+      "metrics": {
+        "width": 192,
+        "height": 128,
+        "channelMeans": [
+          72.9709,
+          71.9851,
+          69.8141
+        ],
+        "rmsContrast": 0.290848,
+        "specularHalationEnergy": 0.000942,
+        "monochromeDelta": {
+          "maxRG": 245,
+          "maxGB": 222,
+          "maxRB": 237,
+          "maxDiff": 245
+        },
+        "nanCount": 0,
+        "outOfRangeCount": 0,
+        "checksum": "b5b393e82a17506b7be9ebc42af3b0707b1a9ffa07b808c6cf394cc233e8c46e"
+      }
+    },
+    {
+      "id": "ccd-04",
+      "code": "04",
+      "name": "LOW LIGHT",
+      "category": "retro",
+      "engineGroup": "ccd",
+      "monochrome": false,
+      "defaultStrength": 1,
+      "renderFile": "fixtures/renders/ccd-04.png",
+      "metrics": {
+        "width": 192,
+        "height": 128,
+        "channelMeans": [
+          92.1415,
+          86.5228,
+          82.7596
+        ],
+        "rmsContrast": 0.256157,
+        "specularHalationEnergy": 0.016055,
+        "monochromeDelta": {
+          "maxRG": 249,
+          "maxGB": 228,
+          "maxRB": 253,
+          "maxDiff": 253
+        },
+        "nanCount": 0,
+        "outOfRangeCount": 0,
+        "checksum": "63b6b6ea656a2127c51e375080ab1fa4040c19e8401bf80e3339404385cb9984"
+      }
+    },
+    {
+      "id": "ccd-05",
+      "code": "05",
+      "name": "SUNNY COMPACT",
+      "category": "retro",
+      "engineGroup": "ccd",
+      "monochrome": false,
+      "defaultStrength": 1,
+      "renderFile": "fixtures/renders/ccd-05.png",
+      "metrics": {
+        "width": 192,
+        "height": 128,
+        "channelMeans": [
+          66.3719,
+          69.0793,
+          75.46
+        ],
+        "rmsContrast": 0.324348,
+        "specularHalationEnergy": 0.000723,
+        "monochromeDelta": {
+          "maxRG": 255,
+          "maxGB": 255,
+          "maxRB": 255,
+          "maxDiff": 255
+        },
+        "nanCount": 0,
+        "outOfRangeCount": 0,
+        "checksum": "0b9109fdebce3a969a62e888d85a8835bec56ceeda8938351256e8f564639751"
+      }
+    },
+    {
+      "id": "ccd-06",
+      "code": "06",
+      "name": "SNAP JPEG",
+      "category": "retro",
+      "engineGroup": "ccd",
+      "monochrome": false,
+      "defaultStrength": 1,
+      "renderFile": "fixtures/renders/ccd-06.png",
+      "metrics": {
+        "width": 192,
+        "height": 128,
+        "channelMeans": [
+          67.3778,
+          65.487,
+          65.9622
+        ],
+        "rmsContrast": 0.298302,
+        "specularHalationEnergy": 0.021585,
+        "monochromeDelta": {
+          "maxRG": 253,
+          "maxGB": 253,
+          "maxRB": 253,
+          "maxDiff": 253
+        },
+        "nanCount": 0,
+        "outOfRangeCount": 0,
+        "checksum": "b3707c8e1786f551334af73a3b675287e188e8921c8bc9c31301a2109c715529"
+      }
+    },
+    {
+      "id": "film-07",
+      "code": "07",
+      "name": "SUNDAY 200",
+      "category": "analog",
+      "engineGroup": "film",
+      "monochrome": false,
+      "defaultStrength": 1,
+      "renderFile": "fixtures/renders/film-07.png",
+      "metrics": {
+        "width": 192,
+        "height": 128,
+        "channelMeans": [
+          95.3464,
+          87.6776,
+          74.2969
+        ],
+        "rmsContrast": 0.301146,
+        "specularHalationEnergy": 0.017128,
+        "monochromeDelta": {
+          "maxRG": 225,
+          "maxGB": 221,
+          "maxRB": 243,
+          "maxDiff": 243
+        },
+        "nanCount": 0,
+        "outOfRangeCount": 0,
+        "checksum": "1bf3f4058ff3b41ade0a53dd1c1b9f01b9d7bfa4f37f28c4091b2f1ee5b4887e"
+      }
+    },
+    {
+      "id": "film-08",
+      "code": "08",
+      "name": "PARTY FLASH",
+      "category": "disposable",
+      "engineGroup": "film",
+      "monochrome": false,
+      "defaultStrength": 1,
+      "renderFile": "fixtures/renders/film-08.png",
+      "metrics": {
+        "width": 192,
+        "height": 128,
+        "channelMeans": [
+          100.6326,
+          102.9077,
+          94.8903
+        ],
+        "rmsContrast": 0.294481,
+        "specularHalationEnergy": 0.022038,
+        "monochromeDelta": {
+          "maxRG": 212,
+          "maxGB": 204,
+          "maxRB": 216,
+          "maxDiff": 216
+        },
+        "nanCount": 0,
+        "outOfRangeCount": 0,
+        "checksum": "89614093a962c0dafb9ce56b456fe4371391b86b8e5d20469a9ca91721dec933"
+      }
+    },
+    {
+      "id": "film-09",
+      "code": "09",
+      "name": "MILKY INSTANT",
+      "category": "vintage",
+      "engineGroup": "film",
+      "monochrome": false,
+      "defaultStrength": 1,
+      "renderFile": "fixtures/renders/film-09.png",
+      "metrics": {
+        "width": 192,
+        "height": 128,
+        "channelMeans": [
+          105.3518,
+          105.2058,
+          105.152
+        ],
+        "rmsContrast": 0.223814,
+        "specularHalationEnergy": 0.022295,
+        "monochromeDelta": {
+          "maxRG": 129,
+          "maxGB": 110,
+          "maxRB": 137,
+          "maxDiff": 137
+        },
+        "nanCount": 0,
+        "outOfRangeCount": 0,
+        "checksum": "7716c278e092651356185dec1d3326ae5b1d8887671372bf58635a344b5d0018"
+      }
+    },
+    {
+      "id": "film-10",
+      "code": "10",
+      "name": "NEON NIGHT 800",
+      "category": "cinematic",
+      "engineGroup": "film",
+      "monochrome": false,
+      "defaultStrength": 1,
+      "renderFile": "fixtures/renders/film-10.png",
+      "metrics": {
+        "width": 192,
+        "height": 128,
+        "channelMeans": [
+          77.6656,
+          82.0182,
+          90.1989
+        ],
+        "rmsContrast": 0.289708,
+        "specularHalationEnergy": 0.05221,
+        "monochromeDelta": {
+          "maxRG": 231,
+          "maxGB": 204,
+          "maxRB": 228,
+          "maxDiff": 231
+        },
+        "nanCount": 0,
+        "outOfRangeCount": 0,
+        "checksum": "8488ae5b9948413eb7e56b43923644fd3236fa01a781c6905510a8e892e2b908"
+      }
+    },
+    {
+      "id": "film-11",
+      "code": "11",
+      "name": "VIVID SLIDE",
+      "category": "analog",
+      "engineGroup": "film",
+      "monochrome": false,
+      "defaultStrength": 1,
+      "renderFile": "fixtures/renders/film-11.png",
+      "metrics": {
+        "width": 192,
+        "height": 128,
+        "channelMeans": [
+          62.8213,
+          61.3247,
+          63.1684
+        ],
+        "rmsContrast": 0.308117,
+        "specularHalationEnergy": 0.001949,
+        "monochromeDelta": {
+          "maxRG": 254,
+          "maxGB": 255,
+          "maxRB": 255,
+          "maxDiff": 255
+        },
+        "nanCount": 0,
+        "outOfRangeCount": 0,
+        "checksum": "825168a128bc05fde0b6dd606f468b8377016a21c0199a8bbe712111a0a41fc1"
+      }
+    },
+    {
+      "id": "film-12",
+      "code": "12",
+      "name": "LOST ROLL",
+      "category": "experimental",
+      "engineGroup": "film",
+      "monochrome": false,
+      "defaultStrength": 1,
+      "renderFile": "fixtures/renders/film-12.png",
+      "metrics": {
+        "width": 192,
+        "height": 128,
+        "channelMeans": [
+          116.5735,
+          101.3183,
+          103.1576
+        ],
+        "rmsContrast": 0.217146,
+        "specularHalationEnergy": 0.024148,
+        "monochromeDelta": {
+          "maxRG": 165,
+          "maxGB": 118,
+          "maxRB": 163,
+          "maxDiff": 165
+        },
+        "nanCount": 0,
+        "outOfRangeCount": 0,
+        "checksum": "fd85bcc9181adce694b0aecf41c770cbdff8aabcb1da4bbcc5a4be1ce360b105"
+      }
+    },
+    {
+      "id": "film-13",
+      "code": "13",
+      "name": "TRI-MONO 400",
+      "category": "black-and-white",
+      "engineGroup": "film",
+      "monochrome": true,
+      "defaultStrength": 1,
+      "renderFile": "fixtures/renders/film-13.png",
+      "metrics": {
+        "width": 192,
+        "height": 128,
+        "channelMeans": [
+          80.5379,
+          80.5379,
+          80.5379
+        ],
+        "rmsContrast": 0.332614,
+        "specularHalationEnergy": 0.00782,
+        "monochromeDelta": {
+          "maxRG": 0,
+          "maxGB": 0,
+          "maxRB": 0,
+          "maxDiff": 0
+        },
+        "nanCount": 0,
+        "outOfRangeCount": 0,
+        "checksum": "c500c279ed1e87a296cfcf9913d5f88eb4e2b5f9083563296a8693b430187f35"
+      }
+    },
+    {
+      "id": "film-14",
+      "code": "14",
+      "name": "SILVER NOCTURNE",
+      "category": "black-and-white",
+      "engineGroup": "film",
+      "monochrome": true,
+      "defaultStrength": 1,
+      "renderFile": "fixtures/renders/film-14.png",
+      "metrics": {
+        "width": 192,
+        "height": 128,
+        "channelMeans": [
+          65.3078,
+          65.3078,
+          65.3078
+        ],
+        "rmsContrast": 0.332132,
+        "specularHalationEnergy": 0.013908,
+        "monochromeDelta": {
+          "maxRG": 0,
+          "maxGB": 0,
+          "maxRB": 0,
+          "maxDiff": 0
+        },
+        "nanCount": 0,
+        "outOfRangeCount": 0,
+        "checksum": "4b9e074398d76389aa0f351aa80b9e26372824f16c60870f81563be4a38c9a5b"
+      }
+    },
+    {
+      "id": "film-15",
+      "code": "15",
+      "name": "DAYLIGHT NATURAL",
+      "category": "natural",
+      "engineGroup": "film",
+      "monochrome": false,
+      "defaultStrength": 1,
+      "renderFile": "fixtures/renders/film-15.png",
+      "metrics": {
+        "width": 192,
+        "height": 128,
+        "channelMeans": [
+          84.86,
+          83.3011,
+          81.1707
+        ],
+        "rmsContrast": 0.322542,
+        "specularHalationEnergy": 0.003837,
+        "monochromeDelta": {
+          "maxRG": 228,
+          "maxGB": 199,
+          "maxRB": 235,
+          "maxDiff": 235
+        },
+        "nanCount": 0,
+        "outOfRangeCount": 0,
+        "checksum": "ec6ac31886f7d4d4f332254213fd02420011740fd07bce9e8030ce17de194bc5"
+      }
+    },
+    {
+      "id": "film-16",
+      "code": "16",
+      "name": "GOLDEN 70S",
+      "category": "vintage",
+      "engineGroup": "film",
+      "monochrome": false,
+      "defaultStrength": 1,
+      "renderFile": "fixtures/renders/film-16.png",
+      "metrics": {
+        "width": 192,
+        "height": 128,
+        "channelMeans": [
+          112.6585,
+          100.2498,
+          78.8217
+        ],
+        "rmsContrast": 0.230338,
+        "specularHalationEnergy": 0.033454,
+        "monochromeDelta": {
+          "maxRG": 167,
+          "maxGB": 164,
+          "maxRB": 200,
+          "maxDiff": 200
+        },
+        "nanCount": 0,
+        "outOfRangeCount": 0,
+        "checksum": "2cf3db2782bc26487f6427410d3615f48d4b7e26130c957c2436af3c6aeb3400"
+      }
+    },
+    {
+      "id": "film-17",
+      "code": "17",
+      "name": "ANAMORPHIC TEAL",
+      "category": "cinematic",
+      "engineGroup": "film",
+      "monochrome": false,
+      "defaultStrength": 1,
+      "renderFile": "fixtures/renders/film-17.png",
+      "metrics": {
+        "width": 192,
+        "height": 128,
+        "channelMeans": [
+          70.1919,
+          80.6034,
+          82.8223
+        ],
+        "rmsContrast": 0.307096,
+        "specularHalationEnergy": 0.028874,
+        "monochromeDelta": {
+          "maxRG": 233,
+          "maxGB": 236,
+          "maxRB": 250,
+          "maxDiff": 250
+        },
+        "nanCount": 0,
+        "outOfRangeCount": 0,
+        "checksum": "529b1a919cf8cd6a91bf8138ece7262295bf427acb3f01b94e721ba1ca09ccb1"
+      }
+    },
+    {
+      "id": "film-18",
+      "code": "18",
+      "name": "PRISM SHIFT",
+      "category": "experimental",
+      "engineGroup": "film",
+      "monochrome": false,
+      "defaultStrength": 1,
+      "renderFile": "fixtures/renders/film-18.png",
+      "metrics": {
+        "width": 192,
+        "height": 128,
+        "channelMeans": [
+          88.4158,
+          77.1116,
+          97.1984
+        ],
+        "rmsContrast": 0.2391,
+        "specularHalationEnergy": 0.023625,
+        "monochromeDelta": {
+          "maxRG": 227,
+          "maxGB": 219,
+          "maxRB": 234,
+          "maxDiff": 234
+        },
+        "nanCount": 0,
+        "outOfRangeCount": 0,
+        "checksum": "284fcc7a6bf83d78d9a768121a835ca608e1ddc57bf9664fcfe979cebc7e1e2c"
+      }
+    }
+  ]
+}

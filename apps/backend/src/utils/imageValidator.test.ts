@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import sharp from 'sharp';
-import { checkImageMagicBytes, validateAndInspectImage } from './imageValidator.js';
+import {
+  checkImageMagicBytes,
+  validateAndInspectImage,
+  sanitizeImageBuffer,
+} from './imageValidator.js';
 import { AppError } from './errors.js';
 
 describe('Image Validator Module', () => {
@@ -58,9 +62,42 @@ describe('Image Validator Module', () => {
   });
 
   it('rejects corrupted image bytes that mimic magic bytes but fail to decode', async () => {
-    // Starts with JPEG magic bytes (FF D8 FF) followed by random noise
     const fakeJpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x99, 0x88]);
-
     await expect(validateAndInspectImage(fakeJpeg)).rejects.toThrow(AppError);
+  });
+
+  it('rejects animated multi-frame WebP images', async () => {
+    const frame1 = await sharp({
+      create: { width: 20, height: 20, channels: 4, background: { r: 255, g: 0, b: 0, alpha: 1 } },
+    })
+      .raw()
+      .toBuffer();
+    const frame2 = await sharp({
+      create: { width: 20, height: 20, channels: 4, background: { r: 0, g: 0, b: 255, alpha: 1 } },
+    })
+      .raw()
+      .toBuffer();
+
+    const stacked = Buffer.concat([frame1, frame2]);
+    const animatedWebp = await sharp(stacked, {
+      raw: { width: 20, height: 40, channels: 4, pageHeight: 20 } as any,
+    })
+      .webp()
+      .toBuffer();
+
+    await expect(validateAndInspectImage(animatedWebp)).rejects.toThrow(/Animated images/i);
+  });
+
+  it('strips EXIF metadata cleanly using sanitizeImageBuffer', async () => {
+    const withExif = await sharp({
+      create: { width: 100, height: 100, channels: 3, background: { r: 10, g: 20, b: 30 } },
+    })
+      .jpeg()
+      .withMetadata({ exif: { IFD0: { Make: 'SecretCam' } } })
+      .toBuffer();
+
+    expect((await sharp(withExif).metadata()).exif).toBeDefined();
+    const clean = await sanitizeImageBuffer(withExif, 'jpeg');
+    expect((await sharp(clean).metadata()).exif).toBeUndefined();
   });
 });

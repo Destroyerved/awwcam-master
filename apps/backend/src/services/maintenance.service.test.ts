@@ -1,10 +1,11 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { initDatabase } from '../repositories/db.js';
+import { describe, it, expect, beforeEach, afterAll } from 'vitest';
+import { initDatabase, closeDatabase } from '../repositories/db.js';
 import { photoRepository } from '../repositories/photo.repository.js';
-import { clientRepository } from '../repositories/client.repository.js';
+import { userRepository } from '../repositories/user.repository.js';
 import { storageService } from './storage.service.js';
 import { maintenanceService } from './maintenance.service.js';
 import { LocalStorageProvider } from '../storage/LocalStorageProvider.js';
+import { EditRecipeSchema } from '@awwcam/shared-types';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -21,19 +22,36 @@ describe('Maintenance Service (Orphan Auditing & Cleanup)', () => {
     storageService.setProvider(new LocalStorageProvider(testStorageDir));
   });
 
-  it('detects and cleans up orphaned storage files that have no database record', async () => {
-    const clientId = 'c4d5e6f7-1111-4222-a333-555555555555';
-    await clientRepository.getOrCreateClient(clientId);
+  afterAll(async () => {
+    closeDatabase();
+    try {
+      await fs.rm(path.resolve(process.cwd(), testStorageDir), { recursive: true, force: true });
+    } catch {
+      // Ignore
+    }
+  });
 
-    // 1. Create a legitimate photo
+  it('detects and cleans up orphaned storage files that have no database record', async () => {
+    const now = Date.now();
+    const userId = 'c4d5e6f7-1111-4222-a333-555555555555';
+    userRepository.createUser({
+      id: userId,
+      email: 'maint@example.com',
+      passwordHash: 'scrypt$16384$8$1$salt$hash',
+      displayName: 'Maint User',
+      storageQuotaBytes: 100 * 1024 * 1024,
+      createdAt: now,
+      updatedAt: now,
+    });
+
     const legitimateKey = await storageService.savePhoto(
-      clientId,
+      userId,
       'photo-valid-1',
       Buffer.from('valid photo data'),
       'image/jpeg'
     );
     const legitimateThumbKey = await storageService.saveThumbnail(
-      clientId,
+      userId,
       'photo-valid-1',
       Buffer.from('valid thumb data'),
       'image/jpeg'
@@ -41,42 +59,46 @@ describe('Maintenance Service (Orphan Auditing & Cleanup)', () => {
 
     await photoRepository.createPhoto({
       id: 'photo-valid-1',
-      clientId,
-      storageKey: legitimateKey,
+      userId,
+      deviceId: null,
+      uploadId: null,
+      originalStorageKey: legitimateKey,
+      processedStorageKey: legitimateKey,
       thumbnailKey: legitimateThumbKey,
       mimeType: 'image/jpeg',
       fileSize: 100,
+      originalFileSize: 100,
       width: 800,
       height: 600,
       aspectRatio: '4:3',
-      mode: 'none',
-      look: 'classic',
-      palette: 'none',
-      mirrorSelfie: false,
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-      syncStatus: 'synced',
+      filmProfileId: 'ccd-03',
+      editRecipeJson: JSON.stringify(EditRecipeSchema.parse({})),
+      exifJson: null,
+      isFavorite: false,
+      captureTimestamp: now,
+      platform: 'desktop-pwa',
+      version: 1,
+      checksumSha256: null,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
     });
 
-    // 2. Create an orphaned file (present in storage, but no DB record)
     const orphanKey = await storageService.savePhoto(
-      clientId,
+      userId,
       'photo-orphan-999',
       Buffer.from('orphan image data'),
       'image/jpeg'
     );
 
-    // 3. Run audit
     const audit = await maintenanceService.auditOrphans();
-    expect(audit.totalStorageFiles).toBe(3); // legitimate original + legitimate thumb + orphan
+    expect(audit.totalStorageFiles).toBe(3);
     expect(audit.unreferencedFiles).toContain(orphanKey);
     expect(audit.unreferencedFiles).not.toContain(legitimateKey);
 
-    // 4. Run cleanup
     const cleanup = await maintenanceService.cleanupOrphans({ deleteUnreferenced: true });
     expect(cleanup.deletedStorageFiles).toContain(orphanKey);
 
-    // 5. Verify orphan is deleted and legitimate file remains
     expect(await storageService.exists(orphanKey)).toBe(false);
     expect(await storageService.exists(legitimateKey)).toBe(true);
   });

@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { initDatabase, closeDatabase, getDatabase } from './db.js';
 import { photoRepository } from './photo.repository.js';
-import { clientRepository } from './client.repository.js';
+import { userRepository } from './user.repository.js';
 import { randomUUID } from 'node:crypto';
+import { EditRecipeSchema } from '@awwcam/shared-types';
 
-describe('PhotoRepository & ClientRepository Database Operations', () => {
+describe('PhotoRepository & UserRepository Database Operations', () => {
   beforeAll(() => {
     initDatabase('sqlite://:memory:');
   });
@@ -15,68 +16,116 @@ describe('PhotoRepository & ClientRepository Database Operations', () => {
 
   beforeEach(() => {
     const db = getDatabase();
+    db.exec('DELETE FROM album_photos;');
+    db.exec('DELETE FROM albums;');
     db.exec('DELETE FROM photos;');
-    db.exec('DELETE FROM clients;');
+    db.exec('DELETE FROM users;');
   });
 
-  it('creates and registers a new client and retrieves stats', async () => {
-    const clientId = randomUUID();
-    const client = await clientRepository.getOrCreateClient(clientId);
-    expect(client.id).toBe(clientId);
+  function createTestUser() {
+    const now = Date.now();
+    return userRepository.createUser({
+      id: randomUUID(),
+      email: `user-${randomUUID()}@example.com`,
+      passwordHash: 'scrypt$16384$8$1$salt$hash',
+      displayName: 'Test User',
+      storageQuotaBytes: 100 * 1024 * 1024,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
 
-    const stats = await clientRepository.getClientStats(clientId);
-    expect(stats.photoCount).toBe(0);
-    expect(stats.totalStorageBytes).toBe(0);
-  });
+  it('stores photo records, paginates, computes quota, and handles optimistic updates + soft deletes', async () => {
+    const user = createTestUser();
+    const defaultRecipe = JSON.stringify(EditRecipeSchema.parse({ filmProfileId: 'ccd-03' }));
 
-  it('stores photo records, enforces foreign key relation, and paginates client photos', async () => {
-    const clientId = randomUUID();
-    await clientRepository.getOrCreateClient(clientId);
-
-    // Insert 3 photos
     for (let i = 1; i <= 3; i++) {
       await photoRepository.createPhoto({
         id: `photo-${i}`,
-        clientId,
-        storageKey: `clients/${clientId}/photos/photo-${i}.jpg`,
-        thumbnailKey: `clients/${clientId}/thumbnails/photo-${i}.jpg`,
+        userId: user.id,
+        deviceId: null,
+        uploadId: null,
+        originalStorageKey: `users/${user.id}/photos/photo-${i}.jpg`,
+        processedStorageKey: `users/${user.id}/photos/photo-${i}.jpg`,
+        thumbnailKey: `users/${user.id}/thumbnails/photo-${i}.jpg`,
         mimeType: 'image/jpeg',
         fileSize: 1024 * i,
+        originalFileSize: 1024 * i,
         width: 1920,
         height: 1080,
         aspectRatio: '16:9',
-        mode: 'none',
-        look: 'classic',
-        palette: 'none',
-        mirrorSelfie: false,
+        filmProfileId: i === 2 ? 'film-07' : 'ccd-03',
+        editRecipeJson: defaultRecipe,
+        exifJson: null,
+        isFavorite: i === 3,
+        captureTimestamp: 1000 + i,
+        platform: 'desktop-pwa',
+        version: 1,
+        checksumSha256: null,
         createdAt: 1000 + i,
         updatedAt: 1000 + i,
-        syncStatus: 'synced',
+        deletedAt: null,
       });
     }
 
-    // List photos (paginated with limit 2)
-    const page1 = await photoRepository.listPhotosByClient(clientId, 2, 0);
+    const page1 = await photoRepository.listPhotosByUser(user.id, {
+      page: 1,
+      limit: 2,
+      sort: 'newest',
+    });
     expect(page1.total).toBe(3);
     expect(page1.items.length).toBe(2);
-    // Ordered by createdAt DESC
     expect(page1.items[0].id).toBe('photo-3');
     expect(page1.items[1].id).toBe('photo-2');
 
-    const page2 = await photoRepository.listPhotosByClient(clientId, 2, 2);
-    expect(page2.items.length).toBe(1);
-    expect(page2.items[0].id).toBe('photo-1');
+    const favOnly = await photoRepository.listPhotosByUser(user.id, {
+      page: 1,
+      limit: 10,
+      favorite: true,
+    });
+    expect(favOnly.total).toBe(1);
+    expect(favOnly.items[0].id).toBe('photo-3');
 
-    // Check client stats aggregation
-    const stats = await clientRepository.getClientStats(clientId);
-    expect(stats.photoCount).toBe(3);
-    expect(stats.totalStorageBytes).toBe(1024 * (1 + 2 + 3));
+    const profileOnly = await photoRepository.listPhotosByUser(user.id, {
+      page: 1,
+      limit: 10,
+      filmProfileId: 'film-07',
+    });
+    expect(profileOnly.total).toBe(1);
+    expect(profileOnly.items[0].id).toBe('photo-2');
 
-    // Delete photo-2
-    const deleted = await photoRepository.deletePhoto('photo-2', clientId);
-    expect(deleted).toBe(true);
+    const usage = photoRepository.getQuotaUsage(user.id);
+    expect(usage.photoCount).toBe(3);
+    expect(usage.usedBytes).toBe(1024 * (1 + 2 + 3));
 
-    const statsAfterDelete = await clientRepository.getClientStats(clientId);
-    expect(statsAfterDelete.photoCount).toBe(2);
+    // Optimistic update success & conflict
+    const updated = photoRepository.updatePhotoOptimistic({
+      id: 'photo-1',
+      userId: user.id,
+      baseVersion: 1,
+      isFavorite: true,
+      updatedAt: 5000,
+    });
+    expect(updated.status).toBe('UPDATED');
+    if (updated.status === 'UPDATED') {
+      expect(updated.record.version).toBe(2);
+      expect(updated.record.isFavorite).toBe(true);
+    }
+
+    const conflict = photoRepository.updatePhotoOptimistic({
+      id: 'photo-1',
+      userId: user.id,
+      baseVersion: 1,
+      isFavorite: false,
+      updatedAt: 6000,
+    });
+    expect(conflict.status).toBe('CONFLICT');
+
+    // Soft-delete photo-2
+    const deleted = photoRepository.softDeletePhoto('photo-2', user.id, 7000);
+    expect(deleted).not.toBeNull();
+
+    const usageAfterDelete = photoRepository.getQuotaUsage(user.id);
+    expect(usageAfterDelete.photoCount).toBe(2);
   });
 });

@@ -7,13 +7,14 @@ export interface LogContext {
   status?: number;
   durationMs?: number;
   errorCode?: string;
-  clientId?: string;
-  [key: string]: any;
+  userId?: string;
+  deviceId?: string;
+  [key: string]: unknown;
 }
 
-function sanitizeMeta(meta?: Record<string, any>): Record<string, any> | undefined {
+function sanitizeMeta(meta?: Record<string, unknown>): Record<string, unknown> | undefined {
   if (!meta) return undefined;
-  const sanitized: Record<string, any> = {};
+  const sanitized: Record<string, unknown> = {};
 
   for (const [key, val] of Object.entries(meta)) {
     const lowerKey = key.toLowerCase();

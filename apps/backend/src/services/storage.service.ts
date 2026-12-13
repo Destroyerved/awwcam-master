@@ -31,34 +31,63 @@ export class StorageService {
     this.provider = provider;
   }
 
-  public generatePhotoKey(clientId: string, photoId: string, extension = 'jpg'): string {
-    return `photos/${clientId}/${photoId}.${extension}`;
+  public generatePhotoKey(userId: string, photoId: string, extension = 'jpg'): string {
+    return `users/${userId}/photos/${photoId}.${extension}`;
   }
 
-  public generateThumbnailKey(clientId: string, photoId: string, extension = 'jpg'): string {
-    return `thumbnails/${clientId}/${photoId}.${extension}`;
+  public generateOriginalKey(userId: string, photoId: string, extension = 'jpg'): string {
+    return `users/${userId}/originals/${photoId}.${extension}`;
+  }
+
+  public generateThumbnailKey(userId: string, photoId: string, extension = 'jpg'): string {
+    return `users/${userId}/thumbnails/${photoId}.${extension}`;
+  }
+
+  public generateChunkKey(userId: string, uploadId: string, chunkIndex: number): string {
+    return `users/${userId}/chunks/${uploadId}/${chunkIndex}.part`;
   }
 
   public async savePhoto(
-    clientId: string,
+    userId: string,
     photoId: string,
     imageBuffer: Buffer,
     mimeType: string,
     extension = 'jpg'
   ): Promise<string> {
-    const key = this.generatePhotoKey(clientId, photoId, extension);
+    const key = this.generatePhotoKey(userId, photoId, extension);
+    return this.provider.put(key, imageBuffer, mimeType);
+  }
+
+  public async saveOriginal(
+    userId: string,
+    photoId: string,
+    imageBuffer: Buffer,
+    mimeType: string,
+    extension = 'jpg'
+  ): Promise<string> {
+    const key = this.generateOriginalKey(userId, photoId, extension);
     return this.provider.put(key, imageBuffer, mimeType);
   }
 
   public async saveThumbnail(
-    clientId: string,
+    userId: string,
     photoId: string,
     thumbnailBuffer: Buffer,
     mimeType: string,
     extension = 'jpg'
   ): Promise<string> {
-    const key = this.generateThumbnailKey(clientId, photoId, extension);
+    const key = this.generateThumbnailKey(userId, photoId, extension);
     return this.provider.put(key, thumbnailBuffer, mimeType);
+  }
+
+  public async saveChunk(
+    userId: string,
+    uploadId: string,
+    chunkIndex: number,
+    chunkBuffer: Buffer
+  ): Promise<string> {
+    const key = this.generateChunkKey(userId, uploadId, chunkIndex);
+    return this.provider.put(key, chunkBuffer, 'application/octet-stream');
   }
 
   public async getObject(key: string): Promise<StorageObject | null> {

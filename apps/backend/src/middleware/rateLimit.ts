@@ -29,20 +29,18 @@ export function createRateLimiter(options?: {
   cleanupTimer.unref();
 
   return function rateLimiter(req: Request, res: Response, next: NextFunction): void {
-    const clientKey = req.clientId || req.ip || 'anonymous';
+    const rateKey = req.auth?.userId || req.ip || 'anonymous';
     const now = Date.now();
 
-    let record = tracker.get(clientKey);
+    let record = tracker.get(rateKey);
     if (!record) {
       record = { timestamps: [] };
-      tracker.set(clientKey, record);
+      tracker.set(rateKey, record);
     }
 
-    // Filter out timestamps outside current window
     record.timestamps = record.timestamps.filter((ts) => now - ts < windowMs);
 
     if (record.timestamps.length >= maxRequests) {
-      // Calculate remaining time until the oldest request expires
       const oldestTs = record.timestamps[0] || now;
       const retryAfterSeconds = Math.max(1, Math.ceil((oldestTs + windowMs - now) / 1000));
 
@@ -72,6 +70,11 @@ export function createRateLimiter(options?: {
 export const defaultRateLimiter = createRateLimiter({
   maxRequests: env.RATE_LIMIT_MAX_REQUESTS,
   name: 'general API',
+});
+
+export const authRateLimiter = createRateLimiter({
+  maxRequests: env.RATE_LIMIT_AUTH_PER_MIN,
+  name: 'authentication',
 });
 
 export const uploadRateLimiter = createRateLimiter({

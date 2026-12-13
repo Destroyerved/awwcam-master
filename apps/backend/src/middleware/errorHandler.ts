@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { MulterError } from 'multer';
+import multer from 'multer';
 import { ZodError } from 'zod';
 import { AppError } from '../utils/errors.js';
 import { env } from '../config/env.js';
@@ -13,7 +13,6 @@ function sanitizeMessageForClient(message: string): string {
   if (env.NODE_ENV !== 'production') {
     return message;
   }
-  // If message looks like a stack trace, database syntax, or absolute file path, return a generic message
   if (
     message.includes('SELECT ') ||
     message.includes('INSERT ') ||
@@ -47,14 +46,28 @@ export function errorHandler(
       });
     }
 
-    res.status(err.statusCode).json({
+    const exposeDetails =
+      env.NODE_ENV !== 'production' || (err.statusCode >= 400 && err.statusCode < 500);
+
+    const payload: ApiErrorResponse = {
       error: {
         code: err.code,
         message: sanitizeMessageForClient(err.message),
-        details: env.NODE_ENV === 'production' ? undefined : err.details,
+        details: exposeDetails ? err.details : undefined,
         requestId,
       },
-    });
+    };
+
+    if (
+      err.code === 'CONFLICT' &&
+      err.details &&
+      typeof err.details === 'object' &&
+      'serverRecord' in err.details
+    ) {
+      payload.serverRecord = (err.details as { serverRecord?: unknown }).serverRecord;
+    }
+
+    res.status(err.statusCode).json(payload);
     return;
   }
 
@@ -74,8 +87,8 @@ export function errorHandler(
     return;
   }
 
-  // 3. Multer Upload Error
-  if (err instanceof MulterError) {
+  // 3. Multer Upload Error (compatible with Multer 1.x & 2.x)
+  if (err instanceof multer.MulterError) {
     if (err.code === 'LIMIT_FILE_SIZE') {
       res.status(413).json({
         error: {
@@ -97,7 +110,32 @@ export function errorHandler(
     return;
   }
 
-  // 4. Unhandled / Internal Error
+  // 4. Express Body-Parser JSON / Payload Errors
+  if (err && typeof err === 'object') {
+    const anyErr = err as { type?: string; status?: number; message?: string };
+    if (anyErr.type === 'entity.parse.failed' || (err instanceof SyntaxError && anyErr.status === 400)) {
+      res.status(400).json({
+        error: {
+          code: 'INVALID_REQUEST',
+          message: 'Malformed JSON request body.',
+          requestId,
+        },
+      });
+      return;
+    }
+    if (anyErr.type === 'entity.too.large' || anyErr.status === 413) {
+      res.status(413).json({
+        error: {
+          code: 'PHOTO_TOO_LARGE',
+          message: 'Request payload exceeds maximum allowed size.',
+          requestId,
+        },
+      });
+      return;
+    }
+  }
+
+  // 5. Unhandled / Internal Error
   logger.error('[ErrorHandler] Unhandled internal error', {
     requestId,
     error: err instanceof Error ? err.stack || err.message : String(err),

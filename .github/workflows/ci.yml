@@ -1,26 +1,29 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
+  push:
+    branches:
+      - main
+      - develop
+      - 'feat/**'
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  web:
-    name: Web app
+  web-and-packages:
+    name: Web & Shared Packages
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
@@ -28,72 +31,145 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Typecheck
-        run: npx tsc -b
+      - name: Build shared packages
+        run: npm run build:packages
 
-      - name: Unit tests
-        run: npm test
+      - name: Validate film profiles & Android asset sync
+        run: node scripts/validate-profiles.mjs --check-sync
 
-      - name: Build PWA
-        run: npm run build
+      - name: Typecheck monorepo workspaces
+        run: npm run typecheck
 
-      - uses: actions/upload-artifact@v7
+      - name: Lint workspace sources & scripts
+        run: npm run lint
+
+      - name: Run shared package tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p test-results
+          npm run test:packages | tee test-results/packages-tests.log
+
+      - name: Run web unit & integration tests
+        run: |
+          mkdir -p test-results
+          npm --workspace @awwcam/web run test -- --reporter=default --reporter=junit --outputFile="${{ github.workspace }}/test-results/web-junit.xml"
+
+      - name: Build web PWA
+        run: npm --workspace @awwcam/web run build
+
+      - name: Upload web build artifact
+        uses: actions/upload-artifact@v4
         with:
-          name: awwcam-web
-          path: dist
+          name: awwcam-web-dist
+          path: apps/web/dist
+          if-no-files-found: error
           retention-days: 14
 
-  server:
-    name: Sync server
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: server
-    steps:
-      - uses: actions/checkout@v7
+      - name: Upload web & package test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-and-packages-test-reports
+          path: test-results/
+          if-no-files-found: warn
+          retention-days: 14
 
-      - uses: actions/setup-node@v7
+  backend-and-contracts:
+    name: Backend & Contracts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: server/package-lock.json
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Build
-        run: npm run build
+      - name: Build shared packages
+        run: npm run build:packages
 
-      - name: Unit tests
-        run: npm test
+      - name: Build backend
+        run: npm --workspace @awwcam/backend run build
+
+      - name: Run backend test suite
+        run: |
+          mkdir -p test-results
+          npm --workspace @awwcam/backend run test -- --reporter=default --reporter=junit --outputFile="${{ github.workspace }}/test-results/backend-junit.xml"
+
+      - name: Run cross-platform contract tests
+        run: |
+          mkdir -p test-results
+          npm run test:contracts -- --reporter=default --reporter=junit --outputFile="${{ github.workspace }}/test-results/contracts-junit.xml"
+
+      - name: Upload backend & contract test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-and-contracts-test-reports
+          path: test-results/
+          if-no-files-found: warn
+          retention-days: 14
 
   android:
-    name: Android
-    uses: ./.github/workflows/android.yml
-    secrets: inherit
-
-  deploy-web:
-    name: Deploy PWA to Netlify
-    needs: [web, server]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    name: Android Native
     runs-on: ubuntu-latest
-    env:
-      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
     steps:
-      - name: Skip when Netlify is not configured
-        if: env.NETLIFY_AUTH_TOKEN == '' || env.NETLIFY_SITE_ID == ''
-        run: echo "::notice title=Netlify deploy skipped::Add NETLIFY_AUTH_TOKEN and NETLIFY_SITE_ID repository secrets to deploy main automatically, or run npm run deploy:web locally."
+      - uses: actions/checkout@v4
 
-      - uses: actions/checkout@v7
-        if: env.NETLIFY_AUTH_TOKEN != '' && env.NETLIFY_SITE_ID != ''
-
-      - uses: actions/download-artifact@v8
-        if: env.NETLIFY_AUTH_TOKEN != '' && env.NETLIFY_SITE_ID != ''
+      - uses: actions/setup-java@v4
         with:
-          name: awwcam-web
-          path: dist
+          distribution: temurin
+          java-version: 21
 
-      - name: Deploy
-        if: env.NETLIFY_AUTH_TOKEN != '' && env.NETLIFY_SITE_ID != ''
-        run: npx --yes netlify-cli@27.29.0 deploy --prod --dir=dist --no-build --message "${{ github.sha }}"
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Sync shared film profiles & design tokens to Android
+        run: |
+          node scripts/sync-shared-assets.mjs
+          node scripts/validate-profiles.mjs --check-sync
+
+      - name: Run Android unit tests, lint, and assemble debug APK
+        working-directory: apps/android-native
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon
+
+      - name: Upload Android unit test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-unit-test-reports
+          path: |
+            apps/android-native/app/build/test-results/
+            apps/android-native/app/build/reports/tests/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload Android lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-lint-report
+          path: |
+            apps/android-native/app/build/reports/lint-results-debug.html
+            apps/android-native/app/build/reports/lint-results-debug.xml
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload Android debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: awwcam-android-debug-apk
+          path: apps/android-native/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

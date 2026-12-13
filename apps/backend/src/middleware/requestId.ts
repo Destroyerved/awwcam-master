@@ -1,12 +1,12 @@
 import { Request, Response, NextFunction } from 'express';
 import { randomUUID } from 'node:crypto';
+import type { AuthContext } from '../types/auth.js';
 
-declare global {
-  namespace Express {
-    interface Request {
-      id: string;
-      startTime?: number;
-    }
+declare module 'express-serve-static-core' {
+  interface Request {
+    id: string;
+    startTime?: number;
+    auth?: AuthContext;
   }
 }
 
@@ -14,7 +14,6 @@ declare global {
  * Middleware that assigns a unique request ID to every incoming HTTP request.
  * If a valid X-Request-ID header is provided by the client, it is reused (sanitized);
  * otherwise a new UUIDv4 is generated.
- * The request ID is attached to the request object and returned in the response header.
  */
 export function requestIdMiddleware(req: Request, res: Response, next: NextFunction): void {
   const incomingId = req.headers['x-request-id'];
