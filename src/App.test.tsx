@@ -161,6 +161,19 @@ describe('App Component', () => {
     expect(screen.getByTestId('landing-view')).toBeInTheDocument();
   });
 
+  it('restarts the camera with the other lens when the flip button is pressed', async () => {
+    useUIStore.setState({ currentScreen: 'camera' });
+    render(<App />);
+    const getUserMedia = navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>;
+    await waitFor(() => expect(getUserMedia).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(screen.getByTestId('dock-lens-flip-btn'));
+
+    await waitFor(() => expect(getUserMedia).toHaveBeenCalledTimes(2));
+    const constraints = getUserMedia.mock.calls[1][0] as MediaStreamConstraints;
+    expect((constraints.video as MediaTrackConstraints).facingMode).toEqual({ ideal: 'environment' });
+  });
+
   it('starts the demo sensor at full resolution after camera permission is denied', async () => {
     const denied = Object.assign(new Error('Permission denied'), { name: 'NotAllowedError' });
     (navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>).mockRejectedValue(denied);

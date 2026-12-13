@@ -16,18 +16,40 @@ describe('PermissionGate Component', () => {
     expect(screen.getByText('LIVE CAMERA FEED')).toBeInTheDocument();
   });
 
-  it('renders initializing UI on requesting state', () => {
-    render(
-      <PermissionGate status="requesting" errorMessage={null} onRetry={onRetryMock}>
-        <div data-testid="camera-feed">LIVE CAMERA FEED</div>
-      </PermissionGate>
-    );
+  it('keeps the camera UI up while the camera starts, with no permission screen', () => {
+    for (const status of ['idle', 'requesting'] as const) {
+      const { unmount } = render(
+        <PermissionGate status={status} errorMessage={null} onRetry={onRetryMock}>
+          <div data-testid="camera-feed">LIVE CAMERA FEED</div>
+        </PermissionGate>
+      );
 
-    expect(screen.queryByTestId('camera-feed')).not.toBeInTheDocument();
-    expect(screen.getByText('CAMERA ACCESS NEEDED')).toBeInTheDocument();
-    expect(
-      screen.getByText(/Awwcam needs camera access to capture and preview monochrome photographs/i)
-    ).toBeInTheDocument();
+      expect(screen.getByTestId('camera-feed')).toBeInTheDocument();
+      expect(screen.getByTestId('camera-starting')).toHaveTextContent('STARTING CAMERA');
+      expect(screen.queryByText('CAMERA ACCESS NEEDED')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it('sends Android app users to system Settings when the camera is denied', async () => {
+    (window as Window & { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true };
+    const openSettings = vi.fn().mockResolvedValue(undefined);
+    vi.doMock('../../native/nativeSystem', () => ({ openAppSettings: openSettings }));
+    vi.resetModules();
+    const { PermissionGate: NativeGate } = await import('./PermissionGate');
+
+    render(
+      <NativeGate status="denied" errorMessage="Camera permission denied" onRetry={onRetryMock}>
+        <div data-testid="camera-feed">LIVE CAMERA FEED</div>
+      </NativeGate>
+    );
+    fireEvent.click(screen.getByRole('button', { name: /OPEN SETTINGS/i }));
+
+    expect(openSettings).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/You only need to do this once/i)).toBeInTheDocument();
+    vi.doUnmock('../../native/nativeSystem');
+    (window as Window & { Capacitor?: unknown }).Capacitor = undefined;
   });
 
   it('renders denied UI with retry button on denied state', () => {

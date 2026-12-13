@@ -1,4 +1,4 @@
-import { useRef, useEffect, useCallback } from 'react';
+import { useRef, useEffect, useCallback, useMemo } from 'react';
 import { CameraExperienceShell, PermissionGate } from './components/camera';
 import { LandingView } from './components/landing';
 import { useCameraStream } from './hooks/useCameraStream';
@@ -6,6 +6,7 @@ import { usePreferencesSync } from './hooks/usePreferencesSync';
 import { useUIStore } from './stores/uiStore';
 import { useDigicamStore } from './stores/digicamStore';
 import { useCaptureStore } from './stores/captureStore';
+import { CameraControlsProvider, type CameraControls } from './camera/CameraControlsContext';
 
 const IDLE_TIMEOUT_MS = 3500;
 
@@ -21,7 +22,20 @@ export default function App() {
     retry,
     useVirtualCamera,
     facingMode,
+    toggleFacing,
+    switchDevice,
   } = useCameraStream({ enabled: currentScreen === 'camera' });
+
+  const cameraControls = useMemo<CameraControls>(
+    () => ({
+      stream,
+      toggleFacing,
+      switchDevice,
+      retry,
+      useDemoSensor: () => useVirtualCamera(),
+    }),
+    [stream, toggleFacing, switchDevice, retry, useVirtualCamera]
+  );
 
   const {
     activePanel,
@@ -138,17 +152,20 @@ export default function App() {
         overflow: 'hidden',
       }}
     >
-      <PermissionGate
-        status={status}
-        errorMessage={errorMessage}
-        onRetry={retry}
-        onUseDemoSensor={() => useVirtualCamera()}
-      >
-        <CameraExperienceShell
-          stream={stream}
-          facingMode={facingMode}
-        />
-      </PermissionGate>
+      <CameraControlsProvider value={cameraControls}>
+        <PermissionGate
+          status={status}
+          errorMessage={errorMessage}
+          onRetry={retry}
+          onUseDemoSensor={() => useVirtualCamera()}
+        >
+          <CameraExperienceShell
+            stream={stream}
+            facingMode={facingMode}
+            onToggleFacing={toggleFacing}
+          />
+        </PermissionGate>
+      </CameraControlsProvider>
     </main>
   );
 }

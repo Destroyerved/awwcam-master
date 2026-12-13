@@ -1,7 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useCameraStore } from '../stores/cameraStore';
 import { NATIVE_RESUME_EVENT } from '../native/events';
-import { CameraDeviceInfo, CameraFacingMode, CameraStatus } from '../types/camera';
+import { CameraDeviceInfo, CameraFacingMode, CameraStatus, CameraTrackCapabilities } from '../types/camera';
+
+/** Reads zoom and torch support from a live track. Browsers without getCapabilities report neither. */
+export function readTrackCapabilities(track: MediaStreamTrack): CameraTrackCapabilities {
+  const caps = (track.getCapabilities?.() ?? {}) as MediaTrackCapabilities & {
+    zoom?: { min?: number; max?: number; step?: number };
+    torch?: boolean;
+  };
+  const zoom = caps.zoom;
+  const hasZoom =
+    zoom && typeof zoom.min === 'number' && typeof zoom.max === 'number' && zoom.max > zoom.min;
+  return {
+    zoom: hasZoom ? { min: zoom.min!, max: zoom.max!, step: zoom.step && zoom.step > 0 ? zoom.step : 0.1 } : null,
+    torch: caps.torch === true,
+  };
+}
 
 /**
  * Maps standard DOMException error names to application CameraStatus states.
@@ -71,6 +86,8 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
   const isMountedRef = useRef<boolean>(true);
   const operationIdRef = useRef<number>(0);
   const activeDeviceTrackRef = useRef<string | null>(null);
+  // Set when Android or iOS closes the camera while the app is in the background
+  const needsRestartRef = useRef(false);
 
   const {
     activeDeviceId,
@@ -85,6 +102,9 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
     setFacingMode,
     setErrorMessage,
     setTrackResolution,
+    setCapabilities,
+    setZoom,
+    setTorchOn,
   } = useCameraStore();
 
   // Safely stop all tracks on a MediaStream
@@ -183,6 +203,7 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
         }
 
         streamRef.current = newStream;
+        needsRestartRef.current = false;
         setStream(newStream);
         setStatus('ready');
         setErrorMessage(null);
@@ -190,6 +211,18 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
         // Inspect active video track settings for deviceId, facingMode, and native resolution
         const videoTrack = newStream.getVideoTracks()[0];
         if (videoTrack) {
+          setCapabilities(readTrackCapabilities(videoTrack));
+          setZoom(1);
+          setTorchOn(false);
+          // The OS ends the track when another app takes the camera or the app is backgrounded;
+          // restart it as soon as Awwcam is visible again instead of leaving a frozen viewfinder.
+          videoTrack.addEventListener?.('ended', () => {
+            if (streamRef.current !== newStream || !isMountedRef.current) return;
+            needsRestartRef.current = true;
+            if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+              recoverRef.current('ended');
+            }
+          });
           const trackSettings = videoTrack.getSettings?.() || {};
           if (trackSettings.deviceId) {
             activeDeviceTrackRef.current = trackSettings.deviceId;
@@ -240,6 +273,9 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
       setActiveDeviceId,
       setFacingMode,
       setTrackResolution,
+      setCapabilities,
+      setZoom,
+      setTorchOn,
       enumerateVideoDevices,
     ]
   );
@@ -289,21 +325,40 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
     [stopTracks, setStatus, setErrorMessage, setDevices, setActiveDeviceId, setTrackResolution]
   );
 
-  // Android app: a camera request still pending (or denied) when the app comes back to the
-  // foreground is retried. This covers the WebView leaving the first getUserMedia() pending after
-  // the permission dialog, and users who enable the camera in Settings and switch back.
+  // Bring the camera back after the app was in the background or a system dialog was shown:
+  //  - a request still pending: the Android WebView can leave the first getUserMedia() hanging
+  //    after the permission dialog
+  //  - a track the OS ended while Awwcam was hidden
+  //  - (Android app only) a denied camera the user may just have allowed in Settings
   const statusRef = useRef(status);
   statusRef.current = status;
+  const recoverRef = useRef<(reason: 'resume' | 'visible' | 'ended') => void>(() => {});
+  recoverRef.current = (reason) => {
+    if (!enabled || !isMountedRef.current) return;
+    if (activeDeviceId === 'virtual-test-cam') return;
+    const current = statusRef.current;
+    const track = streamRef.current?.getVideoTracks?.()[0];
+    const ended = needsRestartRef.current || (current === 'ready' && track?.readyState === 'ended');
+    if (ended) {
+      needsRestartRef.current = false;
+      requestCamera();
+    } else if (current === 'requesting' || (reason === 'resume' && current === 'denied')) {
+      requestCamera(null);
+    }
+  };
   useEffect(() => {
     if (!enabled) return;
-    const handleResume = () => {
-      if (statusRef.current === 'requesting' || statusRef.current === 'denied') {
-        requestCamera(null);
-      }
+    const handleResume = () => recoverRef.current('resume');
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') recoverRef.current('visible');
     };
     window.addEventListener(NATIVE_RESUME_EVENT, handleResume);
-    return () => window.removeEventListener(NATIVE_RESUME_EVENT, handleResume);
-  }, [enabled, requestCamera]);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener(NATIVE_RESUME_EVENT, handleResume);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [enabled]);
 
   // Listen to devicechange events
   useEffect(() => {
@@ -352,6 +407,8 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled]);
 
+  const retry = useCallback(() => requestCamera(null), [requestCamera]);
+
   return {
     stream,
     status,
@@ -360,7 +417,7 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
     activeDeviceId,
     facingMode,
     trackResolution,
-    retry: () => requestCamera(null),
+    retry,
     useVirtualCamera,
     switchDevice,
     toggleFacing,
