@@ -32,6 +32,9 @@ describe('CameraSettingsSheet', () => {
   it('changes photo, video and viewfinder settings', () => {
     render(<CameraSettingsSheet />);
 
+    fireEvent.click(screen.getByTestId('setting-review'));
+    expect(useSettingsStore.getState().reviewAfterCapture).toBe(true);
+
     fireEvent.click(screen.getByTestId('setting-photo-quality-high'));
     expect(useCaptureStore.getState().outputResolution).toBe('high');
 

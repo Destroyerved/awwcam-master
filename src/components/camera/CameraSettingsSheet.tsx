@@ -155,6 +155,13 @@ export const CameraSettingsSheet: FC = () => {
 
         <div className="overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
           <Section title="PHOTO">
+            <ToggleRow
+              label="Review each photo"
+              hint="Off: photos save the moment you shoot, like a phone camera"
+              checked={settings.reviewAfterCapture}
+              onChange={settings.setReviewAfterCapture}
+              testId="setting-review"
+            />
             {native && (
               <ToggleRow
                 label="Save to phone gallery"

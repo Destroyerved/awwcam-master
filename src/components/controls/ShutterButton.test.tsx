@@ -5,6 +5,8 @@ import { useCaptureStore } from '../../stores/captureStore';
 import { useFilterStore } from '../../stores/filterStore';
 import { useCameraStore } from '../../stores/cameraStore';
 import * as capturePipeline from '../../capture/capturePipeline';
+import * as instantSave from '../../capture/instantSave';
+import { useSettingsStore } from '../../stores/settingsStore';
 import type { CameraViewHandle } from '../camera/CameraView';
 
 describe('ShutterButton Component', () => {
@@ -25,6 +27,8 @@ describe('ShutterButton Component', () => {
       mirrorSelfies: true,
     });
     useFilterStore.getState().resetFilter();
+    // Most tests here cover the review flow; the instant-save flow has its own test below
+    useSettingsStore.setState({ reviewAfterCapture: true });
 
     mockVideo = document.createElement('video');
     Object.defineProperty(mockVideo, 'readyState', { value: 4, writable: true });
@@ -105,6 +109,28 @@ describe('ShutterButton Component', () => {
     expect(typeof onFrameGrabCallback).toBe('function');
     expect(useCaptureStore.getState().flowState).toBe('reviewing');
     expect(useCaptureStore.getState().lastCapturedResult).toEqual(mockResult);
+  });
+
+  it('saves straight away and is ready for the next shot when review is off', async () => {
+    useSettingsStore.setState({ reviewAfterCapture: false });
+    const mockResult = {
+      blob: new Blob(['dummy']),
+      rawBlob: new Blob(['raw-dummy']),
+      filename: 'instant.jpg',
+      width: 1440,
+      height: 1080,
+    };
+    vi.spyOn(capturePipeline, 'captureFrame').mockResolvedValue(mockResult);
+    const saveSpy = vi.spyOn(instantSave, 'saveCaptureInBackground').mockResolvedValue(undefined);
+
+    render(<ShutterButton videoRef={videoRef} />);
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('shutter-button'));
+    });
+
+    expect(saveSpy).toHaveBeenCalledWith(mockResult);
+    expect(useCaptureStore.getState().flowState).toBe('idle');
+    expect(useCaptureStore.getState().lastCapturedResult).toBeNull();
   });
 
   it('strictly blocks double-capture on multiple rapid clicks', async () => {

@@ -20,6 +20,8 @@ import { triggerFlash } from '../camera/FlashOverlay';
 import { unlockAudio, playShutterSound, playCountdownPip } from '../../utils/shutterAudio';
 import type { CameraViewHandle } from '../camera/CameraView';
 import { setTorch } from '../../camera/zoom';
+import { useSettingsStore } from '../../stores/settingsStore';
+import { saveCaptureInBackground } from '../../capture/instantSave';
 
 interface ShutterButtonProps {
   videoRef: React.RefObject<CameraViewHandle | null>;
@@ -238,9 +240,15 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
         }
       }
 
-      // Save to store and transition to reviewing
-      setLastCapturedResult(result);
-      setFlowState('reviewing');
+      if (useSettingsStore.getState().reviewAfterCapture) {
+        // Review / edit before saving
+        setLastCapturedResult(result);
+        setFlowState('reviewing');
+      } else {
+        // Like a phone camera: saved the moment it is taken, ready for the next shot right away
+        resetFlow();
+        saveCaptureInBackground(result);
+      }
     } catch (err) {
       resetFlow();
 
