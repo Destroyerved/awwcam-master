@@ -72,6 +72,24 @@ describe('recordingController', () => {
     expect(useRecordingStore.getState().notice).toBe('Video saved to Movies › Awwcam');
   });
 
+  it('does not save a clip that came out without picture, and avoids MP4 next time', async () => {
+    native = true;
+    const { FakeMediaRecorder } = await import('./videoRecorder.test');
+    FakeMediaRecorder.payload = 'ftypisom moov trak mdia hdlr soun mdat';
+    FakeMediaRecorder.isTypeSupported.mockImplementation(() => true);
+    const { handle } = makeHandle();
+
+    await startRecording(handle);
+    (handle.setFrameListener as ReturnType<typeof vi.fn>).mock.lastCall![0](document.createElement('canvas'));
+    await stopRecording();
+
+    expect(saveVideoToDevice).not.toHaveBeenCalled();
+    expect(useRecordingStore.getState().status).toBe('idle');
+    expect(useRecordingStore.getState().notice).toMatch(/without picture/);
+    expect(localStorage.getItem('awwcam.video.mp4Failed')).toBe('1');
+    FakeMediaRecorder.isTypeSupported.mockImplementation((type: string) => type === 'video/mp4');
+  });
+
   it('records sound only when allowed and keeps going silently when the microphone is blocked', async () => {
     useSettingsStore.setState({ recordAudio: true });
     const getUserMedia = vi.fn().mockRejectedValue(new DOMException('denied', 'NotAllowedError'));

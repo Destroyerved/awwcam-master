@@ -5,7 +5,9 @@ import {
   FilteredVideoRecorder,
   MAX_RECORDING_MS,
   canRecordVideo,
+  clipHasPicture,
   formatVideoFilename,
+  rememberMp4Failed,
   type CropRect,
 } from './videoRecorder';
 import { useCaptureStore } from '../stores/captureStore';
@@ -126,6 +128,12 @@ export async function stopRecording(): Promise<void> {
   store.setStartedAt(null);
   try {
     const clip = await current.recorder.stop();
+    if (!(await clipHasPicture(clip.blob))) {
+      // The phone's encoder dropped the picture: don't save a sound-only file as a video
+      if (clip.mimeType.includes('mp4')) rememberMp4Failed();
+      store.showNotice('This video came out without picture, so it was not saved. Please try again.');
+      return;
+    }
     const fileName = formatVideoFilename(clip.mimeType);
     if (isNativeApp()) {
       store.setSaveProgress(0);
