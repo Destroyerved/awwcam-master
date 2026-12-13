@@ -1,0 +1,47 @@
+{
+  "name": "@awwcam/web",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "vite --open",
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "lint": "eslint src --max-warnings=0",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "deploy:web": "npm run build && npx --yes netlify-cli@27.29.0 deploy --prod --dir=dist"
+  },
+  "dependencies": {
+    "@awwcam/api-client": "2.0.0",
+    "@awwcam/design-tokens": "2.0.0",
+    "@awwcam/film-profiles": "2.0.0",
+    "@awwcam/shared-types": "2.0.0",
+    "idb": "^8.0.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zustand": "^5.0.3"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/react": "^16.3.3",
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^22.13.1",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vite-pwa/assets-generator": "^2.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "fake-indexeddb": "^6.2.5",
+    "jsdom": "^29.1.1",
+    "postcss": "^8.5.1",
+    "sharp": "^0.35.6",
+    "tailwindcss": "^3.4.17",
+    "typescript": "~5.7.2",
+    "vite": "^6.1.0",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^4.1.11",
+    "workbox-window": "^7.4.1"
+  }
+}

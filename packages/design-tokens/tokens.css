@@ -1,0 +1,24 @@
+:root {
+  --aww-bg-canvas: #0A0A0A;
+  --aww-bg-surface: #141412;
+  --aww-bg-surface-elevated: #1E1E1C;
+  --aww-bg-surface-overlay: #2A2A26;
+  --aww-border-subtle: #2E2E2A;
+  --aww-border-strong: #474742;
+  --aww-text-primary: #F5F5F0;
+  --aww-text-secondary: #B0B0A8;
+  --aww-text-muted: #8A8A82;
+  --aww-accent-shutter: #E8492A;
+  --aww-accent-film-amber: #F59E0B;
+  --aww-accent-hud-cyan: #00F0FF;
+  --aww-status-success: #22C55E;
+  --aww-status-warning: #F59E0B;
+  --aww-status-danger: #EF4444;
+  --aww-radius-sm: 2px;
+  --aww-radius-md: 6px;
+  --aww-radius-lg: 12px;
+  --aww-motion-fade-fast: 120ms;
+  --aww-motion-viewfinder: 200ms;
+  --aww-motion-shutter: 220ms;
+  --aww-motion-snap: 280ms;
+}

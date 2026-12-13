@@ -7,38 +7,52 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-# Environment files
+# Environment & Secrets (NEVER commit secrets or signing keys)
 .env
 .env.*
 !.env.example
+!apps/web/.env.example
+!apps/backend/.env.example
+*.keystore
+*.jks
+*.p12
+*.pem
+keystore.properties
+local.properties
+google-services.json
 
-# Build and server outputs
+# Node & Build outputs
 node_modules
 dist
 dist-ssr
-server/dist
-server/data
+build
+coverage
+*.tsbuildinfo
+
+# Backend runtime SQLite & uploads
+data/
+apps/backend/data/
+uploads/
 *.db
+*.db-wal
+*.db-shm
 *.sqlite
 *.sqlite3
 
-# Uploads
-uploads
-data/uploads
-
-# Editor directories and files
+# Android Gradle & IDE outputs
+.gradle/
+apps/android-native/.gradle/
+apps/android-native/build/
+apps/android-native/app/build/
+apps/android-native/.cxx/
+*.iml
+.idea/
 .vscode/*
 !.vscode/extensions.json
-.idea
 .DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
 *.sw?
 
-# Throwaway Chrome profile created by scripts/capture_qa_cdp.cjs
+# Test scratch / artifacts
 temp_chrome_cdp/
-
-# TypeScript incremental build caches
-*.tsbuildinfo
+playwright-report/
+test-results/

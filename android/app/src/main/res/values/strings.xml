@@ -1,7 +1,0 @@
-<?xml version='1.0' encoding='utf-8'?>
-<resources>
-    <string name="app_name">Awwcam</string>
-    <string name="title_activity_main">Awwcam</string>
-    <string name="package_name">app.awwcam.camera</string>
-    <string name="custom_url_scheme">app.awwcam.camera</string>
-</resources>
