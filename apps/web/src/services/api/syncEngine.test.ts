@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { syncEngine, calculateBackoffMs, isTransientError } from './syncEngine';
 import { photoRepository } from '../../storage/photoRepository';
 import { syncQueueRepository } from '../../storage/syncQueueRepository';
-import { apiClient } from './apiClient';
+import { apiClient, sharedApiClient } from './apiClient';
 import { getDB, closeDB } from '../../storage/db';
 import { DEFAULT_ADJUSTMENT_VALUES } from '../../types/filter';
 
@@ -11,10 +11,15 @@ describe('SyncEngine (Local-First Synchronization Architecture)', () => {
     const db = await getDB();
     await db.clear('photos');
     await db.clear('syncQueue');
+    sharedApiClient.getTokenStorage().setTokens({
+      accessToken: 'test-access-token',
+      refreshToken: 'test-refresh-token',
+    });
     vi.restoreAllMocks();
   });
 
   afterEach(async () => {
+    sharedApiClient.getTokenStorage().clearTokens();
     await closeDB();
   });
 
@@ -47,9 +52,38 @@ describe('SyncEngine (Local-First Synchronization Architecture)', () => {
     });
   });
 
-  describe('End-to-End Sync Workflows', () => {
-    it('captures photo offline, saves locally, then syncs to server when connection is available', async () => {
-      // 1. Capture and save locally (simulating offline capture)
+  describe('Unauthenticated Local-Only Isolation', () => {
+    it('stays cleanly idle without firing HTTP requests when unauthenticated', async () => {
+      sharedApiClient.getTokenStorage().clearTokens();
+
+      const photoBlob = new Blob(['local-only-bytes'], { type: 'image/jpeg' });
+      const saved = await photoRepository.savePhoto({
+        blob: photoBlob,
+        filterId: 'classic',
+        adjustments: DEFAULT_ADJUSTMENT_VALUES,
+        aspectRatio: '4:3',
+        width: 1280,
+        height: 960,
+      });
+
+      const sharedUploadSpy = vi.spyOn(sharedApiClient, 'uploadPhoto');
+      const legacyUploadSpy = vi.spyOn(apiClient, 'uploadPhoto');
+
+      await syncEngine.processQueue();
+      const status = await syncEngine.syncNow();
+
+      expect(sharedUploadSpy).not.toHaveBeenCalled();
+      expect(legacyUploadSpy).not.toHaveBeenCalled();
+      expect(status.isAuthenticated).toBe(false);
+      expect(status.failedUploads).toBe(0);
+
+      const stored = await photoRepository.getPhoto(saved.id);
+      expect(stored?.syncStatus).toBe('LOCAL');
+    });
+  });
+
+  describe('End-to-End Authenticated Sync Workflows', () => {
+    it('captures photo offline, saves locally, then syncs via sharedApiClient when authenticated', async () => {
       const photoBlob = new Blob(['test-photo-bytes'], { type: 'image/jpeg' });
       const saved = await photoRepository.savePhoto({
         blob: photoBlob,
@@ -63,36 +97,29 @@ describe('SyncEngine (Local-First Synchronization Architecture)', () => {
       expect(saved.syncStatus).toBe('LOCAL');
       expect(saved.uploadId).toBeDefined();
 
-      // Verify item was queued in syncQueue
       const queued = await syncQueueRepository.getAllItems();
       expect(queued).toHaveLength(1);
       expect(queued[0].localId).toBe(saved.id);
       expect(queued[0].operation).toBe('upload');
 
-      // 2. Mock server upload succeeding
-      const uploadSpy = vi.spyOn(apiClient, 'uploadPhoto').mockResolvedValue({
+      const uploadSpy = vi.spyOn(sharedApiClient, 'uploadPhoto').mockResolvedValue({
         ok: true,
         status: 201,
         data: {
           id: 'server-photo-uuid-12345',
           uploadId: saved.uploadId,
-          clientId: 'test-client',
-        },
+        } as any,
       });
 
-      // 3. Process synchronization queue
       await syncEngine.processQueue();
 
-      // Verify uploadPhoto was called with idempotency key
       expect(uploadSpy).toHaveBeenCalledWith(expect.any(FormData), saved.uploadId);
 
-      // Verify local record updated to SYNCED and serverId persisted
       const updated = await photoRepository.getPhoto(saved.id);
       expect(updated?.syncStatus).toBe('SYNCED');
       expect(updated?.serverId).toBe('server-photo-uuid-12345');
       expect(updated?.retryCount).toBe(0);
 
-      // Verify queue item removed
       expect(await syncQueueRepository.getAllItems()).toHaveLength(0);
     });
 
@@ -107,8 +134,7 @@ describe('SyncEngine (Local-First Synchronization Architecture)', () => {
         height: 600,
       });
 
-      // 1. Mock transient server error (503 Service Unavailable)
-      vi.spyOn(apiClient, 'uploadPhoto').mockResolvedValueOnce({
+      vi.spyOn(sharedApiClient, 'uploadPhoto').mockResolvedValueOnce({
         ok: false,
         status: 503,
         error: { code: 'SERVER_UNAVAILABLE', message: 'Backend is restarting' },
@@ -116,7 +142,6 @@ describe('SyncEngine (Local-First Synchronization Architecture)', () => {
 
       await syncEngine.processQueue();
 
-      // Verify retry was scheduled and status stayed LOCAL
       const photoAfterFail = await photoRepository.getPhoto(saved.id);
       expect(photoAfterFail?.syncStatus).toBe('LOCAL');
       expect(photoAfterFail?.retryCount).toBe(1);
@@ -126,14 +151,12 @@ describe('SyncEngine (Local-First Synchronization Architecture)', () => {
       expect(queueAfterFail[0].retryCount).toBe(1);
       expect(queueAfterFail[0].nextRetryAt).toBeGreaterThan(Date.now());
 
-      // 2. Mock next retry succeeding
-      vi.spyOn(apiClient, 'uploadPhoto').mockResolvedValueOnce({
+      vi.spyOn(sharedApiClient, 'uploadPhoto').mockResolvedValueOnce({
         ok: true,
         status: 200,
-        data: { id: 'server-photo-recovered' },
+        data: { id: 'server-photo-recovered' } as any,
       });
 
-      // Advance retry timer to now and process
       queueAfterFail[0].nextRetryAt = Date.now();
       await syncQueueRepository.updateItem(queueAfterFail[0]);
 
@@ -156,8 +179,7 @@ describe('SyncEngine (Local-First Synchronization Architecture)', () => {
         height: 600,
       });
 
-      // Mock permanent error (413 Payload Too Large)
-      vi.spyOn(apiClient, 'uploadPhoto').mockResolvedValueOnce({
+      vi.spyOn(sharedApiClient, 'uploadPhoto').mockResolvedValueOnce({
         ok: false,
         status: 413,
         error: { code: 'PHOTO_TOO_LARGE', message: 'Image exceeds maximum 15MB limit' },
@@ -169,7 +191,6 @@ describe('SyncEngine (Local-First Synchronization Architecture)', () => {
       expect(photo?.syncStatus).toBe('FAILED');
       expect(photo?.syncError).toContain('15MB limit');
 
-      // Permanent error is removed from queue to prevent infinite retries
       expect(await syncQueueRepository.getAllItems()).toHaveLength(0);
     });
 
@@ -184,41 +205,35 @@ describe('SyncEngine (Local-First Synchronization Architecture)', () => {
         height: 600,
       });
 
-      // Simulate synced state with a serverId
       await photoRepository.updatePhotoSyncStatus(saved.id, {
         syncStatus: 'SYNCED',
         serverId: 'remote-server-id-999',
       });
       await syncQueueRepository.clearQueue();
 
-      // User deletes photo while offline
       await photoRepository.deletePhoto(saved.id);
 
-      // 1. Photo is hidden from normal gallery query immediately
       const activePhotos = await photoRepository.getAllPhotos();
       expect(activePhotos.find((p) => p.id === saved.id)).toBeUndefined();
 
-      // 2. Photo record in IDB is marked DELETING
       const rawRecord = await photoRepository.getPhoto(saved.id);
       expect(rawRecord?.syncStatus).toBe('DELETING');
 
-      // 3. Delete operation queued in syncQueue
       const queue = await syncQueueRepository.getAllItems();
       expect(queue).toHaveLength(1);
       expect(queue[0].operation).toBe('delete');
       expect(queue[0].serverId).toBe('remote-server-id-999');
 
-      // 4. Connection returns: processQueue calls apiClient.delete
-      const deleteSpy = vi.spyOn(apiClient, 'delete').mockResolvedValueOnce({
+      const deleteSpy = vi.spyOn(sharedApiClient, 'deletePhoto').mockResolvedValueOnce({
         ok: true,
         status: 200,
+        data: { deleted: true },
       });
 
       await syncEngine.processQueue();
 
-      expect(deleteSpy).toHaveBeenCalledWith('/api/photos/remote-server-id-999');
+      expect(deleteSpy).toHaveBeenCalledWith('remote-server-id-999');
 
-      // 5. Local record is permanently purged after server deletion
       expect(await photoRepository.getPhoto(saved.id)).toBeUndefined();
       expect(await syncQueueRepository.getAllItems()).toHaveLength(0);
     });
@@ -234,21 +249,32 @@ describe('SyncEngine (Local-First Synchronization Architecture)', () => {
         height: 600,
       });
 
-      // Put item in backoff state with future retry timer
       await syncQueueRepository.enqueue({
         localId: saved.id,
         operation: 'upload',
         retryCount: 2,
-        nextRetryAt: Date.now() + 600_000, // 10 minutes in future
+        nextRetryAt: Date.now() + 600_000,
       });
 
-      vi.spyOn(apiClient, 'uploadPhoto').mockResolvedValueOnce({
+      vi.spyOn(sharedApiClient, 'uploadPhoto').mockResolvedValueOnce({
         ok: true,
         status: 201,
-        data: { id: 'synced-via-manual-now' },
+        data: { id: 'synced-via-manual-now' } as any,
+      });
+      vi.spyOn(sharedApiClient, 'syncDelta').mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        data: {
+          nextCursor: 1,
+          photos: [],
+          deletedPhotoIds: [],
+          albums: [],
+          deletedAlbumIds: [],
+          appliedMutations: [],
+          conflicts: [],
+        },
       });
 
-      // User clicks "SYNC NOW"
       const status = await syncEngine.syncNow();
 
       expect(status.pendingUploads).toBe(0);

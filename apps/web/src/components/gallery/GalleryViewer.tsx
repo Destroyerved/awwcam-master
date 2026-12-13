@@ -429,8 +429,8 @@ export const GalleryViewer: FC<GalleryViewerProps> = ({
     showFeedback('SYNCING…');
 
     try {
-      await syncEngine.syncNow();
-      showFeedback('SYNC COMPLETED');
+      const status = await syncEngine.syncNow();
+      showFeedback(status.isAuthenticated === false ? 'SIGN IN TO SYNC' : 'SYNC COMPLETED');
     } catch (err: any) {
       showFeedback(getFriendlyErrorMessage(err?.message));
     } finally {

@@ -131,7 +131,7 @@ class CameraCapabilityInspector(private val context: Context) {
         val jpegSizes = streamMap?.getOutputSizes(ImageFormat.JPEG)
             ?.map { StreamSize(it.width, it.height) }
             ?: emptyList()
-        val heifSizes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val heifSizes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             runCatching {
                 streamMap?.getOutputSizes(ImageFormat.HEIC)?.map { StreamSize(it.width, it.height) }
             }.getOrNull() ?: emptyList()

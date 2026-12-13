@@ -65,6 +65,10 @@ export const AuthSyncModal: FC<AuthSyncModalProps> = ({ isOpen, onClose }) => {
           await syncEngine.syncNow();
         }
       } else {
+        if (password.length < 10) {
+          setError('Password must be at least 10 characters.');
+          return;
+        }
         const res = await sharedApiClient.register({
           email: email.trim(),
           password,
@@ -77,6 +81,7 @@ export const AuthSyncModal: FC<AuthSyncModalProps> = ({ isOpen, onClose }) => {
         } else {
           setUser(res.data.user);
           setStatusMessage('Account created. Optional cloud sync ready.');
+          await syncEngine.syncNow();
         }
       }
     } finally {
@@ -271,13 +276,21 @@ export const AuthSyncModal: FC<AuthSyncModalProps> = ({ isOpen, onClose }) => {
               <input
                 type="password"
                 required
-                minLength={8}
+                minLength={mode === 'register' ? 10 : 1}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
+                placeholder={mode === 'register' ? 'At least 10 characters' : '••••••••••'}
                 data-testid="auth-password-input"
                 className="w-full bg-black border border-white/15 px-3 py-2 font-mono text-xs text-white outline-none focus:border-[#E8492A]"
               />
+              {mode === 'register' && (
+                <p
+                  data-testid="auth-password-hint"
+                  className="font-mono text-[8.5px] text-gray-400"
+                >
+                  Minimum 10 characters required for account registration.
+                </p>
+              )}
             </div>
 
             <button

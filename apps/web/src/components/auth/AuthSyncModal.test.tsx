@@ -29,7 +29,9 @@ describe('AuthSyncModal & Authenticated Sync Integration', () => {
           id: 'user-1',
           email: 'darkroom@awwcam.app',
           displayName: 'Film Shooters',
+          storageQuotaBytes: 100_000_000,
           createdAt: Date.now(),
+          updatedAt: Date.now(),
         },
         tokens: {
           accessToken: 'jwt-access',
@@ -87,6 +89,61 @@ describe('AuthSyncModal & Authenticated Sync Integration', () => {
 
     await waitFor(() => {
       expect(loginSpy).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('enforces 10-character minimum password on registration matching RegisterRequestSchema', async () => {
+    const registerSpy = vi.spyOn(sharedApiClient, 'register').mockResolvedValueOnce({
+      ok: true,
+      status: 201,
+      data: {
+        user: {
+          id: 'user-2',
+          email: 'new@awwcam.app',
+          displayName: 'New User',
+          storageQuotaBytes: 100_000_000,
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        },
+        tokens: {
+          accessToken: 'jwt-access',
+          refreshToken: 'jwt-refresh',
+          expiresIn: 900,
+        },
+      },
+    } as any);
+    vi.spyOn(syncEngine, 'syncNow').mockResolvedValue({
+      isOnline: true,
+      isSyncing: false,
+      pendingUploads: 0,
+      pendingDeletes: 0,
+      failedUploads: 0,
+    });
+
+    render(<AuthSyncModal isOpen={true} onClose={() => {}} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'CREATE ACCOUNT' }));
+
+    const pwInput = screen.getByTestId('auth-password-input');
+    expect(pwInput).toHaveAttribute('minlength', '10');
+    expect(screen.getByTestId('auth-password-hint')).toHaveTextContent('Minimum 10 characters');
+
+    fireEvent.change(screen.getByTestId('auth-email-input'), {
+      target: { value: 'new@awwcam.app' },
+    });
+    // 9 characters should be blocked client-side before calling register()
+    fireEvent.change(pwInput, { target: { value: '123456789' } });
+    fireEvent.submit(pwInput.closest('form')!);
+
+    expect(registerSpy).not.toHaveBeenCalled();
+    expect(screen.getByText(/at least 10 characters/i)).toBeInTheDocument();
+
+    // 10 characters succeeds
+    fireEvent.change(pwInput, { target: { value: '1234567890' } });
+    fireEvent.submit(pwInput.closest('form')!);
+
+    await waitFor(() => {
+      expect(registerSpy).toHaveBeenCalledTimes(1);
     });
   });
 

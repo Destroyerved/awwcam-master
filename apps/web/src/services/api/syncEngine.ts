@@ -1,5 +1,5 @@
 import type { SyncDeltaResponse } from '@awwcam/shared-types';
-import { apiClient, sharedApiClient } from './apiClient';
+import { sharedApiClient } from './apiClient';
 import { getClientId } from './clientIdentity';
 import { photoRepository } from '../../storage/photoRepository';
 import { preferencesRepository } from '../../storage/preferencesRepository';
@@ -113,6 +113,20 @@ export class SyncEngine {
    * Resets nextRetryAt for all queue items so pending items are retried right away.
    */
   public async syncNow(): Promise<SyncEngineStatus> {
+    if (!isCloudSyncEnabled() || !sharedApiClient.isAuthenticated()) {
+      const currentQueue = await syncQueueRepository.getAllItems();
+      return {
+        isOnline: this.isOnline,
+        isSyncing: false,
+        pendingUploads: currentQueue.filter((q) => q.operation === 'upload').length,
+        pendingDeletes: currentQueue.filter((q) => q.operation === 'delete').length,
+        failedUploads: currentQueue.filter((q) => (q.retryCount || 0) >= MAX_SYNC_RETRIES).length,
+        lastSyncTime: this.lastSyncTime,
+        lastError: this.lastError,
+        isAuthenticated: sharedApiClient.isAuthenticated(),
+      };
+    }
+
     const queue = await syncQueueRepository.getAllItems();
     for (const item of queue) {
       item.nextRetryAt = Date.now();
@@ -120,10 +134,7 @@ export class SyncEngine {
     }
 
     await this.processQueue();
-
-    if (sharedApiClient.isAuthenticated() && isCloudSyncEnabled()) {
-      await this.pullDeltaSync();
-    }
+    await this.pullDeltaSync();
 
     const finalQueue = await syncQueueRepository.getAllItems();
     const pendingUploads = finalQueue.filter((q) => q.operation === 'upload').length;
@@ -194,7 +205,13 @@ export class SyncEngine {
    * Processes ready items from the persistent IndexedDB queue.
    */
   public async processQueue(): Promise<void> {
-    if (this.isProcessing || !isCloudSyncEnabled()) return;
+    if (
+      this.isProcessing ||
+      !isCloudSyncEnabled() ||
+      !sharedApiClient.isAuthenticated()
+    ) {
+      return;
+    }
 
     this.isProcessing = true;
     this.emitStatus();
@@ -277,9 +294,7 @@ export class SyncEngine {
       formData.append('thumbnail', thumbBlob, 'thumbnail.jpg');
     }
 
-    const res = sharedApiClient.isAuthenticated()
-      ? await sharedApiClient.uploadPhoto(formData, uploadId)
-      : await apiClient.uploadPhoto(formData, uploadId);
+    const res = await sharedApiClient.uploadPhoto(formData, uploadId);
 
     if (res.ok && res.data?.id) {
       const serverId = res.data.id;
@@ -343,9 +358,7 @@ export class SyncEngine {
       return;
     }
 
-    const res = sharedApiClient.isAuthenticated()
-      ? await sharedApiClient.deletePhoto(item.serverId)
-      : await apiClient.delete(`/api/photos/${encodeURIComponent(item.serverId)}`);
+    const res = await sharedApiClient.deletePhoto(item.serverId);
 
     if (res.ok || res.status === 404) {
       await photoRepository.purgePhoto(item.localId);

@@ -1,237 +1,114 @@
 # Awwcam
 
-A retro camera for your phone. Pick an early-2000s CCD digicam or a roll of film, shoot, and get
-the look straight away, with grain, halation, light leaks, date stamps and frames. All processing
-happens on the device and photos stay there.
+**A multiplatform creative film & digicam photography ecosystem — native Android camera, touch-first iPhone/iPad Safari PWA, 3-pane Desktop Photography Studio, unified 18-stock film engine, and optional zero-trust cloud sync.**
 
-Awwcam is a web app. You can use it in a browser, **install it on iPhone as a PWA** (no App
-Store or Apple developer account needed), or **install it on Android as an APK**.
+> **Local-first by default:** Camera preview, film rendering, and photo storage run 100% on-device. No account is required, no telemetry is collected, and optional GPS metadata is stripped on upload/export by default.
 
-## Features
+---
 
-- **12 cameras.** Six CCD digicams (Cool CCD, Direct Flash, Pocket Color, Low Light, Sunny
-  Compact, Snap JPEG) and six original film stocks (Sunday 200, Party Flash, Milky Instant,
-  Neon Night 800, Vivid Slide, Lost Roll). Film stocks add halation, matte fade, split toning,
-  vignetting and light leaks, and each one switches to its own format: 3:2, 1:1 instant or
-  16:9.
-- **Filters and photo modes.** Mono looks (Classic, Soft Mono, Noir, Silver, High Contrast,
-  1-bit dither, Faded, Deep Black), color tints and palettes, and modes such as CRT,
-  Night Vision, Receipt Paper and Depth Map.
-- **Darkroom adjustments.** Exposure, contrast, highlights, shadows and sharpness, rendered
-  live in WebGL2.
-- **Real-camera controls.** Front and back camera, flash, self-timer, more than 20 aspect
-  ratios (photo, portrait, cinema and IMAX), framing guides, and a dated orange timestamp.
-- **Review and edit.** Compare with the original, re-edit, add a frame or film texture, and
-  export with or without the frame.
-- **Local-first gallery.** Photos are kept in the browser's IndexedDB, with an on-screen meter
-  for how much space they use. The app asks the browser for persistent storage so they are
-  not cleared to free space.
-- **Works offline.** After the first visit a service worker caches the whole app, and you get
-  a prompt when an update is ready.
-- **Remembers your setup.** Your last camera, filter, tint, palette and format come back the
-  next time you open the app.
+## Platform Experiences
 
-## Install
+### 1. Native Android Camera (`apps/android-native`)
+- **Kotlin + Jetpack Compose + CameraX + Camera2 Interop + OpenGL ES 3.0** (`minSdk 26`, `targetSdk 35`).
+- **Camera-first startup**: Launches straight into a fullscreen live GLES3 film viewfinder with tap-to-focus, long-press AE/AF lock, double-tap front/rear flip, pinch-to-zoom, vertical EV drag, and horizontal capture-mode swipe.
+- **Expert RAW Configurable Control Panel**: 31 controls across 8 categories with 5 built-in presets (`Beginner`, `Street`, `Portrait`, `Night`, `Professional`) plus custom saved presets, per-device layout persistence, and honest Camera2 HAL (`LEGACY`, `LIMITED`, `FULL`, `LEVEL_3`) capability gating.
+- **Computational Photography**: 4-frame Night/MFNR burst alignment with Laplacian anchor selection & ghost rejection, 3-bracket Mertens HDR exposure fusion, local highlight/shadow recovery, and hardware `RAW_SENSOR` Adobe DNG capture via `DngCreator`.
+- **On-Device Darkroom**: Room database + `MediaStore` export (`Pictures/Awwcam`, `Movies/Awwcam`), non-destructive re-editing, Before/After split slider, EXIF inspector, and optional WorkManager background sync.
+- 📖 Read more: [`docs/ANDROID_CAMERA.md`](docs/ANDROID_CAMERA.md)
 
-### iPhone and iPad (free, no signing)
+### 2. iPhone & iPad Safari / PWA (`apps/web` — `ios-pwa`)
+- Install directly via **Safari → Share → Add to Home Screen** (no Apple Developer certificate or App Store needed).
+- Touch-first fullscreen viewfinder (`100dvh` with safe-area padding), horizontal swipe profile switcher, pinch-to-zoom (when exposed by Safari), idle-fade clean view, offline Service Worker, and IndexedDB v3 storage.
+- **Honest Web API boundaries**: Never fabricates fake RAW DNG or manual ISO/shutter controls unsupported by iOS WebKit; supports Photo Library import and full-resolution Web Share **Save Image** export to Apple Photos.
+- 📖 Read more: [`docs/IOS_PWA.md`](docs/IOS_PWA.md)
 
-1. Open the hosted app in **Safari**. The camera only works over HTTPS; see
-   [Deploying the PWA](#deploying-the-pwa).
-2. Tap **Share**, then **Add to Home Screen**. Awwcam shows a hint with these steps.
-3. Open Awwcam from the Home Screen. It runs full screen and works offline.
+### 3. Desktop Photography Studio PWA (`apps/web` — `desktop-studio`)
+- Activates automatically on desktop viewports (`>= 1024px`) with **`CAMERA (C)`**, **`STUDIO (E)`**, and **`GALLERY (G)`** workspace modes.
+- **3-Pane Darkroom**: Left Rail (Webcam tether + device switcher, Drag-and-Drop import, Albums & multi-select Filmstrip), Center Stage (WebGL2/Canvas2D engine, Before/After wipe `B`, crop presets + straighten, `FIT`/`100%`/`200%` zoom, Zebra clipping), Right Inspector (live 256-bin RGB/Luma histogram, 18 film stocks + custom variations, Batch Edit, EXIF viewer/editor with GPS privacy toggle, JPEG/PNG/WebP export).
+- 📖 Read more: [`docs/DESKTOP_PWA.md`](docs/DESKTOP_PWA.md)
 
-To save a photo to the Photos app, tap **Save** on the review screen and choose **Save Image**
-in the share sheet.
+### 4. Unified Film Engine (`packages/film-profiles`, `packages/image-reference-tests`)
+- **18 calibrated profiles across 8 categories** (`retro`, `analog`, `vintage`, `cinematic`, `disposable`, `black-and-white`, `experimental`, `natural`) — preserving all 6 original CCD digicams (`ccd-01..06`) and 6 original film stocks (`film-07..12`) alongside 6 new curated stocks (`film-13..18`).
+- Single JSON truth (`packages/film-profiles/data/profiles.json`) validated with Zod + JSON Schema Draft-07 and synchronized directly to Android (`apps/android-native/app/src/main/assets/film_profiles.json`).
+- Deterministic synthetic test-chart visual regression (`PSNR > 45 dB`, `0` RMS diff across baseline PNGs).
 
-Install it to the Home Screen instead of using it as a Safari tab. Safari can clear data for
-websites you haven't visited in a while, which would delete the in-app gallery. Export the
-photos you want to keep either way.
+### 5. Optional Cloud Sync Backend (`apps/backend`, `packages/api-client`)
+- Express + Node `node:sqlite` + Sharp + Local/S3 storage.
+- `scrypt` password hashing, HS256 JWTs (`15m`), opaque SHA-256 refresh token rotation with **reuse-attack family revocation**, strict `user_id` ownership checks, magic-byte & 50 MP decompression-bomb validation, resumable chunked uploads, optimistic concurrency (`409 CONFLICT`), cursor delta sync, and structured security audit logs.
+- 📖 Read more: [`docs/API.md`](docs/API.md) · [`docs/SECURITY.md`](docs/SECURITY.md)
 
-### Android
+---
 
-1. Download `Awwcam-<version>.apk` from the
-   [latest release](https://github.com/harsheellhu/Awwcam/releases/latest).
-2. Open it and allow your browser or file manager to install apps.
-3. Open Awwcam and allow camera access.
+## Quick Start (Development)
 
-**Save** puts photos in `Pictures/Awwcam`, so they appear in Google Photos and every other
-gallery app, and they stay there if you uninstall Awwcam. A new APK installs over the old one
-and keeps your in-app gallery, as long as both are signed with the same key (see
-[Android signing](#android-signing)).
-
-The APK is not on Google Play. Android checks a sideloaded APK when you install it, and Play
-Protect may ask you to confirm.
-
-### Desktop
-
-Open the app in Chrome, Edge or Safari. Chromium browsers show an **Install** button on the
-landing screen.
-
-## Development
-
-You need **Node.js 22.13 or newer**. The sync server uses the built-in `node:sqlite`.
+Requires **Node.js >= 22.13.0** (for built-in `node:sqlite`). Android builds require **JDK 21** and the **Android SDK (`ANDROID_HOME`)**.
 
 ```bash
 npm ci
-npm run dev          # http://localhost:5173
+npm run build:packages
+npm run dev:web          # Web/PWA + Desktop Studio at http://localhost:5173
 ```
 
-Browsers allow the camera on `localhost`. To test on a phone, use a tunnel with HTTPS (for
-example `npx localtunnel --port 5173`), or deploy a preview. If you have no camera, choose
-**Use demo sensor**, or open `/?sensor=demo`.
+To run the optional sync backend locally:
 
-| Script | What it does |
+```bash
+cp apps/backend/.env.example apps/backend/.env
+npm run dev:backend      # Sync API at http://localhost:3000
+```
+
+> Tip: On webcam-free machines, click **Use Demo Sensor** or visit `http://localhost:5173/?sensor=demo`.
+
+---
+
+## Monorepo Layout
+
+```text
+apps/
+  android-native/        Native Kotlin + Jetpack Compose + CameraX/Camera2 + GLES3 app
+  web/                   React + Vite PWA (iPhone Touch PWA + Desktop 3-Pane Studio)
+  backend/               Optional Express + node:sqlite + Sharp sync & storage server
+packages/
+  shared-types/          Canonical Zod schemas & TypeScript contracts
+  film-profiles/         18 film/CCD profiles, 8 categories, JSON Schema & Zod validator
+  design-tokens/         Darkroom design tokens -> CSS variables & Kotlin DesignTokens.kt
+  api-client/            Cross-platform Fetch client with single-flight JWT refresh
+  image-reference-tests/ Deterministic film pipeline reference engine & PNG fixtures
+tests/                   Cross-platform API contract, parity, and security audit suites
+scripts/                 Asset sync, profile validation, Gradle wrapper, version bumper
+docs/                    Architecture, platform guides, API spec, security, QA & release docs
+```
+
+---
+
+## Quality Gates & Commands
+
+| Command | Purpose |
 | --- | --- |
-| `npm run dev` | Vite dev server with hot reload. Service workers are turned off in dev. |
-| `npm test` | Unit and integration tests (Vitest, jsdom) |
-| `npm run typecheck` | TypeScript project check (`tsc -b`) |
-| `npm run build` | Type-checks and builds the production PWA into `dist/` |
-| `npm run preview` | Serves `dist/` locally, with the real service worker |
-| `npm run deploy:web` | Builds and deploys `dist/` to Netlify |
-| `npm run android:apk` | Builds the web app, syncs Capacitor and assembles the release APK |
-| `npm run android:sync` | Builds the web app and copies it into `android/` |
-| `npm run android:open` | Opens the Android project in Android Studio |
-| `npm run android:assets` | Regenerates the Android launcher icons and splash from `public/icon.svg` |
-| `npm run server:dev` | Starts the optional sync server on port 3000 |
-| `npm run server:test` | Server tests |
+| `npm run typecheck` | Builds shared packages and typechecks Web, Backend, and Reference Tests |
+| `npm run lint` | Runs ESLint across workspaces & scripts (`--max-warnings=0`) |
+| `node scripts/validate-profiles.mjs --check-sync --require-all-categories` | Validates all 18 profiles, 8 categories, and byte-parity with Android assets |
+| `node scripts/sync-shared-assets.mjs --check` | Verifies Android `film_profiles.json` and `DesignTokens.kt` are in sync |
+| `npm run test:packages` | Runs `@awwcam/film-profiles`, `@awwcam/image-reference-tests`, and `@awwcam/api-client` |
+| `npm run test:backend` | Runs Express/SQLite auth, security, upload, album, sync, and audit suites |
+| `npm run test:web` | Runs Web/PWA & Desktop Studio unit and integration tests |
+| `npm run test:contracts` | Runs cross-platform HTTP contract, parity, and security audit suites (`tests/`) |
+| `npm run android:test` | Runs native Android JVM unit tests (`:app:testDebugUnitTest`) |
+| `npm run android:lint` | Runs Android Lint (`:app:lintDebug`) |
+| `npm run android:debug` | Assembles debug APK (`apps/android-native/app/build/outputs/apk/debug/app-debug.apk`) |
 
-### Project layout
+---
 
-```
-src/
-  camera/, hooks/      camera stream, devices and permissions
-  rendering/           WebGL2 renderer and shaders (digicam, film, filters)
-  digicams/            CCD profiles and film stocks
-  filters/, photoModes/, frames/, textures/
-  capture/             still capture, encoding worker, metadata
-  storage/             IndexedDB photo store, persistent-storage helpers
-  services/api/        optional cloud sync (off unless configured)
-  pwa/                 install hint, offline and update toasts
-  native/              Android shell: back button, saving to the gallery
-  components/          UI
-server/                optional Express + SQLite sync server
-android/               Capacitor Android project
-scripts/               asset generation and build helpers
-.github/workflows/     CI, Android APK and releases
-```
+## Documentation Index
 
-## Deploying the PWA
-
-The PWA is a static site. `netlify.toml` sets up SPA routing, makes sure the service worker and
-manifest are never cached, caches hashed assets for a long time, and allows camera access.
-
-**From your machine:**
-
-```bash
-npm run deploy:web
-```
-
-The first time, the Netlify CLI asks you to log in and pick or create a site. The free plan is
-enough.
-
-**Automatically from GitHub:** the CI deploys every push to `main` once the repository has two
-secrets: `NETLIFY_AUTH_TOKEN` (Netlify → User settings → Applications → Personal access
-tokens) and `NETLIFY_SITE_ID` (the Project ID, or Site ID, on the site's configuration page).
-Until then, the deploy job is skipped and leaves a notice.
-
-Any other static host with HTTPS also works: upload `dist/`, or the `awwcam-web-<version>.zip`
-attached to each release. Configure it to serve `index.html` for unknown paths and not to cache
-`sw.js`.
-
-## Android builds
-
-You need **JDK 21** and the **Android SDK** (Android Studio installs both). Set `ANDROID_HOME`
-if Gradle cannot find the SDK.
-
-```bash
-npm run android:apk
-# → android/app/build/outputs/apk/release/app-release.apk
-```
-
-The Android app is the same web build inside a Capacitor 8 shell. It adds a native camera
-permission prompt, edge-to-edge system bars, a hardware back button that closes panels, and
-saving to the gallery through a small built-in MediaStore plugin
-(`android/app/src/main/java/app/awwcam/camera/GallerySaverPlugin.java`). The version name and
-version code come from `package.json`: 1.2.3 becomes version code 10203.
-
-### Android signing
-
-Release APKs are signed with the first of these that is available:
-
-1. The `AWWCAM_KEYSTORE_FILE`, `AWWCAM_KEYSTORE_PASSWORD`, `AWWCAM_KEY_ALIAS` and
-   `AWWCAM_KEY_PASSWORD` environment variables
-2. `android/keystore.properties`, which git ignores:
-   ```properties
-   storeFile=/absolute/path/to/awwcam-release.jks
-   storePassword=…
-   keyAlias=awwcam
-   keyPassword=…
-   ```
-3. **The sideload key, `android/app/awwcam-sideload.keystore`.** It is committed on purpose,
-   with its password in `build.gradle`, so that anyone can build an installable APK and every
-   build can update the previous one.
-
-> **The sideload key is public.** Anyone can sign an APK that Android will accept as an update
-> to an install signed with it. That's fine for personal use and for sharing with friends. If
-> you publish more widely or on a store, use a private key.
-
-To use a private key in CI:
-
-```bash
-keytool -genkeypair -v -keystore awwcam-release.jks -alias awwcam \
-  -keyalg RSA -keysize 4096 -validity 10000
-base64 -w0 awwcam-release.jks   # macOS: base64 -i awwcam-release.jks
-```
-
-Then add the repository secrets `ANDROID_KEYSTORE_BASE64` (the base64 output),
-`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. Back the key up:
-if you lose it, you can't ship updates to people who installed with it. Switching keys means
-uninstalling first, which deletes the in-app gallery (photos already saved to
-`Pictures/Awwcam` stay).
-
-## Optional cloud sync
-
-By default Awwcam is **local-only**: it uploads nothing, and the gallery says so. The
-`server/` folder has an optional sync service (Express + SQLite, with local or S3 storage)
-that backs up photos.
-
-| Variable (build time) | Effect |
-| --- | --- |
-| `VITE_API_URL` | URL of the sync server. When set, captures are queued and uploaded. |
-| `VITE_ENABLE_SYNC=false` | Forces sync off, even in dev or when `VITE_API_URL` is set. |
-
-Sync is on in `npm run dev` (against `http://localhost:3000`) and off in production builds
-unless `VITE_API_URL` is set. To run the server:
-
-```bash
-cp server/.env.example server/.env
-npm --prefix server ci
-npm run server:dev
-```
-
-## CI and releases
-
-| Workflow | Runs on | What it does |
-| --- | --- | --- |
-| `ci.yml` | Pushes to `main`, pull requests | Type-checks, tests and builds the web app, tests the server, builds the APK (as a workflow artifact) and deploys to Netlify if it's configured |
-| `android.yml` | Called by the other two, or run by hand | Builds and signs the release APK |
-| `release.yml` | Tags `v*` | Checks that the tag matches `package.json`, runs the tests, and publishes a GitHub Release with the APK, a zipped web build and `SHA256SUMS.txt` |
-
-To cut a release:
-
-```bash
-npm version 1.1.0 --no-git-tag-version   # bumps package.json and the APK version
-git commit -am "Release 1.1.0"
-git tag v1.1.0
-git push origin main v1.1.0
-```
-
-If a release job fails, fix the problem, then run **Release** from the Actions tab with the
-existing tag to publish it again.
-
-## Privacy
-
-- The camera feed and every photo are processed on your device.
-- Nothing is uploaded unless you build the app with a sync server.
-- There are no analytics or trackers. The only third-party request is for the Google Fonts
-  stylesheet, which is cached for offline use.
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Monorepo architecture and single-source-of-truth design
+- [`docs/ANDROID_CAMERA.md`](docs/ANDROID_CAMERA.md) — Native Android CameraX/Camera2, Expert RAW controls, computational imaging & GLES3
+- [`docs/IOS_PWA.md`](docs/IOS_PWA.md) — iPhone/iPad Safari PWA architecture, WebKit boundaries & Photos export
+- [`docs/DESKTOP_PWA.md`](docs/DESKTOP_PWA.md) — 3-pane Desktop Photography Studio, batch editing, histogram, EXIF & shortcuts
+- [`docs/PERMISSIONS.md`](docs/PERMISSIONS.md) — Request-once contextual permission state machines across Android & Web
+- [`docs/API.md`](docs/API.md) — REST API specification, JWT rotation, resumable uploads & delta sync
+- [`docs/SECURITY.md`](docs/SECURITY.md) — Threat model, cryptography, upload hardening, EXIF privacy & audit logs
+- [`docs/DEVICE_COMPATIBILITY.md`](docs/DEVICE_COMPATIBILITY.md) — Camera2 HAL tiers, Safari constraints & physical device QA checklist
+- [`docs/RELEASE.md`](docs/RELEASE.md) — Versioning, GitHub Actions CI/CD, Android signing & PWA deployment
+- [`FEATURE_STATUS.md`](FEATURE_STATUS.md) — Verification matrix separating automated-test proof vs physical-hardware pending checks
+- [`ROADMAP.md`](ROADMAP.md) — Milestone progress and post-release hardening plan
+- [`docs/INTEGRATION_STATUS.md`](docs/INTEGRATION_STATUS.md) — Cross-module integration checkpoints

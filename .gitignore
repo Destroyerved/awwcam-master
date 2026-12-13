@@ -30,9 +30,9 @@ coverage
 *.tsbuildinfo
 
 # Backend runtime SQLite & uploads
-data/
+/data/
 apps/backend/data/
-uploads/
+/uploads/
 *.db
 *.db-wal
 *.db-shm

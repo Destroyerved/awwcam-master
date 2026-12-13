@@ -1,0 +1,105 @@
+# Native Android Camera (`apps/android-native`)
+
+The native Android client (`app.awwcam.nativecamera`) is a standalone **Kotlin + Jetpack Compose + CameraX + Camera2 Interop + OpenGL ES 3.0** camera application targeting Android 8.0 (`minSdk = 26`) through Android 15 (`compileSdk = 35`, `targetSdk = 35`).
+
+---
+
+## 1. Architecture Overview
+
+| Layer | Implementation | Key Modules |
+| --- | --- | --- |
+| **App Startup & DI** | Camera-first startup (`startDestination = "camera"`), `SplashScreen`, manual AppContainer | `AwwcamApplication.kt`, `MainActivity.kt`, `MainViewModel.kt` |
+| **Camera Session & HAL** | CameraX `ProcessCameraProvider` (`Preview`, `ImageCapture`, `ImageAnalysis`, `VideoCapture`) + `Camera2Interop` | `CameraSessionController.kt`, `CameraCapabilityInspector.kt`, `CameraCapabilityMapper.kt` |
+| **Live GPU Viewfinder** | `GLSurfaceView` (`GLES30` + `GL_OES_EGL_image_external_essl3`) rendering 3-pass film shader live | `LiveFilmPreviewView.kt`, `FilmShaderProgram.kt` |
+| **Still Capture & Computational Imaging** | MFNR burst alignment, Mertens HDR fusion, H/S recovery, Camera2 `RAW_SENSOR` + `DngCreator` | `CapturePipeline.kt`, `MultiFrameProcessor.kt`, `DngCaptureSupport.kt`, `FilmEglRenderer.kt` |
+| **Configurable Pro Controls** | 31 controls across 8 categories, 5 built-in presets + custom presets, hardware capability gating | `ControlLayoutModels.kt`, `ProControlResolver.kt`, `ControlLayoutRepository.kt`, `ProControlsTray.kt`, `ControlLayoutEditorScreen.kt` |
+| **Local Persistence & Gallery** | Room (`AwwcamDatabase` v1), DataStore Preferences, `MediaStoreRepository` (`Pictures/Awwcam`, `Movies/Awwcam`), `FileProvider` | `AwwcamDatabase.kt`, `AwwcamEntities.kt`, `MediaStoreRepository.kt`, `GalleryScreen.kt`, `PhotoDetailEditorScreen.kt` |
+| **Optional Cloud Sync** | Android Keystore AES-256-GCM token encryption (`AuthTokenStore`), OkHttp single-flight JWT refresh, WorkManager queue | `AuthTokenStore.kt`, `AwwcamApiService.kt`, `PhotoSyncWorker.kt` |
+
+---
+
+## 2. Camera-First Startup & Navigation
+
+1. `MainActivity` launches directly into the `"camera"` Compose destination via `NavHost(startDestination = "camera")` with edge-to-edge system bars.
+2. There is **no forced login gate**, onboarding blocker, or unrequested permission cascade.
+3. On foreground (`MainActivity.onResume()`), `MainViewModel.onAppForegrounded()` starts the `OrientationSensor` and refreshes OS permission states without re-prompting previously denied permissions.
+4. Navigation destinations:
+   - `camera`: Fullscreen GLES3 viewfinder, HUD, lens stops, Expert RAW tray, film carousel, shutter deck.
+   - `control_layout`: Expert RAW control visibility, ordering, quick-pin, and preset manager (`ControlLayoutEditorScreen`).
+   - `gallery`: Local-first photo grid, album filtering, sync status badges (`GalleryScreen`).
+   - `photo/{photoId}`: Non-destructive film re-editor, Before/After wipe comparison, EXIF/storage inspector, MediaStore export, share sheet (`PhotoDetailEditorScreen`).
+   - `settings`: Control layout shortcut, permissions dashboard, privacy/geotagging toggles, optional cloud sync sign-in, live Camera2 capability JSON inspector (`SettingsScreen`).
+
+---
+
+## 3. Viewfinder Gesture Map & Conflict Avoidance
+
+`CameraScreen.kt` separates tap, transform, and directional drag recognizers cleanly so gestures never fight:
+
+| Surface | Gesture | Action | Conflict Avoidance |
+| --- | --- | --- | --- |
+| **Viewfinder** | Single Tap | Focus & meter (`triggerTapToFocus(..., lockAe = false)`) + cyan reticle | `detectTapGestures` (`onTap`) |
+| **Viewfinder** | Long Press | Lock AE/AF (`lockAe = true`) + amber reticle + haptic feedback | `detectTapGestures` (`onLongPress`) |
+| **Viewfinder** | Double Tap | Flip front ↔ rear camera (`flipFrontBackCamera()`) | `detectTapGestures` (`onDoubleTap`) |
+| **Viewfinder** | Pinch | Smooth optical/digital zoom clamped to `lens.zoomRatioRange` | `detectTransformGestures` (zoom threshold `> 0.01f`) |
+| **Viewfinder** | Vertical Drag (when focus reticle active) | Adjust EV compensation index step-by-step | Requires `abs(dy) > abs(dx) * 1.4f` and `focusTapNorm != null` |
+| **Viewfinder** | Horizontal Swipe | Switch `CaptureMode` (`PHOTO`, `NIGHT`, `HDR`, `PORTRAIT`, `VIDEO`) | Requires `abs(dx) > abs(dy) * 1.5f` and accumulated delta `> 120f` |
+| **Shutter Button** | Tap | Single capture (or start/stop video in `VIDEO` mode) | `detectTapGestures` (`onTap`) |
+| **Shutter Button** | Long Press | 4-frame burst MFNR capture (still modes) or toggle recording (`VIDEO` mode) | `detectTapGestures` (`onLongPress`) |
+
+---
+
+## 4. Expert RAW Configurable Control Architecture
+
+Defined in `ControlLayoutModels.kt` and `ProControlResolver.kt`:
+
+### Eight Control Categories (`ControlCategory`)
+1. **EXPOSURE**: `ISO`, `SHUTTER_SPEED`, `EV_COMPENSATION`, `METERING_AE_LOCK`
+2. **FOCUS**: `FOCUS_MODE`, `MANUAL_FOCUS_DISTANCE`, `FOCUS_PEAKING`
+3. **WHITE_BALANCE**: `WB_PRESET`, `WB_KELVIN`, `WB_TINT`
+4. **LENS_OPTICS**: `LENS_SWITCHER`, `ZOOM_SLIDER`, `FLASH_MODE`
+5. **IMAGE_FORMAT**: `CAPTURE_FORMAT` (`JPEG` / `HEIF` / `RAW_DNG` / `RAW+JPEG`), `ASPECT_RATIO`, `DATE_STAMP`
+6. **IMAGE_PROCESSING**: `FILM_PROFILE`, `FILM_STRENGTH`, `SHARPENING`, `NOISE_REDUCTION`, `HIGHLIGHT_SHADOW_RECOVERY`, `HDR_BRACKETING`, `NIGHT_MULTI_FRAME`
+7. **COMPOSITION**: `GRID_OVERLAY`, `HORIZON_LEVEL`, `LIVE_HISTOGRAM`, `ZEBRA_STRIPES`
+8. **CAPTURE**: `SHUTTER_TIMER`, `BURST_CAPTURE`, `VIDEO_RECORDING`, `MIRROR_FRONT_CAMERA`
+
+### Built-in Presets & Per-Device Sync
+- **Presets (`ControlPresetId`)**: `Beginner` (hides advanced pro controls), `Street`, `Portrait`, `Night`, `Professional`, plus user-saved `Custom` presets.
+- **Honest Capability Gating (`ProControlResolver`)**: Evaluates each control against the active `LensCapability`. Unsupported parameters (e.g., `ISO`/`SHUTTER_SPEED` on `LEGACY` HAL, `RAW` without `CAPABILITY_RAW`) render as `ControlAvailability.Unavailable` with a lock icon and `"AUTO"` fallback badge instead of non-functional sliders.
+- **Persistence**: Saved per device key in `ControlLayoutRepository` (DataStore) and synced across user devices via `UserSettings.perDeviceControlLayouts` and `customControlPresets`.
+
+---
+
+## 5. Computational Photography Pipeline
+
+Implemented across `CameraSessionController.kt`, `MultiFrameProcessor.kt`, `DngCaptureSupport.kt`, and `CapturePipeline.kt`:
+
+1. **Multi-Frame Noise Reduction (`mergeNoiseReductionFrames`)**:
+   - Used in 4-frame Night bursts and 4x/5x burst captures.
+   - Scores candidate frames via center-weighted Laplacian variance to pick the sharpest anchor frame.
+   - Estimates translational alignment offsets (`dx, dy ∈ [-6..6]`) using coarse-to-fine normalized SAD on luma.
+   - Merges frames using Gaussian luma-similarity weights (`motionRejectionSigma`) to suppress sensor noise while rejecting moving ghosts.
+2. **HDR Exposure Fusion (`fuseHdrBrackets`)**:
+   - Captures a 3-bracket EV sequence (`-EV`, `0 EV`, `+EV`) when AE compensation is available.
+   - Computes Mertens-style per-pixel weights from local Laplacian contrast, RGB standard-deviation saturation, and Gaussian well-exposedness centered at `0.5`, spatially smoothed with a 3×3 box filter to prevent halos.
+3. **Highlight/Shadow Recovery & Night Chroma Denoise**:
+   - `applyHighlightShadowRecovery()` applies smoothstep luma-ratio shadow lifting and highlight roll-off without color shifts.
+   - `chromaDenoiseShadows()` smooths `(R-G, B-G)` chroma differentials in regions below `0.30` luma while keeping edge luminance crisp.
+4. **Hardware RAW DNG (`DngCaptureSupport`)**:
+   - When `RAW_DNG` or `RAW_PLUS_JPEG` is selected on a lens advertising `REQUEST_AVAILABLE_CAPABILITIES_RAW`, `CameraSessionController` temporarily unbinds CameraX, opens a Camera2 session targeting `ImageFormat.RAW_SENSOR` + `ImageFormat.JPEG`, writes a hardware-backed Adobe DNG via Android `DngCreator` (with `CameraCharacteristics` + `TotalCaptureResult`), and rebinds CameraX.
+
+---
+
+## 6. OpenGL ES 3.0 Shared Film Shaders
+
+`FilmShaderProgram.kt`, `LiveFilmPreviewView.kt`, and `FilmEglRenderer.kt` load `app/src/main/assets/film_profiles.json` (synced from `packages/film-profiles/data/profiles.json`) and execute the exact 3-pass GLSL ES 3.00 pipeline matching WebGL2/WebGPU and `@awwcam/image-reference-tests`:
+
+- **Pass 1 (MRT — Graded + Masks)**:
+  - Barrel lens distortion, grid-quantized retro JPEG blocks, radial chromatic aberration, recipe EV/temp/tint adjustments, white balance multiplier, row-major 3×3 `colorMatrix`, saturation, flash radial profile, 7-parameter tone curve + contrast, highlight/shadow clip, 4-tap unsharp mask, sensor noise, clumped film grain, and optical corner falloff.
+  - Outputs `outGraded` (`COLOR_ATTACHMENT0`) and `outMasks` (`COLOR_ATTACHMENT1`: halation mask in `R`, bloom mask in `G`, original luminance in `B`).
+- **Pass 2 (Separable Gaussian Blur)**:
+  - Horizontal and vertical separable blur passes on `outMasks` when `halation.strength` or `bloom.strength` is active.
+- **Pass 3 (Composite + Live HUD)**:
+  - Adds halation and bloom glow, shadow/highlight split tint, matte fade, screen-blended corner light leak, film vignette, monochrome collapse, fine editor contrast/saturation, and `mix(orig, col, uStrength)`.
+  - In live preview (`LiveFilmPreviewView`), optionally overlays cyan Focus Peaking edges (`#00F0FF`) and diagonal amber Zebra clipping stripes (`luma >= 0.95`).
+  - Offscreen `FilmEglRenderer` renders full-resolution exports via EGL14 Pbuffer and falls back deterministically to `renderCpuReference()` if EGL texture size limits are exceeded.

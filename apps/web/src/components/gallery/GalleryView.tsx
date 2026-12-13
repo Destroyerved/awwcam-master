@@ -5,6 +5,7 @@ import { photoRepository } from '../../storage/photoRepository';
 import { albumRepository } from '../../storage/albumRepository';
 import { syncEngine, SyncEngineStatus } from '../../services/api/syncEngine';
 import { isCloudSyncEnabled } from '../../services/api/syncConfig';
+import { sharedApiClient } from '../../services/api/apiClient';
 import { formatBytes, useDeviceStorageInfo } from '../../storage/persistence';
 import { importImageFiles } from '../../utils/photoImporter';
 import { AuthSyncModal } from '../auth/AuthSyncModal';
@@ -79,6 +80,10 @@ export const GalleryView: FC<GalleryViewProps> = ({
   }, []);
 
   const handleManualSync = async () => {
+    if (!sharedApiClient.isAuthenticated()) {
+      setIsAuthModalOpen(true);
+      return;
+    }
     await syncEngine.syncNow();
   };
 

@@ -1,0 +1,174 @@
+package app.awwcam.nativecamera.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import app.awwcam.nativecamera.BuildConfig
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import java.util.UUID
+
+private val Context.prefsDataStore: DataStore<Preferences> by preferencesDataStore(name = "awwcam_settings")
+
+data class UserCameraPreferences(
+    val activeLensId: String? = null,
+    val lastCaptureMode: String = "PHOTO",
+    val defaultFilmProfileId: String = "ccd-03",
+    val defaultFilmStrength: Float = 1.0f,
+    val defaultAspectRatio: String = "4:3",
+    val gridOverlayMode: String = "THIRDS", // OFF, THIRDS, GOLDEN, SQUARE
+    val levelEnabled: Boolean = true,
+    val histogramEnabled: Boolean = false,
+    val zebraEnabled: Boolean = false,
+    val focusPeakingEnabled: Boolean = false,
+    val dateStampEnabled: Boolean = false,
+    val mirrorFrontCamera: Boolean = true,
+    val geotagPhotos: Boolean = false,
+    val stripGpsOnUpload: Boolean = true,
+    val saveOriginalCopy: Boolean = true,
+    val syncNotificationsEnabled: Boolean = false,
+    val apiBaseUrl: String = BuildConfig.DEFAULT_API_BASE_URL,
+    val favoriteFilmIds: Set<String> = emptySet(),
+    val localDeviceId: String = "",
+    val syncCursor: Long = 0L
+)
+
+class PreferencesRepository(private val context: Context) {
+    private object Keys {
+        val ACTIVE_LENS_ID = stringPreferencesKey("active_lens_id")
+        val LAST_CAPTURE_MODE = stringPreferencesKey("last_capture_mode")
+        val DEFAULT_FILM_ID = stringPreferencesKey("default_film_id")
+        val DEFAULT_FILM_STRENGTH = floatPreferencesKey("default_film_strength")
+        val DEFAULT_ASPECT_RATIO = stringPreferencesKey("default_aspect_ratio")
+        val GRID_OVERLAY = stringPreferencesKey("grid_overlay_mode")
+        val LEVEL_ENABLED = booleanPreferencesKey("level_enabled")
+        val HISTOGRAM_ENABLED = booleanPreferencesKey("histogram_enabled")
+        val ZEBRA_ENABLED = booleanPreferencesKey("zebra_enabled")
+        val FOCUS_PEAKING_ENABLED = booleanPreferencesKey("focus_peaking_enabled")
+        val DATE_STAMP_ENABLED = booleanPreferencesKey("date_stamp_enabled")
+        val MIRROR_FRONT = booleanPreferencesKey("mirror_front_camera")
+        val GEOTAG_PHOTOS = booleanPreferencesKey("geotag_photos")
+        val STRIP_GPS_UPLOAD = booleanPreferencesKey("strip_gps_on_upload")
+        val SAVE_ORIGINAL_COPY = booleanPreferencesKey("save_original_copy")
+        val SYNC_NOTIFICATIONS = booleanPreferencesKey("sync_notifications_enabled")
+        val API_BASE_URL = stringPreferencesKey("api_base_url")
+        val FAVORITE_FILMS = stringSetPreferencesKey("favorite_film_ids")
+        val LOCAL_DEVICE_ID = stringPreferencesKey("local_device_id")
+        val SYNC_CURSOR = longPreferencesKey("sync_cursor")
+    }
+
+    val preferences: Flow<UserCameraPreferences> = context.prefsDataStore.data.map { prefs ->
+        UserCameraPreferences(
+            activeLensId = prefs[Keys.ACTIVE_LENS_ID],
+            lastCaptureMode = prefs[Keys.LAST_CAPTURE_MODE] ?: "PHOTO",
+            defaultFilmProfileId = prefs[Keys.DEFAULT_FILM_ID] ?: "ccd-03",
+            defaultFilmStrength = prefs[Keys.DEFAULT_FILM_STRENGTH] ?: 1.0f,
+            defaultAspectRatio = prefs[Keys.DEFAULT_ASPECT_RATIO] ?: "4:3",
+            gridOverlayMode = prefs[Keys.GRID_OVERLAY] ?: "THIRDS",
+            levelEnabled = prefs[Keys.LEVEL_ENABLED] ?: true,
+            histogramEnabled = prefs[Keys.HISTOGRAM_ENABLED] ?: false,
+            zebraEnabled = prefs[Keys.ZEBRA_ENABLED] ?: false,
+            focusPeakingEnabled = prefs[Keys.FOCUS_PEAKING_ENABLED] ?: false,
+            dateStampEnabled = prefs[Keys.DATE_STAMP_ENABLED] ?: false,
+            mirrorFrontCamera = prefs[Keys.MIRROR_FRONT] ?: true,
+            geotagPhotos = prefs[Keys.GEOTAG_PHOTOS] ?: false,
+            stripGpsOnUpload = prefs[Keys.STRIP_GPS_UPLOAD] ?: true,
+            saveOriginalCopy = prefs[Keys.SAVE_ORIGINAL_COPY] ?: true,
+            syncNotificationsEnabled = prefs[Keys.SYNC_NOTIFICATIONS] ?: false,
+            apiBaseUrl = prefs[Keys.API_BASE_URL] ?: BuildConfig.DEFAULT_API_BASE_URL,
+            favoriteFilmIds = prefs[Keys.FAVORITE_FILMS] ?: emptySet(),
+            localDeviceId = prefs[Keys.LOCAL_DEVICE_ID] ?: "",
+            syncCursor = prefs[Keys.SYNC_CURSOR] ?: 0L
+        )
+    }
+
+    suspend fun getSnapshot(): UserCameraPreferences = preferences.first()
+
+    suspend fun getOrCreateLocalDeviceId(): String {
+        val current = getSnapshot().localDeviceId
+        if (current.isNotBlank()) return current
+        val created = "android_${UUID.randomUUID().toString().replace("-", "").take(16)}"
+        context.prefsDataStore.edit { it[Keys.LOCAL_DEVICE_ID] = created }
+        return created
+    }
+
+    suspend fun updateActiveCameraState(
+        lensId: String?,
+        mode: String,
+        filmId: String,
+        filmStrength: Float,
+        aspectRatio: String
+    ) {
+        context.prefsDataStore.edit { prefs ->
+            if (lensId != null) prefs[Keys.ACTIVE_LENS_ID] = lensId
+            prefs[Keys.LAST_CAPTURE_MODE] = mode
+            prefs[Keys.DEFAULT_FILM_ID] = filmId
+            prefs[Keys.DEFAULT_FILM_STRENGTH] = filmStrength
+            prefs[Keys.DEFAULT_ASPECT_RATIO] = aspectRatio
+        }
+    }
+
+    suspend fun updateOverlayPrefs(
+        gridMode: String,
+        levelEnabled: Boolean,
+        histogramEnabled: Boolean,
+        zebraEnabled: Boolean,
+        focusPeakingEnabled: Boolean,
+        dateStampEnabled: Boolean,
+        mirrorFrontCamera: Boolean
+    ) {
+        context.prefsDataStore.edit { prefs ->
+            prefs[Keys.GRID_OVERLAY] = gridMode
+            prefs[Keys.LEVEL_ENABLED] = levelEnabled
+            prefs[Keys.HISTOGRAM_ENABLED] = histogramEnabled
+            prefs[Keys.ZEBRA_ENABLED] = zebraEnabled
+            prefs[Keys.FOCUS_PEAKING_ENABLED] = focusPeakingEnabled
+            prefs[Keys.DATE_STAMP_ENABLED] = dateStampEnabled
+            prefs[Keys.MIRROR_FRONT] = mirrorFrontCamera
+        }
+    }
+
+    suspend fun setGeotagPhotos(enabled: Boolean) {
+        context.prefsDataStore.edit { it[Keys.GEOTAG_PHOTOS] = enabled }
+    }
+
+    suspend fun setStripGpsOnUpload(enabled: Boolean) {
+        context.prefsDataStore.edit { it[Keys.STRIP_GPS_UPLOAD] = enabled }
+    }
+
+    suspend fun setSaveOriginalCopy(enabled: Boolean) {
+        context.prefsDataStore.edit { it[Keys.SAVE_ORIGINAL_COPY] = enabled }
+    }
+
+    suspend fun setSyncNotificationsEnabled(enabled: Boolean) {
+        context.prefsDataStore.edit { it[Keys.SYNC_NOTIFICATIONS] = enabled }
+    }
+
+    suspend fun setApiBaseUrl(url: String) {
+        val normalized = url.trim().trimEnd('/').ifEmpty { BuildConfig.DEFAULT_API_BASE_URL }
+        context.prefsDataStore.edit { it[Keys.API_BASE_URL] = normalized }
+    }
+
+    suspend fun toggleFavoriteFilm(profileId: String) {
+        context.prefsDataStore.edit { prefs ->
+            val current = prefs[Keys.FAVORITE_FILMS] ?: emptySet()
+            prefs[Keys.FAVORITE_FILMS] = if (current.contains(profileId)) {
+                current - profileId
+            } else {
+                current + profileId
+            }
+        }
+    }
+
+    suspend fun setSyncCursor(cursor: Long) {
+        context.prefsDataStore.edit { it[Keys.SYNC_CURSOR] = cursor }
+    }
+}

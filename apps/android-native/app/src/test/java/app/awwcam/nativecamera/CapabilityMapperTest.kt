@@ -175,7 +175,7 @@ class CapabilityMapperTest {
         assertTrue(mappedWide.opticalZoomStops.any { it >= 2.8f })
 
         val reportJson = CameraCapabilityMapper.toCapabilityReport(caps).toPrettyJson()
-        assertTrue(reportJson.contains("\"platform\": \"android\""))
+        assertTrue(reportJson.contains("\"platform\": \"android-native\""))
         assertTrue(reportJson.contains("\"supportsRawDng\": true"))
     }
 }

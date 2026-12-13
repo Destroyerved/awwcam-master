@@ -153,7 +153,7 @@ data class ReportLensSummary(
 @Serializable
 data class DeviceCapabilityReport(
     val generatedAt: String,
-    val platform: String = "android",
+    val platform: String = "android-native",
     val userAgentOrModel: String,
     val osVersion: String,
     val cameraAccessAvailable: Boolean,

@@ -396,7 +396,7 @@ object CameraCapabilityMapper {
         }
         return DeviceCapabilityReport(
             generatedAt = capabilities.generatedAtIso,
-            platform = "android",
+            platform = "android-native",
             userAgentOrModel = "${capabilities.manufacturer} ${capabilities.deviceModel}".trim(),
             osVersion = "Android ${capabilities.osVersion} (API ${capabilities.sdkInt})",
             cameraAccessAvailable = capabilities.cameraAccessAvailable,

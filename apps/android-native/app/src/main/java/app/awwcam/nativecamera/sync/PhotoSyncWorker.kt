@@ -69,6 +69,21 @@ class PhotoSyncWorker(
                         photoDao.markDeleted(local.id, SyncStatus.DELETING, System.currentTimeMillis())
                     }
                 }
+                for (conflict in delta.conflicts) {
+                    if (conflict.entityType == "photo") {
+                        val local = photoDao.getByServerId(conflict.entityId) ?: photoDao.getById(conflict.entityId)
+                        if (local != null) {
+                            photoDao.updateSyncState(
+                                id = local.id,
+                                status = SyncStatus.CONFLICT,
+                                error = SyncDeltaOutcomeResolver.formatConflictMessage(conflict),
+                                serverId = local.serverId,
+                                version = conflict.serverVersion,
+                                updatedAt = System.currentTimeMillis()
+                            )
+                        }
+                    }
+                }
             }
             is ApiResponse.Error -> {
                 if (deltaRes.statusCode == 0 || deltaRes.statusCode >= 500) {
@@ -139,16 +154,26 @@ class PhotoSyncWorker(
                 )
                 return when (val res = api.syncDelta(SyncDeltaRequestDto(sinceCursor = 0, mutations = listOf(mutation)))) {
                     is ApiResponse.Success -> {
+                        val outcome = SyncDeltaOutcomeResolver.resolvePhotoMutation(
+                            localPhotoId = photo.id,
+                            serverPhotoId = sid,
+                            currentVersion = photo.version,
+                            response = res.data
+                        )
                         photoDao.updateSyncState(
                             id = photo.id,
-                            status = SyncStatus.SYNCED,
-                            error = null,
+                            status = outcome.syncStatus,
+                            error = outcome.errorMessage,
                             serverId = sid,
-                            version = photo.version + 1,
+                            version = outcome.nextVersion,
                             updatedAt = now
                         )
-                        queueDao.remove(item.id)
-                        true
+                        if (outcome.shouldRemoveFromQueue) {
+                            queueDao.remove(item.id)
+                        } else {
+                            queueDao.recordFailure(item.id, outcome.errorMessage, now)
+                        }
+                        !outcome.shouldRetry
                     }
                     is ApiResponse.Error -> {
                         queueDao.recordFailure(item.id, res.message, now)
@@ -238,6 +263,59 @@ class PhotoSyncWorker(
                 res.statusCode in 400..499 && res.statusCode != 408 && res.statusCode != 429
             }
         }
+    }
+}
+
+data class PhotoDeltaMutationOutcome(
+    val syncStatus: String,
+    val nextVersion: Int,
+    val errorMessage: String?,
+    val shouldRemoveFromQueue: Boolean,
+    val shouldRetry: Boolean
+)
+
+object SyncDeltaOutcomeResolver {
+    fun formatConflictMessage(conflict: SyncConflictDto): String =
+        "Sync conflict (client v${conflict.clientBaseVersion}, server v${conflict.serverVersion}): ${conflict.reason}"
+
+    fun resolvePhotoMutation(
+        localPhotoId: String,
+        serverPhotoId: String,
+        currentVersion: Int,
+        response: SyncDeltaResponseDto
+    ): PhotoDeltaMutationOutcome {
+        val conflict = response.conflicts.firstOrNull { c ->
+            c.entityType == "photo" && (c.entityId == serverPhotoId || c.entityId == localPhotoId)
+        }
+        if (conflict != null) {
+            return PhotoDeltaMutationOutcome(
+                syncStatus = SyncStatus.CONFLICT,
+                nextVersion = conflict.serverVersion.coerceAtLeast(currentVersion),
+                errorMessage = formatConflictMessage(conflict),
+                shouldRemoveFromQueue = true,
+                shouldRetry = false
+            )
+        }
+
+        if (response.appliedMutations.contains(serverPhotoId) ||
+            response.appliedMutations.contains(localPhotoId)
+        ) {
+            return PhotoDeltaMutationOutcome(
+                syncStatus = SyncStatus.SYNCED,
+                nextVersion = currentVersion + 1,
+                errorMessage = null,
+                shouldRemoveFromQueue = true,
+                shouldRetry = false
+            )
+        }
+
+        return PhotoDeltaMutationOutcome(
+            syncStatus = SyncStatus.FAILED,
+            nextVersion = currentVersion,
+            errorMessage = "Mutation not acknowledged in delta sync response",
+            shouldRemoveFromQueue = false,
+            shouldRetry = true
+        )
     }
 }
 

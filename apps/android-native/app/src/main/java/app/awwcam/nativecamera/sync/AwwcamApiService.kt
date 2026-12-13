@@ -227,7 +227,7 @@ class AwwcamApiService(
             put("password", password)
             if (!displayName.isNullOrBlank()) put("displayName", displayName.trim())
             put("deviceName", "${Build.MANUFACTURER} ${Build.MODEL}".trim())
-            put("platform", "android")
+            put("platform", "android-native")
         }
         val body = json.encodeToString(payload).toRequestBody(jsonMediaType)
         val req = Request.Builder().url("${baseUrl()}/api/auth/register").post(body).build()
@@ -256,7 +256,7 @@ class AwwcamApiService(
             "email" to email.trim(),
             "password" to password,
             "deviceName" to "${Build.MANUFACTURER} ${Build.MODEL}".trim(),
-            "platform" to "android"
+            "platform" to "android-native"
         )
         val body = json.encodeToString(payload).toRequestBody(jsonMediaType)
         val req = Request.Builder().url("${baseUrl()}/api/auth/login").post(body).build()
@@ -300,7 +300,7 @@ class AwwcamApiService(
         val bodyJson = buildString {
             append("{")
             append("\"deviceName\":${json.encodeToString("${Build.MANUFACTURER} ${Build.MODEL}".trim())},")
-            append("\"platform\":\"android\",")
+            append("\"platform\":\"android-native\",")
             append("\"model\":${json.encodeToString(Build.MODEL)},")
             append("\"osVersion\":${json.encodeToString(Build.VERSION.RELEASE ?: "")},")
             append("\"appVersion\":${json.encodeToString(BuildConfig.VERSION_NAME)},")
@@ -341,7 +341,7 @@ class AwwcamApiService(
             .addFormDataPart("exif", exifJson)
             .addFormDataPart("isFavorite", isFavorite.toString())
             .addFormDataPart("captureTimestamp", captureTimestamp.toString())
-            .addFormDataPart("platform", "android")
+            .addFormDataPart("platform", "android-native")
             .addFormDataPart("stripGps", stripGps.toString())
 
         if (!checksumSha256.isNullOrBlank()) {

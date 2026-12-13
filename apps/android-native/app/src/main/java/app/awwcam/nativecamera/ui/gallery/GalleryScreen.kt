@@ -269,6 +269,7 @@ fun GalleryScreen(
                                     contentDescription = photo.syncStatus,
                                     tint = when (photo.syncStatus) {
                                         SyncStatus.SYNCED -> DesignTokens.Colors.StatusSuccess
+                                        SyncStatus.CONFLICT -> DesignTokens.Colors.StatusWarning
                                         SyncStatus.FAILED -> DesignTokens.Colors.StatusDanger
                                         else -> DesignTokens.Colors.TextSecondary.copy(alpha = 0.7f)
                                     },
