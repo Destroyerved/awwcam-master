@@ -11,6 +11,7 @@ import { canAdjustExposure, canTapToFocus } from '../../camera/focus';
 import { formatZoom } from '../../camera/zoom';
 import { isNativeApp } from '../../pwa/platform';
 import { openAppSettings } from '../../native/nativeSystem';
+import { useFullscreen } from '../../hooks/useFullscreen';
 import type { OutputResolution } from '../../types/capture';
 
 const Section: FC<{ title: string; children: ReactNode }> = ({ title, children }) => (
@@ -116,6 +117,7 @@ export const CameraSettingsSheet: FC = () => {
   const settings = useSettingsStore();
   const controls = useCameraControls();
   const native = isNativeApp();
+  const fullscreen = useFullscreen();
 
   if (activePanel !== 'settings') return null;
   const close = () => setActivePanel('none');
@@ -280,6 +282,15 @@ export const CameraSettingsSheet: FC = () => {
           </Section>
 
           <Section title="APP">
+            {!native && fullscreen.isSupported && (
+              <ToggleRow
+                label="Full screen"
+                hint="Hide the browser bars"
+                checked={fullscreen.isFullscreen}
+                onChange={() => void fullscreen.toggleFullscreen()}
+                testId="setting-fullscreen"
+              />
+            )}
             <button
               type="button"
               data-testid="settings-collection-btn"

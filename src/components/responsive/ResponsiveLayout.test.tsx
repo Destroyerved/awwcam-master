@@ -92,12 +92,12 @@ describe('Responsive Layout & Breakpoints System', () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByTestId('toggle-gallery-btn')).toBeInTheDocument();
+      expect(screen.getByTestId('dock-thumbnail-btn')).toBeInTheDocument();
     });
 
     expect(screen.getByRole('main')).toHaveClass('h-dvh-screen');
     expect(screen.getByTestId('shutter-button')).toBeInTheDocument();
-    expect(screen.getByTestId('photo-mode-trigger')).toBeInTheDocument();
+    expect(screen.getByTestId('open-tools-btn')).toBeInTheDocument();
     expect(screen.getByTestId('primary-image-controls')).toBeInTheDocument();
     expect(screen.getByTestId('toggle-ratio-btn')).toBeInTheDocument();
     expect(screen.getByTestId('top-timer-btn')).toBeInTheDocument();
@@ -112,7 +112,7 @@ describe('Responsive Layout & Breakpoints System', () => {
     });
 
     expect(screen.getByTestId('camera-view-container')).toBeInTheDocument();
-    expect(screen.getByTestId('photo-mode-trigger')).toBeInTheDocument();
+    expect(screen.getByTestId('open-tools-btn')).toBeInTheDocument();
   });
 
   it('3. Tablet Portrait (768px x 1024px): renders middle-ground instrument layout', async () => {
@@ -158,29 +158,26 @@ describe('Responsive Layout & Breakpoints System', () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByTestId('toggle-gallery-btn')).toBeInTheDocument();
+      expect(screen.getByTestId('dock-thumbnail-btn')).toBeInTheDocument();
     });
 
-    const galleryBtn = screen.getByTestId('toggle-gallery-btn');
-    const ratioBtn = screen.getByTestId('toggle-ratio-btn');
-    const shutterBtn = screen.getByTestId('shutter-button');
-    const triggerBtn = screen.getByTestId('photo-mode-trigger');
-
-    expect(galleryBtn).toHaveClass('min-h-[38px]');
-    expect(ratioBtn).toHaveClass('min-h-[38px]');
-    expect(shutterBtn).toHaveClass('w-20');
-    expect(shutterBtn).toHaveClass('h-20');
-    expect(triggerBtn).toHaveClass('min-h-[38px]');
+    // Thumb-sized targets: 48px gallery/flip, 40px top controls, 52px effects, 80px shutter
+    expect(screen.getByTestId('dock-thumbnail-btn')).toHaveClass('h-12', 'w-12');
+    expect(screen.getByTestId('dock-lens-flip-btn')).toHaveClass('h-12', 'w-12');
+    expect(screen.getByTestId('toggle-ratio-btn')).toHaveClass('h-10', 'min-w-10');
+    expect(screen.getByTestId('open-tools-btn')).toHaveClass('h-[3.25rem]');
+    expect(screen.getByTestId('shutter-button')).toHaveClass('w-20', 'h-20');
   });
 
   it('7. Non-Hover Affordance Parity: all HUD buttons and actions are directly clickable/touchable without hover state', async () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByTestId('photo-mode-trigger')).toBeInTheDocument();
+      expect(screen.getByTestId('open-tools-btn')).toBeInTheDocument();
     });
 
-    // Toggle photo mode sidebar directly
+    // Open the effects sheet and its photo mode tab directly
+    fireEvent.click(screen.getByTestId('open-tools-btn'));
     fireEvent.click(screen.getByTestId('photo-mode-trigger'));
     expect(screen.getByTestId('photo-mode-sidebar')).toBeInTheDocument();
 
@@ -192,9 +189,9 @@ describe('Responsive Layout & Breakpoints System', () => {
     fireEvent.click(screen.getByTestId('toggle-ratio-btn'));
     expect(screen.getByTestId('ratio-container')).toBeInTheDocument();
 
-    // Toggle timer directly
+    // Cycle the self-timer directly
     fireEvent.click(screen.getByTestId('top-timer-btn'));
-    expect(screen.getByTestId('timer-container')).toBeInTheDocument();
+    expect(useCaptureStore.getState().timerMode).toBe(3);
   });
 
   it('8. Dynamic Viewport Orientation Change: updates dimensions without page reload', async () => {
@@ -278,18 +275,18 @@ describe('Responsive Layout & Breakpoints System', () => {
     }
   });
 
-  it('12. Fullscreen API Toggle: triggers Fullscreen mode via top bar button', async () => {
+  it('12. Fullscreen API Toggle: triggers Fullscreen mode from settings', async () => {
     document.documentElement.requestFullscreen = vi.fn().mockResolvedValue(undefined);
     document.exitFullscreen = vi.fn().mockResolvedValue(undefined);
 
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByTestId('toggle-fullscreen-btn')).toBeInTheDocument();
+      expect(screen.getByTestId('open-settings-btn')).toBeInTheDocument();
     });
 
-    // Click top-bar fullscreen button
-    fireEvent.click(screen.getByTestId('toggle-fullscreen-btn'));
+    fireEvent.click(screen.getByTestId('open-settings-btn'));
+    fireEvent.click(screen.getByTestId('setting-fullscreen'));
     expect(document.documentElement.requestFullscreen).toHaveBeenCalledTimes(1);
   });
 });

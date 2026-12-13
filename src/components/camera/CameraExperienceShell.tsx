@@ -2,9 +2,9 @@ import { useRef, useEffect, type FC } from 'react';
 import { CameraViewport } from './CameraViewport';
 import type { CameraViewHandle } from './CameraView';
 import { CameraTopBar } from '../controls/CameraTopBar';
-import { CameraNavigationRail, type SidebarSection } from '../controls/CameraNavigationRail';
 import { CameraBottomDock } from '../controls/CameraBottomDock';
 import { ZoomControl } from '../controls/ZoomControl';
+import { CameraStrip } from '../controls/CameraStrip';
 import { CaptureModeSwitch } from '../controls/CaptureModeSwitch';
 import { RecordingIndicator } from './RecordingIndicator';
 import { VideoReadySheet } from './VideoReadySheet';
@@ -16,8 +16,8 @@ import { CameraSidebarContainer } from '../controls/CameraSidebarContainer';
 import { AspectRatioControl, TimerControl, PrimaryImageControls } from '../controls';
 import { ReviewScreen } from '../review';
 import { GalleryView } from '../gallery';
-import { FirstTimeHint, DatamoshHint } from './index';
-import { useUIStore, type ActiveSidebar } from '../../stores/uiStore';
+import { DatamoshHint } from './index';
+import { useUIStore } from '../../stores/uiStore';
 import { useCaptureStore } from '../../stores/captureStore';
 import { CameraFacingMode } from '../../types/camera';
 
@@ -40,9 +40,7 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
     activePanel,
     activeSidebar,
     setActiveSidebar,
-    toggleSidebar,
     closeAllPanels,
-    hudVisible,
   } = useUIStore();
 
   const { flowState, lastCapturedResult } = useCaptureStore();
@@ -82,10 +80,6 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
     };
   }, []);
 
-  const handleToggleSidebar = (section: SidebarSection) => {
-    toggleSidebar(section as ActiveSidebar);
-  };
-
   const handleCloseSidebar = () => {
     setActiveSidebar('none');
   };
@@ -109,28 +103,34 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
         className={isGalleryOpen ? 'opacity-25' : 'opacity-100'}
       />
 
-      {/* Pinch / wheel to zoom over the viewfinder, under every control */}
+      {/* Pinch to zoom, tap to focus, double tap to flip: over the viewfinder, under every control */}
       <ViewfinderGestureLayer videoRef={cameraViewRef} />
-
-      {/* Zoom steps and lens picker, then PHOTO / VIDEO, just above the shooting controls */}
-      <ZoomControl className="fixed left-1/2 -translate-x-1/2 bottom-[calc(env(safe-area-inset-bottom)+8rem)] sm:bottom-[calc(env(safe-area-inset-bottom)+9.75rem)] z-30 pointer-events-auto" />
-      <CaptureModeSwitch className="fixed left-1/2 -translate-x-1/2 bottom-[calc(env(safe-area-inset-bottom)+5.9rem)] sm:bottom-[calc(env(safe-area-inset-bottom)+7.6rem)] z-30 pointer-events-auto" />
 
       <RecordingIndicator />
       <CameraNotice />
-      <VideoReadySheet />
-      <CameraSettingsSheet />
 
-      {/* ── A. TOP HEADER ── */}
-      <CameraTopBar onToggleFacing={onToggleFacing} />
+      {/* ── TOP: flash, timer, format, settings ── */}
+      <CameraTopBar />
 
-      {/* ── B. LEFT VERTICAL NAVIGATION RAIL ── */}
-      <CameraNavigationRail
-        activeSidebar={activeSidebar}
-        onToggleSidebar={handleToggleSidebar}
-      />
+      {/* Datamosh needs a moment of motion before it shows anything; say so */}
+      <div className="fixed left-3 top-[calc(env(safe-area-inset-top)+3.75rem)] z-20 pointer-events-none">
+        <DatamoshHint className="pointer-events-auto" />
+      </div>
 
-      {/* ── D. RIGHT CONTEXTUAL SIDEBAR (Independent overlay, live video uninterrupted) ── */}
+      {/* ── BOTTOM: zoom, camera looks, photo/video, then gallery · shutter · flip ── */}
+      <div
+        data-testid="camera-controls"
+        className={`fixed inset-x-0 bottom-0 z-30 flex flex-col items-center gap-2.5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-6 bg-gradient-to-t from-black/70 via-black/35 to-transparent pointer-events-none select-none transition-[margin] duration-200 ${
+          activeSidebar !== 'none' ? 'sm:mr-[320px] md:mr-[340px] lg:mr-[360px]' : ''
+        }`}
+      >
+        <ZoomControl className="relative pointer-events-auto" />
+        <CameraStrip className="max-w-xl pointer-events-auto" />
+        <CaptureModeSwitch className="pointer-events-auto" />
+        <CameraBottomDock videoRef={cameraViewRef} onToggleFacing={onToggleFacing} className="pointer-events-auto" />
+      </div>
+
+      {/* ── EFFECTS SHEET: camera looks, filters, photo modes, frames, adjust (live view keeps running) ── */}
       <CameraSidebarContainer
         activeSidebar={activeSidebar}
         onClose={handleCloseSidebar}
@@ -139,20 +139,8 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
         }}
       />
 
-      {/* ── E. BOTTOM SHOOTING CONTROLS DOCK ── */}
-      <CameraBottomDock
-        videoRef={cameraViewRef}
-        onToggleFacing={onToggleFacing}
-      />
-
-      {/* ── FIRST TIME / DATAMOSH HINTS ── */}
-      <div
-        className="fixed bottom-20 sm:bottom-28 left-4 sm:left-12 pointer-events-none z-20 transition-opacity duration-200 max-h-[500px]:hidden"
-        style={{ opacity: hudVisible ? 1 : 0 }}
-      >
-        <FirstTimeHint className="mb-2 pointer-events-auto" />
-        <DatamoshHint className="pointer-events-auto" />
-      </div>
+      <VideoReadySheet />
+      <CameraSettingsSheet />
 
       {/* ── QUICK POPUP PANELS ── */}
       {activePanel === 'aspect_ratio' && (

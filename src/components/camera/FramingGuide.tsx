@@ -5,6 +5,7 @@ import { computeFrameGeometry } from '../../capture/frameGeometry';
 import { getFormatPreset } from '../../capture/formatPresets';
 import { LiveFrameOverlay } from './LiveFrameOverlay';
 import { ViewfinderGuidesOverlay } from './ViewfinderGuidesOverlay';
+import { CameraDateStamp } from './CameraDateStamp';
 
 export interface FramingGuideProps {
   className?: string;
@@ -133,6 +134,9 @@ export const FramingGuide: FC<FramingGuideProps> = ({ className = '', videoEleme
         >
           {badgeLabel}
         </div>
+
+        {/* Date imprint preview, where it lands on the photo */}
+        <CameraDateStamp placement="frame" />
       </div>
 
       {/* ── LIVE FRAME OVERLAY & VIEWFINDER COMPOSITION GUIDES ── */}

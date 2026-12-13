@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, type FC } from 'react';
-import { SidebarSection } from './CameraNavigationRail';
+import { CameraNavigationRail, SidebarSection } from './CameraNavigationRail';
+import { useUIStore, type ActiveSidebar } from '../../stores/uiStore';
 import { useDigicamStore } from '../../stores/digicamStore';
 import { useFilterStore } from '../../stores/filterStore';
 import { DIGICAM_REGISTRY } from '../../digicams/registry';
@@ -135,6 +136,13 @@ export const CameraSidebarContainer: FC<CameraSidebarContainerProps> = ({
           ✕
         </button>
       </div>
+
+      {/* ── SECTION TABS: camera, filters, photo modes, frames, adjust, gallery ── */}
+      <CameraNavigationRail
+        orientation="horizontal"
+        activeSidebar={activeSidebar as SidebarSection}
+        onToggleSidebar={(section) => useUIStore.getState().setActiveSidebar(section as ActiveSidebar)}
+      />
 
       {/* ── SIDEBAR CONTENT CONTAINER ── */}
       <div className="flex-1 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-4 hide-scrollbar">

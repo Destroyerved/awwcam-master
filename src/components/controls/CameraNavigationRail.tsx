@@ -11,13 +11,18 @@ export interface CameraNavigationRailProps {
   activeSidebar: SidebarSection;
   onToggleSidebar: (section: SidebarSection) => void;
   className?: string;
+  /** 'horizontal' renders the sections as the tab row at the top of the effects sheet */
+  orientation?: 'vertical' | 'horizontal';
 }
 
 export const CameraNavigationRail: FC<CameraNavigationRailProps> = ({
   activeSidebar,
   onToggleSidebar,
   className = '',
+  orientation = 'vertical',
 }) => {
+  const horizontal = orientation === 'horizontal';
+  const sizeClass = horizontal ? 'flex-1 min-w-[3.4rem] h-12' : 'w-11 h-13 sm:w-13 sm:h-15 md:w-14 md:h-16';
   const { hudVisible, activePanel } = useUIStore();
   const { activeDigicamId } = useDigicamStore();
   const { activePhotoModeId, activeFilterId } = useFilterStore();
@@ -31,12 +36,14 @@ export const CameraNavigationRail: FC<CameraNavigationRailProps> = ({
   return (
     <nav
       aria-label="Camera Tools Navigation"
-      className={`fixed left-2 sm:left-4 md:left-6 top-1/2 -translate-y-1/2 z-30 flex flex-col gap-1.5 sm:gap-2 p-1 sm:p-2 bg-black/60 backdrop-blur-2xl border border-white/10 rounded-2xl shadow-2xl pointer-events-auto transition-all duration-200 select-none ${
-        activeSidebar !== 'none' ? 'max-sm:hidden' : ''
-      } ${className}`}
-      style={{
-        opacity: hudVisible ? 1 : 0.15,
-      }}
+      className={
+        horizontal
+          ? `flex flex-row gap-1 overflow-x-auto hide-scrollbar px-3 py-2 border-b border-white/10 shrink-0 select-none ${className}`
+          : `fixed left-2 sm:left-4 md:left-6 top-1/2 -translate-y-1/2 z-30 flex flex-col gap-1.5 sm:gap-2 p-1 sm:p-2 bg-black/60 backdrop-blur-2xl border border-white/10 rounded-2xl shadow-2xl pointer-events-auto transition-all duration-200 select-none ${
+              activeSidebar !== 'none' ? 'max-sm:hidden' : ''
+            } ${className}`
+      }
+      style={horizontal ? undefined : { opacity: hudVisible ? 1 : 0.15 }}
     >
       {/* ── DIGICAM BUTTON ── */}
       <button
@@ -45,7 +52,7 @@ export const CameraNavigationRail: FC<CameraNavigationRailProps> = ({
         data-testid="rail-digicam-btn"
         aria-label="Open Digicam Profiles"
         aria-expanded={activeSidebar === 'digicam'}
-        className={`group relative flex flex-col items-center justify-center w-11 h-13 sm:w-13 sm:h-15 md:w-14 md:h-16 min-h-[38px] rounded-xl transition-all duration-200 cursor-pointer ${
+        className={`group relative flex flex-col items-center justify-center ${sizeClass} min-h-[38px] rounded-xl transition-all duration-200 cursor-pointer ${
           activeSidebar === 'digicam'
             ? 'bg-white/15 text-white shadow-inner border border-white/20'
             : 'text-gray-400 hover:text-white hover:bg-white/5 border border-transparent'
@@ -76,7 +83,7 @@ export const CameraNavigationRail: FC<CameraNavigationRailProps> = ({
         data-testid="rail-filters-btn"
         aria-label="Open Photographic Filters"
         aria-expanded={activeSidebar === 'filters'}
-        className={`group relative flex flex-col items-center justify-center w-11 h-13 sm:w-13 sm:h-15 md:w-14 md:h-16 min-h-[38px] rounded-xl transition-all duration-200 cursor-pointer ${
+        className={`group relative flex flex-col items-center justify-center ${sizeClass} min-h-[38px] rounded-xl transition-all duration-200 cursor-pointer ${
           activeSidebar === 'filters'
             ? 'bg-white/15 text-white shadow-inner border border-white/20'
             : 'text-gray-400 hover:text-white hover:bg-white/5 border border-transparent'
@@ -101,7 +108,7 @@ export const CameraNavigationRail: FC<CameraNavigationRailProps> = ({
         data-testid="photo-mode-trigger"
         aria-label="Open Optical Photo Modes"
         aria-expanded={activeSidebar === 'photo-mode'}
-        className={`group relative flex flex-col items-center justify-center w-11 h-13 sm:w-13 sm:h-15 md:w-14 md:h-16 min-h-[38px] rounded-xl transition-all duration-200 cursor-pointer ${
+        className={`group relative flex flex-col items-center justify-center ${sizeClass} min-h-[38px] rounded-xl transition-all duration-200 cursor-pointer ${
           activeSidebar === 'photo-mode'
             ? 'bg-white/15 text-white shadow-inner border border-white/20'
             : 'text-gray-400 hover:text-white hover:bg-white/5 border border-transparent'
@@ -130,7 +137,7 @@ export const CameraNavigationRail: FC<CameraNavigationRailProps> = ({
         data-testid="rail-frames-btn"
         aria-label="Open Frames and Viewfinder Guides"
         aria-expanded={activeSidebar === 'frames'}
-        className={`group relative flex flex-col items-center justify-center w-11 h-13 sm:w-13 sm:h-15 md:w-14 md:h-16 min-h-[38px] rounded-xl transition-all duration-200 cursor-pointer ${
+        className={`group relative flex flex-col items-center justify-center ${sizeClass} min-h-[38px] rounded-xl transition-all duration-200 cursor-pointer ${
           activeSidebar === 'frames'
             ? 'bg-white/15 text-white shadow-inner border border-white/20'
             : 'text-gray-400 hover:text-white hover:bg-white/5 border border-transparent'
@@ -159,7 +166,7 @@ export const CameraNavigationRail: FC<CameraNavigationRailProps> = ({
         data-testid="adjustment-trigger-btn"
         aria-label="Open Darkroom Adjustments"
         aria-expanded={activeSidebar === 'adjust'}
-        className={`group relative flex flex-col items-center justify-center w-11 h-13 sm:w-13 sm:h-15 md:w-14 md:h-16 min-h-[38px] rounded-xl transition-all duration-200 cursor-pointer ${
+        className={`group relative flex flex-col items-center justify-center ${sizeClass} min-h-[38px] rounded-xl transition-all duration-200 cursor-pointer ${
           activeSidebar === 'adjust'
             ? 'bg-white/15 text-white shadow-inner border border-white/20'
             : 'text-gray-400 hover:text-white hover:bg-white/5 border border-transparent'
@@ -189,7 +196,7 @@ export const CameraNavigationRail: FC<CameraNavigationRailProps> = ({
         data-testid="rail-gallery-btn"
         aria-label="Open Captured Photos Gallery"
         aria-expanded={activeSidebar === 'gallery' || activePanel === 'gallery'}
-        className={`group relative flex flex-col items-center justify-center w-11 h-13 sm:w-13 sm:h-15 md:w-14 md:h-16 min-h-[38px] rounded-xl transition-all duration-200 cursor-pointer ${
+        className={`group relative flex flex-col items-center justify-center ${sizeClass} min-h-[38px] rounded-xl transition-all duration-200 cursor-pointer ${
           activeSidebar === 'gallery' || activePanel === 'gallery'
             ? 'bg-white/15 text-white shadow-inner border border-white/20'
             : 'text-gray-400 hover:text-white hover:bg-white/5 border border-transparent'

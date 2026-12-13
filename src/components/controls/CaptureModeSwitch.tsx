@@ -1,6 +1,7 @@
 import { type FC } from 'react';
 import { useSettingsStore, type CaptureMode } from '../../stores/settingsStore';
 import { useRecordingStore } from '../../stores/recordingStore';
+import { useCameraStore } from '../../stores/cameraStore';
 
 const MODES: { id: CaptureMode; label: string }[] = [
   { id: 'photo', label: 'PHOTO' },
@@ -25,7 +26,11 @@ export const CaptureModeSwitch: FC<{ className?: string }> = ({ className = '' }
             aria-selected={selected}
             disabled={locked && !selected}
             data-testid={`capture-mode-${mode.id}`}
-            onClick={() => setCaptureMode(mode.id)}
+            onClick={() => {
+              setCaptureMode(mode.id);
+              // The video light is a video-mode control; photos use the flash setting
+              if (mode.id === 'photo') useCameraStore.getState().setTorchOn(false);
+            }}
             className={`rounded-full px-3 py-1 font-mono text-[11px] font-bold tracking-[0.18em] transition-colors disabled:opacity-40 ${
               selected ? 'bg-white/15 text-amber-300' : 'text-white/70 hover:text-white'
             }`}

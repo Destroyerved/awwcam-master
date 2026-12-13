@@ -80,7 +80,7 @@ describe('Android app shell', () => {
     expect(result.method).toBe('saved_to_gallery');
   });
 
-  it('maps the back button to Escape on the camera and backgrounds the app from the landing screen', async () => {
+  it('closes what is open on back, and backgrounds the app from a clear camera or the landing screen', async () => {
     setNative(true);
     // Import after resetModules so the test and the shell share one store instance
     const { useUIStore } = await import('../stores/uiStore');
@@ -92,14 +92,20 @@ describe('Android app shell', () => {
     const onKey = (event: KeyboardEvent) => escapes.push(event.key);
     window.addEventListener('keydown', onKey);
 
-    useUIStore.setState({ currentScreen: 'camera' });
+    // A sheet is open: back closes it
+    useUIStore.setState({ currentScreen: 'camera', activeSidebar: 'filters', activePanel: 'none' });
     app.backHandler!();
     expect(escapes).toEqual(['Escape']);
     expect(app.minimizeApp).not.toHaveBeenCalled();
 
-    useUIStore.setState({ currentScreen: 'landing' });
+    // Nothing open on the camera: back leaves the app, like a phone camera
+    useUIStore.setState({ activeSidebar: 'none' });
     app.backHandler!();
     expect(app.minimizeApp).toHaveBeenCalledTimes(1);
+
+    useUIStore.setState({ currentScreen: 'landing' });
+    app.backHandler!();
+    expect(app.minimizeApp).toHaveBeenCalledTimes(2);
     expect(escapes).toEqual(['Escape']);
 
     window.removeEventListener('keydown', onKey);

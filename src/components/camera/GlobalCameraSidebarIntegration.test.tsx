@@ -3,6 +3,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import { CameraExperienceShell } from './CameraExperienceShell';
 import { CameraNavigationRail } from '../controls/CameraNavigationRail';
 import { CameraBottomDock } from '../controls/CameraBottomDock';
+import { CameraTopBar } from '../controls/CameraTopBar';
 import { CameraSidebarContainer } from '../controls/CameraSidebarContainer';
 import { useUIStore } from '../../stores/uiStore';
 import { useFilterStore } from '../../stores/filterStore';
@@ -138,6 +139,12 @@ describe('AWWCAM GLOBAL CAMERA SIDEBAR INTEGRATION', () => {
     expect(useFilterStore.getState().activePaletteId).toBe('none');
     expect(useFilterStore.getState().adjustmentOverrides).toEqual(DEFAULT_ADJUSTMENT_VALUES);
 
+    // Open the effects sheet; its tabs switch between sections
+    act(() => {
+      fireEvent.click(screen.getByTestId('open-tools-btn'));
+    });
+    expect(useUIStore.getState().activeSidebar).toBe('filters');
+
     // 1. Open DIGICAM
     act(() => {
       fireEvent.click(screen.getByTestId('rail-digicam-btn'));
@@ -230,27 +237,14 @@ describe('AWWCAM GLOBAL CAMERA SIDEBAR INTEGRATION', () => {
     expect(cameraShell).toBeInTheDocument();
   });
 
-  it('5. Bottom Shooting Dock: strictly contains 6 shooting controls and zero preset/filter options', () => {
+  it('5. Bottom Shooting Dock: gallery, shutter and flip only, like a phone camera', () => {
     const mockRef = { current: {} as unknown as CameraViewHandle };
     render(<CameraBottomDock videoRef={mockRef} />);
 
-    // 1. Gallery shortcut
     expect(screen.getByTestId('dock-thumbnail-btn')).toBeInTheDocument();
-
-    // 2. Timer cycle control
-    expect(screen.getByTestId('dock-timer-btn')).toBeInTheDocument();
-
-    // 3. Flash mode control
-    expect(screen.getByTestId('dock-flash-btn')).toBeInTheDocument();
-
-    // 4. Large central shutter button
     expect(screen.getByTestId('shutter-button')).toBeInTheDocument();
-
-    // 5. Aspect ratio selector
-    expect(screen.getByTestId('toggle-ratio-btn')).toBeInTheDocument();
-
-    // 6. Camera switching lens flip
     expect(screen.getByTestId('dock-lens-flip-btn')).toBeInTheDocument();
+    expect(screen.getAllByRole('button')).toHaveLength(3);
 
     // Negative constraints: Must NOT contain Digicam logos, Filter presets or Photo Mode options
     const dock = screen.getByTestId('camera-bottom-dock');
@@ -262,12 +256,11 @@ describe('AWWCAM GLOBAL CAMERA SIDEBAR INTEGRATION', () => {
     expect(dock.textContent).not.toContain('CRT');
   });
 
-  it('6. Bottom Dock Controls: Timer and Flash cycle correctly and update store states', () => {
-    const mockRef = { current: {} as unknown as CameraViewHandle };
-    render(<CameraBottomDock videoRef={mockRef} />);
+  it('6. Top Bar Controls: Timer and Flash cycle correctly and update store states', () => {
+    render(<CameraTopBar />);
 
     // Timer: cycles 0 -> 3 -> 10 -> 0
-    const timerBtn = screen.getByTestId('dock-timer-btn');
+    const timerBtn = screen.getByTestId('top-timer-btn');
     expect(useCaptureStore.getState().timerMode).toBe(0);
 
     fireEvent.click(timerBtn);
@@ -280,7 +273,7 @@ describe('AWWCAM GLOBAL CAMERA SIDEBAR INTEGRATION', () => {
     expect(useCaptureStore.getState().timerMode).toBe(0);
 
     // Flash: cycles auto -> on -> off -> auto
-    const flashBtn = screen.getByTestId('dock-flash-btn');
+    const flashBtn = screen.getByTestId('top-flash-btn');
     expect(useCaptureStore.getState().flashMode).toBe('auto');
 
     fireEvent.click(flashBtn);

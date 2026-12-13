@@ -58,7 +58,8 @@ export const CameraViewport = forwardRef<CameraViewHandle, CameraViewportProps>(
           </>
         )}
         <CountdownOverlay />
-        <CameraDateStamp />
+        {/* With a format frame the date sits in the frame's corner (see FramingGuide) */}
+        {aspectRatio === 'original' && <CameraDateStamp placement="screen" />}
       </div>
     );
   }

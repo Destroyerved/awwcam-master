@@ -62,20 +62,27 @@ describe('App Component', () => {
 
     // Transitions to camera
     await waitFor(() => {
-      expect(screen.getByTestId('toggle-gallery-btn')).toBeInTheDocument();
+      expect(screen.getByTestId('dock-thumbnail-btn')).toBeInTheDocument();
     });
   });
 
-  it('renders minimal top HUD controls, photo mode trigger, and adjustment trigger in camera screen', async () => {
+  it('shows a simple camera screen: top controls, camera looks, and gallery · shutter · flip', async () => {
     useUIStore.setState({ currentScreen: 'camera' });
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByTestId('toggle-gallery-btn')).toBeInTheDocument();
+      expect(screen.getByTestId('dock-thumbnail-btn')).toBeInTheDocument();
     });
 
-    expect(screen.getByTestId('top-timer-btn')).toBeInTheDocument();
-    expect(screen.getByTestId('back-to-world-btn')).toBeInTheDocument();
+    for (const id of ['top-flash-btn', 'top-timer-btn', 'toggle-ratio-btn', 'open-settings-btn']) {
+      expect(screen.getByTestId(id)).toBeInTheDocument();
+    }
+    expect(screen.getByTestId('camera-strip')).toBeInTheDocument();
+    expect(screen.getByTestId('shutter-button')).toBeInTheDocument();
+    expect(screen.getByTestId('dock-lens-flip-btn')).toBeInTheDocument();
+    // Filters, photo modes and adjustments live in the effects sheet, not on the camera screen
+    expect(screen.queryByTestId('photo-mode-trigger')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('open-tools-btn'));
     expect(screen.getByTestId('photo-mode-trigger')).toBeInTheDocument();
     expect(screen.getByTestId('adjustment-trigger-btn')).toBeInTheDocument();
   });
@@ -85,10 +92,11 @@ describe('App Component', () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByTestId('photo-mode-trigger')).toBeInTheDocument();
+      expect(screen.getByTestId('open-tools-btn')).toBeInTheDocument();
     });
 
-    // Click PHOTO MODE trigger
+    // Open the effects sheet, then its PHOTO MODE tab
+    fireEvent.click(screen.getByTestId('open-tools-btn'));
     fireEvent.click(screen.getByTestId('photo-mode-trigger'));
 
     expect(screen.getByTestId('photo-mode-sidebar')).toBeInTheDocument();
@@ -124,16 +132,16 @@ describe('App Component', () => {
     expect(screen.getByTestId('tone-section-container')).toBeInTheDocument();
   });
 
-  it('toggles GalleryView when GALLERY button is clicked and returns on CAMERA click', async () => {
+  it('opens the gallery from the last-photo thumbnail and returns on CAMERA click', async () => {
     useUIStore.setState({ currentScreen: 'camera' });
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByTestId('toggle-gallery-btn')).toBeInTheDocument();
+      expect(screen.getByTestId('dock-thumbnail-btn')).toBeInTheDocument();
     });
 
-    // Click GALLERY button in top HUD
-    const galleryBtn = screen.getByTestId('toggle-gallery-btn');
+    // Tap the thumbnail next to the shutter
+    const galleryBtn = screen.getByTestId('dock-thumbnail-btn');
     fireEvent.click(galleryBtn);
 
     await waitFor(() => {
@@ -147,16 +155,16 @@ describe('App Component', () => {
     expect(screen.queryByTestId('gallery-view')).not.toBeInTheDocument();
   });
 
-  it('returns to landing cabinet when clicking back button (← CAMERAS)', async () => {
+  it('returns to the camera collection from settings', async () => {
     useUIStore.setState({ currentScreen: 'camera' });
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByTestId('back-to-world-btn')).toBeInTheDocument();
+      expect(screen.getByTestId('open-settings-btn')).toBeInTheDocument();
     });
 
-    // Click back button
-    fireEvent.click(screen.getByTestId('back-to-world-btn'));
+    fireEvent.click(screen.getByTestId('open-settings-btn'));
+    fireEvent.click(screen.getByTestId('settings-collection-btn'));
 
     expect(screen.getByTestId('landing-view')).toBeInTheDocument();
   });

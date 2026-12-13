@@ -19,7 +19,7 @@ import {
 } from '../../photoModes/nightVision';
 import { TrackedBlob } from '../../photoModes/blobTracker';
 import { applyAdjustments } from '../../filters/applyAdjustments';
-import { applyCameraZoom } from '../../camera/zoom';
+import { applyCameraZoom, setTorch } from '../../camera/zoom';
 import { applyExposure } from '../../camera/focus';
 import {
   BlobTrackingOverlay,
@@ -469,6 +469,13 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       const track = stream?.getVideoTracks?.()[0];
       void applyCameraZoom(track, capabilities, zoom, rendererRef.current);
     }, [stream, zoom, capabilities]);
+
+    // 3b-2. Steady light for video (flash button in video mode)
+    const torchOn = useCameraStore((state) => state.torchOn);
+    useEffect(() => {
+      if (!capabilities.torch) return;
+      void setTorch(stream?.getVideoTracks?.()[0], torchOn);
+    }, [stream, torchOn, capabilities.torch]);
 
     // 3c. Brightness (exposure compensation) from the tap-to-focus sun slider
     const exposure = useCameraStore((state) => state.exposure);
