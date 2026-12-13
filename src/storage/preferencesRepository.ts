@@ -1,5 +1,6 @@
 import { getDB } from './db';
-import { AspectRatio } from '../types/capture';
+import { AspectRatio, OutputResolution } from '../types/capture';
+import type { GuideId } from '../types/frame';
 import { CustomPaletteValues } from '../types/filter';
 import { DEFAULT_FILTER_ID } from '../filters/registry';
 import {
@@ -29,6 +30,10 @@ export interface UserPreferences {
   skipLanding: boolean;
   terminalTheme: 'cyan' | 'orange' | 'amber' | 'red' | 'green';
   terminalAccent: 'cyan' | 'amber' | 'red' | 'green';
+  /** Photo quality picked in settings */
+  outputResolution?: OutputResolution;
+  /** Viewfinder composition guide (the settings Grid switch uses 'rule_of_thirds') */
+  guide?: GuideId;
 }
 
 export const DEFAULT_PREFERENCES: UserPreferences = {

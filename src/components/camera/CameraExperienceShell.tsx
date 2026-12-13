@@ -9,6 +9,7 @@ import { CaptureModeSwitch } from '../controls/CaptureModeSwitch';
 import { RecordingIndicator } from './RecordingIndicator';
 import { VideoReadySheet } from './VideoReadySheet';
 import { CameraNotice } from './CameraNotice';
+import { CameraSettingsSheet } from './CameraSettingsSheet';
 import { stopRecording } from '../../capture/recordingController';
 import { ViewfinderGestureLayer } from './ViewfinderGestureLayer';
 import { CameraSidebarContainer } from '../controls/CameraSidebarContainer';
@@ -118,6 +119,7 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
       <RecordingIndicator />
       <CameraNotice />
       <VideoReadySheet />
+      <CameraSettingsSheet />
 
       {/* ── A. TOP HEADER ── */}
       <CameraTopBar onToggleFacing={onToggleFacing} />
