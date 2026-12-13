@@ -130,7 +130,7 @@ jobs:
             echo "::notice title=Preview release mode::Missing signing secrets (${missing[*]}). Publishing prerelease with debug-signed preview APK ('Awwcam-${{ needs.verify-and-web.outputs.version }}-debug.apk'); configure all 4 ANDROID_KEYSTORE_* / ANDROID_KEY_* secrets for production release APK + AAB."
           fi
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
