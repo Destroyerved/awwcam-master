@@ -19,10 +19,20 @@ Store or Apple developer account needed), or **install it on Android as an APK**
   Night Vision, Receipt Paper and Depth Map.
 - **Darkroom adjustments.** Exposure, contrast, highlights, shadows and sharpness, rendered
   live in WebGL2.
-- **Real-camera controls.** Front and back camera, flash, self-timer, more than 20 aspect
-  ratios (photo, portrait, cinema and IMAX), framing guides, and a dated orange timestamp.
-- **Review and edit.** Compare with the original, re-edit, add a frame or film texture, and
-  export with or without the frame.
+- **A phone-camera screen.** Shutter, last photo and front/back switch along the bottom, a row
+  of cameras to swipe through above them, and filters, photo modes, frames and adjustments
+  behind one **Effects** button. Photos save the moment you take them.
+- **Video.** Switch to VIDEO to record clips of up to 3 minutes, with the camera look, the
+  photo format and the date stamp burned in. On Android they go to `Movies/Awwcam`.
+- **Real-camera controls.** Zoom presets and pinch-to-zoom (the phone's own zoom where the
+  browser allows it), a picker for each camera on the phone (ultra-wide, telephoto, front),
+  tap to focus with a brightness slider, double-tap to flip, the LED as a flash or video
+  light, self-timer, more than 20 aspect ratios, grids and a dated orange timestamp.
+- **Settings.** Photo and video quality, sound on clips, grid, date stamp, saving to the phone's
+  gallery, and an optional review screen after each shot.
+- **Review and edit.** Turn on "Review each photo" to compare with the original, re-edit, add a
+  frame or film texture, and export with or without the frame. Any photo can be re-edited from
+  the gallery.
 - **Local-first gallery.** Photos are kept in the browser's IndexedDB, with an on-screen meter
   for how much space they use. The app asks the browser for persistent storage so they are
   not cleared to free space.
@@ -40,8 +50,11 @@ Store or Apple developer account needed), or **install it on Android as an APK**
 2. Tap **Share**, then **Add to Home Screen**. Awwcam shows a hint with these steps.
 3. Open Awwcam from the Home Screen. It runs full screen and works offline.
 
-To save a photo to the Photos app, tap **Save** on the review screen and choose **Save Image**
-in the share sheet.
+To save a photo to the Photos app, open it in the gallery, tap **Save** and choose **Save
+Image** in the share sheet. A finished video opens the same sheet.
+
+iOS may ask again for camera access after the app has been closed for a while. That prompt
+comes from iOS for Home Screen web apps and can't be turned off by the app.
 
 Install it to the Home Screen instead of using it as a Safari tab. Safari can clear data for
 websites you haven't visited in a while, which would delete the in-app gallery. Export the
@@ -52,10 +65,12 @@ photos you want to keep either way.
 1. Download `Awwcam-<version>.apk` from the
    [latest release](https://github.com/harsheellhu/Awwcam/releases/latest).
 2. Open it and allow your browser or file manager to install apps.
-3. Open Awwcam and allow camera access.
+3. Open Awwcam and allow camera access once. Android remembers it; if you tap "Don't allow",
+   the app offers a button to the app's permission settings.
 
-**Save** puts photos in `Pictures/Awwcam`, so they appear in Google Photos and every other
-gallery app, and they stay there if you uninstall Awwcam. A new APK installs over the old one
+Every photo is saved to `Pictures/Awwcam` and every video to `Movies/Awwcam`, so they appear in
+Google Photos and every other gallery app, and they stay there if you uninstall Awwcam (you can
+turn photo saving off in settings). A new APK installs over the old one
 and keeps your in-app gallery, as long as both are signed with the same key (see
 [Android signing](#android-signing)).
 
