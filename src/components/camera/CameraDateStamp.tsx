@@ -1,5 +1,6 @@
 import { type FC } from 'react';
 import { useDigicamStore } from '../../stores/digicamStore';
+import { formatDateStamp } from '../../utils/dateStamp';
 
 export interface CameraDateStampProps {
   className?: string;
@@ -10,11 +11,7 @@ export const CameraDateStamp: FC<CameraDateStampProps> = ({ className = '' }) =>
 
   if (!digicamSettings?.dateStamp) return null;
 
-  const today = new Date();
-  const yy = String(today.getFullYear()).slice(-2);
-  const mm = String(today.getMonth() + 1).padStart(2, '0');
-  const dd = String(today.getDate()).padStart(2, '0');
-  const dateFormatted = `'${yy} ${mm} ${dd}`;
+  const dateFormatted = formatDateStamp();
 
   return (
     <div

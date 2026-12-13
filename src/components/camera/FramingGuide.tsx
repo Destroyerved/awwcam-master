@@ -1,7 +1,7 @@
 import { type FC, useMemo, useEffect, useState } from 'react';
 import { useCaptureStore } from '../../stores/captureStore';
 import { useCameraStore } from '../../stores/cameraStore';
-import { computeCropRect } from '../../capture/captureUtils';
+import { computeFrameGeometry } from '../../capture/frameGeometry';
 import { getFormatPreset } from '../../capture/formatPresets';
 import { LiveFrameOverlay } from './LiveFrameOverlay';
 import { ViewfinderGuidesOverlay } from './ViewfinderGuidesOverlay';
@@ -47,63 +47,10 @@ export const FramingGuide: FC<FramingGuideProps> = ({ className = '', videoEleme
   }, [videoElement, trackResolution]);
 
   // Compute framing box in screen coordinates
-  const frameGeometry = useMemo(() => {
-    const vpW = windowDimensions.width;
-    const vpH = windowDimensions.height;
-    if (vpW <= 0 || vpH <= 0) return null;
-
-    if (aspectRatio === 'original') {
-      return null; // Full uncropped feed
-    }
-
-    const videoAR = videoDims.width / videoDims.height;
-    const vpAR = vpW / vpH;
-
-    // Viewport scaling with object-cover:
-    let displayedW: number;
-    let displayedH: number;
-
-    if (vpAR > videoAR) {
-      // Viewport is wider than video: fit width, crop height
-      displayedW = vpW;
-      displayedH = vpW / videoAR;
-    } else {
-      // Viewport is taller than video: fit height, crop width
-      displayedH = vpH;
-      displayedW = vpH * videoAR;
-    }
-
-    // Crop in video coordinates
-    const crop = computeCropRect(videoDims.width, videoDims.height, aspectRatio, customDimensions);
-    if (crop.sw <= 0 || crop.sh <= 0) return null;
-
-    const normW = crop.sw / videoDims.width;
-    const normH = crop.sh / videoDims.height;
-
-    // Map to screen pixels
-    const screenCropW = Math.round(normW * displayedW);
-    const screenCropH = Math.round(normH * displayedH);
-
-    // Clamp to viewport
-    const clampedW = Math.min(vpW, screenCropW);
-    const clampedH = Math.min(vpH, screenCropH);
-
-    const left = Math.max(0, Math.round((vpW - clampedW) / 2));
-    const top = Math.max(0, Math.round((vpH - clampedH) / 2));
-    const right = vpW - (left + clampedW);
-    const bottom = vpH - (top + clampedH);
-
-    return {
-      left,
-      top,
-      width: clampedW,
-      height: clampedH,
-      right,
-      bottom,
-      vpW,
-      vpH,
-    };
-  }, [windowDimensions, videoDims, aspectRatio, customDimensions]);
+  const frameGeometry = useMemo(
+    () => computeFrameGeometry(windowDimensions, videoDims, aspectRatio, customDimensions),
+    [windowDimensions, videoDims, aspectRatio, customDimensions]
+  );
 
   // Format label badge text
   const preset = getFormatPreset(aspectRatio);

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { isNativeApp } from '../pwa/platform';
-import { saveToNativeGallery } from '../native/nativeGallery';
+import { saveToNativeGallery, saveVideoToNativeGallery } from '../native/nativeGallery';
 
 export interface SavePhotoOptions {
   blob: Blob;
@@ -174,4 +174,49 @@ export async function savePhotoToDevice({
   }
 
   return { success: false, method: 'downloaded', cancelled: false, error: new Error('Unable to initiate save action') };
+}
+
+/**
+ * Saves a recorded video: into Movies/Awwcam in the Android app, otherwise through the share
+ * sheet (iPhone: "Save Video" puts it in Photos) or as a download.
+ */
+export async function saveVideoToDevice(
+  blob: Blob,
+  filename: string,
+  onProgress?: (fraction: number) => void
+): Promise<SavePhotoResult> {
+  if (isNativeApp()) {
+    try {
+      await saveVideoToNativeGallery(blob, filename, onProgress);
+      return { success: true, method: 'saved_to_gallery', cancelled: false };
+    } catch (err) {
+      console.warn('[saveVideoToDevice] Saving to the Android gallery failed:', err);
+      return { success: false, method: 'saved_to_gallery', cancelled: false, error: err };
+    }
+  }
+
+  let file: File | null = null;
+  try {
+    file = new File([blob], filename, { type: blob.type.split(';')[0] || 'video/mp4' });
+  } catch {
+    file = null;
+  }
+  if (file && canShareFiles()) {
+    try {
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: filename });
+        return { success: true, method: 'shared', cancelled: false };
+      }
+    } catch (err: unknown) {
+      if (typeof err === 'object' && err !== null && (err as { name?: string }).name === 'AbortError') {
+        return { success: true, method: 'shared', cancelled: true };
+      }
+      console.warn('[saveVideoToDevice] Web Share API failed, falling back to download:', err);
+    }
+  }
+
+  if (triggerAnchorDownload(blob, filename)) {
+    return { success: true, method: 'downloaded', cancelled: false };
+  }
+  return { success: false, method: 'downloaded', cancelled: false, error: new Error('Unable to save the video') };
 }

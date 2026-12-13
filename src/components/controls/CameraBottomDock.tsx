@@ -1,5 +1,7 @@
 import { type FC, type RefObject } from 'react';
 import { ShutterButton } from './ShutterButton';
+import { RecordButton } from './RecordButton';
+import { useSettingsStore } from '../../stores/settingsStore';
 import type { CameraViewHandle } from '../camera/CameraView';
 import { useCaptureStore } from '../../stores/captureStore';
 import { useGalleryStore } from '../../stores/galleryStore';
@@ -41,6 +43,7 @@ export const CameraBottomDock: FC<CameraBottomDockProps> = ({
   const { facingMode, toggleFacingMode } = useCameraStore();
   const { togglePanel, toggleSidebar, hudVisible } = useUIStore();
 
+  const captureMode = useSettingsStore((state) => state.captureMode);
   const latestPhoto = photoMetadataList.length > 0 ? photoMetadataList[0] : null;
 
   const handleToggleRatio = () => {
@@ -145,7 +148,7 @@ export const CameraBottomDock: FC<CameraBottomDockProps> = ({
 
         {/* ── 4. LARGE CENTRAL SHUTTER BUTTON ── */}
         <div className="shrink-0 flex items-center justify-center px-1 sm:px-2">
-          <ShutterButton videoRef={videoRef} />
+          {captureMode === 'video' ? <RecordButton videoRef={videoRef} /> : <ShutterButton videoRef={videoRef} />}
         </div>
 
         {/* ── 5. ASPECT RATIO SELECTOR ── */}

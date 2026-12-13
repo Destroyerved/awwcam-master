@@ -5,6 +5,11 @@ import { CameraTopBar } from '../controls/CameraTopBar';
 import { CameraNavigationRail, type SidebarSection } from '../controls/CameraNavigationRail';
 import { CameraBottomDock } from '../controls/CameraBottomDock';
 import { ZoomControl } from '../controls/ZoomControl';
+import { CaptureModeSwitch } from '../controls/CaptureModeSwitch';
+import { RecordingIndicator } from './RecordingIndicator';
+import { VideoReadySheet } from './VideoReadySheet';
+import { CameraNotice } from './CameraNotice';
+import { stopRecording } from '../../capture/recordingController';
 import { ViewfinderGestureLayer } from './ViewfinderGestureLayer';
 import { CameraSidebarContainer } from '../controls/CameraSidebarContainer';
 import { AspectRatioControl, TimerControl, PrimaryImageControls } from '../controls';
@@ -63,6 +68,19 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
     }
   }, [setActiveSidebar]);
 
+  // A recording stops and saves when the app goes to the background or this screen closes,
+  // like a phone camera; the camera is released in the background anyway
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.hidden) void stopRecording();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      void stopRecording();
+    };
+  }, []);
+
   const handleToggleSidebar = (section: SidebarSection) => {
     toggleSidebar(section as ActiveSidebar);
   };
@@ -93,8 +111,13 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
       {/* Pinch / wheel to zoom over the viewfinder, under every control */}
       <ViewfinderGestureLayer />
 
-      {/* Zoom steps and lens picker, just above the shooting controls */}
-      <ZoomControl className="fixed left-1/2 -translate-x-1/2 bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] sm:bottom-[calc(env(safe-area-inset-bottom)+7.5rem)] z-30 pointer-events-auto" />
+      {/* Zoom steps and lens picker, then PHOTO / VIDEO, just above the shooting controls */}
+      <ZoomControl className="fixed left-1/2 -translate-x-1/2 bottom-[calc(env(safe-area-inset-bottom)+8rem)] sm:bottom-[calc(env(safe-area-inset-bottom)+9.75rem)] z-30 pointer-events-auto" />
+      <CaptureModeSwitch className="fixed left-1/2 -translate-x-1/2 bottom-[calc(env(safe-area-inset-bottom)+5.9rem)] sm:bottom-[calc(env(safe-area-inset-bottom)+7.6rem)] z-30 pointer-events-auto" />
+
+      <RecordingIndicator />
+      <CameraNotice />
+      <VideoReadySheet />
 
       {/* ── A. TOP HEADER ── */}
       <CameraTopBar onToggleFacing={onToggleFacing} />
