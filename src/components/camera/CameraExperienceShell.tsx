@@ -4,6 +4,8 @@ import type { CameraViewHandle } from './CameraView';
 import { CameraTopBar } from '../controls/CameraTopBar';
 import { CameraNavigationRail, type SidebarSection } from '../controls/CameraNavigationRail';
 import { CameraBottomDock } from '../controls/CameraBottomDock';
+import { ZoomControl } from '../controls/ZoomControl';
+import { ViewfinderGestureLayer } from './ViewfinderGestureLayer';
 import { CameraSidebarContainer } from '../controls/CameraSidebarContainer';
 import { AspectRatioControl, TimerControl, PrimaryImageControls } from '../controls';
 import { ReviewScreen } from '../review';
@@ -87,6 +89,12 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
         facingMode={facingMode}
         className={isGalleryOpen ? 'opacity-25' : 'opacity-100'}
       />
+
+      {/* Pinch / wheel to zoom over the viewfinder, under every control */}
+      <ViewfinderGestureLayer />
+
+      {/* Zoom steps and lens picker, just above the shooting controls */}
+      <ZoomControl className="fixed left-1/2 -translate-x-1/2 bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] sm:bottom-[calc(env(safe-area-inset-bottom)+7.5rem)] z-30 pointer-events-auto" />
 
       {/* ── A. TOP HEADER ── */}
       <CameraTopBar onToggleFacing={onToggleFacing} />

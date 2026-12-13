@@ -19,6 +19,7 @@ import {
 } from '../../photoModes/nightVision';
 import { TrackedBlob } from '../../photoModes/blobTracker';
 import { applyAdjustments } from '../../filters/applyAdjustments';
+import { applyCameraZoom } from '../../camera/zoom';
 import {
   BlobTrackingOverlay,
   BlobTrackingOverlayHandle,
@@ -38,6 +39,10 @@ export interface CameraViewHandle {
   getRenderer: () => WebGL2Renderer | Canvas2DFallback | null;
   getTrackedBlobs: () => TrackedBlob[];
   setToneParametersDirect: (params: Partial<ToneParameters>, durationMs?: number) => void;
+  /** The live preview canvas (used to record video of exactly what is on screen) */
+  getCanvas: () => HTMLCanvasElement | null;
+  /** Called right after every rendered preview frame, while the canvas still holds it */
+  setFrameListener: (listener: ((canvas: HTMLCanvasElement) => void) | null) => void;
 }
 
 // ── CameraView ───────────────────────────────────────────────────────────
@@ -119,6 +124,7 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
     const shouldMirror = isFrontFacing && mirrorSelfies;
 
     const blobTrackerRef = useRef<BlobTrackingOverlayHandle>(null);
+    const frameListenerRef = useRef<((canvas: HTMLCanvasElement) => void) | null>(null);
 
     // Expose the video element, renderer, and tracked blobs to parent via imperative handle
     useImperativeHandle(
@@ -131,6 +137,10 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
           if (rendererRef.current) {
             rendererRef.current.setToneParameters(params, durationMs);
           }
+        },
+        getCanvas: () => canvasRef.current,
+        setFrameListener: (listener) => {
+          frameListenerRef.current = listener;
         },
       }),
       []
@@ -403,6 +413,9 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
           const w = containerSizeRef.current.width;
           const h = containerSizeRef.current.height;
           rendererRef.current.render(video, w, h);
+          if (frameListenerRef.current && canvasRef.current) {
+            frameListenerRef.current(canvasRef.current);
+          }
         }
         animationFrameIdRef.current = window.requestAnimationFrame(renderFrame);
       };
@@ -447,6 +460,14 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
         }
       };
     }, [stream, onVideoReady, startRenderLoop, stopRenderLoop]);
+
+    // 3b. Zoom: hardware zoom on cameras that support it, otherwise digital zoom in the renderer
+    const zoom = useCameraStore((state) => state.zoom);
+    const capabilities = useCameraStore((state) => state.capabilities);
+    useEffect(() => {
+      const track = stream?.getVideoTracks?.()[0];
+      void applyCameraZoom(track, capabilities, zoom, rendererRef.current);
+    }, [stream, zoom, capabilities]);
 
     // 4. Manage Render Loop pause/resume on paused prop changes
     useEffect(() => {

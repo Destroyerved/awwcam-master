@@ -37,6 +37,8 @@ describe('ShutterButton Component', () => {
         getRenderer: () => null,
         getTrackedBlobs: () => [],
         setToneParametersDirect: () => {},
+        getCanvas: () => null,
+        setFrameListener: () => {},
       },
     };
   });
@@ -278,7 +280,8 @@ describe('ShutterButton Component', () => {
       expect.anything(),
       expect.anything(),
       expect.anything(),
-      expect.anything()
+      expect.anything(),
+      1 // digital zoom
     );
   });
 
@@ -320,7 +323,8 @@ describe('ShutterButton Component', () => {
       expect.anything(),
       expect.anything(),
       expect.anything(),
-      expect.anything()
+      expect.anything(),
+      1 // digital zoom
     );
   });
 
@@ -362,7 +366,8 @@ describe('ShutterButton Component', () => {
       expect.anything(),
       expect.anything(),
       expect.anything(),
-      expect.anything()
+      expect.anything(),
+      1 // digital zoom
     );
   });
 });
