@@ -6,6 +6,13 @@ import { CameraTopBar } from '../controls/CameraTopBar';
 import { CameraNavigationRail, type SidebarSection } from '../controls/CameraNavigationRail';
 import { CameraBottomDock } from '../controls/CameraBottomDock';
 import { CameraSidebarContainer } from '../controls/CameraSidebarContainer';
+import { ZoomControl } from '../controls/ZoomControl';
+import { CaptureModeSwitch } from '../controls/CaptureModeSwitch';
+import { RecordingIndicator } from './RecordingIndicator';
+import { VideoReadySheet } from './VideoReadySheet';
+import { CameraNotice } from './CameraNotice';
+import { CameraSettingsSheet } from './CameraSettingsSheet';
+import { stopRecording } from '../../capture/recordingController';
 import { AspectRatioControl, TimerControl, PrimaryImageControls } from '../controls';
 import { ReviewScreen } from '../review';
 import { GalleryView } from '../gallery';
@@ -80,6 +87,18 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
     }
   }, [setActiveSidebar]);
 
+  // Stop and preserve video recording automatically when app is backgrounded or closed
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.hidden) void stopRecording();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      void stopRecording();
+    };
+  }, []);
+
   // Global desktop shortcuts while in Camera / Gallery view
   useStudioShortcuts({
     enabled: isDesktopStudio,
@@ -129,6 +148,9 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
         className={isGalleryOpen ? 'opacity-25' : 'opacity-100'}
       />
 
+      <RecordingIndicator />
+      <CameraNotice />
+
       {/* ── A. TOP HEADER ── */}
       <CameraTopBar onToggleFacing={onToggleFacing} />
 
@@ -147,12 +169,14 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
         }}
       />
 
-      {/* ── CAPABILITY-GATED HARDWARE TRACK CONTROLS (Zoom / EV / Torch when browser exposes them) ── */}
+      {/* ── HARDWARE TRACK CONTROLS + ZOOM + PHOTO/VIDEO SWITCH ── */}
       <div
-        className="fixed bottom-20 sm:bottom-24 left-1/2 -translate-x-1/2 z-30 pointer-events-none"
+        className="fixed bottom-28 sm:bottom-32 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-1.5 pointer-events-none select-none transition-opacity duration-200"
         style={{ opacity: hudVisible ? 1 : 0 }}
       >
         <HardwareCameraControls stream={stream} />
+        <ZoomControl className="relative pointer-events-auto" />
+        <CaptureModeSwitch className="pointer-events-auto" />
       </div>
 
       {/* ── E. BOTTOM SHOOTING CONTROLS DOCK ── */}
@@ -169,6 +193,9 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
         <FirstTimeHint className="mb-2 pointer-events-auto" />
         <DatamoshHint className="pointer-events-auto" />
       </div>
+
+      <VideoReadySheet />
+      <CameraSettingsSheet />
 
       {/* ── QUICK POPUP PANELS ── */}
       {activePanel === 'aspect_ratio' && (

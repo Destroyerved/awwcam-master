@@ -25,6 +25,9 @@ import {
   applyTrackConstraint,
   inspectTrackCapabilities,
 } from '../../capabilities/browserCapabilities';
+import { getZoomRange, useCameraStore } from '../../stores/cameraStore';
+import { zoomFromPinch, formatZoom } from '../../camera/zoom';
+import { canTapToFocus, focusAt, screenToCameraPoint } from '../../camera/focus';
 import { LiveFrameOverlay } from './LiveFrameOverlay';
 import { ViewfinderGuidesOverlay } from './ViewfinderGuidesOverlay';
 
@@ -44,6 +47,7 @@ export const CameraViewport = forwardRef<CameraViewHandle, CameraViewportProps>(
     const customProfiles = useDigicamStore((state) => state.customProfiles);
     const activeSidebar = useUIStore((state) => state.activeSidebar);
     const activePanel = useUIStore((state) => state.activePanel);
+    const mirrorSelfies = useCameraStore((state) => state.mirrorSelfies);
 
     const [swipeBadge, setSwipeBadge] = useState<string | null>(null);
     const [focusReticle, setFocusReticle] = useState<{ x: number; y: number } | null>(null);
@@ -85,16 +89,13 @@ export const CameraViewport = forwardRef<CameraViewHandle, CameraViewportProps>(
       if (activeSidebar !== 'none' || activePanel !== 'none') return;
 
       if (e.touches.length === 2) {
-        const track = stream?.getVideoTracks?.()[0];
-        const caps = inspectTrackCapabilities(track);
-        if (caps.zoom.supported) {
-          const dx = e.touches[0].clientX - e.touches[1].clientX;
-          const dy = e.touches[0].clientY - e.touches[1].clientY;
-          pinchStartRef.current = {
-            dist: Math.hypot(dx, dy),
-            zoom: caps.zoom.current ?? caps.zoom.min,
-          };
-        }
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const storeZoom = useCameraStore.getState().zoom;
+        pinchStartRef.current = {
+          dist: Math.hypot(dx, dy),
+          zoom: storeZoom,
+        };
         touchStartRef.current = null;
         return;
       }
@@ -110,20 +111,20 @@ export const CameraViewport = forwardRef<CameraViewHandle, CameraViewportProps>(
 
     const handleTouchMove = (e: ReactTouchEvent<HTMLDivElement>) => {
       if (e.touches.length === 2 && pinchStartRef.current) {
-        const track = stream?.getVideoTracks?.()[0];
-        const caps = inspectTrackCapabilities(track);
-        if (!caps.zoom.supported) return;
         const dx = e.touches[0].clientX - e.touches[1].clientX;
         const dy = e.touches[0].clientY - e.touches[1].clientY;
         const dist = Math.hypot(dx, dy);
         if (pinchStartRef.current.dist > 10) {
-          const ratio = dist / pinchStartRef.current.dist;
-          const nextZoom = Math.min(
-            caps.zoom.max,
-            Math.max(caps.zoom.min, pinchStartRef.current.zoom * ratio)
+          const { capabilities, setZoom } = useCameraStore.getState();
+          const range = getZoomRange(capabilities);
+          const nextZoom = zoomFromPinch(
+            pinchStartRef.current.zoom,
+            pinchStartRef.current.dist,
+            dist,
+            range
           );
-          void applyTrackConstraint(track, { zoom: nextZoom });
-          setZoomFeedback(`${nextZoom.toFixed(1)}×`);
+          setZoom(nextZoom);
+          setZoomFeedback(formatZoom(nextZoom));
         }
       }
     };
@@ -156,16 +157,38 @@ export const CameraViewport = forwardRef<CameraViewHandle, CameraViewportProps>(
       if (rect.width <= 0 || rect.height <= 0) return;
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
+
+      const track = stream?.getVideoTracks?.()[0];
+      const trackCaps = inspectTrackCapabilities(track);
+      const storeCaps = useCameraStore.getState().capabilities;
+      const canFocus = canTapToFocus(storeCaps) || trackCaps.supportsPointsOfInterest;
+      if (!canFocus) return;
+
       setFocusReticle({ x, y });
       if (reticleTimerRef.current) clearTimeout(reticleTimerRef.current);
       reticleTimerRef.current = setTimeout(() => setFocusReticle(null), 1100);
 
-      const track = stream?.getVideoTracks?.()[0];
-      const caps = inspectTrackCapabilities(track);
-      if (track && caps.supportsPointsOfInterest) {
-        void applyTrackConstraint(track, {
-          pointsOfInterest: [{ x: x / rect.width, y: y / rect.height }],
-        });
+      const videoEl = localRef.current?.getVideoElement?.();
+      const renderer = localRef.current?.getRenderer?.() as { getDigitalZoom?: () => number } | null;
+      const point = screenToCameraPoint(
+        { x, y },
+        { width: rect.width, height: rect.height },
+        {
+          width: videoEl?.videoWidth || rect.width,
+          height: videoEl?.videoHeight || rect.height,
+        },
+        {
+          digitalZoom: renderer?.getDigitalZoom?.() ?? 1,
+          mirrored: facingMode === 'user' && mirrorSelfies,
+        }
+      );
+
+      if (track) {
+        if (canTapToFocus(storeCaps)) {
+          void focusAt(track, storeCaps, point);
+        } else {
+          void applyTrackConstraint(track, { pointsOfInterest: [point] });
+        }
       }
     };
 

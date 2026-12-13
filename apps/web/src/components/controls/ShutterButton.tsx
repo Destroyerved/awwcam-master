@@ -19,6 +19,9 @@ import { captureFrame, CaptureError } from '../../capture/capturePipeline';
 import { triggerFlash } from '../camera/FlashOverlay';
 import { unlockAudio, playShutterSound, playCountdownPip } from '../../utils/shutterAudio';
 import type { CameraViewHandle } from '../camera/CameraView';
+import { setTorch } from '../../camera/zoom';
+import { useSettingsStore } from '../../stores/settingsStore';
+import { saveCaptureInBackground } from '../../capture/instantSave';
 
 interface ShutterButtonProps {
   videoRef: React.RefObject<CameraViewHandle | null>;
@@ -146,6 +149,23 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
 
       const trackedBlobs = videoRef.current?.getTrackedBlobs?.() ?? [];
 
+      // Real flash: with flash ON, light the back camera's LED for the exposure, like a phone camera
+      const cameraState = useCameraStore.getState();
+      const videoTrack = (video.srcObject as MediaStream | null)?.getVideoTracks?.()[0];
+      const useLedFlash =
+        useCaptureStore.getState().flashMode === 'on' &&
+        cameraState.capabilities.torch &&
+        cameraState.facingMode === 'environment' &&
+        !cameraState.torchOn;
+      if (useLedFlash && (await setTorch(videoTrack, true))) {
+        // Give auto-exposure a moment to settle under the LED
+        await new Promise((resolve) => setTimeout(resolve, 450));
+      }
+      const renderer = videoRef.current?.getRenderer?.() as { getDigitalZoom?: () => number } | null;
+      const digitalZoom = renderer?.getDigitalZoom?.() ?? 1;
+
+      const resolvedDigicam = getDigicamById(activeDigicamId, customProfiles);
+
       // Capture frame with exact frame-grab synchronized flash & shutter sound
       const result = await captureFrame(
         video,
@@ -202,8 +222,12 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
         customDimensions,
         outputResolution,
         frameSettings,
-        getDigicamById(activeDigicamId, customProfiles).name
-      );
+        resolvedDigicam.name,
+        resolvedDigicam,
+        digitalZoom
+      ).finally(() => {
+        if (useLedFlash) void setTorch(videoTrack, false);
+      });
 
       // Attach relevant Color Treatment metadata
       if (activeColorTreatment && activeColorTreatment !== 'none') {
@@ -219,9 +243,15 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
         }
       }
 
-      // Save to store and transition to reviewing
-      setLastCapturedResult(result);
-      setFlowState('reviewing');
+      if (useSettingsStore.getState().reviewAfterCapture) {
+        // Review / edit before saving
+        setLastCapturedResult(result);
+        setFlowState('reviewing');
+      } else {
+        // Like a phone camera: saved the moment it is taken, ready for the next shot right away
+        resetFlow();
+        saveCaptureInBackground(result);
+      }
     } catch (err) {
       resetFlow();
 

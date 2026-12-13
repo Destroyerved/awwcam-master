@@ -6,6 +6,7 @@ import { useCaptureStore } from '../stores/captureStore';
 import { useUIStore } from '../stores/uiStore';
 import { useCameraStore } from '../stores/cameraStore';
 import { useDigicamStore } from '../stores/digicamStore';
+import { useFrameStore } from '../stores/frameStore';
 
 export function usePreferencesSync() {
   const isInitializedRef = useRef(false);
@@ -28,6 +29,8 @@ export function usePreferencesSync() {
   const terminalTheme = useUIStore((state) => state.terminalTheme);
   const terminalAccent = useUIStore((state) => state.terminalAccent);
   const mirrorSelfies = useCameraStore((state) => state.mirrorSelfies);
+  const outputResolution = useCaptureStore((state) => state.outputResolution);
+  const guide = useFrameStore((state) => state.settings.activeGuideId);
 
   // 1. Load preferences, custom profiles, and favorite profiles on start and hydrate Zustand stores
   useEffect(() => {
@@ -87,6 +90,8 @@ export function usePreferencesSync() {
           useUIStore.getState().setCurrentScreen('camera');
         }
         useCameraStore.getState().setMirrorSelfies(prefs.mirrorSelfies);
+        if (prefs.outputResolution) useCaptureStore.getState().setOutputResolution(prefs.outputResolution);
+        if (prefs.guide) useFrameStore.getState().setActiveGuideId(prefs.guide);
       } catch (err) {
         console.warn('[usePreferencesSync] Failed to load preferences:', err);
       } finally {
@@ -186,6 +191,17 @@ export function usePreferencesSync() {
     if (!isInitializedRef.current) return;
     preferencesRepository.savePreference('mirrorSelfies', mirrorSelfies);
   }, [mirrorSelfies]);
+
+  // 7b. Save on change: photo quality and viewfinder grid from the settings sheet
+  useEffect(() => {
+    if (!isInitializedRef.current) return;
+    preferencesRepository.savePreference('outputResolution', outputResolution);
+  }, [outputResolution]);
+
+  useEffect(() => {
+    if (!isInitializedRef.current) return;
+    preferencesRepository.savePreference('guide', guide);
+  }, [guide]);
 
   // 8. Save on change: Skip Landing
   useEffect(() => {

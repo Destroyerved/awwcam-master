@@ -305,20 +305,22 @@ jobs:
 
       - name: Generate release notes
         run: |
+          PAGES_URL="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
           {
-            echo "## Install"
+            echo "## Download & Install"
             echo
-            echo "### Native Android"
+            echo "### Native Android APK (\`apps/android-native\`)"
             if [ "$SIGNING_MODE" = "release" ]; then
-              echo "- **Direct APK:** Download \`Awwcam-$VERSION.apk\` below, open it on Android, and allow installs from your browser or file manager. Signed with the repository release key and verified with \`apksigner verify --verbose\`."
+              echo "- **Direct APK:** Download \`Awwcam-$VERSION.apk\` from the **Assets** section below, open it on Android, and allow installs from your browser or file manager. Signed with the repository release key and verified with \`apksigner verify --verbose\`."
               echo "- **App Bundle:** \`Awwcam-$VERSION.aab\` is attached for Play Console distribution."
             else
-              echo "- **Preview APK:** Download \`Awwcam-$VERSION-debug.apk\` below to test on an Android device. This preview build uses ephemeral Gradle debug signing because the 4 production signing secrets (\`ANDROID_KEYSTORE_BASE64\`, \`ANDROID_KEYSTORE_PASSWORD\`, \`ANDROID_KEY_ALIAS\`, \`ANDROID_KEY_PASSWORD\`) are not yet configured in repository secrets."
+              echo "- **Direct Android APK:** Download \`Awwcam-$VERSION-debug.apk\` from the **Assets** section below, open it on your Android device, and allow installs from your browser or file manager."
+              echo "- _Signing note: This build uses ephemeral Gradle debug signing because the 4 production release secrets (\`ANDROID_KEYSTORE_BASE64\`, \`ANDROID_KEYSTORE_PASSWORD\`, \`ANDROID_KEY_ALIAS\`, \`ANDROID_KEY_PASSWORD\`) are not yet configured in repository secrets. Add those 4 secrets and re-run to publish a Play-signed release APK + AAB._"
             fi
             echo
-            echo "### iPhone, iPad & Desktop PWA"
-            echo "- Open the hosted HTTPS app in **Safari** (iPhone/iPad: **Share → Add to Home Screen**) or a desktop Chromium/Safari browser (**Install**)."
-            echo "- **Self-host the web app:** Unzip \`awwcam-web-$VERSION.zip\` onto any HTTPS static host configured for SPA fallback (\`index.html\`) and \`no-cache\` on \`sw.js\`."
+            echo "### iPhone, iPad & Desktop Studio PWA"
+            echo "- **Live Hosted PWA:** Open ${PAGES_URL} directly in **Safari** (iPhone/iPad: **Share → Add to Home Screen**) or desktop Chromium/Safari (**Install**)."
+            echo "- **Self-host the web bundle:** Unzip \`awwcam-web-$VERSION.zip\` onto any HTTPS static host configured for SPA fallback (\`index.html\`) and \`no-cache\` on \`sw.js\`."
             echo
             echo "## Integrity Verification"
             echo "Verify downloads against \`SHA256SUMS.txt\`:"
@@ -329,18 +331,18 @@ jobs:
 
       - name: Create or update GitHub Release
         run: |
-          PRERELEASE_FLAG=""
-          if [ "$SIGNING_MODE" = "debug-preview" ]; then
-            PRERELEASE_FLAG="--prerelease"
-          fi
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" artifacts/* --clobber
-            gh release edit "$TAG" --notes-file release-notes.md $PRERELEASE_FLAG
+            gh release edit "$TAG" \
+              --title "Awwcam $VERSION" \
+              --notes-file release-notes.md \
+              --prerelease=false \
+              --latest
           else
             gh release create "$TAG" artifacts/* \
               --title "Awwcam $VERSION" \
               --notes-file release-notes.md \
               --generate-notes \
               --verify-tag \
-              $PRERELEASE_FLAG
+              --latest
           fi

@@ -6,6 +6,13 @@
 
 ---
 
+## Download & Releases
+
+- **Native Android APK & Releases Page:** [GitHub Releases (`Latest`)](https://github.com/Destroyerved/awwcam-master/releases/latest) — download the native Android APK, self-hosted PWA zip, and `SHA256SUMS.txt`.
+- **Live iPhone, iPad & Desktop Studio PWA:** [https://destroyerved.github.io/awwcam-master/](https://destroyerved.github.io/awwcam-master/) — open in Safari (**Share → Add to Home Screen**) or a desktop browser (**Install**).
+
+---
+
 ## Platform Experiences
 
 ### 1. Native Android Camera (`apps/android-native`)
@@ -18,8 +25,8 @@
 
 ### 2. iPhone & iPad Safari / PWA (`apps/web` — `ios-pwa`)
 - Install directly via **Safari → Share → Add to Home Screen** (no Apple Developer certificate or App Store needed).
-- Touch-first fullscreen viewfinder (`100dvh` with safe-area padding), horizontal swipe profile switcher, pinch-to-zoom (when exposed by Safari), idle-fade clean view, offline Service Worker, and IndexedDB v3 storage.
-- **Honest Web API boundaries**: Never fabricates fake RAW DNG or manual ISO/shutter controls unsupported by iOS WebKit; supports Photo Library import and full-resolution Web Share **Save Image** export to Apple Photos.
+- Touch-first fullscreen viewfinder (`100dvh` with safe-area padding), horizontal swipe profile switcher, filtered Web video recording (up to 3 minutes with video-track validation & MP4→WebM fallback), hardware/digital zoom presets + pinch-to-zoom + lens picker, calibrated tap-to-focus, optional LED torch flash on capture, settings sheet, optional instant-save, idle-fade clean view, offline Service Worker, and IndexedDB v3 storage.
+- **Honest Web API boundaries**: Never fabricates fake RAW DNG or manual ISO/shutter controls unsupported by iOS WebKit; supports Photo Library import and full-resolution Web Share **Save Image / Save Video** export to Apple Photos.
 - 📖 Read more: [`docs/IOS_PWA.md`](docs/IOS_PWA.md)
 
 ### 3. Desktop Photography Studio PWA (`apps/web` — `desktop-studio`)

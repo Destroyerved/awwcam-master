@@ -322,6 +322,8 @@ export class WebGL2Renderer {
   // Grain seed & time clock
   private startTime = performance.now();
   private grainSeed = 1.0;
+  /** Digital zoom factor (1 = none): samples a smaller centered part of the camera frame */
+  private digitalZoom = 1;
   private lastGrainTime = 0;
   private readonly grainIntervalMs = 1000 / 14;
 
@@ -1170,6 +1172,18 @@ export class WebGL2Renderer {
     }
   }
 
+  /**
+   * Zooms into the center of the camera frame for both the live preview and captures. Used when the
+   * camera has no zoom control of its own; effects such as vignettes stay anchored to the frame.
+   */
+  public setDigitalZoom(zoom: number): void {
+    this.digitalZoom = Number.isFinite(zoom) && zoom >= 1 ? zoom : 1;
+  }
+
+  public getDigitalZoom(): number {
+    return this.digitalZoom;
+  }
+
   public render(source: RenderSource, containerWidth?: number, containerHeight?: number): void {
     if (this.isDestroyed || !this.activeProgramInfo || !this.gl) return;
 
@@ -1351,7 +1365,7 @@ export class WebGL2Renderer {
         width,
         height,
         now,
-        [this.cachedScaleX, this.cachedScaleY],
+        [this.cachedScaleX / this.digitalZoom, this.cachedScaleY / this.digitalZoom],
         [this.cachedOffsetX, this.cachedOffsetY]
       );
     } else {
@@ -1476,7 +1490,14 @@ export class WebGL2Renderer {
     gl.useProgram(pass1Program.program);
 
     if (fboReady || !isMultiPass) {
-      this.uploadBaseUniforms(pass1Program, width, height, now, [1.0, 1.0], [0.0, 0.0]);
+      this.uploadBaseUniforms(
+        pass1Program,
+        width,
+        height,
+        now,
+        [1.0 / this.digitalZoom, 1.0 / this.digitalZoom],
+        [0.0, 0.0]
+      );
     } else {
       this.uploadPhotoModeUniforms(pass1Program, width, height, now);
     }

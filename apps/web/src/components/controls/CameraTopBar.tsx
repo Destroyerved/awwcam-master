@@ -4,6 +4,8 @@ import { useCaptureStore } from '../../stores/captureStore';
 import { useCameraStore } from '../../stores/cameraStore';
 import { useDigicamStore } from '../../stores/digicamStore';
 import { useFilterStore } from '../../stores/filterStore';
+import { useSettingsStore } from '../../stores/settingsStore';
+import { useRecordingStore } from '../../stores/recordingStore';
 import { useFullscreen } from '../../hooks/useFullscreen';
 import { usePlatformExperience } from '../../hooks/usePlatformExperience';
 import { getDigicamById } from '../../digicams/registry';
@@ -32,9 +34,11 @@ export const CameraTopBar: FC<CameraTopBarProps> = ({ className = '', onToggleFa
     setAuthModalOpen,
   } = useUIStore();
   const { timerMode, setTimerMode, flashMode, cycleFlashMode } = useCaptureStore();
-  const { facingMode, toggleFacingMode } = useCameraStore();
+  const { facingMode, toggleFacingMode, capabilities, torchOn, setTorchOn } = useCameraStore();
   const { activeDigicamId, isDigicamSidebarOpen, customProfiles } = useDigicamStore();
   const { activePhotoModeId } = useFilterStore();
+  const captureMode = useSettingsStore((state) => state.captureMode);
+  const recording = useRecordingStore((state) => state.status !== 'idle');
   const { isFullscreen, toggleFullscreen } = useFullscreen();
   const { isDesktopStudio } = usePlatformExperience();
 
@@ -60,18 +64,23 @@ export const CameraTopBar: FC<CameraTopBarProps> = ({ className = '', onToggleFa
   };
 
   const handleCycleFlash = () => {
-    cycleFlashMode();
+    if (captureMode === 'video') {
+      if (capabilities.torch) setTorchOn(!torchOn);
+    } else {
+      cycleFlashMode();
+    }
   };
 
   const handleToggleLens = () => {
     if (onToggleFacing) {
-      onToggleFacing();
+      void onToggleFacing();
     } else {
       toggleFacingMode();
     }
   };
 
   const isGalleryOpen = activePanel === 'gallery';
+  const isSettingsOpen = activePanel === 'settings';
   const isFront = facingMode === 'user';
 
   return (
@@ -162,16 +171,23 @@ export const CameraTopBar: FC<CameraTopBarProps> = ({ className = '', onToggleFa
 
       {/* ── RIGHT CLUSTER: Minimal Camera Function Controls ── */}
       <div className="flex items-center gap-1 sm:gap-2 pointer-events-auto">
-        {/* Flash Toggle */}
+        {/* Flash / Video Light Toggle */}
         <button
           type="button"
           onClick={handleCycleFlash}
+          disabled={captureMode === 'video' && !capabilities.torch}
           data-testid="top-flash-btn"
-          aria-label={`Flash mode: ${flashMode.toUpperCase()}`}
-          className={`flex items-center justify-center gap-1 w-9 h-9 sm:w-auto sm:px-2.5 sm:py-1.5 rounded-full font-mono text-[10px] tracking-widest uppercase transition-all duration-150 border cursor-pointer min-h-[38px] ${
-            flashMode === 'on'
+          aria-label={
+            captureMode === 'video'
+              ? capabilities.torch
+                ? `Video light: ${torchOn ? 'on' : 'off'}`
+                : 'Light unavailable'
+              : `Flash mode: ${flashMode.toUpperCase()}`
+          }
+          className={`flex items-center justify-center gap-1 w-9 h-9 sm:w-auto sm:px-2.5 sm:py-1.5 rounded-full font-mono text-[10px] tracking-widest uppercase transition-all duration-150 border cursor-pointer min-h-[38px] disabled:opacity-35 ${
+            (captureMode === 'video' ? torchOn : flashMode === 'on')
               ? 'bg-[#E8492A] text-white border-[#E8492A] shadow-md shadow-[#E8492A]/20'
-              : flashMode === 'auto'
+              : flashMode === 'auto' && captureMode === 'photo'
               ? 'bg-black/50 text-amber-300 border-amber-400/40 hover:bg-black/80'
               : 'bg-black/40 text-gray-400 border-white/10 hover:text-gray-200 hover:border-white/20'
           }`}
@@ -179,16 +195,19 @@ export const CameraTopBar: FC<CameraTopBarProps> = ({ className = '', onToggleFa
           <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
             <path d="M7 2v11h3v9l7-12h-4l4-8z" />
           </svg>
-          <span className="hidden sm:inline text-[9px]">{flashMode}</span>
+          <span className="hidden sm:inline text-[9px]">
+            {captureMode === 'video' ? (torchOn ? 'ON' : 'OFF') : flashMode}
+          </span>
         </button>
 
         {/* Timer Toggle */}
         <button
           type="button"
           onClick={handleCycleTimer}
+          disabled={recording || captureMode === 'video'}
           data-testid="top-timer-btn"
           aria-label={`Timer mode: ${timerMode > 0 ? `${timerMode} seconds` : 'OFF'}`}
-          className={`flex items-center justify-center gap-1 w-9 h-9 sm:w-auto sm:px-2.5 sm:py-1.5 rounded-full font-mono text-[10px] tracking-widest uppercase transition-all duration-150 border cursor-pointer min-h-[38px] ${
+          className={`flex items-center justify-center gap-1 w-9 h-9 sm:w-auto sm:px-2.5 sm:py-1.5 rounded-full font-mono text-[10px] tracking-widest uppercase transition-all duration-150 border cursor-pointer min-h-[38px] disabled:opacity-35 ${
             timerMode > 0
               ? 'bg-[#F5F5F0] text-black border-[#F5F5F0] font-bold shadow-md'
               : 'bg-black/40 text-gray-400 border-white/10 hover:text-gray-200 hover:border-white/20'
@@ -209,9 +228,10 @@ export const CameraTopBar: FC<CameraTopBarProps> = ({ className = '', onToggleFa
         <button
           type="button"
           onClick={handleToggleLens}
+          disabled={recording}
           data-testid="top-lens-btn"
           aria-label={`Switch camera. Currently ${isFront ? 'Front' : 'Rear'}`}
-          className="flex items-center justify-center gap-1 w-9 h-9 sm:w-auto sm:px-2.5 sm:py-1.5 rounded-full font-mono text-[10px] tracking-widest uppercase bg-black/40 text-gray-300 border border-white/10 hover:text-white hover:border-white/20 hover:bg-black/60 transition-all duration-150 cursor-pointer min-h-[38px]"
+          className="flex items-center justify-center gap-1 w-9 h-9 sm:w-auto sm:px-2.5 sm:py-1.5 rounded-full font-mono text-[10px] tracking-widest uppercase bg-black/40 text-gray-300 border border-white/10 hover:text-white hover:border-white/20 hover:bg-black/60 transition-all duration-150 cursor-pointer min-h-[38px] disabled:opacity-35"
         >
           <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M20 16v4h-4M4 8V4h4" />
@@ -266,6 +286,24 @@ export const CameraTopBar: FC<CameraTopBarProps> = ({ className = '', onToggleFa
           className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-full font-mono text-[10px] tracking-widest uppercase bg-black/40 text-gray-300 border border-white/10 hover:text-white hover:border-white/20 hover:bg-black/60 transition-all duration-150 cursor-pointer min-h-[38px]"
         >
           <span>{isFullscreen ? 'EXIT' : 'FS'}</span>
+        </button>
+
+        {/* Settings Sheet Button */}
+        <button
+          type="button"
+          onClick={() => togglePanel('settings')}
+          data-testid="open-settings-btn"
+          aria-label="Open camera settings"
+          className={`flex items-center justify-center w-9 h-9 min-h-[38px] rounded-full font-mono transition-all duration-150 border cursor-pointer ${
+            isSettingsOpen
+              ? 'bg-[#F5F5F0] text-black border-[#F5F5F0]'
+              : 'bg-black/40 text-gray-300 border-white/10 hover:text-white hover:border-white/20 hover:bg-black/60'
+          }`}
+        >
+          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+          </svg>
         </button>
 
         {/* Gallery Button */}

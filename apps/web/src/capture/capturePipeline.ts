@@ -357,6 +357,25 @@ export async function reprocessFrame(
  *
  * Encoding is offloaded to a Web Worker (OffscreenCanvas) where supported.
  */
+/**
+ * Maps a crop rectangle taken from a digitally zoomed render back to the unzoomed frame:
+ * zooming by z around the center turns a point x into W/2 + (x - W/2) / z.
+ */
+export function zoomCropRect(
+  crop: { sx: number; sy: number; sw: number; sh: number },
+  frameWidth: number,
+  frameHeight: number,
+  zoom: number
+): { sx: number; sy: number; sw: number; sh: number } {
+  if (!(zoom > 1)) return crop;
+  return {
+    sx: frameWidth / 2 + (crop.sx - frameWidth / 2) / zoom,
+    sy: frameHeight / 2 + (crop.sy - frameHeight / 2) / zoom,
+    sw: crop.sw / zoom,
+    sh: crop.sh / zoom,
+  };
+}
+
 export async function captureFrame(
   video: HTMLVideoElement,
   aspectRatio: AspectRatio,
@@ -371,7 +390,8 @@ export async function captureFrame(
   outputResolution: OutputResolution = 'maximum',
   frameSettings?: FrameSettings,
   activeDigicamName?: string,
-  digicamProfileOverride?: DigicamProfile | null
+  digicamProfileOverride?: DigicamProfile | null,
+  digitalZoom = 1
 ): Promise<CaptureResult> {
   // 1. Validate video readiness
   if (
@@ -435,6 +455,11 @@ export async function captureFrame(
         fallback.setToneParameters(toneParams, 0);
         offscreenRenderer = fallback;
       }
+    }
+
+    // Match the preview's digital zoom (the pooled renderer keeps the last value, so always set it)
+    if ('setDigitalZoom' in offscreenRenderer) {
+      offscreenRenderer.setDigitalZoom(digitalZoom);
     }
 
     // Render one frame at native resolution (Exact frame grab)
@@ -512,10 +537,12 @@ export async function captureFrame(
       rawCropCtx.translate(finalWidth, 0);
       rawCropCtx.scale(-1, 1);
     }
+    // The processed frame is zoomed around the center; take the same region from the raw video
+    const rawCrop = zoomCropRect(crop, nativeWidth, nativeHeight, digitalZoom);
     rawCropCtx.drawImage(
       video,
-      crop.sx, crop.sy, crop.sw, crop.sh,  // source rect
-      0, 0, finalWidth, finalHeight          // dest rect
+      rawCrop.sx, rawCrop.sy, rawCrop.sw, rawCrop.sh,  // source rect
+      0, 0, finalWidth, finalHeight                    // dest rect
     );
     if (mirror) {
       rawCropCtx.restore();

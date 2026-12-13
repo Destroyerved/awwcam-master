@@ -118,6 +118,62 @@ describe('useCameraStream lifecycle, track cleanup and device switching', () => 
     expect(getUserMedia).toHaveBeenCalledTimes(2);
   });
 
+  it('restarts a camera the system ended while the app was in the background', async () => {
+    const getUserMedia = navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>;
+    const endedListeners: Array<() => void> = [];
+    getUserMedia.mockImplementationOnce(async () => {
+      const stream = createMockStream('dev-1');
+      const track = stream.getVideoTracks()[0] as unknown as {
+        addEventListener: (event: string, listener: () => void) => void;
+      };
+      track.addEventListener = (event, listener) => {
+        if (event === 'ended') endedListeners.push(listener);
+      };
+      return stream;
+    });
+
+    const { result } = renderHook(() => useCameraStream());
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(endedListeners).toHaveLength(1);
+
+    await act(async () => {
+      endedListeners[0]();
+    });
+
+    await waitFor(() => expect(getUserMedia).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+  });
+
+  it('reads hardware zoom and torch support from the track', async () => {
+    const getUserMedia = navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>;
+    getUserMedia.mockImplementationOnce(async () => {
+      const stream = createMockStream('dev-1');
+      const track = stream.getVideoTracks()[0] as unknown as { getCapabilities: () => unknown };
+      track.getCapabilities = () => ({
+        zoom: { min: 1, max: 8, step: 0.1 },
+        torch: true,
+        focusMode: ['continuous', 'single-shot'],
+        exposureCompensation: { min: -2, max: 2, step: 0.3333 },
+      });
+      return stream;
+    });
+    const media = navigator.mediaDevices as unknown as { getSupportedConstraints?: () => unknown };
+    const originalSupported = media.getSupportedConstraints;
+    media.getSupportedConstraints = () => ({ pointsOfInterest: true });
+
+    const { result } = renderHook(() => useCameraStream());
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    media.getSupportedConstraints = originalSupported;
+
+    expect(useCameraStore.getState().capabilities).toEqual({
+      zoom: { min: 1, max: 8, step: 0.1 },
+      torch: true,
+      focusModes: ['continuous', 'single-shot'],
+      pointsOfInterest: true,
+      exposure: { min: -2, max: 2, step: 0.3333 },
+    });
+  });
+
   it('ignores app resumes once the camera is running', async () => {
     const getUserMedia = navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>;
     const { result } = renderHook(() => useCameraStream());

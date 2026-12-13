@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback, useRef, type FC } from 'react';
 import { useCaptureStore } from '../../stores/captureStore';
 import { useFilterStore } from '../../stores/filterStore';
-import { useGalleryStore } from '../../stores/galleryStore';
 import { useDigicamStore } from '../../stores/digicamStore';
 import { getFilterById } from '../../filters/registry';
 import { getTintById, DEFAULT_CUSTOM_TINT, getPaletteById, DEFAULT_CUSTOM_PALETTE } from '../../filters/tints';
@@ -11,8 +10,7 @@ import { NIGHT_VISION_PHOSPHOR_COLORS } from '../../photoModes/nightVision';
 import { applyAdjustments } from '../../filters/applyAdjustments';
 import { useColorTreatmentStore } from '../../stores/colorTreatmentStore';
 import { reprocessFrame, type CaptureResult } from '../../capture/capturePipeline';
-import { photoRepository, isQuotaExceededError } from '../../storage';
-import { syncEngine } from '../../services/api/syncEngine';
+import { isQuotaExceededError } from '../../storage';
 import { WebGL2Renderer } from '../../rendering/WebGL2Renderer';
 import { Canvas2DFallback } from '../../rendering/Canvas2DFallback';
 import { AdjustmentPanel } from '../controls/AdjustmentPanel';
@@ -28,9 +26,8 @@ import { FrameSelectorPanel } from '../frames/FrameSelectorPanel';
 import { compositeFrameFromBlob } from '../../frames/frameCompositor';
 import { getFrameDefinition } from '../../frames/frameRegistry';
 import { getGrainPreset } from '../../textures/grainPresets';
-import { getFormatLabel } from '../../capture/formatPresets';
 import { getDigicamById } from '../../digicams/registry';
-import { getPhotoModeById } from '../../photoModes/registry';
+import { persistCapture } from '../../capture/persistCapture';
 
 export interface ReviewScreenProps {
   captureResult?: CaptureResult | null;
@@ -87,7 +84,6 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
   const frameSettings = useFrameStore((state) => state.settings);
   const { setFrameId } = useFrameStore();
   const { resetTexture } = useTextureStore();
-  const customDimensions = useCaptureStore((state) => state.customDimensions);
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [framedUrl, setFramedUrl] = useState<string | null>(null);
@@ -595,143 +591,17 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     setIsSaving(true);
     try {
       const currentFrameSettings = useFrameStore.getState().settings;
-      const currentGrainSettings = useTextureStore.getState().grainSettings;
       const isFramed = showFramedPreview && currentFrameSettings.frameId !== 'none';
+      // Reuse the framed version already built for the preview when it matches the current frame
+      const framedOverride =
+        isFramed && dynamicFramedBlob && frameSettings.frameId === currentFrameSettings.frameId
+          ? dynamicFramedBlob
+          : null;
 
-      let blobToSave = result.blob;
-      let widthToSave = result.width;
-      let heightToSave = result.height;
-
-      if (isFramed) {
-        if (dynamicFramedBlob && frameSettings.frameId === currentFrameSettings.frameId) {
-          blobToSave = dynamicFramedBlob.blob;
-          widthToSave = dynamicFramedBlob.width;
-          heightToSave = dynamicFramedBlob.height;
-        } else if (result.framedBlob && currentFrameSettings.frameId === (result.frameId || currentFrameSettings.frameId)) {
-          blobToSave = result.framedBlob;
-          widthToSave = result.framedWidth || result.width;
-          heightToSave = result.framedHeight || result.height;
-        } else if (currentFrameSettings.frameId !== 'none') {
-          const digicam = getDigicamById(useDigicamStore.getState().activeDigicamId);
-          const fRes = await compositeFrameFromBlob(result.blob, currentFrameSettings, digicam.name, result.width, result.height);
-          blobToSave = fRes.blob;
-          widthToSave = fRes.width;
-          heightToSave = fRes.height;
-        }
-      }
-
-      // If Grain Texture is active, bake grain into the saved gallery photo
-      if (currentGrainSettings.density > 0 && currentGrainSettings.presetId !== 'clean') {
-        blobToSave = await bakeGrainIntoBlob(blobToSave, currentGrainSettings, widthToSave, heightToSave);
-      }
-
-      // Human-readable photographic metadata
-      const activeDigicam = getDigicamById(useDigicamStore.getState().activeDigicamId);
-      const activeFilter = getFilterById(activeFilterId);
-      const activeMode = getPhotoModeById(activePhotoModeId);
-      const frameDef = getFrameDefinition(isFramed ? currentFrameSettings.frameId : 'none');
-      const grainPresetDef = getGrainPreset(currentGrainSettings.presetId);
-      const formatLabel = getFormatLabel(aspectRatio, customDimensions);
-
-      // Color treatment metadata - retain only relevant non-null parameters
-      const treatmentType = result.colorTreatmentType ?? (activeColorTreatment !== 'none' ? activeColorTreatment : undefined);
-      const treatmentMetadata = treatmentType && treatmentType !== 'none'
-        ? {
-            colorTreatmentType: treatmentType,
-            ...(treatmentType === 'monochrome'
-              ? {
-                  monochromeColor: result.monochromeColor ?? monochromeSettings.color,
-                  monochromeStrength: result.monochromeStrength ?? monochromeSettings.strength,
-                }
-              : {
-                  duotoneShadowColor: result.duotoneShadowColor ?? duotoneSettings.shadowColor,
-                  duotoneHighlightColor: result.duotoneHighlightColor ?? duotoneSettings.highlightColor,
-                  duotoneStrength: result.duotoneStrength ?? duotoneSettings.strength,
-                  duotoneMidpoint: result.duotoneMidpoint ?? duotoneSettings.midpoint,
-                }),
-          }
-        : {};
-
-      const saved = await photoRepository.savePhoto({
-        blob: blobToSave,
-        rawBlob: result.blob, // Keep pristine capture for restoring
-        filterId: activeFilterId,
-        adjustments: adjustmentOverrides,
-        aspectRatio,
-        width: widthToSave,
-        height: heightToSave,
-        filename: result.filename,
-        aspectRatioLabel: formatLabel,
-        frameStyle: frameDef.name,
-        grainPreset: grainPresetDef.name,
-        grainDensity: currentGrainSettings.density,
-        digicamProfile: activeDigicam.name,
-        filmProfileId: activeDigicam.id,
-        photoMode: activeMode.name,
-        filterName: activeFilter.label,
-        editRecipe: {
-          schemaVersion: 1,
-          filmProfileId: activeDigicam.id,
-          filmStrength: useDigicamStore.getState().digicamSettings.filmStrength ?? activeDigicam.defaultStrength ?? 1,
-          filterId: activeFilterId,
-          photoMode: activePhotoModeId,
-          paletteId: activePaletteId,
-          aspectRatio,
-          frameStyle: currentFrameSettings.frameId,
-          grainPreset: currentGrainSettings.presetId,
-          grainDensity: currentGrainSettings.density,
-          adjustments: { ...adjustmentOverrides },
-          mirrorSelfie: false,
-        },
-        ...treatmentMetadata,
-      });
-
-      // Synchronize metadata with galleryStore
-      useGalleryStore.getState().addPhoto({
-        id: saved.id,
-        uploadId: saved.uploadId,
-        syncStatus: saved.syncStatus || 'LOCAL',
-        timestamp: saved.timestamp,
-        width: saved.width,
-        height: saved.height,
-        aspectRatio: saved.aspectRatio,
-        filterId: saved.filterId,
-        adjustmentOverrides: saved.adjustments,
-        mimeType: saved.blob.type || 'image/jpeg',
-        fileSize: saved.blob.size,
-        thumbnailBlob: saved.thumbnailBlob,
-        fullBlob: saved.blob,
-        rawBlob: saved.rawBlob,
-        aspectRatioLabel: saved.aspectRatioLabel,
-        frameStyle: saved.frameStyle,
-        grainPreset: saved.grainPreset,
-        grainDensity: saved.grainDensity,
-        digicamProfile: saved.digicamProfile,
-        photoMode: saved.photoMode,
-        filterName: saved.filterName,
-        ...(saved.colorTreatmentType && saved.colorTreatmentType !== 'none'
-          ? {
-              colorTreatmentType: saved.colorTreatmentType,
-              ...(saved.colorTreatmentType === 'monochrome'
-                ? {
-                    monochromeColor: saved.monochromeColor,
-                    monochromeStrength: saved.monochromeStrength,
-                  }
-                : {
-                    duotoneShadowColor: saved.duotoneShadowColor,
-                    duotoneHighlightColor: saved.duotoneHighlightColor,
-                    duotoneStrength: saved.duotoneStrength,
-                    duotoneMidpoint: saved.duotoneMidpoint,
-                  }),
-            }
-          : {}),
-      });
+      await persistCapture(result, { framed: isFramed, framedOverride });
 
       setIsSaveConfirmed(true);
       showFeedback('SAVED TO GALLERY');
-
-      // Trigger non-blocking background synchronization
-      syncEngine.processQueue();
 
       // Seamless return to live camera after brief confirmation
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
@@ -753,16 +623,10 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
   }, [
     propOnSave,
     result,
-    activeFilterId,
-    activePhotoModeId,
-    adjustmentOverrides,
-    aspectRatio,
-    customDimensions,
     showFeedback,
     showFramedPreview,
     dynamicFramedBlob,
     frameSettings,
-    grainSettings,
     setLastCapturedResult,
     resetFlow,
   ]);

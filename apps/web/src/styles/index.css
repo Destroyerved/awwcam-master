@@ -447,3 +447,35 @@
     transform: none !important;
   }
 }
+
+/* Tap-to-focus square: starts large and settles, like a phone camera */
+@keyframes focus-pop {
+  from {
+    transform: translate(-50%, -50%) scale(1.45);
+    opacity: 0.4;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+}
+
+/* Scrollable rows without a visible scrollbar (camera strip, tools sheet) */
+.hide-scrollbar {
+  scrollbar-width: none;
+}
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* The gallery thumbnail pops in when a new photo is saved */
+@keyframes thumb-in {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}

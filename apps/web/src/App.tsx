@@ -1,4 +1,4 @@
-import { useRef, useEffect, useCallback } from 'react';
+import { useRef, useEffect, useCallback, useMemo } from 'react';
 import { CameraExperienceShell, PermissionGate } from './components/camera';
 import { DesktopStudioWorkspace } from './components/studio';
 import { LandingView } from './components/landing';
@@ -8,6 +8,7 @@ import { usePlatformExperience } from './hooks/usePlatformExperience';
 import { useUIStore } from './stores/uiStore';
 import { useDigicamStore } from './stores/digicamStore';
 import { useCaptureStore } from './stores/captureStore';
+import { CameraControlsProvider, type CameraControls } from './camera/CameraControlsContext';
 
 const IDLE_TIMEOUT_MS = 3500;
 
@@ -28,9 +29,21 @@ export default function App() {
     useVirtualCamera,
     facingMode,
     toggleFacing,
+    switchDevice,
   } = useCameraStream({
     enabled: currentScreen === 'camera' && !isStudioMode,
   });
+
+  const cameraControls = useMemo<CameraControls>(
+    () => ({
+      stream,
+      toggleFacing,
+      switchDevice,
+      retry,
+      useDemoSensor: () => useVirtualCamera(),
+    }),
+    [stream, toggleFacing, switchDevice, retry, useVirtualCamera]
+  );
 
   const {
     activePanel,
@@ -178,18 +191,20 @@ export default function App() {
         overflow: 'hidden',
       }}
     >
-      <PermissionGate
-        status={status}
-        errorMessage={errorMessage}
-        onRetry={retry}
-        onUseDemoSensor={() => useVirtualCamera()}
-      >
-        <CameraExperienceShell
-          stream={stream}
-          facingMode={facingMode}
-          onToggleFacing={toggleFacing}
-        />
-      </PermissionGate>
+      <CameraControlsProvider value={cameraControls}>
+        <PermissionGate
+          status={status}
+          errorMessage={errorMessage}
+          onRetry={retry}
+          onUseDemoSensor={() => useVirtualCamera()}
+        >
+          <CameraExperienceShell
+            stream={stream}
+            facingMode={facingMode}
+            onToggleFacing={toggleFacing}
+          />
+        </PermissionGate>
+      </CameraControlsProvider>
     </main>
   );
 }

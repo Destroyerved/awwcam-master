@@ -1,13 +1,40 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useCameraStore } from '../stores/cameraStore';
 import { NATIVE_RESUME_EVENT } from '../native/events';
-import { CameraDeviceInfo, CameraFacingMode, CameraStatus } from '../types/camera';
+import {
+  CameraDeviceInfo,
+  CameraFacingMode,
+  CameraStatus,
+  CameraTrackCapabilities,
+} from '../types/camera';
 import { webPermissionManager } from '../permissions/webPermissionManager';
 import {
   applyTrackConstraint,
   inspectTrackCapabilities,
   type TrackHardwareCapabilities,
 } from '../capabilities/browserCapabilities';
+
+/** Reads zoom, torch, focus, and exposure support from a live track. Browsers without getCapabilities report none. */
+export function readTrackCapabilities(track: MediaStreamTrack): CameraTrackCapabilities {
+  const caps = (track.getCapabilities?.() ?? {}) as MediaTrackCapabilities & {
+    zoom?: { min?: number; max?: number; step?: number };
+    torch?: boolean;
+    focusMode?: string[];
+    exposureCompensation?: { min?: number; max?: number; step?: number };
+  };
+  const range = (value: { min?: number; max?: number; step?: number } | undefined, fallbackStep: number) =>
+    value && typeof value.min === 'number' && typeof value.max === 'number' && value.max > value.min
+      ? { min: value.min, max: value.max, step: value.step && value.step > 0 ? value.step : fallbackStep }
+      : null;
+  const supported = (navigator.mediaDevices?.getSupportedConstraints?.() ?? {}) as Record<string, boolean>;
+  return {
+    zoom: range(caps.zoom, 0.1),
+    torch: caps.torch === true,
+    focusModes: Array.isArray(caps.focusMode) ? caps.focusMode : [],
+    pointsOfInterest: supported.pointsOfInterest === true,
+    exposure: range(caps.exposureCompensation, 0.1),
+  };
+}
 
 /**
  * Maps standard DOMException error names to application CameraStatus states.
@@ -82,6 +109,8 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
   const isMountedRef = useRef<boolean>(true);
   const operationIdRef = useRef<number>(0);
   const activeDeviceTrackRef = useRef<string | null>(null);
+  // Set when Android or iOS closes the camera while the app is in the background
+  const needsRestartRef = useRef(false);
 
   const {
     activeDeviceId,
@@ -96,6 +125,9 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
     setFacingMode,
     setErrorMessage,
     setTrackResolution,
+    setCapabilities,
+    setZoom,
+    setTorchOn,
   } = useCameraStore();
 
   // Safely stop all tracks on a MediaStream
@@ -203,12 +235,26 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
 
         webPermissionManager.recordOutcome('granted');
         streamRef.current = newStream;
+        needsRestartRef.current = false;
         setStream(newStream);
         setStatus('ready');
         setErrorMessage(null);
 
         const videoTrack = newStream.getVideoTracks()[0];
         if (videoTrack) {
+          setCapabilities(readTrackCapabilities(videoTrack));
+          setZoom(1);
+          setTorchOn(false);
+          useCameraStore.getState().setExposure(0);
+          // The OS ends the track when another app takes the camera or the app is backgrounded;
+          // restart it as soon as Awwcam is visible again instead of leaving a frozen viewfinder.
+          videoTrack.addEventListener?.('ended', () => {
+            if (streamRef.current !== newStream || !isMountedRef.current) return;
+            needsRestartRef.current = true;
+            if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+              recoverRef.current('ended');
+            }
+          });
           const trackSettings = videoTrack.getSettings?.() || {};
           if (trackSettings.deviceId) {
             activeDeviceTrackRef.current = trackSettings.deviceId;
@@ -262,6 +308,9 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
       setActiveDeviceId,
       setFacingMode,
       setTrackResolution,
+      setCapabilities,
+      setZoom,
+      setTorchOn,
       enumerateVideoDevices,
       refreshTrackCapabilities,
     ]
@@ -332,22 +381,40 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
     ]
   );
 
+  // Recover stream after backgrounding or track ended by the OS.
   const statusRef = useRef(status);
   statusRef.current = status;
+  const recoverRef = useRef<(reason: 'resume' | 'visible' | 'ended') => void>(() => {});
+  recoverRef.current = (reason) => {
+    if (!enabled || !isMountedRef.current) return;
+    if (activeDeviceId === 'virtual-test-cam') return;
+    const current = statusRef.current;
+    const track = streamRef.current?.getVideoTracks?.()[0];
+    const ended = needsRestartRef.current || (current === 'ready' && track?.readyState === 'ended');
+    if (ended) {
+      needsRestartRef.current = false;
+      void requestCamera();
+    } else if (current === 'requesting' || (reason === 'resume' && current === 'denied')) {
+      void requestCamera(null);
+    }
+  };
   useEffect(() => {
     if (!enabled) return;
-    const handleResume = () => {
-      if (statusRef.current === 'requesting' || statusRef.current === 'denied') {
-        requestCamera(null);
-      }
+    const handleResume = () => recoverRef.current('resume');
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') recoverRef.current('visible');
     };
     window.addEventListener(NATIVE_RESUME_EVENT, handleResume);
-    return () => window.removeEventListener(NATIVE_RESUME_EVENT, handleResume);
-  }, [enabled, requestCamera]);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener(NATIVE_RESUME_EVENT, handleResume);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [enabled]);
 
   useEffect(() => {
     const handleDeviceChange = () => {
-      enumerateVideoDevices();
+      void enumerateVideoDevices();
     };
 
     if (navigator?.mediaDevices?.addEventListener) {
@@ -374,6 +441,9 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
           activeDeviceTrackRef.current = null;
           setStream(null);
           setTrackCapabilities(inspectTrackCapabilities(null));
+          setCapabilities({ zoom: null, torch: false });
+          setZoom(1);
+          setTorchOn(false);
         }
         return;
       }
@@ -419,6 +489,8 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
     };
   }, [enabled]);
 
+  const retry = useCallback(() => requestCamera(null), [requestCamera]);
+
   return {
     stream,
     status,
@@ -429,7 +501,7 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
     trackResolution,
     trackCapabilities,
     applyHardwareConstraint,
-    retry: () => requestCamera(null),
+    retry,
     useVirtualCamera,
     switchDevice,
     toggleFacing,
@@ -441,6 +513,9 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
         activeDeviceTrackRef.current = null;
         setStream(null);
         setTrackCapabilities(inspectTrackCapabilities(null));
+        setCapabilities({ zoom: null, torch: false });
+        setZoom(1);
+        setTorchOn(false);
       }
     },
   };

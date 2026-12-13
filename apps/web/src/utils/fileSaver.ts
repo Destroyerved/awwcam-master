@@ -46,7 +46,6 @@ export function useCanShareFiles(): boolean {
   const [canShare, setCanShare] = useState<boolean>(false);
 
   useEffect(() => {
-    // The Android app saves straight to the gallery, so it shows SAVE rather than DOWNLOAD
     setCanShare(isNativeApp() || canShareFiles());
   }, []);
 
@@ -103,7 +102,7 @@ export function openImageInNewTab(blob: Blob): boolean {
  * 1. Web Share API with File (preferred on mobile -> opens native "Save to Photos" / "Save Image" sheet).
  * 2. Anchor download `<a download>` (preferred on desktop and fallback on unsupported browsers).
  * 3. Open in new tab (`window.open`) if direct download is blocked.
- * 
+ *
  * Never uses gallery thumbnails; always uses the actual high-resolution processed image blob.
  */
 export async function savePhotoToDevice({
@@ -119,13 +118,12 @@ export async function savePhotoToDevice({
 
   const mimeType = blob.type || 'image/jpeg';
 
-  // 0. Android app: write into the "Awwcam" gallery album
   if (isNativeApp()) {
     try {
       await saveToNativeGallery(blob, safeFilename);
       return { success: true, method: 'saved_to_gallery', cancelled: false };
     } catch (err) {
-      console.warn('[savePhotoToDevice] Saving to the Android gallery failed:', err);
+      console.warn('[savePhotoToDevice] Saving to native bridge failed:', err);
       return { success: false, method: 'saved_to_gallery', cancelled: false, error: err };
     }
   }
@@ -148,7 +146,6 @@ export async function savePhotoToDevice({
         return { success: true, method: 'shared', cancelled: false };
       }
     } catch (err: unknown) {
-      // If user dismissed the share sheet, treat as cancelled
       const isAbort =
         (err instanceof DOMException && (err.name === 'AbortError' || err.name === 'NotAllowedError')) ||
         (typeof err === 'object' && err !== null && 'name' in err && (err as { name?: string }).name === 'AbortError');
@@ -174,4 +171,38 @@ export async function savePhotoToDevice({
   }
 
   return { success: false, method: 'downloaded', cancelled: false, error: new Error('Unable to initiate save action') };
+}
+
+/**
+ * Saves a recorded video in the browser/PWA via Web Share API (iOS Safari "Save Video")
+ * or anchor download fallback.
+ */
+export async function saveVideoToDevice(
+  blob: Blob,
+  filename: string
+): Promise<SavePhotoResult> {
+  let file: File | null = null;
+  try {
+    file = new File([blob], filename, { type: blob.type.split(';')[0] || 'video/mp4' });
+  } catch {
+    file = null;
+  }
+  if (file && canShareFiles()) {
+    try {
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: filename });
+        return { success: true, method: 'shared', cancelled: false };
+      }
+    } catch (err: unknown) {
+      if (typeof err === 'object' && err !== null && (err as { name?: string }).name === 'AbortError') {
+        return { success: true, method: 'shared', cancelled: true };
+      }
+      console.warn('[saveVideoToDevice] Web Share API failed, falling back to download:', err);
+    }
+  }
+
+  if (triggerAnchorDownload(blob, filename)) {
+    return { success: true, method: 'downloaded', cancelled: false };
+  }
+  return { success: false, method: 'downloaded', cancelled: false, error: new Error('Unable to save the video') };
 }
