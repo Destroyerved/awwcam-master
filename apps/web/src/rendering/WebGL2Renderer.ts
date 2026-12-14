@@ -1013,7 +1013,9 @@ export class WebGL2Renderer {
     info: ProgramInfo,
     width: number,
     height: number,
-    now: number
+    now: number,
+    uvScale: [number, number] = [1.0, 1.0],
+    uvOffset: [number, number] = [0.0, 0.0]
   ): void {
     const gl = this.gl;
     if (!info || !gl) return;
@@ -1032,8 +1034,8 @@ export class WebGL2Renderer {
     if (uTimeLoc) gl.uniform1f(uTimeLoc, (now - this.startTime) / 1000.0);
     if (uGrainSeedLoc) gl.uniform1f(uGrainSeedLoc, this.grainSeed);
     if (uNoiseSeedLoc) gl.uniform1f(uNoiseSeedLoc, this.grainSeed + (this.photoModeParams.noiseSeed ?? 0));
-    if (uUvScaleLoc) gl.uniform2f(uUvScaleLoc, 1.0, 1.0);
-    if (uUvOffsetLoc) gl.uniform2f(uUvOffsetLoc, 0.0, 0.0);
+    if (uUvScaleLoc) gl.uniform2f(uUvScaleLoc, uvScale[0], uvScale[1]);
+    if (uUvOffsetLoc) gl.uniform2f(uUvOffsetLoc, uvOffset[0], uvOffset[1]);
     if (uIntensityLoc) gl.uniform1f(uIntensityLoc, this.currentToneParams.intensity);
 
     // CRT specific uniforms
@@ -1351,7 +1353,7 @@ export class WebGL2Renderer {
 
     // --- PASS 1: Base Pass (Camera Input -> Digicam Simulation -> LOOK -> PALETTE -> TONE) ---
     const pass1Fbo = fboReady ? this.intermediateFbo : null;
-    if (fboReady && typeof gl.bindFramebuffer === 'function') {
+    if (typeof gl.bindFramebuffer === 'function') {
       gl.bindFramebuffer(gl.FRAMEBUFFER, pass1Fbo);
     }
     gl.viewport(0, 0, width, height);
@@ -1359,17 +1361,23 @@ export class WebGL2Renderer {
     const pass1Program = (fboReady || !isMultiPass) ? this.baseProgramInfo! : this.activeProgramInfo!;
     gl.useProgram(pass1Program.program);
 
+    const pass1UvScale: [number, number] = [
+      this.cachedScaleX / this.digitalZoom,
+      this.cachedScaleY / this.digitalZoom,
+    ];
+    const pass1UvOffset: [number, number] = [this.cachedOffsetX, this.cachedOffsetY];
+
     if (fboReady || !isMultiPass) {
       this.uploadBaseUniforms(
         pass1Program,
         width,
         height,
         now,
-        [this.cachedScaleX / this.digitalZoom, this.cachedScaleY / this.digitalZoom],
-        [this.cachedOffsetX, this.cachedOffsetY]
+        pass1UvScale,
+        pass1UvOffset
       );
     } else {
-      this.uploadPhotoModeUniforms(pass1Program, width, height, now);
+      this.uploadPhotoModeUniforms(pass1Program, width, height, now, pass1UvScale, pass1UvOffset);
     }
 
     // Upload source frame to videoTexture (Texture Unit 0)
@@ -1400,7 +1408,8 @@ export class WebGL2Renderer {
       gl.viewport(0, 0, width, height);
 
       gl.useProgram(this.activeProgramInfo.program);
-      this.uploadPhotoModeUniforms(this.activeProgramInfo, width, height, now);
+      // FBO textures and copyTexSubImage2D store image top at v=1.0; negate Y on the inverted quad to draw upright.
+      this.uploadPhotoModeUniforms(this.activeProgramInfo, width, height, now, [1.0, -1.0], [0.0, 0.0]);
 
       if (requiresPrev) {
         this.ensurePingPongTextures(width, height);
@@ -1481,7 +1490,7 @@ export class WebGL2Renderer {
 
     // --- PASS 1: Base Pass at Target Resolution ---
     const pass1Fbo = fboReady ? this.intermediateFbo : null;
-    if (fboReady && typeof gl.bindFramebuffer === 'function') {
+    if (typeof gl.bindFramebuffer === 'function') {
       gl.bindFramebuffer(gl.FRAMEBUFFER, pass1Fbo);
     }
     gl.viewport(0, 0, width, height);
@@ -1489,17 +1498,20 @@ export class WebGL2Renderer {
     const pass1Program = (fboReady || !isMultiPass) ? this.baseProgramInfo! : this.activeProgramInfo!;
     gl.useProgram(pass1Program.program);
 
+    const pass1UvScale: [number, number] = [1.0 / this.digitalZoom, 1.0 / this.digitalZoom];
+    const pass1UvOffset: [number, number] = [0.0, 0.0];
+
     if (fboReady || !isMultiPass) {
       this.uploadBaseUniforms(
         pass1Program,
         width,
         height,
         now,
-        [1.0 / this.digitalZoom, 1.0 / this.digitalZoom],
-        [0.0, 0.0]
+        pass1UvScale,
+        pass1UvOffset
       );
     } else {
-      this.uploadPhotoModeUniforms(pass1Program, width, height, now);
+      this.uploadPhotoModeUniforms(pass1Program, width, height, now, pass1UvScale, pass1UvOffset);
     }
 
     gl.activeTexture(gl.TEXTURE0);
@@ -1521,7 +1533,8 @@ export class WebGL2Renderer {
       gl.viewport(0, 0, width, height);
 
       gl.useProgram(this.activeProgramInfo.program);
-      this.uploadPhotoModeUniforms(this.activeProgramInfo, width, height, now);
+      // FBO textures and copyTexSubImage2D store image top at v=1.0; negate Y on the inverted quad to draw upright.
+      this.uploadPhotoModeUniforms(this.activeProgramInfo, width, height, now, [1.0, -1.0], [0.0, 0.0]);
 
       if (requiresPrev) {
         this.ensurePingPongTextures(width, height);

@@ -15,6 +15,7 @@ describe('Depth Map Photo Mode', () => {
       expect(depthMapFragmentShader).toContain('uniform vec2 u_resolution;');
       expect(depthMapFragmentShader).toContain('uniform vec3 u_depthRampColors[5];');
       expect(depthMapFragmentShader).toContain('vec3 sampleDepthRamp(float d)');
+      expect(depthMapFragmentShader).toContain('1.0 - gl_FragCoord.y / max(u_resolution.y, 1.0)');
       expect(depthMapFragmentShader).toContain('fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);');
     });
   });

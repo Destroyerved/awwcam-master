@@ -475,5 +475,80 @@ describe('WebGL2Renderer with Full Shader Pipeline and Photo Modes', () => {
       expect(mockGl.uniform3f).toHaveBeenCalledWith({ name: 'u_duoShadowColor' }, 0.2, 0.1, 0.0);
     });
   });
+
+  describe('Multi-Pass Vertical Orientation Integrity', () => {
+    it('keeps positive u_uvScale.y in single-pass none mode for render() and renderAtResolution()', () => {
+      const renderer = new WebGL2Renderer(mockCanvas);
+      const mockVideo = {
+        readyState: 4,
+        videoWidth: 1920,
+        videoHeight: 1080,
+      } as unknown as HTMLVideoElement;
+
+      renderer.render(mockVideo, 390, 844);
+      let uvScaleCalls = mockGl.uniform2f.mock.calls.filter(([loc]: [any]) => loc?.name === 'u_uvScale');
+      expect(uvScaleCalls).toHaveLength(1);
+      expect(uvScaleCalls[0][1]).toBeGreaterThan(0);
+      expect(uvScaleCalls[0][2]).toBe(1.0);
+
+      mockGl.uniform2f.mockClear();
+      renderer.renderAtResolution(mockVideo, 1920, 1080);
+      uvScaleCalls = mockGl.uniform2f.mock.calls.filter(([loc]: [any]) => loc?.name === 'u_uvScale');
+      expect(uvScaleCalls).toHaveLength(1);
+      expect(uvScaleCalls[0][1]).toBe(1.0);
+      expect(uvScaleCalls[0][2]).toBe(1.0);
+    });
+
+    it.each(['crt', '1-bit', 'night-vision', 'receipt', 'depth-map', 'datamosh'])(
+      'uses positive u_uvScale.y in Pass 1 and negated u_uvScale.y (-1.0) in Pass 2 for %s mode in render() and renderAtResolution()',
+      (modeId) => {
+        const renderer = new WebGL2Renderer(mockCanvas);
+        renderer.setPhotoMode(modeId);
+        const mockVideo = {
+          readyState: 4,
+          videoWidth: 1920,
+          videoHeight: 1080,
+        } as unknown as HTMLVideoElement;
+
+        renderer.render(mockVideo, 800, 600);
+        let uvScaleCalls = mockGl.uniform2f.mock.calls.filter(([loc]: [any]) => loc?.name === 'u_uvScale');
+        expect(uvScaleCalls).toHaveLength(2);
+        expect(uvScaleCalls[0][2]).toBeGreaterThan(0);
+        expect(uvScaleCalls[1][1]).toBe(1.0);
+        expect(uvScaleCalls[1][2]).toBe(-1.0);
+
+        mockGl.uniform2f.mockClear();
+        renderer.renderAtResolution(mockVideo, 1920, 1080);
+        uvScaleCalls = mockGl.uniform2f.mock.calls.filter(([loc]: [any]) => loc?.name === 'u_uvScale');
+        expect(uvScaleCalls).toHaveLength(2);
+        expect(uvScaleCalls[0][2]).toBeGreaterThan(0);
+        expect(uvScaleCalls[1][1]).toBe(1.0);
+        expect(uvScaleCalls[1][2]).toBe(-1.0);
+      }
+    );
+
+    it('keeps positive u_uvScale.y when framebuffer creation is unavailable (single-pass fallback)', () => {
+      delete mockGl.createFramebuffer;
+      const renderer = new WebGL2Renderer(mockCanvas);
+      renderer.setPhotoMode('crt');
+
+      const mockVideo = {
+        readyState: 4,
+        videoWidth: 1920,
+        videoHeight: 1080,
+      } as unknown as HTMLVideoElement;
+
+      renderer.render(mockVideo, 800, 600);
+      let uvScaleCalls = mockGl.uniform2f.mock.calls.filter(([loc]: [any]) => loc?.name === 'u_uvScale');
+      expect(uvScaleCalls).toHaveLength(1);
+      expect(uvScaleCalls[0][2]).toBeGreaterThan(0);
+
+      mockGl.uniform2f.mockClear();
+      renderer.renderAtResolution(mockVideo, 1920, 1080);
+      uvScaleCalls = mockGl.uniform2f.mock.calls.filter(([loc]: [any]) => loc?.name === 'u_uvScale');
+      expect(uvScaleCalls).toHaveLength(1);
+      expect(uvScaleCalls[0][2]).toBeGreaterThan(0);
+    });
+  });
 });
 

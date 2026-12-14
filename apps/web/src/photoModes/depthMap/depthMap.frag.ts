@@ -42,8 +42,8 @@ void main() {
   float highFreq = abs(baseLuma - blurLuma);
   float edgeSharpness = clamp(highFreq * 9.0, 0.0, 1.0);
 
-  // 2. Vertical Position Bias (lower in frame = closer)
-  float verticalBias = clamp(uv.y, 0.0, 1.0);
+  // 2. Vertical Position Bias (lower in frame = closer; gl_FragCoord.y is 0 at bottom)
+  float verticalBias = clamp(1.0 - gl_FragCoord.y / max(u_resolution.y, 1.0), 0.0, 1.0);
 
   // 3. Luminance Accent (highlights slightly lifted)
   float lumaBias = baseLuma * 0.2;

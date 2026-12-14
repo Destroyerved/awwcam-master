@@ -178,11 +178,11 @@ function renderGrainCanvas2D(
 }
 
 // ── GPU WEBGL2 PROCEDURAL GRAIN SHADER ──────────────────────────────────────
-const GRAIN_VERTEX_SHADER = `#version 300 es
+export const GRAIN_VERTEX_SHADER = `#version 300 es
 in vec2 a_position;
 out vec2 v_texCoord;
 void main() {
-  v_texCoord = (a_position + 1.0) * 0.5;
+  v_texCoord = vec2((a_position.x + 1.0) * 0.5, 1.0 - (a_position.y + 1.0) * 0.5);
   gl_Position = vec4(a_position, 0.0, 1.0);
 }
 `;
@@ -390,6 +390,7 @@ function renderGrainWebGL2(
   gl.useProgram(program);
 
   // Upload source to texture
+  gl.activeTexture?.(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
 

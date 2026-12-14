@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { applyGrainTexture, bakeGrainIntoBlob } from './grainCompositor';
+import { applyGrainTexture, bakeGrainIntoBlob, GRAIN_VERTEX_SHADER } from './grainCompositor';
 import { DEFAULT_GRAIN_SETTINGS, getGrainPreset } from './grainPresets';
 import { GrainSettings } from '../types/texture';
 
@@ -396,6 +396,11 @@ describe('grainCompositor — Advanced Grain Density & Texture System', () => {
         presetId: 'clean',
       });
       expect(resultClean).toBe(originalBlob);
+    });
+
+    it('inverts Y texture coordinate in GRAIN_VERTEX_SHADER so UNPACK_FLIP_Y_WEBGL=false images stay upright', () => {
+      expect(GRAIN_VERTEX_SHADER).toContain('1.0 - (a_position.y + 1.0) * 0.5');
+      expect(GRAIN_VERTEX_SHADER).toContain('(a_position.x + 1.0) * 0.5');
     });
   });
 });
