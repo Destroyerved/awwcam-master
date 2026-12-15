@@ -5,8 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,13 +14,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -31,6 +36,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -42,7 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +58,8 @@ import androidx.compose.ui.unit.sp
 import app.awwcam.nativecamera.permissions.AppPermission
 import app.awwcam.nativecamera.permissions.PermissionStatus
 import app.awwcam.nativecamera.ui.MainViewModel
+import app.awwcam.nativecamera.ui.components.DarkroomCard
+import app.awwcam.nativecamera.ui.components.DarkroomSectionLabel
 import app.awwcam.nativecamera.ui.theme.DesignTokens
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -78,13 +86,22 @@ fun SettingsScreen(
     var passwordInput by remember { mutableStateOf("") }
     var displayNameInput by remember { mutableStateOf("") }
     var isRegisterMode by remember { mutableStateOf(false) }
+    var showAccountForm by remember { mutableStateOf(false) }
+    var showDiagnostics by remember { mutableStateOf(false) }
     var copiedReportBanner by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = DesignTokens.Colors.BgCanvas,
         topBar = {
             TopAppBar(
-                title = { Text("Settings & Diagnostics", color = DesignTokens.Colors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) },
+                title = {
+                    Text(
+                        "Settings",
+                        color = DesignTokens.Colors.TextPrimary,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = DesignTokens.Colors.TextPrimary)
@@ -99,60 +116,47 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // 1. Camera Control Layout Link
-            SectionCard("EXPERT RAW CONTROLS") {
-                Text(
-                    "Configure presets, hide advanced pro controls, reorder items, and pin quick-access controls.",
-                    color = DesignTokens.Colors.TextSecondary,
-                    fontSize = 12.sp
-                )
-                Button(
-                    onClick = onOpenControlLayout,
-                    colors = ButtonDefaults.buttonColors(containerColor = DesignTokens.Colors.AccentFilmAmber)
+            // Camera control layout shortcut
+            DarkroomCard(contentPadding = 0.dp, onClick = onOpenControlLayout) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Open Camera Control Layout", color = DesignTokens.Colors.BgCanvas)
-                }
-            }
-
-            // 2. Contextual Permissions Dashboard
-            SectionCard("PERMISSIONS") {
-                AppPermission.entries
-                    .filter { it != AppPermission.STORAGE || Build.VERSION.SDK_INT <= Build.VERSION_CODES.P }
-                    .forEach { perm ->
-                    val rec = permissions.records[perm]
-                    val status = rec?.status ?: PermissionStatus.NOT_REQUESTED
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(perm.title, color = DesignTokens.Colors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                            Text(
-                                text = status.name,
-                                color = when (status) {
-                                    PermissionStatus.GRANTED -> DesignTokens.Colors.StatusSuccess
-                                    PermissionStatus.REVOKED_BY_OS, PermissionStatus.PERMANENTLY_DENIED -> DesignTokens.Colors.StatusDanger
-                                    else -> DesignTokens.Colors.TextMuted
-                                },
-                                fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace
-                            )
-                        }
-                        if (status != PermissionStatus.GRANTED) {
-                            OutlinedButton(onClick = { viewModel.openAppSettings() }) {
-                                Text("App Settings", fontSize = 11.sp)
-                            }
-                        }
+                    Icon(
+                        imageVector = Icons.Default.Tune,
+                        contentDescription = null,
+                        tint = DesignTokens.Colors.AccentFilmAmber,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Camera Control Layout",
+                            color = DesignTokens.Colors.TextPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            "Presets, reorder controls, quick-access pins",
+                            color = DesignTokens.Colors.TextMuted,
+                            fontSize = 11.sp
+                        )
                     }
+                    Icon(
+                        imageVector = Icons.Default.ChevronRight,
+                        contentDescription = "Open control layout",
+                        tint = DesignTokens.Colors.TextMuted
+                    )
                 }
             }
 
-            // 3. Privacy & Storage
-            SectionCard("PRIVACY & STORAGE") {
+            // Privacy & Storage
+            DarkroomCard(title = "PRIVACY & STORAGE") {
                 ToggleRow(
                     title = "Geotag New Local Photos",
                     subtitle = "Requests foreground location only when enabled.",
@@ -161,34 +165,67 @@ fun SettingsScreen(
                 )
                 ToggleRow(
                     title = "Strip GPS on Cloud Upload",
-                    subtitle = "Recommended: keeps coordinates private during cloud sync.",
+                    subtitle = "Keeps coordinates private during cloud sync.",
                     checked = prefs.stripGpsOnUpload,
                     onCheckedChange = viewModel::setStripGpsOnUpload
                 )
                 ToggleRow(
                     title = "Preserve Original Unedited Copy",
-                    subtitle = "Allows Before/After comparison and non-destructive re-edits.",
+                    subtitle = "Enables Before/After comparison and non-destructive re-edits.",
                     checked = prefs.saveOriginalCopy,
                     onCheckedChange = viewModel::setSaveOriginalCopy
                 )
             }
 
-            // 4. Optional Account & Cloud Sync
-            SectionCard("OPTIONAL ACCOUNT & SYNC") {
-                OutlinedTextField(
-                    value = serverUrlInput,
-                    onValueChange = { serverUrlInput = it },
-                    label = { Text("Sync Server URL") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedButton(onClick = { viewModel.setApiBaseUrl(serverUrlInput) }) {
-                    Text("Save Server URL")
-                }
+            // Permissions
+            DarkroomCard(title = "PERMISSIONS") {
+                AppPermission.entries
+                    .filter { it != AppPermission.STORAGE || Build.VERSION.SDK_INT <= Build.VERSION_CODES.P }
+                    .forEach { perm ->
+                        val rec = permissions.records[perm]
+                        val status = rec?.status ?: PermissionStatus.NOT_REQUESTED
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(
+                                    perm.title,
+                                    color = DesignTokens.Colors.TextPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = permissionStatusLabel(status),
+                                    color = permissionStatusColor(status),
+                                    fontSize = 11.sp,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                            }
+                            if (status != PermissionStatus.GRANTED) {
+                                OutlinedButton(onClick = { viewModel.openAppSettings() }) {
+                                    Text("App Settings", fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    }
+            }
 
+            // Cloud Sync & Account
+            DarkroomCard(title = "CLOUD SYNC & ACCOUNT") {
                 if (authSession != null) {
-                    Text("Signed in: ${authSession!!.email}", color = DesignTokens.Colors.StatusSuccess, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                    Text("Pending sync queue: $pendingSync item(s)", color = DesignTokens.Colors.TextSecondary, fontSize = 12.sp)
+                    val session = authSession!!
+                    Text(
+                        "Signed in as ${session.email}",
+                        color = DesignTokens.Colors.StatusSuccess,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Pending sync queue: $pendingSync item(s)",
+                        color = DesignTokens.Colors.TextSecondary,
+                        fontSize = 12.sp
+                    )
                     quota?.let { q ->
                         Text(
                             "Quota: ${q.photoCount}/${q.maxPhotos} photos • ${q.usedBytes / (1024 * 1024)} MB used",
@@ -207,122 +244,173 @@ fun SettingsScreen(
                     }
                 } else {
                     Text(
-                        "Camera & local gallery work 100% offline. Sign in only if you want multi-device cloud backup.",
+                        "Camera and local gallery work fully offline. Sign in only if you want multi-device cloud backup.",
                         color = DesignTokens.Colors.TextMuted,
-                        fontSize = 11.sp
+                        fontSize = 12.sp
                     )
-                    if (isRegisterMode) {
+                    Button(
+                        onClick = { showAccountForm = !showAccountForm },
+                        colors = ButtonDefaults.buttonColors(containerColor = DesignTokens.Colors.AccentFilmAmber)
+                    ) {
+                        Text(
+                            text = if (showAccountForm) "Hide Sign In" else "Sign In or Register",
+                            color = DesignTokens.Colors.BgCanvas
+                        )
+                    }
+
+                    if (showAccountForm) {
+                        if (isRegisterMode) {
+                            OutlinedTextField(
+                                value = displayNameInput,
+                                onValueChange = { displayNameInput = it },
+                                label = { Text("Display Name") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                         OutlinedTextField(
-                            value = displayNameInput,
-                            onValueChange = { displayNameInput = it },
-                            label = { Text("Display Name") },
+                            value = emailInput,
+                            onValueChange = { emailInput = it },
+                            label = { Text("Email") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
-                    }
-                    OutlinedTextField(
-                        value = emailInput,
-                        onValueChange = { emailInput = it },
-                        label = { Text("Email") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = passwordInput,
-                        onValueChange = { passwordInput = it },
-                        label = { Text("Password (min 10 chars for register)") },
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    authError?.let {
-                        Text(it, color = DesignTokens.Colors.StatusDanger, fontSize = 12.sp)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            enabled = !authBusy,
-                            onClick = {
-                                if (isRegisterMode) viewModel.register(emailInput, passwordInput, displayNameInput)
-                                else viewModel.login(emailInput, passwordInput)
-                            }
-                        ) {
-                            Text(if (isRegisterMode) "Create Account" else "Sign In")
+                        OutlinedTextField(
+                            value = passwordInput,
+                            onValueChange = { passwordInput = it },
+                            label = { Text("Password (min 10 chars for register)") },
+                            visualTransformation = PasswordVisualTransformation(),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        authError?.let {
+                            Text(it, color = DesignTokens.Colors.StatusDanger, fontSize = 12.sp)
                         }
-                        OutlinedButton(onClick = { isRegisterMode = !isRegisterMode }) {
-                            Text(if (isRegisterMode) "Use Existing Account" else "Register")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                enabled = !authBusy,
+                                onClick = {
+                                    if (isRegisterMode) viewModel.register(emailInput, passwordInput, displayNameInput)
+                                    else viewModel.login(emailInput, passwordInput)
+                                }
+                            ) {
+                                Text(if (isRegisterMode) "Create Account" else "Sign In")
+                            }
+                            OutlinedButton(onClick = { isRegisterMode = !isRegisterMode }) {
+                                Text(if (isRegisterMode) "Use Existing" else "Register")
+                            }
+                        }
+
+                        DarkroomSectionLabel("SYNC SERVER", modifier = Modifier.padding(top = 4.dp))
+                        OutlinedTextField(
+                            value = serverUrlInput,
+                            onValueChange = { serverUrlInput = it },
+                            label = { Text("Sync Server URL") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedButton(onClick = { viewModel.setApiBaseUrl(serverUrlInput) }) {
+                            Text("Save Server URL")
                         }
                     }
                 }
             }
 
-            // 5. Camera2 Capability Intelligence Report
-            SectionCard("CAMERA2 CAPABILITY REPORT") {
+            // Diagnostics, collapsed by default
+            DarkroomCard(contentPadding = 0.dp) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showDiagnostics = !showDiagnostics }
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        "${capabilities.manufacturer} ${capabilities.deviceModel} • ${capabilities.hardwareLevel.name}",
-                        color = DesignTokens.Colors.AccentHudCyan,
-                        fontSize = 12.sp,
-                        fontFamily = FontFamily.Monospace
+                    Icon(
+                        imageVector = Icons.Default.Info,
+                        contentDescription = null,
+                        tint = DesignTokens.Colors.TextMuted,
+                        modifier = Modifier.size(20.dp)
                     )
-                    Row {
-                        IconButton(onClick = { viewModel.refreshCapabilities() }) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = DesignTokens.Colors.TextSecondary)
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Diagnostics",
+                            color = DesignTokens.Colors.TextPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            "Camera2 capability report, lens specs & export",
+                            color = DesignTokens.Colors.TextMuted,
+                            fontSize = 11.sp
+                        )
+                    }
+                    Icon(
+                        imageVector = if (showDiagnostics) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = if (showDiagnostics) "Collapse diagnostics" else "Expand diagnostics",
+                        tint = DesignTokens.Colors.TextMuted
+                    )
+                }
+
+                if (showDiagnostics) {
+                    Column(
+                        modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(
+                                    "${capabilities.manufacturer} ${capabilities.deviceModel}",
+                                    color = DesignTokens.Colors.AccentHudCyan,
+                                    fontSize = 12.sp,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                                Text(
+                                    capabilities.hardwareLevel.name,
+                                    color = DesignTokens.Colors.TextMuted,
+                                    fontSize = 10.sp,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                            }
+                            Row {
+                                IconButton(onClick = { viewModel.refreshCapabilities() }) {
+                                    Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = DesignTokens.Colors.TextSecondary)
+                                }
+                                IconButton(onClick = {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                    cm?.setPrimaryClip(ClipData.newPlainText("Awwcam Capability Report", report.toPrettyJson()))
+                                    copiedReportBanner = true
+                                }) {
+                                    Icon(Icons.Default.ContentCopy, contentDescription = "Copy JSON", tint = DesignTokens.Colors.AccentFilmAmber)
+                                }
+                            }
                         }
-                        IconButton(onClick = {
-                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            cm?.setPrimaryClip(ClipData.newPlainText("Awwcam Capability Report", report.toPrettyJson()))
-                            copiedReportBanner = true
-                        }) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = "Copy JSON", tint = DesignTokens.Colors.AccentFilmAmber)
+                        if (copiedReportBanner) {
+                            Text("Copied JSON report to clipboard.", color = DesignTokens.Colors.StatusSuccess, fontSize = 11.sp)
+                        }
+                        Text(
+                            "Manual AE: ${capabilities.supportsManualExposure} • Manual Focus: ${capabilities.supportsManualFocus} • Kelvin WB: ${capabilities.supportsKelvinWhiteBalance} • RAW DNG: ${capabilities.supportsRawDng} • HEIF: ${capabilities.supportsHeif}",
+                            color = DesignTokens.Colors.TextSecondary,
+                            fontSize = 11.sp
+                        )
+                        capabilities.lenses.forEach { lens ->
+                            Text(
+                                "• ${lens.label} (${lens.facing.name}/${lens.lensType.name}) | ${lens.hardwareLevel.name} | ISO ${lens.isoRange?.min ?: "-"}-${lens.isoRange?.max ?: "-"} | RAW=${lens.supportsRawSensor}",
+                                color = DesignTokens.Colors.TextMuted,
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
                         }
                     }
                 }
-                if (copiedReportBanner) {
-                    Text("Copied JSON report to clipboard.", color = DesignTokens.Colors.StatusSuccess, fontSize = 11.sp)
-                }
-                Text(
-                    "Manual AE: ${capabilities.supportsManualExposure} • Manual Focus: ${capabilities.supportsManualFocus} • Kelvin WB: ${capabilities.supportsKelvinWhiteBalance} • RAW DNG: ${capabilities.supportsRawDng} • HEIF: ${capabilities.supportsHeif}",
-                    color = DesignTokens.Colors.TextSecondary,
-                    fontSize = 11.sp
-                )
-                capabilities.lenses.forEach { lens ->
-                    Text(
-                        "• ${lens.label} (${lens.facing.name}/${lens.lensType.name}) | ${lens.hardwareLevel.name} | ISO ${lens.isoRange?.min ?: "-"}-${lens.isoRange?.max ?: "-"} | RAW=${lens.supportsRawSensor}",
-                        color = DesignTokens.Colors.TextMuted,
-                        fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace
-                    )
-                }
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(16.dp))
         }
-    }
-}
-
-@Composable
-private fun SectionCard(title: String, content: @Composable () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(DesignTokens.Radius.Lg))
-            .background(DesignTokens.Colors.BgSurface)
-            .border(1.dp, DesignTokens.Colors.BorderSubtle, RoundedCornerShape(DesignTokens.Radius.Lg))
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text(
-            text = title,
-            color = DesignTokens.Colors.AccentFilmAmber,
-            fontSize = 10.sp,
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Bold
-        )
-        content()
     }
 }
 
@@ -342,6 +430,26 @@ private fun ToggleRow(
             Text(title, color = DesignTokens.Colors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             Text(subtitle, color = DesignTokens.Colors.TextMuted, fontSize = 11.sp)
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(checkedThumbColor = DesignTokens.Colors.AccentFilmAmber)
+        )
     }
+}
+
+private fun permissionStatusLabel(status: PermissionStatus): String = when (status) {
+    PermissionStatus.NOT_REQUESTED -> "Not requested"
+    PermissionStatus.GRANTED -> "Granted"
+    PermissionStatus.DENIED -> "Denied"
+    PermissionStatus.PERMANENTLY_DENIED -> "Permanently denied"
+    PermissionStatus.REVOKED_BY_OS -> "Revoked by OS"
+}
+
+private fun permissionStatusColor(status: PermissionStatus): Color = when (status) {
+    PermissionStatus.GRANTED -> DesignTokens.Colors.StatusSuccess
+    PermissionStatus.REVOKED_BY_OS,
+    PermissionStatus.PERMANENTLY_DENIED,
+    PermissionStatus.DENIED -> DesignTokens.Colors.StatusDanger
+    PermissionStatus.NOT_REQUESTED -> DesignTokens.Colors.TextMuted
 }

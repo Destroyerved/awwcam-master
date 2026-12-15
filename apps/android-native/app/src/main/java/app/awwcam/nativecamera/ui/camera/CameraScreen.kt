@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,8 +28,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,16 +38,12 @@ import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -72,19 +67,20 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.awwcam.nativecamera.camera.capabilities.LensFacing
+import app.awwcam.nativecamera.camera.controller.CaptureFormat
 import app.awwcam.nativecamera.camera.controller.CaptureMode
 import app.awwcam.nativecamera.camera.controller.FlashSetting
+import app.awwcam.nativecamera.camera.controller.FocusModeSetting
+import app.awwcam.nativecamera.camera.controller.WhiteBalancePreset
 import app.awwcam.nativecamera.imaging.EditRecipe
-import app.awwcam.nativecamera.imaging.FilmProfile
 import app.awwcam.nativecamera.imaging.gl.LiveFilmPreviewView
 import app.awwcam.nativecamera.permissions.AppPermission
 import app.awwcam.nativecamera.permissions.PermissionStatus
@@ -130,8 +126,8 @@ fun CameraScreen(
     val cameraPermissionGranted = permissions.records[AppPermission.CAMERA]?.status == PermissionStatus.GRANTED
     val activeProfile = profiles.firstOrNull { it.id == params.filmProfileId } ?: profiles.firstOrNull()
 
-    var isProDrawerOpen by remember { mutableStateOf(false) }
-    var selectedFilmCategory by remember { mutableStateOf("all") }
+    var showProSheet by remember { mutableStateOf(false) }
+    var showFilmSheet by remember { mutableStateOf(false) }
     var focusTapNorm by remember { mutableStateOf<Offset?>(null) }
     var viewfinderSize by remember { mutableStateOf(IntSize(1080, 1440)) }
     var showShutterPulse by remember { mutableStateOf(false) }
@@ -207,6 +203,17 @@ fun CameraScreen(
         animationSpec = tween(DesignTokens.Motion.FadeFastMs),
         label = "shutterPulse"
     )
+
+    val hasActiveProSettings =
+        params.manualIso != null ||
+            params.manualExposureTimeNs != null ||
+            params.focusMode == FocusModeSetting.MANUAL ||
+            params.wbPreset == WhiteBalancePreset.MANUAL_KELVIN ||
+            params.hdrEnabled ||
+            params.nightMultiFrameEnabled ||
+            params.timerSeconds > 0 ||
+            params.aeLocked ||
+            params.captureFormat != CaptureFormat.JPEG
 
     Box(
         modifier = Modifier
@@ -352,18 +359,18 @@ fun CameraScreen(
             }
         }
 
-        // ── Top Tactile HUD Bar ──────────────────────────────────────────────
+        // ── Minimal Top HUD Bar ──────────────────────────────────────────────
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .background(
                     Brush.verticalGradient(
-                        listOf(DesignTokens.Colors.BgCanvas.copy(alpha = 0.86f), Color.Transparent)
+                        listOf(DesignTokens.Colors.BgCanvas.copy(alpha = 0.84f), Color.Transparent)
                     )
                 )
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -371,52 +378,49 @@ fun CameraScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    IconButton(
-                        onClick = {
-                            val order = FlashSetting.entries
-                            val next = order[(order.indexOf(params.flashSetting) + 1) % order.size]
-                            viewModel.updateCameraParameters { it.copy(flashSetting = next) }
-                        },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            imageVector = when (params.flashSetting) {
-                                FlashSetting.OFF -> Icons.Default.FlashOff
-                                FlashSetting.AUTO -> Icons.Default.FlashAuto
-                                else -> Icons.Default.FlashOn
+                    if (activeLens?.supportsFlash != false) {
+                        IconButton(
+                            onClick = {
+                                val order = FlashSetting.entries
+                                val next = order[(order.indexOf(params.flashSetting) + 1) % order.size]
+                                viewModel.updateCameraParameters { it.copy(flashSetting = next) }
                             },
-                            contentDescription = "Flash",
-                            tint = if (params.flashSetting == FlashSetting.OFF) DesignTokens.Colors.TextSecondary else DesignTokens.Colors.AccentFilmAmber
-                        )
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = when (params.flashSetting) {
+                                    FlashSetting.OFF -> Icons.Default.FlashOff
+                                    FlashSetting.AUTO -> Icons.Default.FlashAuto
+                                    else -> Icons.Default.FlashOn
+                                },
+                                contentDescription = "Flash",
+                                tint = if (params.flashSetting == FlashSetting.OFF) DesignTokens.Colors.TextSecondary
+                                else DesignTokens.Colors.AccentFilmAmber
+                            )
+                        }
                     }
 
-                    Text(
-                        text = params.captureFormat.shortLabel,
-                        color = DesignTokens.Colors.TextPrimary,
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(DesignTokens.Radius.Sm))
-                            .background(DesignTokens.Colors.BgSurfaceElevated.copy(alpha = 0.85f))
-                            .border(1.dp, DesignTokens.Colors.BorderSubtle, RoundedCornerShape(DesignTokens.Radius.Sm))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-
-                    Text(
-                        text = activeLens?.hardwareLevel?.name ?: "HAL",
-                        color = DesignTokens.Colors.AccentHudCyan,
-                        fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(DesignTokens.Radius.Sm))
-                            .background(DesignTokens.Colors.BgCanvas.copy(alpha = 0.7f))
-                            .padding(horizontal = 6.dp, vertical = 4.dp)
-                    )
-
+                    if (params.captureFormat != CaptureFormat.JPEG) {
+                        StatusBadge(
+                            text = params.captureFormat.shortLabel,
+                            color = DesignTokens.Colors.TextPrimary
+                        )
+                    }
+                    if (params.timerSeconds > 0) {
+                        StatusBadge(
+                            text = "TIMER ${params.timerSeconds}s",
+                            color = DesignTokens.Colors.AccentFilmAmber
+                        )
+                    }
+                    if (params.aeLocked) {
+                        StatusBadge(
+                            text = "AE LOCK",
+                            color = DesignTokens.Colors.AccentFilmAmber
+                        )
+                    }
                     if (isRecording) {
                         val secs = (recordingMs / 1000L).toInt()
                         Text(
@@ -424,20 +428,28 @@ fun CameraScreen(
                             color = DesignTokens.Colors.StatusDanger,
                             fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(start = 4.dp)
                         )
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    IconButton(onClick = onNavigateToControlLayout, modifier = Modifier.size(36.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = { showProSheet = true },
+                        modifier = Modifier.size(48.dp)
+                    ) {
                         Icon(
                             imageVector = Icons.Default.Tune,
-                            contentDescription = "Control Layout",
-                            tint = DesignTokens.Colors.TextPrimary
+                            contentDescription = "Pro Controls",
+                            tint = if (hasActiveProSettings || showProSheet) DesignTokens.Colors.AccentFilmAmber
+                            else DesignTokens.Colors.TextPrimary
                         )
                     }
-                    IconButton(onClick = onNavigateToSettings, modifier = Modifier.size(36.dp)) {
+                    IconButton(
+                        onClick = onNavigateToSettings,
+                        modifier = Modifier.size(48.dp)
+                    ) {
                         Icon(
                             imageVector = Icons.Default.Settings,
                             contentDescription = "Settings",
@@ -462,18 +474,24 @@ fun CameraScreen(
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    // Optical / Digital zoom badge
-                    val isOptical = activeLens?.opticalZoomStops?.any { abs(it - params.zoomRatio) < 0.08f } ?: (abs(params.zoomRatio - 1f) < 0.08f)
-                    Text(
-                        text = "${"%.1f".format(params.zoomRatio)}x ${if (isOptical) "OPT" else "DIG"}",
-                        color = if (isOptical) DesignTokens.Colors.TextPrimary else DesignTokens.Colors.AccentFilmAmber,
-                        fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .background(DesignTokens.Colors.BgCanvas.copy(alpha = 0.72f), RoundedCornerShape(DesignTokens.Radius.Sm))
-                            .padding(horizontal = 6.dp, vertical = 3.dp)
-                    )
+                    val isOptical = activeLens?.opticalZoomStops?.any {
+                        abs(it - params.zoomRatio) < 0.08f
+                    } ?: (abs(params.zoomRatio - 1f) < 0.08f)
+                    if (abs(params.zoomRatio - 1f) > 0.05f || !isOptical) {
+                        Text(
+                            text = "${"%.1f".format(params.zoomRatio)}x ${if (isOptical) "OPT" else "DIG"}",
+                            color = if (isOptical) DesignTokens.Colors.TextPrimary else DesignTokens.Colors.AccentFilmAmber,
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .background(
+                                    DesignTokens.Colors.BgCanvas.copy(alpha = 0.72f),
+                                    RoundedCornerShape(DesignTokens.Radius.Pill)
+                                )
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
                     if (params.zebraEnabled && metrics.highlightClippingPercent > 0.5f) {
                         Text(
                             text = "ZEBRA ${metrics.highlightClippingPercent.roundToInt()}%",
@@ -481,8 +499,11 @@ fun CameraScreen(
                             fontSize = 9.sp,
                             fontFamily = FontFamily.Monospace,
                             modifier = Modifier
-                                .background(DesignTokens.Colors.BgCanvas.copy(alpha = 0.75f), RoundedCornerShape(DesignTokens.Radius.Sm))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                .background(
+                                    DesignTokens.Colors.BgCanvas.copy(alpha = 0.75f),
+                                    RoundedCornerShape(DesignTokens.Radius.Pill)
+                                )
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
                 }
@@ -496,14 +517,17 @@ fun CameraScreen(
                         fontSize = 11.sp,
                         modifier = Modifier
                             .align(Alignment.CenterHorizontally)
-                            .background(DesignTokens.Colors.BgSurfaceOverlay.copy(alpha = 0.92f), RoundedCornerShape(DesignTokens.Radius.Pill))
-                            .padding(horizontal = 12.dp, vertical = 5.dp)
+                            .background(
+                                DesignTokens.Colors.BgSurfaceOverlay.copy(alpha = 0.94f),
+                                RoundedCornerShape(DesignTokens.Radius.Pill)
+                            )
+                            .padding(horizontal = 14.dp, vertical = 6.dp)
                     )
                 }
             }
         }
 
-        // ── Bottom Film Deck, Pro Controls & Tactile Shutter ─────────────────
+        // ── Compact Bottom Capture Deck ──────────────────────────────────────
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -514,136 +538,57 @@ fun CameraScreen(
                     )
                 )
                 .navigationBarsPadding()
-                .padding(bottom = 12.dp),
+                .padding(top = 8.dp, bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Optical Lens Stops bar
-            val backLenses = capabilities.lensesForFacing(activeLens?.facing ?: LensFacing.BACK)
-            if (backLenses.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    backLenses.forEach { lens ->
-                        val selected = lens.id == activeLens?.id
-                        Text(
-                            text = lens.label,
-                            color = if (selected) DesignTokens.Colors.BgCanvas else DesignTokens.Colors.TextPrimary,
-                            fontSize = 10.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(DesignTokens.Radius.Pill))
-                                .background(
-                                    if (selected) DesignTokens.Colors.AccentFilmAmber
-                                    else DesignTokens.Colors.BgSurfaceElevated.copy(alpha = 0.8f)
-                                )
-                                .clickable { viewModel.switchLens(lens.id) }
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-                }
-            }
-
-            // Configurable Expert RAW Control Tray
-            ProControlsTray(
-                layout = layout,
-                resolvedControls = resolvedControls,
-                activeLens = activeLens,
-                allLenses = capabilities.lenses,
-                params = params,
-                isDrawerOpen = isProDrawerOpen,
-                onToggleDrawer = { isProDrawerOpen = !isProDrawerOpen },
-                onOpenLayoutEditor = onNavigateToControlLayout,
-                onSelectPreset = viewModel::selectControlPreset,
-                onUpdateParams = viewModel::updateCameraParameters,
-                onSelectLens = viewModel::switchLens
+            // Compact film strip; categories, favorites and mix live in the picker sheet
+            FilmStrip(
+                profiles = profiles,
+                selectedProfileId = params.filmProfileId,
+                filmStrength = params.filmStrength,
+                onSelectProfile = { viewModel.selectFilmProfile(it) },
+                onOpenPicker = { showFilmSheet = true }
             )
 
-            // Film Category Filter + Strength Slider
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                val categories = remember(profiles) {
-                    listOf("all", "favorites") + profiles.map { it.category }.distinct()
-                }
+            // Optical lens stops (only shown when the active facing really has multiple lenses)
+            val facingLenses = capabilities.lensesForFacing(activeLens?.facing ?: LensFacing.BACK)
+            if (facingLenses.size > 1) {
                 Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    categories.forEach { cat ->
-                        val selected = selectedFilmCategory == cat
-                        Text(
-                            text = cat.uppercase(),
-                            color = if (selected) DesignTokens.Colors.AccentFilmAmber else DesignTokens.Colors.TextMuted,
-                            fontSize = 9.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
+                    facingLenses.forEach { lens ->
+                        val selected = lens.id == activeLens?.id
+                        Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(DesignTokens.Radius.Sm))
-                                .background(
-                                    if (selected) DesignTokens.Colors.BgSurfaceOverlay
-                                    else Color.Transparent
+                                .defaultMinSize(
+                                    minWidth = DesignTokens.Spacing.MinTouchTargetDp,
+                                    minHeight = DesignTokens.Spacing.MinTouchTargetDp
                                 )
-                                .clickable { selectedFilmCategory = cat }
-                                .padding(horizontal = 6.dp, vertical = 3.dp)
-                        )
+                                .clip(RoundedCornerShape(DesignTokens.Radius.Pill))
+                                .clickable { viewModel.switchLens(lens.id) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = lens.label,
+                                color = if (selected) DesignTokens.Colors.BgCanvas else DesignTokens.Colors.TextPrimary,
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(DesignTokens.Radius.Pill))
+                                    .background(
+                                        if (selected) DesignTokens.Colors.AccentFilmAmber
+                                        else DesignTokens.Colors.BgSurfaceElevated.copy(alpha = 0.85f)
+                                    )
+                                    .padding(horizontal = 14.dp, vertical = 7.dp)
+                            )
+                        }
                     }
-                }
-
-                Text(
-                    text = "MIX ${(params.filmStrength * 100).roundToInt()}%",
-                    color = DesignTokens.Colors.TextSecondary,
-                    fontSize = 10.sp,
-                    fontFamily = FontFamily.Monospace
-                )
-            }
-
-            // Film Strength fine slider
-            Slider(
-                value = params.filmStrength,
-                onValueChange = { s -> viewModel.updateCameraParameters { it.copy(filmStrength = s) } },
-                valueRange = 0f..1f,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .height(22.dp),
-                colors = SliderDefaults.colors(
-                    thumbColor = DesignTokens.Colors.AccentFilmAmber,
-                    activeTrackColor = DesignTokens.Colors.AccentFilmAmber,
-                    inactiveTrackColor = DesignTokens.Colors.BorderSubtle
-                )
-            )
-
-            // Film Carousel (18 stocks + custom variations)
-            val filteredProfiles = remember(profiles, selectedFilmCategory, favoriteIds) {
-                when (selectedFilmCategory) {
-                    "all" -> profiles
-                    "favorites" -> profiles.filter { favoriteIds.contains(it.id) }.ifEmpty { profiles }
-                    else -> profiles.filter { it.category == selectedFilmCategory }
-                }
-            }
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(filteredProfiles, key = { it.id }) { film ->
-                    val isSelected = film.id == params.filmProfileId
-                    val isFav = favoriteIds.contains(film.id)
-                    FilmStockCard(
-                        profile = film,
-                        selected = isSelected,
-                        isFavorite = isFav,
-                        onSelect = { viewModel.selectFilmProfile(film) },
-                        onToggleFavorite = { viewModel.toggleFavoriteFilm(film.id) }
-                    )
                 }
             }
 
@@ -652,22 +597,40 @@ fun CameraScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 CaptureMode.entries.forEach { mode ->
                     val active = params.captureMode == mode
-                    Text(
-                        text = mode.label,
-                        color = if (active) DesignTokens.Colors.AccentFilmAmber else DesignTokens.Colors.TextMuted,
-                        fontSize = 12.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(DesignTokens.Radius.Sm))
-                            .clickable { viewModel.updateCameraParameters { it.copy(captureMode = mode) } }
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
+                            .defaultMinSize(
+                                minWidth = DesignTokens.Spacing.MinTouchTargetDp,
+                                minHeight = DesignTokens.Spacing.MinTouchTargetDp
+                            )
+                            .clip(RoundedCornerShape(DesignTokens.Radius.Pill))
+                            .clickable {
+                                viewModel.updateCameraParameters { it.copy(captureMode = mode) }
+                                if (mode == CaptureMode.PRO) showProSheet = true
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = mode.label,
+                            color = if (active) DesignTokens.Colors.AccentFilmAmber else DesignTokens.Colors.TextSecondary,
+                            fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(DesignTokens.Radius.Pill))
+                                .background(
+                                    if (active) DesignTokens.Colors.BgSurfaceElevated
+                                    else Color.Transparent
+                                )
+                                .padding(horizontal = 14.dp, vertical = 7.dp)
+                        )
+                    }
                 }
             }
 
@@ -675,7 +638,7 @@ fun CameraScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 4.dp),
+                    .padding(horizontal = 24.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -683,7 +646,7 @@ fun CameraScreen(
                 val latestPhoto = photos.firstOrNull()
                 Box(
                     modifier = Modifier
-                        .size(52.dp)
+                        .size(48.dp)
                         .clip(RoundedCornerShape(DesignTokens.Radius.Md))
                         .background(DesignTokens.Colors.BgSurfaceElevated)
                         .border(1.dp, DesignTokens.Colors.BorderStrong, RoundedCornerShape(DesignTokens.Radius.Md))
@@ -701,7 +664,8 @@ fun CameraScreen(
                         Icon(
                             imageVector = Icons.Default.PhotoLibrary,
                             contentDescription = "Open Gallery",
-                            tint = DesignTokens.Colors.TextSecondary
+                            tint = DesignTokens.Colors.TextSecondary,
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
@@ -756,7 +720,7 @@ fun CameraScreen(
                 IconButton(
                     onClick = { viewModel.flipFrontBackCamera() },
                     modifier = Modifier
-                        .size(52.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .background(DesignTokens.Colors.BgSurfaceElevated)
                         .border(1.dp, DesignTokens.Colors.BorderSubtle, CircleShape)
@@ -764,11 +728,50 @@ fun CameraScreen(
                     Icon(
                         imageVector = Icons.Default.Cameraswitch,
                         contentDescription = "Switch Front/Back Camera",
-                        tint = DesignTokens.Colors.TextPrimary
+                        tint = DesignTokens.Colors.TextPrimary,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
             }
         }
+    }
+
+    // ── Pro Controls Sheet ───────────────────────────────────────────────────
+    if (showProSheet) {
+        ProControlsSheet(
+            layout = layout,
+            resolvedControls = resolvedControls,
+            activeLens = activeLens,
+            allLenses = capabilities.lenses,
+            params = params,
+            onDismiss = { showProSheet = false },
+            onOpenLayoutEditor = {
+                showProSheet = false
+                onNavigateToControlLayout()
+            },
+            onSelectPreset = viewModel::selectControlPreset,
+            onUpdateParams = viewModel::updateCameraParameters,
+            onSelectLens = viewModel::switchLens
+        )
+    }
+
+    // ── Film Picker Sheet ────────────────────────────────────────────────────
+    if (showFilmSheet) {
+        FilmPickerSheet(
+            profiles = profiles,
+            favoriteIds = favoriteIds,
+            selectedProfileId = params.filmProfileId,
+            filmStrength = params.filmStrength,
+            onSelectProfile = { profile ->
+                viewModel.selectFilmProfile(profile)
+                showFilmSheet = false
+            },
+            onToggleFavorite = { id -> viewModel.toggleFavoriteFilm(id) },
+            onStrengthChange = { strength ->
+                viewModel.updateCameraParameters { it.copy(filmStrength = strength) }
+            },
+            onDismiss = { showFilmSheet = false }
+        )
     }
 
     // ── Contextual Permission Prompts ────────────────────────────────────────
@@ -821,81 +824,19 @@ fun CameraScreen(
 }
 
 @Composable
-private fun FilmStockCard(
-    profile: FilmProfile,
-    selected: Boolean,
-    isFavorite: Boolean,
-    onSelect: () -> Unit,
-    onToggleFavorite: () -> Unit
-) {
-    val accent = when (profile.category) {
-        "retro" -> Color(0xFF4A7A8C)
-        "analog" -> Color(0xFFD98A3D)
-        "disposable" -> Color(0xFF3E6B47)
-        "vintage" -> Color(0xFFC9A66B)
-        "cinematic" -> Color(0xFF2D6F7A)
-        "experimental" -> Color(0xFFA84C8C)
-        "black-and-white" -> Color(0xFF52525B)
-        else -> Color(0xFF6B8574)
-    }
-
-    Column(
+private fun StatusBadge(text: String, color: Color) {
+    Text(
+        text = text,
+        color = color,
+        fontSize = 10.sp,
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.Bold,
         modifier = Modifier
-            .width(86.dp)
-            .clip(RoundedCornerShape(DesignTokens.Radius.Md))
-            .background(if (selected) DesignTokens.Colors.BgSurfaceOverlay else DesignTokens.Colors.BgSurface)
-            .border(
-                width = if (selected) 1.5.dp else 1.dp,
-                color = if (selected) DesignTokens.Colors.AccentFilmAmber else DesignTokens.Colors.BorderSubtle,
-                shape = RoundedCornerShape(DesignTokens.Radius.Md)
-            )
-            .clickable(onClick = onSelect)
-            .padding(6.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(DesignTokens.Radius.Sm))
-                    .background(accent.copy(alpha = 0.35f))
-                    .padding(horizontal = 4.dp, vertical = 1.dp)
-            ) {
-                Text(
-                    text = profile.code,
-                    color = DesignTokens.Colors.TextPrimary,
-                    fontSize = 9.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            Icon(
-                imageVector = if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
-                contentDescription = "Favorite",
-                tint = if (isFavorite) DesignTokens.Colors.AccentFilmAmber else DesignTokens.Colors.TextMuted,
-                modifier = Modifier
-                    .size(14.dp)
-                    .clickable(onClick = onToggleFavorite)
-            )
-        }
-        Text(
-            text = profile.name,
-            color = DesignTokens.Colors.TextPrimary,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            text = profile.format,
-            color = DesignTokens.Colors.TextMuted,
-            fontSize = 8.sp,
-            fontFamily = FontFamily.Monospace
-        )
-    }
+            .clip(RoundedCornerShape(DesignTokens.Radius.Pill))
+            .background(DesignTokens.Colors.BgSurfaceElevated.copy(alpha = 0.85f))
+            .border(1.dp, DesignTokens.Colors.BorderSubtle, RoundedCornerShape(DesignTokens.Radius.Pill))
+            .padding(horizontal = 9.dp, vertical = 5.dp)
+    )
 }
 
 @Composable

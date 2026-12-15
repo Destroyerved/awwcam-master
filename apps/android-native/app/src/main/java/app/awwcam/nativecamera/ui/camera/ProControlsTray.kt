@@ -1,29 +1,35 @@
 package app.awwcam.nativecamera.ui.camera
 
 import android.hardware.camera2.CaptureRequest
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,37 +55,86 @@ import app.awwcam.nativecamera.procontrols.ControlCategory
 import app.awwcam.nativecamera.procontrols.ControlPresetId
 import app.awwcam.nativecamera.procontrols.ProControlId
 import app.awwcam.nativecamera.procontrols.ResolvedProControl
+import app.awwcam.nativecamera.ui.components.AwwcamChip
+import app.awwcam.nativecamera.ui.components.DarkroomSectionLabel
 import app.awwcam.nativecamera.ui.theme.DesignTokens
 import kotlin.math.roundToInt
 
+/**
+ * Full expert control panel hosted in a modal bottom sheet so the viewfinder
+ * stays free of persistent pro-control rows and category drawers.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProControlsTray(
+fun ProControlsSheet(
     layout: CameraControlLayout,
     resolvedControls: List<ResolvedProControl>,
     activeLens: LensCapability?,
     allLenses: List<LensCapability>,
     params: ActiveCameraParameters,
-    isDrawerOpen: Boolean,
-    onToggleDrawer: () -> Unit,
+    onDismiss: () -> Unit,
     onOpenLayoutEditor: () -> Unit,
     onSelectPreset: (ControlPresetId) -> Unit,
     onUpdateParams: ((ActiveCameraParameters) -> ActiveCameraParameters) -> Unit,
     onSelectLens: (String) -> Unit
 ) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedControlId by remember { mutableStateOf<ProControlId?>(null) }
     var selectedCategory by remember { mutableStateOf(ControlCategory.EXPOSURE) }
 
     val quickPins = resolvedControls.filter { it.isPinnedQuickAccess }
     val selectedResolved = resolvedControls.firstOrNull { it.id == selectedControlId }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = DesignTokens.Colors.BgSurface
     ) {
-        // Active control value adjuster card
-        AnimatedVisibility(visible = selectedResolved != null) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "Pro Controls",
+                        color = DesignTokens.Colors.TextPrimary,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "${layout.presetName} preset",
+                        color = DesignTokens.Colors.TextMuted,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+                TextButton(onClick = onOpenLayoutEditor) {
+                    Icon(
+                        imageVector = Icons.Default.Tune,
+                        contentDescription = null,
+                        tint = DesignTokens.Colors.AccentHudCyan,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "Customize",
+                        color = DesignTokens.Colors.AccentHudCyan,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+
             selectedResolved?.let { control ->
                 ActiveControlDetailBar(
                     control = control,
@@ -91,185 +146,99 @@ fun ProControlsTray(
                     onClose = { selectedControlId = null }
                 )
             }
-        }
 
-        // Expandable categorized 8-category Expert RAW drawer
-        AnimatedVisibility(visible = isDrawerOpen) {
-            Column(
+            DarkroomSectionLabel(text = "PRESETS")
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(
-                        DesignTokens.Colors.BgSurface.copy(alpha = 0.94f),
-                        RoundedCornerShape(DesignTokens.Radius.Lg)
-                    )
-                    .border(
-                        1.dp,
-                        DesignTokens.Colors.BorderSubtle,
-                        RoundedCornerShape(DesignTokens.Radius.Lg)
-                    )
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        ControlPresetId.entries.filter { it != ControlPresetId.CUSTOM }.forEach { preset ->
-                            val active = layout.presetId == preset
-                            Text(
-                                text = preset.displayName.uppercase(),
-                                color = if (active) DesignTokens.Colors.BgCanvas else DesignTokens.Colors.TextSecondary,
-                                fontSize = 10.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(DesignTokens.Radius.Sm))
-                                    .background(
-                                        if (active) DesignTokens.Colors.AccentFilmAmber
-                                        else DesignTokens.Colors.BgSurfaceOverlay
-                                    )
-                                    .clickable { onSelectPreset(preset) }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "CUSTOMIZE",
-                        color = DesignTokens.Colors.AccentHudCyan,
-                        fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(DesignTokens.Radius.Sm))
-                            .border(1.dp, DesignTokens.Colors.AccentHudCyan.copy(alpha = 0.5f), RoundedCornerShape(DesignTokens.Radius.Sm))
-                            .clickable(onClick = onOpenLayoutEditor)
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                ControlPresetId.entries.filter { it != ControlPresetId.CUSTOM }.forEach { preset ->
+                    SelectableChip(
+                        label = preset.displayName,
+                        active = layout.presetId == preset,
+                        onClick = { onSelectPreset(preset) }
                     )
                 }
+            }
 
-                // 8 Category tabs
+            if (quickPins.isNotEmpty()) {
+                DarkroomSectionLabel(text = "QUICK CONTROLS")
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    ControlCategory.entries.forEach { cat ->
-                        val active = selectedCategory == cat
-                        Text(
-                            text = cat.title,
-                            color = if (active) DesignTokens.Colors.TextPrimary else DesignTokens.Colors.TextMuted,
-                            fontSize = 11.sp,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(DesignTokens.Radius.Md))
-                                .background(
-                                    if (active) DesignTokens.Colors.BgSurfaceOverlay
-                                    else DesignTokens.Colors.BgCanvas
-                                )
-                                .clickable { selectedCategory = cat }
-                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                    quickPins.forEach { item ->
+                        ControlChip(
+                            control = item,
+                            valueLabel = formatControlReadout(item.id, params, activeLens),
+                            selected = selectedControlId == item.id,
+                            onClick = {
+                                selectedControlId = if (selectedControlId == item.id) null else item.id
+                            }
                         )
                     }
                 }
-
-                // Controls inside selected category
-                val categoryControls = resolvedControls.filter {
-                    it.isVisibleInTray && it.id.category == selectedCategory
-                }
-                if (categoryControls.isEmpty()) {
-                    Text(
-                        text = "No enabled controls in ${selectedCategory.title}. Tap CUSTOMIZE to enable.",
-                        color = DesignTokens.Colors.TextMuted,
-                        fontSize = 11.sp
-                    )
-                } else {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        categoryControls.forEach { item ->
-                            ControlChip(
-                                control = item,
-                                valueLabel = formatControlReadout(item.id, params, activeLens),
-                                selected = selectedControlId == item.id,
-                                onClick = {
-                                    selectedControlId = if (selectedControlId == item.id) null else item.id
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Quick-access pinned bar
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(DesignTokens.Radius.Md))
-                    .background(
-                        if (isDrawerOpen) DesignTokens.Colors.AccentFilmAmber
-                        else DesignTokens.Colors.BgSurface.copy(alpha = 0.85f)
-                    )
-                    .border(1.dp, DesignTokens.Colors.BorderSubtle, RoundedCornerShape(DesignTokens.Radius.Md))
-                    .clickable(onClick = onToggleDrawer)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Tune,
-                        contentDescription = "Pro Controls Drawer",
-                        tint = if (isDrawerOpen) DesignTokens.Colors.BgCanvas else DesignTokens.Colors.TextPrimary,
-                        modifier = Modifier.height(14.dp)
-                    )
-                    Text(
-                        text = layout.presetName.uppercase().take(6),
-                        color = if (isDrawerOpen) DesignTokens.Colors.BgCanvas else DesignTokens.Colors.TextPrimary,
-                        fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
             }
 
+            DarkroomSectionLabel(text = "ALL CONTROLS")
             Row(
                 modifier = Modifier
-                    .weight(1f)
+                    .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                quickPins.forEach { item ->
-                    ControlChip(
-                        control = item,
-                        valueLabel = formatControlReadout(item.id, params, activeLens),
-                        selected = selectedControlId == item.id,
-                        onClick = {
-                            selectedControlId = if (selectedControlId == item.id) null else item.id
-                        }
+                ControlCategory.entries.forEach { cat ->
+                    SelectableChip(
+                        label = cat.title,
+                        active = selectedCategory == cat,
+                        onClick = { selectedCategory = cat }
                     )
+                }
+            }
+
+            val categoryControls = resolvedControls.filter {
+                it.isVisibleInTray && it.id.category == selectedCategory
+            }
+            if (categoryControls.isEmpty()) {
+                Text(
+                    text = "No enabled controls in ${selectedCategory.title}. Tap Customize to enable them.",
+                    color = DesignTokens.Colors.TextMuted,
+                    fontSize = 12.sp
+                )
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    categoryControls.forEach { item ->
+                        ControlChip(
+                            control = item,
+                            valueLabel = formatControlReadout(item.id, params, activeLens),
+                            selected = selectedControlId == item.id,
+                            onClick = {
+                                selectedControlId = if (selectedControlId == item.id) null else item.id
+                            }
+                        )
+                    }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun SelectableChip(
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit
+) {
+    AwwcamChip(label = label, selected = active, onClick = onClick)
 }
 
 @Composable
@@ -283,7 +252,7 @@ private fun ControlChip(
     val bg = when {
         selected -> DesignTokens.Colors.BgSurfaceOverlay
         isUnavailable -> DesignTokens.Colors.BgCanvas.copy(alpha = 0.65f)
-        else -> DesignTokens.Colors.BgSurface.copy(alpha = 0.84f)
+        else -> DesignTokens.Colors.BgSurfaceElevated
     }
     val borderColor = when {
         selected -> DesignTokens.Colors.AccentFilmAmber
@@ -293,29 +262,31 @@ private fun ControlChip(
 
     Column(
         modifier = Modifier
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(DesignTokens.Radius.Md))
             .background(bg)
             .border(1.dp, borderColor, RoundedCornerShape(DesignTokens.Radius.Md))
             .clickable(onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 5.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             if (isUnavailable) {
                 Icon(
                     imageVector = Icons.Default.Lock,
                     contentDescription = "Unsupported",
                     tint = DesignTokens.Colors.TextMuted,
-                    modifier = Modifier.height(10.dp)
+                    modifier = Modifier.size(11.dp)
                 )
             }
             Text(
                 text = control.id.shortLabel,
                 color = if (isUnavailable) DesignTokens.Colors.TextMuted else DesignTokens.Colors.TextSecondary,
-                fontSize = 9.sp,
+                fontSize = 10.sp,
                 fontFamily = FontFamily.Monospace
             )
             if (control.modeBadge.isNotEmpty()) {
@@ -326,7 +297,7 @@ private fun ControlChip(
                         "N/A" -> DesignTokens.Colors.StatusDanger.copy(alpha = 0.8f)
                         else -> DesignTokens.Colors.AccentHudCyan
                     },
-                    fontSize = 8.sp,
+                    fontSize = 9.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold
                 )
@@ -335,7 +306,7 @@ private fun ControlChip(
         Text(
             text = if (isUnavailable) "AUTO" else valueLabel,
             color = if (isUnavailable) DesignTokens.Colors.TextMuted else DesignTokens.Colors.TextPrimary,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.SemiBold
         )
@@ -355,30 +326,38 @@ private fun ActiveControlDetailBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(DesignTokens.Colors.BgSurface.copy(alpha = 0.94f), RoundedCornerShape(DesignTokens.Radius.Lg))
+            .background(DesignTokens.Colors.BgSurfaceElevated, RoundedCornerShape(DesignTokens.Radius.Lg))
             .border(1.dp, DesignTokens.Colors.BorderStrong, RoundedCornerShape(DesignTokens.Radius.Lg))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "${control.id.label} • ${formatControlReadout(control.id, params, activeLens)}",
-                color = DesignTokens.Colors.TextPrimary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = "DONE",
-                color = DesignTokens.Colors.AccentFilmAmber,
-                fontSize = 11.sp,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable(onClick = onClose)
-            )
+            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                Text(
+                    text = control.id.label,
+                    color = DesignTokens.Colors.TextPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = formatControlReadout(control.id, params, activeLens),
+                    color = DesignTokens.Colors.AccentFilmAmber,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+            TextButton(onClick = onClose) {
+                Text(
+                    text = "Done",
+                    color = DesignTokens.Colors.AccentFilmAmber,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
 
         val avail = control.availability
@@ -386,9 +365,16 @@ private fun ActiveControlDetailBar(
             Text(
                 text = "Hardware note: ${avail.shortReason}. Running in honest AUTO.",
                 color = DesignTokens.Colors.StatusWarning,
-                fontSize = 11.sp
+                fontSize = 12.sp
             )
             return@Column
+        }
+        if (avail is ControlAvailability.AutoOnly) {
+            Text(
+                text = avail.reason,
+                color = DesignTokens.Colors.TextMuted,
+                fontSize = 11.sp
+            )
         }
 
         when (control.id) {
@@ -413,10 +399,7 @@ private fun ActiveControlDetailBar(
                             },
                             valueRange = range.min.toFloat()..range.max.toFloat(),
                             modifier = Modifier.weight(1f),
-                            colors = SliderDefaults.colors(
-                                thumbColor = DesignTokens.Colors.AccentFilmAmber,
-                                activeTrackColor = DesignTokens.Colors.AccentFilmAmber
-                            )
+                            colors = amberSliderColors()
                         )
                     }
                 }
@@ -429,10 +412,7 @@ private fun ActiveControlDetailBar(
                         1_000_000_000L, 500_000_000L, 250_000_000L, 125_000_000L, 66_666_666L,
                         33_333_333L, 16_666_666L, 8_000_000L, 4_000_000L, 2_000_000L, 1_000_000L, 500_000L, 250_000L
                     ).filter { it in expRange.min..expRange.max }
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
+                    ChipRow {
                         ToggleMiniChip("AUTO", params.manualExposureTimeNs == null) {
                             onUpdateParams { it.copy(manualExposureTimeNs = null) }
                         }
@@ -453,10 +433,7 @@ private fun ActiveControlDetailBar(
                         value = params.evIndex.toFloat(),
                         onValueChange = { v -> onUpdateParams { it.copy(evIndex = v.roundToInt()) } },
                         valueRange = evRange.min.toFloat()..evRange.max.toFloat(),
-                        colors = SliderDefaults.colors(
-                            thumbColor = DesignTokens.Colors.AccentFilmAmber,
-                            activeTrackColor = DesignTokens.Colors.AccentFilmAmber
-                        )
+                        colors = amberSliderColors()
                     )
                 }
             }
@@ -468,7 +445,7 @@ private fun ActiveControlDetailBar(
             }
 
             ProControlId.FOCUS_MODE -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ChipRow {
                     FocusModeSetting.entries.forEach { fm ->
                         val supported = fm != FocusModeSetting.MANUAL || activeLens?.supportsManualFocus == true
                         if (supported) {
@@ -495,10 +472,7 @@ private fun ActiveControlDetailBar(
                         onUpdateParams { it.copy(focusMode = FocusModeSetting.MANUAL, manualFocusDiopters = d) }
                     },
                     valueRange = 0f..maxD,
-                    colors = SliderDefaults.colors(
-                        thumbColor = DesignTokens.Colors.AccentHudCyan,
-                        activeTrackColor = DesignTokens.Colors.AccentHudCyan
-                    )
+                    colors = cyanSliderColors()
                 )
             }
 
@@ -509,10 +483,7 @@ private fun ActiveControlDetailBar(
             }
 
             ProControlId.WB_PRESET -> {
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
+                ChipRow {
                     WhiteBalancePreset.entries.forEach { preset ->
                         if (preset != WhiteBalancePreset.MANUAL_KELVIN || activeLens?.supportsKelvinWhiteBalance == true) {
                             ToggleMiniChip(preset.label, params.wbPreset == preset) {
@@ -532,10 +503,7 @@ private fun ActiveControlDetailBar(
                         }
                     },
                     valueRange = 2300f..8500f,
-                    colors = SliderDefaults.colors(
-                        thumbColor = DesignTokens.Colors.AccentFilmAmber,
-                        activeTrackColor = DesignTokens.Colors.AccentFilmAmber
-                    )
+                    colors = amberSliderColors()
                 )
             }
 
@@ -550,10 +518,7 @@ private fun ActiveControlDetailBar(
             }
 
             ProControlId.LENS_SWITCHER -> {
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
+                ChipRow {
                     allLenses.forEach { lens ->
                         ToggleMiniChip(lens.label, activeLens?.id == lens.id) {
                             onSelectLens(lens.id)
@@ -572,7 +537,7 @@ private fun ActiveControlDetailBar(
             }
 
             ProControlId.FLASH_MODE -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ChipRow {
                     FlashSetting.entries.forEach { fs ->
                         ToggleMiniChip(fs.label, params.flashSetting == fs) {
                             onUpdateParams { it.copy(flashSetting = fs) }
@@ -582,7 +547,7 @@ private fun ActiveControlDetailBar(
             }
 
             ProControlId.CAPTURE_FORMAT -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ChipRow {
                     ToggleMiniChip("JPEG", params.captureFormat == CaptureFormat.JPEG) {
                         onUpdateParams { it.copy(captureFormat = CaptureFormat.JPEG) }
                     }
@@ -603,7 +568,7 @@ private fun ActiveControlDetailBar(
             }
 
             ProControlId.ASPECT_RATIO -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ChipRow {
                     listOf("4:3", "3:2", "1:1", "16:9", "4:5").forEach { ratio ->
                         ToggleMiniChip(ratio, params.aspectRatio == ratio) {
                             onUpdateParams { it.copy(aspectRatio = ratio) }
@@ -623,15 +588,12 @@ private fun ActiveControlDetailBar(
                     value = params.filmStrength,
                     onValueChange = { s -> onUpdateParams { it.copy(filmStrength = s) } },
                     valueRange = 0f..1f,
-                    colors = SliderDefaults.colors(
-                        thumbColor = DesignTokens.Colors.AccentFilmAmber,
-                        activeTrackColor = DesignTokens.Colors.AccentFilmAmber
-                    )
+                    colors = amberSliderColors()
                 )
             }
 
             ProControlId.SHARPENING -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ChipRow {
                     listOf(
                         "OFF" to CaptureRequest.EDGE_MODE_OFF,
                         "FAST" to CaptureRequest.EDGE_MODE_FAST,
@@ -645,7 +607,7 @@ private fun ActiveControlDetailBar(
             }
 
             ProControlId.NOISE_REDUCTION -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ChipRow {
                     listOf(
                         "OFF" to CaptureRequest.NOISE_REDUCTION_MODE_OFF,
                         "FAST" to CaptureRequest.NOISE_REDUCTION_MODE_FAST,
@@ -679,7 +641,7 @@ private fun ActiveControlDetailBar(
             }
 
             ProControlId.GRID_OVERLAY -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ChipRow {
                     GridOverlayMode.entries.forEach { gm ->
                         ToggleMiniChip(gm.label, params.gridOverlayMode == gm) {
                             onUpdateParams { it.copy(gridOverlayMode = gm) }
@@ -707,7 +669,7 @@ private fun ActiveControlDetailBar(
             }
 
             ProControlId.SHUTTER_TIMER -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ChipRow {
                     listOf(0, 3, 10).forEach { sec ->
                         ToggleMiniChip(if (sec == 0) "OFF" else "${sec}s", params.timerSeconds == sec) {
                             onUpdateParams { it.copy(timerSeconds = sec) }
@@ -723,25 +685,45 @@ private fun ActiveControlDetailBar(
             }
 
             else -> {
-                Text(text = control.id.description, color = DesignTokens.Colors.TextSecondary, fontSize = 11.sp)
+                Text(text = control.id.description, color = DesignTokens.Colors.TextSecondary, fontSize = 12.sp)
             }
         }
     }
 }
 
 @Composable
-private fun ToggleMiniChip(label: String, active: Boolean, onClick: () -> Unit) {
-    Text(
-        text = label,
-        color = if (active) DesignTokens.Colors.BgCanvas else DesignTokens.Colors.TextPrimary,
-        fontSize = 10.sp,
-        fontFamily = FontFamily.Monospace,
-        fontWeight = FontWeight.SemiBold,
+private fun ChipRow(content: @Composable RowScope.() -> Unit) {
+    Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(DesignTokens.Radius.Sm))
-            .background(if (active) DesignTokens.Colors.AccentFilmAmber else DesignTokens.Colors.BgSurfaceOverlay)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content
+    )
+}
+
+@Composable
+private fun amberSliderColors() = SliderDefaults.colors(
+    thumbColor = DesignTokens.Colors.AccentFilmAmber,
+    activeTrackColor = DesignTokens.Colors.AccentFilmAmber,
+    inactiveTrackColor = DesignTokens.Colors.BorderSubtle
+)
+
+@Composable
+private fun cyanSliderColors() = SliderDefaults.colors(
+    thumbColor = DesignTokens.Colors.AccentHudCyan,
+    activeTrackColor = DesignTokens.Colors.AccentHudCyan,
+    inactiveTrackColor = DesignTokens.Colors.BorderSubtle
+)
+
+@Composable
+private fun ToggleMiniChip(label: String, active: Boolean, onClick: () -> Unit) {
+    AwwcamChip(
+        label = label,
+        selected = active,
+        onClick = onClick,
+        shape = RoundedCornerShape(DesignTokens.Radius.Md)
     )
 }
 

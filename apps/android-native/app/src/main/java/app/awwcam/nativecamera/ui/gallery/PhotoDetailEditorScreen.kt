@@ -5,17 +5,21 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -44,7 +48,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -55,19 +61,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.awwcam.nativecamera.imaging.DateStampRecipe
 import app.awwcam.nativecamera.imaging.EditRecipeSerializer
 import app.awwcam.nativecamera.ui.MainViewModel
+import app.awwcam.nativecamera.ui.components.AwwcamChip
+import app.awwcam.nativecamera.ui.components.DarkroomCard
 import app.awwcam.nativecamera.ui.theme.DesignTokens
 import coil.compose.rememberAsyncImagePainter
 import java.io.File
 import kotlin.math.roundToInt
+
+private enum class EditSection(val label: String) {
+    FILM("Film"),
+    TONE("Tone"),
+    TEXTURE("Texture")
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,7 +101,7 @@ fun PhotoDetailEditorScreen(
 
     val photo = photos.firstOrNull { it.id == photoId }
     if (photo == null) {
-        LaunchedEffectOnMissing(onBack)
+        LaunchedEffect(Unit) { onBack() }
         return
     }
 
@@ -103,6 +120,10 @@ fun PhotoDetailEditorScreen(
     var showExifSheet by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showAlbumDialog by remember { mutableStateOf(false) }
+    var showFilmPickerSheet by remember { mutableStateOf(false) }
+    var editSection by remember { mutableStateOf(EditSection.FILM) }
+
+    val selectedProfile = profiles.firstOrNull { it.id == editingRecipe.filmProfileId }
 
     Scaffold(
         containerColor = DesignTokens.Colors.BgCanvas,
@@ -111,10 +132,12 @@ fun PhotoDetailEditorScreen(
                 title = {
                     Column {
                         Text(
-                            text = profiles.firstOrNull { it.id == editingRecipe.filmProfileId }?.name ?: "Photo",
+                            text = selectedProfile?.name ?: "Photo",
                             color = DesignTokens.Colors.TextPrimary,
                             fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "${photo.width}×${photo.height} • ${photo.syncStatus}",
@@ -130,7 +153,7 @@ fun PhotoDetailEditorScreen(
                     }
                 },
                 actions = {
-                    if (photo.originalPath != null && File(photo.originalPath).exists()) {
+                    if (hasOriginalCopy) {
                         IconButton(onClick = { showBeforeAfter = !showBeforeAfter }) {
                             Icon(
                                 Icons.Default.Compare,
@@ -160,7 +183,7 @@ fun PhotoDetailEditorScreen(
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
         ) {
-            // Image stage + Before/After Split Comparison
+            // Image stage + Before/After split comparison
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -174,7 +197,7 @@ fun PhotoDetailEditorScreen(
                     modifier = Modifier.fillMaxSize()
                 )
 
-                if (showBeforeAfter && photo.originalPath != null && File(photo.originalPath).exists()) {
+                if (showBeforeAfter && hasOriginalCopy && photo.originalPath != null) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(splitFraction.coerceIn(0.05f, 0.95f))
@@ -202,27 +225,30 @@ fun PhotoDetailEditorScreen(
                 }
             }
 
-            if (showBeforeAfter) {
+            if (showBeforeAfter && hasOriginalCopy) {
                 Slider(
                     value = splitFraction,
                     onValueChange = { splitFraction = it },
                     valueRange = 0.05f..0.95f,
                     modifier = Modifier.padding(horizontal = 16.dp),
-                    colors = SliderDefaults.colors(thumbColor = DesignTokens.Colors.AccentFilmAmber)
+                    colors = SliderDefaults.colors(
+                        thumbColor = DesignTokens.Colors.AccentFilmAmber,
+                        activeTrackColor = DesignTokens.Colors.AccentFilmAmber
+                    )
                 )
             }
 
-            // Quick Actions Row
+            // Quick actions with labels for clearer affordance
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                IconButton(onClick = { viewModel.exportPhotoToGallery(photo.id) }) {
-                    Icon(Icons.Default.Download, contentDescription = "Export to MediaStore", tint = DesignTokens.Colors.TextPrimary)
+                QuickActionButton(Icons.Default.Download, "Export", DesignTokens.Colors.TextPrimary) {
+                    viewModel.exportPhotoToGallery(photo.id)
                 }
-                IconButton(onClick = {
+                QuickActionButton(Icons.Default.Share, "Share", DesignTokens.Colors.TextPrimary) {
                     val uri = viewModel.getShareUri(photo)
                     if (uri != null) {
                         val intent = Intent(Intent.ACTION_SEND).apply {
@@ -232,95 +258,150 @@ fun PhotoDetailEditorScreen(
                         }
                         context.startActivity(Intent.createChooser(intent, "Share Photo"))
                     }
-                }) {
-                    Icon(Icons.Default.Share, contentDescription = "Share", tint = DesignTokens.Colors.TextPrimary)
                 }
-                IconButton(onClick = { showAlbumDialog = true }) {
-                    Icon(Icons.Default.FolderCopy, contentDescription = "Add to Album", tint = DesignTokens.Colors.TextPrimary)
+                QuickActionButton(Icons.Default.FolderCopy, "Album", DesignTokens.Colors.TextPrimary) {
+                    showAlbumDialog = true
                 }
-                IconButton(onClick = { showDeleteDialog = true }) {
-                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = DesignTokens.Colors.StatusDanger)
+                QuickActionButton(Icons.Default.Delete, "Delete", DesignTokens.Colors.StatusDanger) {
+                    showDeleteDialog = true
                 }
             }
 
-            // Non-Destructive Re-Edit Deck
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(12.dp)
-                    .clip(RoundedCornerShape(DesignTokens.Radius.Lg))
-                    .background(DesignTokens.Colors.BgSurface)
-                    .border(1.dp, DesignTokens.Colors.BorderSubtle, RoundedCornerShape(DesignTokens.Radius.Lg))
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            // Non-Destructive Re-Edit Deck: film stock picker + grouped tools
+            DarkroomCard(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                title = "NON-DESTRUCTIVE RE-EDIT",
+                verticalSpacing = 12.dp
             ) {
-                Text(
-                    "NON-DESTRUCTIVE FILM RE-EDIT",
-                    color = DesignTokens.Colors.AccentFilmAmber,
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold
-                )
-
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        .clip(RoundedCornerShape(DesignTokens.Radius.Md))
+                        .background(DesignTokens.Colors.BgSurfaceElevated)
+                        .border(1.dp, DesignTokens.Colors.BorderSubtle, RoundedCornerShape(DesignTokens.Radius.Md))
+                        .clickable { showFilmPickerSheet = true }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    profiles.forEach { prof ->
-                        val active = editingRecipe.filmProfileId == prof.id
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(
-                            text = "${prof.code} ${prof.name}",
-                            color = if (active) DesignTokens.Colors.BgCanvas else DesignTokens.Colors.TextPrimary,
-                            fontSize = 10.sp,
+                            text = "FILM STOCK",
+                            color = DesignTokens.Colors.TextMuted,
+                            fontSize = 9.sp,
                             fontFamily = FontFamily.Monospace,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(DesignTokens.Radius.Sm))
-                                .background(if (active) DesignTokens.Colors.AccentFilmAmber else DesignTokens.Colors.BgSurfaceElevated)
-                                .clickable { editingRecipe = editingRecipe.copy(filmProfileId = prof.id) }
-                                .padding(horizontal = 8.dp, vertical = 5.dp)
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = selectedProfile?.let { "${it.code} · ${it.name}" } ?: editingRecipe.filmProfileId,
+                            color = DesignTokens.Colors.TextPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                }
-
-                EditorSlider("Film Strength", "${(editingRecipe.filmStrength * 100).roundToInt()}%", editingRecipe.filmStrength, 0f..1f) {
-                    editingRecipe = editingRecipe.copy(filmStrength = it)
-                }
-                EditorSlider("Exposure", "${"%.2f".format(editingRecipe.adjustments.exposure)} EV", editingRecipe.adjustments.exposure, -2f..2f) {
-                    editingRecipe = editingRecipe.copy(adjustments = editingRecipe.adjustments.copy(exposure = it))
-                }
-                EditorSlider("Contrast", "${editingRecipe.adjustments.contrast.roundToInt()}", editingRecipe.adjustments.contrast, -50f..50f) {
-                    editingRecipe = editingRecipe.copy(adjustments = editingRecipe.adjustments.copy(contrast = it))
-                }
-                EditorSlider("Saturation", "${editingRecipe.adjustments.saturation.roundToInt()}", editingRecipe.adjustments.saturation, -100f..100f) {
-                    editingRecipe = editingRecipe.copy(adjustments = editingRecipe.adjustments.copy(saturation = it))
-                }
-                EditorSlider("Grain", "${editingRecipe.adjustments.grain.roundToInt()}%", editingRecipe.adjustments.grain, 0f..200f) {
-                    editingRecipe = editingRecipe.copy(adjustments = editingRecipe.adjustments.copy(grain = it))
-                }
-                EditorSlider("Vignette", "${editingRecipe.adjustments.vignette.roundToInt()}%", editingRecipe.adjustments.vignette, 0f..200f) {
-                    editingRecipe = editingRecipe.copy(adjustments = editingRecipe.adjustments.copy(vignette = it))
+                    Text(
+                        text = "Change",
+                        color = DesignTokens.Colors.AccentFilmAmber,
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Analog Date Stamp", color = DesignTokens.Colors.TextPrimary, fontSize = 13.sp)
-                    Switch(
-                        checked = editingRecipe.dateStamp?.enabled == true,
-                        onCheckedChange = { on ->
-                            editingRecipe = editingRecipe.copy(dateStamp = DateStampRecipe(enabled = on))
+                    EditSection.entries.forEach { section ->
+                        AwwcamChip(
+                            label = section.label,
+                            selected = editSection == section,
+                            onClick = { editSection = section },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(DesignTokens.Radius.Md)
+                        )
+                    }
+                }
+
+                when (editSection) {
+                    EditSection.FILM -> {
+                        EditorSlider(
+                            label = "Film Strength",
+                            valueText = "${(editingRecipe.filmStrength * 100).roundToInt()}%",
+                            value = editingRecipe.filmStrength,
+                            range = 0f..1f
+                        ) {
+                            editingRecipe = editingRecipe.copy(filmStrength = it)
                         }
-                    )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Analog Date Stamp", color = DesignTokens.Colors.TextPrimary, fontSize = 13.sp)
+                            Switch(
+                                checked = editingRecipe.dateStamp?.enabled == true,
+                                onCheckedChange = { on ->
+                                    editingRecipe = editingRecipe.copy(dateStamp = DateStampRecipe(enabled = on))
+                                }
+                            )
+                        }
+                    }
+
+                    EditSection.TONE -> {
+                        EditorSlider(
+                            label = "Exposure",
+                            valueText = "${"%.2f".format(editingRecipe.adjustments.exposure)} EV",
+                            value = editingRecipe.adjustments.exposure,
+                            range = -2f..2f
+                        ) {
+                            editingRecipe = editingRecipe.copy(adjustments = editingRecipe.adjustments.copy(exposure = it))
+                        }
+                        EditorSlider(
+                            label = "Contrast",
+                            valueText = "${editingRecipe.adjustments.contrast.roundToInt()}",
+                            value = editingRecipe.adjustments.contrast,
+                            range = -50f..50f
+                        ) {
+                            editingRecipe = editingRecipe.copy(adjustments = editingRecipe.adjustments.copy(contrast = it))
+                        }
+                        EditorSlider(
+                            label = "Saturation",
+                            valueText = "${editingRecipe.adjustments.saturation.roundToInt()}",
+                            value = editingRecipe.adjustments.saturation,
+                            range = -100f..100f
+                        ) {
+                            editingRecipe = editingRecipe.copy(adjustments = editingRecipe.adjustments.copy(saturation = it))
+                        }
+                    }
+
+                    EditSection.TEXTURE -> {
+                        EditorSlider(
+                            label = "Grain",
+                            valueText = "${editingRecipe.adjustments.grain.roundToInt()}%",
+                            value = editingRecipe.adjustments.grain,
+                            range = 0f..200f
+                        ) {
+                            editingRecipe = editingRecipe.copy(adjustments = editingRecipe.adjustments.copy(grain = it))
+                        }
+                        EditorSlider(
+                            label = "Vignette",
+                            valueText = "${editingRecipe.adjustments.vignette.roundToInt()}%",
+                            value = editingRecipe.adjustments.vignette,
+                            range = 0f..200f
+                        ) {
+                            editingRecipe = editingRecipe.copy(adjustments = editingRecipe.adjustments.copy(vignette = it))
+                        }
+                    }
                 }
 
                 Button(
                     onClick = { viewModel.reprocessPhoto(photo.id, editingRecipe) },
                     enabled = !isCapturing && hasOriginalCopy,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = DesignTokens.Colors.AccentShutter)
                 ) {
                     Text(if (isCapturing) "Rendering…" else "Apply Non-Destructive Edit")
@@ -328,23 +409,116 @@ fun PhotoDetailEditorScreen(
                 if (!hasOriginalCopy) {
                     Text(
                         text = "This photo has no preserved original copy, so it cannot be re-edited without stacking the film look. Enable “Preserve Original Unedited Copy” before future captures.",
-                        color = DesignTokens.Colors.TextMuted,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(top = 4.dp)
+                        color = DesignTokens.Colors.StatusWarning,
+                        fontSize = 11.sp
                     )
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+
+    if (showFilmPickerSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showFilmPickerSheet = false },
+            sheetState = sheetState,
+            containerColor = DesignTokens.Colors.BgSurface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Choose Film Stock",
+                    color = DesignTokens.Colors.TextPrimary,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Re-renders from the preserved original, so your look stays clean.",
+                    color = DesignTokens.Colors.TextMuted,
+                    fontSize = 12.sp
+                )
+                profiles.chunked(2).forEach { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        pair.forEach { prof ->
+                            val selected = editingRecipe.filmProfileId == prof.id
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(DesignTokens.Radius.Md))
+                                    .background(
+                                        if (selected) DesignTokens.Colors.BgSurfaceOverlay
+                                        else DesignTokens.Colors.BgSurfaceElevated
+                                    )
+                                    .border(
+                                        width = if (selected) 1.5.dp else 1.dp,
+                                        color = if (selected) DesignTokens.Colors.AccentFilmAmber
+                                        else DesignTokens.Colors.BorderSubtle,
+                                        shape = RoundedCornerShape(DesignTokens.Radius.Md)
+                                    )
+                                    .clickable {
+                                        editingRecipe = editingRecipe.copy(filmProfileId = prof.id)
+                                        showFilmPickerSheet = false
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = prof.code,
+                                    color = if (selected) DesignTokens.Colors.AccentFilmAmber else DesignTokens.Colors.TextMuted,
+                                    fontSize = 9.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = prof.name,
+                                    color = DesignTokens.Colors.TextPrimary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = prof.format,
+                                    color = DesignTokens.Colors.TextMuted,
+                                    fontSize = 9.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        if (pair.size == 1) {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
                 }
             }
         }
     }
 
     if (showExifSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { showExifSheet = false },
+            sheetState = sheetState,
             containerColor = DesignTokens.Colors.BgSurfaceElevated
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .navigationBarsPadding()
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -421,8 +595,36 @@ fun PhotoDetailEditorScreen(
 }
 
 @Composable
-private fun LaunchedEffectOnMissing(onBack: () -> Unit) {
-    androidx.compose.runtime.LaunchedEffect(Unit) { onBack() }
+private fun RowScope.QuickActionButton(
+    icon: ImageVector,
+    label: String,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    val labelColor = if (tint == DesignTokens.Colors.StatusDanger) tint else DesignTokens.Colors.TextSecondary
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .defaultMinSize(minHeight = 56.dp)
+            .clip(RoundedCornerShape(DesignTokens.Radius.Md))
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = tint,
+            modifier = Modifier.size(22.dp)
+        )
+        Text(
+            text = label,
+            color = labelColor,
+            fontSize = 10.sp,
+            fontFamily = FontFamily.Monospace
+        )
+    }
 }
 
 @Composable
@@ -444,7 +646,8 @@ private fun EditorSlider(
             valueRange = range,
             colors = SliderDefaults.colors(
                 thumbColor = DesignTokens.Colors.AccentFilmAmber,
-                activeTrackColor = DesignTokens.Colors.AccentFilmAmber
+                activeTrackColor = DesignTokens.Colors.AccentFilmAmber,
+                inactiveTrackColor = DesignTokens.Colors.BorderSubtle
             )
         )
     }
