@@ -27,6 +27,11 @@ enum class AppPermission(
         title = "Sync Notifications",
         rationale = "Allow notifications for cloud upload progress and background sync completion alerts.",
         deniedGuidance = "Notifications are disabled. Photos still sync quietly in the background without alerts."
+    ),
+    STORAGE(
+        title = "Storage Access (Android 8–9)",
+        rationale = "Android 8 and 9 require storage access to save photos in Pictures/Awwcam and videos in Movies/Awwcam. Android 10 and newer do not need this permission.",
+        deniedGuidance = "Storage access is off. Captures stay in the app's private gallery; enable Storage in App Settings to also export them to Pictures and Movies."
     )
 }
 

@@ -88,6 +88,12 @@ fun PhotoDetailEditorScreen(
         return
     }
 
+    // Re-editing must always start from the preserved unedited original;
+    // without it the processed JPEG would get the film look stacked again.
+    val hasOriginalCopy = remember(photo.originalPath) {
+        photo.originalPath?.let { File(it).exists() } == true
+    }
+
     val initialRecipe = remember(photo.editRecipeJson) { EditRecipeSerializer.decode(photo.editRecipeJson) }
     val exif = remember(photo.exifJson) { EditRecipeSerializer.decodeExif(photo.exifJson) }
 
@@ -313,11 +319,19 @@ fun PhotoDetailEditorScreen(
 
                 Button(
                     onClick = { viewModel.reprocessPhoto(photo.id, editingRecipe) },
-                    enabled = !isCapturing,
+                    enabled = !isCapturing && hasOriginalCopy,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = DesignTokens.Colors.AccentShutter)
                 ) {
                     Text(if (isCapturing) "Rendering…" else "Apply Non-Destructive Edit")
+                }
+                if (!hasOriginalCopy) {
+                    Text(
+                        text = "This photo has no preserved original copy, so it cannot be re-edited without stacking the film look. Enable “Preserve Original Unedited Copy” before future captures.",
+                        color = DesignTokens.Colors.TextMuted,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
                 }
             }
         }

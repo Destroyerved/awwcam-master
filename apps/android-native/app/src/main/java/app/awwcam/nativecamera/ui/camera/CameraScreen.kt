@@ -161,6 +161,12 @@ fun CameraScreen(
         )
     }
 
+    LaunchedEffect(cameraPermissionGranted) {
+        if (cameraPermissionGranted) {
+            viewModel.ensureLegacyStoragePermission(activity)
+        }
+    }
+
     LaunchedEffect(cameraPermissionGranted, activeLens?.id, params.captureMode, params.captureFormat) {
         if (cameraPermissionGranted) {
             viewModel.cameraController.bindCamera(
@@ -172,8 +178,28 @@ fun CameraScreen(
         }
     }
 
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> previewView.onResume()
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> previewView.onPause()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
     DisposableEffect(Unit) {
-        onDispose { previewView.releaseResources() }
+        onDispose {
+            // Leaving the camera screen (gallery/settings) must release the
+            // camera hardware; otherwise it stays bound to the Activity and
+            // blocks other apps while the preview is not visible.
+            viewModel.cameraController.unbindCamera()
+            previewView.releaseResources()
+        }
     }
 
     val flashAlpha by animateFloatAsState(

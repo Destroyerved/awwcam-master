@@ -1,7 +1,9 @@
 package app.awwcam.nativecamera.data
 
+import android.Manifest
 import android.content.ContentValues
 import android.content.Context
+import android.content.pm.PackageManager
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
@@ -49,11 +51,14 @@ class MediaStoreRepository(private val context: Context) {
             }.getOrNull()
         } else {
             // API 26-28 Scoped/Legacy compatibility
+            val canWritePublic = context.checkSelfPermission(
+                Manifest.permission.WRITE_EXTERNAL_STORAGE
+            ) == PackageManager.PERMISSION_GRANTED
             @Suppress("DEPRECATION")
             val publicPictures = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
             val targetDir = File(publicPictures, "Awwcam")
             val fallbackDir = File(context.getExternalFilesDir(Environment.DIRECTORY_PICTURES), "Awwcam")
-            val destDir = if (targetDir.exists() || targetDir.mkdirs()) targetDir else {
+            val destDir = if (canWritePublic && (targetDir.exists() || targetDir.mkdirs())) targetDir else {
                 fallbackDir.mkdirs()
                 fallbackDir
             }
@@ -99,8 +104,13 @@ class MediaStoreRepository(private val context: Context) {
                 uri
             }.onFailure { resolver.delete(uri, null, null) }.getOrNull()
         } else {
+            val canWritePublic = context.checkSelfPermission(
+                Manifest.permission.WRITE_EXTERNAL_STORAGE
+            ) == PackageManager.PERMISSION_GRANTED
             @Suppress("DEPRECATION")
-            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "Awwcam")
+            val publicMovies = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "Awwcam")
+            val fallbackDir = File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "Awwcam")
+            val dir = if (canWritePublic) publicMovies else fallbackDir
             if (!dir.exists()) dir.mkdirs()
             val dest = File(dir, displayName)
             return@withContext runCatching {

@@ -162,7 +162,11 @@ function syncFile(targetPath, expectedContent, checkOnly) {
       throw new Error(`Missing synced asset: ${relativeTarget}. Run "node scripts/sync-shared-assets.mjs".`);
     }
     const actualContent = fs.readFileSync(targetPath, 'utf8');
-    if (actualContent !== expectedContent) {
+    // Windows checkouts may use CRLF while generated content is LF; line endings
+    // are not part of the asset contract, so compare normalized text.
+    const normalizedActual = actualContent.replace(/\r\n/g, '\n');
+    const normalizedExpected = expectedContent.replace(/\r\n/g, '\n');
+    if (normalizedActual !== normalizedExpected) {
       throw new Error(`Out-of-sync asset: ${relativeTarget}. Run "node scripts/sync-shared-assets.mjs".`);
     }
     return false;

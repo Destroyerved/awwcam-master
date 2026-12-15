@@ -51,6 +51,12 @@ class PermissionManager(private val context: Context) {
         } else {
             emptyArray()
         }
+        AppPermission.STORAGE -> if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
+            arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else {
+            // Scoped storage: no legacy permission is needed on Android 10+.
+            emptyArray()
+        }
     }
 
     fun isGrantedInOs(permission: AppPermission): Boolean {
@@ -68,7 +74,10 @@ class PermissionManager(private val context: Context) {
 
     suspend fun refreshFromOs(activity: Activity? = null): PermissionSnapshot {
         val persisted = readPersistedSnapshot()
-        val updated = persisted.records.mapValues { (perm, record) ->
+        // Always reconcile every permission, including entries added in newer app
+        // versions that may be missing from an older persisted snapshot map.
+        val updated = AppPermission.entries.associateWith { perm ->
+            val record = persisted.records[perm] ?: PermissionRecord(perm)
             val granted = isGrantedInOs(perm)
             val shouldShow = if (activity != null) {
                 manifestPermissionsFor(perm).any {

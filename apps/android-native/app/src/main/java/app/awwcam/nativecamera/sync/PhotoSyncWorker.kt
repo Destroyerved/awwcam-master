@@ -1,6 +1,7 @@
 package app.awwcam.nativecamera.sync
 
 import android.content.Context
+import android.net.Uri
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -10,6 +11,8 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.awwcam.nativecamera.AwwcamApplication
+import app.awwcam.nativecamera.data.db.PhotoDao
+import app.awwcam.nativecamera.data.db.PhotoEntity
 import app.awwcam.nativecamera.data.db.SyncQueueEntity
 import app.awwcam.nativecamera.data.db.SyncStatus
 import kotlinx.serialization.json.Json
@@ -66,7 +69,7 @@ class PhotoSyncWorker(
                 for (deletedId in delta.deletedPhotoIds) {
                     val local = photoDao.getByServerId(deletedId) ?: photoDao.getById(deletedId)
                     if (local != null) {
-                        photoDao.markDeleted(local.id, SyncStatus.DELETING, System.currentTimeMillis())
+                        purgeLocalPhoto(local, photoDao)
                     }
                 }
                 for (conflict in delta.conflicts) {
@@ -95,6 +98,20 @@ class PhotoSyncWorker(
         return if (hadTransientFailure) Result.retry() else Result.success()
     }
 
+    /**
+     * A photo deleted remotely (or confirmed deleted by the API) must also
+     * release its local JPEG/DNG/thumbnail storage; leaving files behind leaked
+     * space forever because the row was only marked hidden.
+     */
+    private suspend fun purgeLocalPhoto(photo: PhotoEntity, photoDao: PhotoDao) {
+        photoDao.hardDelete(photo.id)
+        listOfNotNull(photo.processedPath, photo.originalPath, photo.dngPath, photo.thumbnailPath)
+            .forEach { runCatching { File(it).delete() } }
+        photo.mediaStoreUri?.let { uri ->
+            runCatching { applicationContext.contentResolver.delete(Uri.parse(uri), null, null) }
+        }
+    }
+
     private suspend fun processPhotoItem(
         item: SyncQueueEntity,
         stripGps: Boolean,
@@ -118,11 +135,13 @@ class PhotoSyncWorker(
                 }
                 return when (val res = api.deleteRemotePhoto(sid)) {
                     is ApiResponse.Success -> {
+                        purgeLocalPhoto(photo, photoDao)
                         queueDao.remove(item.id)
                         true
                     }
                     is ApiResponse.Error -> {
                         if (res.statusCode == 404) {
+                            purgeLocalPhoto(photo, photoDao)
                             queueDao.remove(item.id)
                             true
                         } else {
@@ -251,12 +270,15 @@ class PhotoSyncWorker(
                 true
             }
             is ApiResponse.Error -> {
+                // Keep any existing server link: a failed re-upload of an edit
+                // must not turn a synced photo into an orphaned "new" photo
+                // (which would duplicate it on the next upload attempt).
                 photoDao.updateSyncState(
                     id = photo.id,
                     status = SyncStatus.FAILED,
                     error = res.message,
-                    serverId = null,
-                    version = null,
+                    serverId = photo.serverId,
+                    version = photo.version,
                     updatedAt = now
                 )
                 queueDao.recordFailure(item.id, res.message, now)

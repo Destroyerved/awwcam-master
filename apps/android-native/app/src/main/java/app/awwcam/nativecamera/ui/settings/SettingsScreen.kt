@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -118,7 +119,9 @@ fun SettingsScreen(
 
             // 2. Contextual Permissions Dashboard
             SectionCard("PERMISSIONS") {
-                AppPermission.entries.forEach { perm ->
+                AppPermission.entries
+                    .filter { it != AppPermission.STORAGE || Build.VERSION.SDK_INT <= Build.VERSION_CODES.P }
+                    .forEach { perm ->
                     val rec = permissions.records[perm]
                     val status = rec?.status ?: PermissionStatus.NOT_REQUESTED
                     Row(

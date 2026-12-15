@@ -81,22 +81,30 @@ class CapturePipeline(
             }
             else -> captured.frames.first()
         }
+        // The source captures are no longer needed once fusion has produced a
+        // base bitmap (or the first frame was selected). Recycle them eagerly:
+        // a 4-frame burst at 12 MP otherwise keeps ~200 MB of ARGB bitmaps alive.
+        captured.frames.forEach { it.recycleIfNot(baseBitmap) }
 
         // Stage 2: Optional Highlight / Shadow tonal recovery
         if (!captured.isNightBurst && params.highlightShadowRecovery > 0.05f && !captured.isHdrBracket) {
-            baseBitmap = MultiFrameProcessor.applyHighlightShadowRecovery(
+            val toned = MultiFrameProcessor.applyHighlightShadowRecovery(
                 frame = baseBitmap.toFrameBuffer(),
                 shadowLift = params.highlightShadowRecovery * 0.6f,
                 highlightCompress = params.highlightShadowRecovery * 0.45f
             ).toBitmap()
+            baseBitmap.recycleIfNot(toned)
+            baseBitmap = toned
         }
 
         // Stage 3: Aspect ratio crop & front-camera mirror
-        baseBitmap = applyAspectCropAndMirror(
+        val cropped = applyAspectCropAndMirror(
             source = baseBitmap,
             aspectRatio = params.aspectRatio,
             mirrorHorizontal = captured.telemetry.isFrontFacing && params.mirrorFrontCamera
         )
+        baseBitmap.recycleIfNot(cropped)
+        baseBitmap = cropped
 
         // Stage 4: Save unedited original copy for non-destructive re-edits
         val originalFile = File(originalsDir, "$photoId.jpg")
@@ -115,10 +123,13 @@ class CapturePipeline(
             mirrorSelfie = captured.telemetry.isFrontFacing && params.mirrorFrontCamera
         )
         var processedBitmap = FilmEglRenderer.renderBitmap(baseBitmap, profile, recipe)
+        baseBitmap.recycleIfNot(processedBitmap)
 
         // Stage 6: Retro amber LED date stamp
         if (params.dateStampEnabled && profile.dateStampSupport) {
-            processedBitmap = burnDateStamp(processedBitmap, now)
+            val stamped = burnDateStamp(processedBitmap, now)
+            processedBitmap.recycleIfNot(stamped)
+            processedBitmap = stamped
         }
 
         // Stage 7: Save processed JPEG
@@ -143,6 +154,9 @@ class CapturePipeline(
         // Stage 10: Generate thumbnail
         val thumbFile = File(thumbsDir, "$photoId.jpg")
         saveThumbnail(processedBitmap, thumbFile, maxDim = 512)
+        val outputWidth = processedBitmap.width
+        val outputHeight = processedBitmap.height
+        processedBitmap.recycle()
 
         // Stage 11: Checksum & MediaStore export
         val sha256 = computeSha256(processedFile)
@@ -169,8 +183,8 @@ class CapturePipeline(
             mimeType = "image/jpeg",
             fileSizeBytes = processedFile.length(),
             originalFileSizeBytes = originalFile.takeIf { it.exists() }?.length() ?: 0L,
-            width = processedBitmap.width,
-            height = processedBitmap.height,
+            width = outputWidth,
+            height = outputHeight,
             aspectRatio = params.aspectRatio,
             filmProfileId = profile.id,
             editRecipeJson = EditRecipeSerializer.encode(recipe),
@@ -196,32 +210,55 @@ class CapturePipeline(
         newRecipe: EditRecipe
     ): PhotoEntity? = withContext(Dispatchers.Default) {
         val existing = photoDao.getById(photoId) ?: return@withContext null
-        val sourcePath = existing.originalPath?.takeIf { File(it).exists() } ?: existing.processedPath
-        val sourceBmp = BitmapFactory.decodeFile(sourcePath) ?: return@withContext null
+        // Re-rendering must always start from the preserved unedited original.
+        // Falling back to the already-graded processed JPEG would stack the old
+        // film look under the new one and degrade the image on every edit.
+        val originalFile = existing.originalPath?.let(::File)?.takeIf { it.exists() }
+            ?: return@withContext null
+        val sourceBmp = BitmapFactory.decodeFile(originalFile.absolutePath) ?: return@withContext null
         val profile = filmRepository.getProfileById(newRecipe.filmProfileId)
+        // Preserve geotags that were embedded in the preserved original copy,
+        // but honour the user's current geotagging preference (re-editing after
+        // switching geotagging off must strip the coordinates).
+        val sourceLocation = readExifLocation(originalFile)
+        val keepLocation = sourceLocation.takeIf { preferencesRepository.getSnapshot().geotagPhotos }
 
         var rendered = FilmEglRenderer.renderBitmap(sourceBmp, profile, newRecipe)
+        sourceBmp.recycleIfNot(rendered)
         if (newRecipe.dateStamp?.enabled == true && profile.dateStampSupport) {
-            rendered = burnDateStamp(rendered, existing.captureTimestamp)
+            val stamped = burnDateStamp(rendered, existing.captureTimestamp)
+            rendered.recycleIfNot(stamped)
+            rendered = stamped
         }
 
         val processedFile = File(existing.processedPath)
         saveJpeg(rendered, processedFile, quality = 94)
-        val exifMeta = EditRecipeSerializer.decodeExif(existing.exifJson)
-        writeExifTags(processedFile, exifMeta, null)
+        val exifMeta = EditRecipeSerializer.decodeExif(existing.exifJson).copy(
+            hasGpsData = keepLocation != null,
+            gpsStripped = keepLocation == null
+        )
+        writeExifTags(processedFile, exifMeta, keepLocation)
 
         val thumbFile = File(existing.thumbnailPath)
         saveThumbnail(rendered, thumbFile, maxDim = 512)
+        val outputWidth = rendered.width
+        val outputHeight = rendered.height
+        rendered.recycle()
 
         val now = System.currentTimeMillis()
         val updated = existing.copy(
             filmProfileId = profile.id,
             aspectRatio = newRecipe.aspectRatio,
             editRecipeJson = EditRecipeSerializer.encode(newRecipe),
+            exifJson = EditRecipeSerializer.encodeExif(exifMeta),
             fileSizeBytes = processedFile.length(),
             checksumSha256 = computeSha256(processedFile),
             updatedAt = now,
-            syncStatus = if (authTokenStore.isAuthenticated) SyncStatus.LOCAL else existing.syncStatus
+            width = outputWidth,
+            height = outputHeight,
+            // A local re-render invalidates the server copy. Mark it LOCAL even
+            // while signed out so a later "Sync Now" uploads the new edit.
+            syncStatus = SyncStatus.LOCAL
         )
         photoDao.upsert(updated)
 
@@ -384,6 +421,19 @@ class CapturePipeline(
             }
         }
         return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun readExifLocation(file: File): Location? = runCatching {
+        val exif = ExifInterface(file.absolutePath)
+        val latLong = exif.latLong ?: return@runCatching null
+        Location("exif").apply {
+            latitude = latLong[0]
+            longitude = latLong[1]
+        }
+    }.getOrNull()
+
+    private fun Bitmap.recycleIfNot(other: Bitmap) {
+        if (this !== other && !isRecycled) recycle()
     }
 
     private inline fun withContextSync(block: () -> Unit) = block()

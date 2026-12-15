@@ -298,8 +298,12 @@ class LiveFilmPreviewView(context: Context) : GLSurfaceView(context) {
         }
 
         private fun provideSurfaceToPendingRequest() {
-            val request = pendingRequest.getAndSet(null) ?: return
+            val request = pendingRequest.get() ?: return
+            // Do not consume the request until both a SurfaceTexture and GL
+            // object exist. Consuming it early (e.g. before onSurfaceCreated)
+            // permanently drops the preview surface request -> black viewfinder.
             val st = surfaceTexture ?: return
+            pendingRequest.compareAndSet(request, null)
             val res = request.resolution
             st.setDefaultBufferSize(res.width, res.height)
             cameraSurface?.release()

@@ -42,6 +42,7 @@ apps/backend/data/
 # Android Gradle & IDE outputs
 .gradle/
 apps/android-native/.gradle/
+apps/android-native/.kotlin/
 apps/android-native/build/
 apps/android-native/app/build/
 apps/android-native/.cxx/

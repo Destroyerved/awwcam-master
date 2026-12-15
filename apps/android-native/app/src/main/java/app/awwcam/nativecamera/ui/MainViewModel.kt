@@ -6,6 +6,8 @@ import android.app.Application
 import android.content.Context
 import android.location.Location
 import android.location.LocationManager
+import android.net.Uri
+import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.awwcam.nativecamera.AwwcamApplication
@@ -106,6 +108,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _authError = MutableStateFlow<String?>(null)
     val authError: StateFlow<String?> = _authError.asStateFlow()
+
+    /** Legacy storage prompt is shown at most once per app session. */
+    private var legacyStoragePromptShown = false
 
     val permissions: StateFlow<PermissionSnapshot> = container.permissionManager.snapshot
     val analysisMetrics: StateFlow<LiveAnalysisMetrics> = cameraController.analysisMetrics
@@ -227,6 +232,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         orientationSensor.stop()
     }
 
+    /**
+     * On Android 8-9 the public Pictures/Movies exports need WRITE_EXTERNAL_STORAGE.
+     * Ask once when the camera becomes usable so the first capture can already be
+     * exported; Android 10+ uses scoped MediaStore and needs no prompt.
+     */
+    fun ensureLegacyStoragePermission(activity: Activity?) {
+        if (Build.VERSION.SDK_INT > Build.VERSION_CODES.P) return
+        if (container.permissionManager.isGrantedInOs(AppPermission.STORAGE)) return
+        if (legacyStoragePromptShown) return
+        legacyStoragePromptShown = true
+        requestPermissionContextually(AppPermission.STORAGE, activity)
+    }
+
     fun requestPermissionContextually(permission: AppPermission, activity: Activity?) {
         viewModelScope.launch {
             when (container.permissionManager.triggerContextual(permission, activity)) {
@@ -286,7 +304,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun updateCameraParameters(transform: (ActiveCameraParameters) -> ActiveCameraParameters) {
         val next = transform(_cameraParams.value)
         _cameraParams.value = next
-        cameraController.applyParameters(next, activeLens.value)
+        // Resolve the lens from the *new* parameters instead of the derived StateFlow,
+        // whose value can still be stale immediately after updating _cameraParams.
+        cameraController.applyParameters(next, _capabilities.value.findLens(next.selectedLensId))
 
         viewModelScope.launch {
             container.preferencesRepository.updateActiveCameraState(
@@ -344,8 +364,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun triggerCapture(burstCount: Int = 1) {
-        val params = _cameraParams.value
-        if (params.captureMode == CaptureMode.VIDEO) {
+        if (_cameraParams.value.captureMode == CaptureMode.VIDEO) {
             toggleVideoRecording(null)
             return
         }
@@ -354,19 +373,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _isCapturing.value = true
             try {
-                if (params.timerSeconds > 0 && burstCount == 1) {
-                    for (sec in params.timerSeconds downTo 1) {
+                val timerParams = _cameraParams.value
+                if (timerParams.timerSeconds > 0 && burstCount == 1) {
+                    for (sec in timerParams.timerSeconds downTo 1) {
                         _countdownRemainingSec.value = sec
                         delay(1000L)
                     }
                     _countdownRemainingSec.value = 0
                 }
 
+                // Re-read after the timer so a mode/lens/control change during the
+                // countdown cannot apply stale camera parameters or bind state.
+                val params = _cameraParams.value
+                if (params.captureMode == CaptureMode.VIDEO) {
+                    showBanner("Capture cancelled: switched to video mode")
+                    return@launch
+                }
+                if (!cameraController.isBound.value) {
+                    showBanner("Camera is not ready yet")
+                    return@launch
+                }
+
                 _shutterFlashTick.value = System.currentTimeMillis()
                 val location = if (userPrefs.value.geotagPhotos) readLastLocationSafely() else null
                 val frames = cameraController.capturePhotoSet(
                     params = params,
-                    lens = activeLens.value,
+                    lens = _capabilities.value.findLens(params.selectedLensId),
                     rotationDegrees = orientationSensor.deviceRotationDegrees.value,
                     burstCount = burstCount,
                     location = location
@@ -386,6 +418,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleVideoRecording(activity: Activity?) {
         if (isRecordingVideo.value) {
             cameraController.stopVideoRecording()
+            return
+        }
+        // MediaStore video output needs the legacy storage permission on Android 8-9.
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
+            !container.permissionManager.isGrantedInOs(AppPermission.STORAGE)
+        ) {
+            requestPermissionContextually(AppPermission.STORAGE, activity)
             return
         }
         val micGranted = container.permissionManager.isGrantedInOs(AppPermission.MICROPHONE)
@@ -472,7 +511,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _isCapturing.value = true
             try {
                 val updated = container.capturePipeline.reprocessPhotoNonDestructively(photoId, newRecipe)
-                if (updated != null) showBanner("Updated non-destructive edit")
+                if (updated != null) {
+                    showBanner("Updated non-destructive edit")
+                } else {
+                    showBanner("Re-edit needs the preserved original copy")
+                }
             } finally {
                 _isCapturing.value = false
             }
@@ -499,6 +542,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 container.database.photoDao().hardDelete(photo.id)
                 listOfNotNull(photo.processedPath, photo.originalPath, photo.dngPath, photo.thumbnailPath)
                     .forEach { runCatching { File(it).delete() } }
+                // Also remove the copy auto-exported to Pictures/Awwcam so a
+                // local delete does not leave the photo visible in the system
+                // gallery (and leaking storage).
+                photo.mediaStoreUri?.let { uri ->
+                    runCatching { awwcamApp.contentResolver.delete(Uri.parse(uri), null, null) }
+                }
             }
             showBanner("Photo deleted")
         }
@@ -614,7 +663,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             photos.value.filter { it.syncStatus == SyncStatus.LOCAL || it.syncStatus == SyncStatus.FAILED }
                 .forEach {
-                    SyncScheduler.enqueuePhotoOperation(awwcamApp, container.database.syncQueueDao(), it.id, "upload")
+                    // Photos already on the server need an update, not a second
+                    // upload; "upload" here would create duplicate cloud photos
+                    // after a failed edit sync.
+                    val operation = if (it.serverId != null) "update" else "upload"
+                    SyncScheduler.enqueuePhotoOperation(awwcamApp, container.database.syncQueueDao(), it.id, operation)
                 }
             SyncScheduler.triggerImmediateSync(awwcamApp)
             showBanner("Background sync scheduled")
@@ -634,11 +687,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun readLastLocationSafely(): Location? {
         if (!container.permissionManager.isGrantedInOs(AppPermission.LOCATION)) return null
         val lm = awwcamApp.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
-        return runCatching {
-            lm.getLastKnownLocation(LocationManager.FUSED_PROVIDER)
-                ?: lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-                ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
-        }.getOrNull()
+        val providers = buildList {
+            // FUSED_PROVIDER only exists on API 31+. Probing it on older devices
+            // throws IllegalArgumentException, so guard it before GPS/NETWORK.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(LocationManager.FUSED_PROVIDER)
+            add(LocationManager.GPS_PROVIDER)
+            add(LocationManager.NETWORK_PROVIDER)
+            add(LocationManager.PASSIVE_PROVIDER)
+        }
+        // Try providers independently so one unavailable/throwing provider does
+        // not prevent the remaining fallbacks from returning a fix.
+        return providers.firstNotNullOfOrNull { provider ->
+            runCatching { lm.getLastKnownLocation(provider) }.getOrNull()
+        }
     }
 
     private fun showBanner(message: String) {

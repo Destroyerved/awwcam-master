@@ -185,7 +185,9 @@ class CameraSessionController(private val context: Context) {
 
             activeCamera = camera
             previewUseCase = preview
-            imageCaptureUseCase = imageCapture
+            // In video mode CameraX does not bind ImageCapture; keeping a stale
+            // reference would make flash/parameter updates target an unbound use case.
+            imageCaptureUseCase = if (params.captureMode == CaptureMode.VIDEO) null else imageCapture
             imageAnalysisUseCase = analysis
             videoCaptureUseCase = videoCapture
             _isBound.value = true
@@ -193,6 +195,11 @@ class CameraSessionController(private val context: Context) {
             applyParameters(params, lens)
         }.onFailure {
             Log.e(TAG, "Failed to bind CameraX use cases: ${it.message}", it)
+            activeCamera = null
+            previewUseCase = null
+            imageCaptureUseCase = null
+            imageAnalysisUseCase = null
+            videoCaptureUseCase = null
             _isBound.value = false
         }
     }
@@ -326,7 +333,7 @@ class CameraSessionController(private val context: Context) {
         burstCount: Int = 1,
         location: android.location.Location? = null
     ): CapturedFrameSet {
-        val imageCapture = imageCaptureUseCase ?: error("ImageCapture not bound")
+        var imageCapture = imageCaptureUseCase ?: error("ImageCapture not bound")
         val telemetry = buildTelemetry(params, lens, rotationDegrees, location)
 
         // HDR Exposure Bracketing (-2 EV, 0 EV, +2 EV)
@@ -341,14 +348,22 @@ class CameraSessionController(private val context: Context) {
             } else {
                 listOf(0, 0, 0)
             }
-            for (ev in evSteps) {
-                if (canStepEv) {
-                    activeCamera?.cameraControl?.setExposureCompensationIndex(ev)
+            try {
+                for (ev in evSteps) {
+                    if (canStepEv) {
+                        activeCamera?.cameraControl?.setExposureCompensationIndex(ev)
+                    }
+                    frames.add(takeSingleBitmap(imageCapture))
                 }
-                frames.add(takeSingleBitmap(imageCapture))
-            }
-            if (canStepEv) {
-                activeCamera?.cameraControl?.setExposureCompensationIndex(params.evIndex)
+            } catch (t: Throwable) {
+                frames.forEach { if (!it.isRecycled) it.recycle() }
+                throw t
+            } finally {
+                // Always restore the user's exposure even if a bracketed frame
+                // failed, otherwise the preview stays stuck at -2/+2 EV.
+                if (canStepEv) {
+                    runCatching { activeCamera?.cameraControl?.setExposureCompensationIndex(params.evIndex) }
+                }
             }
             return CapturedFrameSet(
                 frames = frames,
@@ -376,32 +391,63 @@ class CameraSessionController(private val context: Context) {
             withContext(Dispatchers.Main) {
                 cameraProvider?.unbindAll()
             }
-            val rawResult = DngCaptureSupport.captureRawWithCamera2(
-                context = context,
-                cameraId = lens.logicalCameraId,
-                rawSize = lens.rawSizes.first(),
-                jpegSize = lens.jpegSizes.first(),
-                orientationDegrees = rotationDegrees,
-                outputDngFile = dngTemp
-            )
-            val lo = lastLifecycleOwner
-            val sp = lastSurfaceProvider
-            if (lo != null && sp != null) {
-                bindCamera(lo, sp, lens, params)
+            val rawResult = try {
+                DngCaptureSupport.captureRawWithCamera2(
+                    context = context,
+                    cameraId = lens.logicalCameraId,
+                    rawSize = lens.rawSizes.first(),
+                    jpegSize = lens.jpegSizes.first(),
+                    orientationDegrees = rotationDegrees,
+                    outputDngFile = dngTemp
+                )
+            } finally {
+                // RAW capture requires tearing down CameraX. Always restore the
+                // camera session, even when Camera2 throws, otherwise the user is
+                // left with a black preview after a failed DNG shot.
+                val lo = lastLifecycleOwner
+                val sp = lastSurfaceProvider
+                if (lo != null && sp != null) {
+                    bindCamera(lo, sp, lens, params).onFailure {
+                        Log.e(TAG, "Failed to re-bind CameraX after RAW capture", it)
+                    }
+                }
             }
-            val bmp = rawResult.companionBitmap ?: imageCaptureUseCase?.let { takeSingleBitmap(it) }
+            val reboundCapture = imageCaptureUseCase
+            val dngFile = rawResult.dngFile
+            if (dngFile == null) {
+                // DNG creation failed; never leave a partial temp file behind.
+                dngTemp.delete()
+            }
+            val bmp = rawResult.companionBitmap ?: reboundCapture?.let {
+                try {
+                    takeSingleBitmap(it)
+                } catch (t: Throwable) {
+                    dngTemp.delete()
+                    throw t
+                }
+            }
             if (bmp != null) {
                 return CapturedFrameSet(
                     frames = listOf(bmp),
-                    dngTempFile = rawResult.dngFile,
+                    dngTempFile = dngFile,
                     telemetry = telemetry
                 )
             }
+            if (reboundCapture == null) {
+                dngTemp.delete()
+                error("Camera session unavailable after RAW capture")
+            }
+            imageCapture = reboundCapture
         }
 
         val captured = mutableListOf<Bitmap>()
-        repeat(targetCount) {
-            captured.add(takeSingleBitmap(imageCapture))
+        try {
+            repeat(targetCount) {
+                captured.add(takeSingleBitmap(imageCapture))
+            }
+        } catch (t: Throwable) {
+            captured.forEach { if (!it.isRecycled) it.recycle() }
+            throw t
         }
 
         return CapturedFrameSet(
@@ -466,9 +512,19 @@ class CameraSessionController(private val context: Context) {
         activeRecording = null
     }
 
-    fun shutdown() {
+    fun unbindCamera() {
         runCatching { stopVideoRecording() }
         runCatching { cameraProvider?.unbindAll() }
+        activeCamera = null
+        previewUseCase = null
+        imageCaptureUseCase = null
+        imageAnalysisUseCase = null
+        videoCaptureUseCase = null
+        _isBound.value = false
+    }
+
+    fun shutdown() {
+        unbindCamera()
         analysisExecutor.shutdown()
         captureExecutor.shutdown()
     }
@@ -501,7 +557,10 @@ class CameraSessionController(private val context: Context) {
             val buffer = image.planes[0].buffer
             val bytes = ByteArray(buffer.remaining())
             buffer.get(bytes)
+            // A truncated/corrupt JPEG returns null; fail loudly instead of
+            // crashing later with an NPE inside createBitmap.
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                ?: error("Failed to decode captured JPEG frame")
         } else {
             image.toBitmap()
         }
