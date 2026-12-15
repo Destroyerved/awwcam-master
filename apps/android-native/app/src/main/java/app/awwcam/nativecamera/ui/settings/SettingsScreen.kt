@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -53,6 +54,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.awwcam.nativecamera.permissions.AppPermission
@@ -87,6 +89,7 @@ fun SettingsScreen(
     var displayNameInput by remember { mutableStateOf("") }
     var isRegisterMode by remember { mutableStateOf(false) }
     var showAccountForm by remember { mutableStateOf(false) }
+    var showServerSettings by remember { mutableStateOf(false) }
     var showDiagnostics by remember { mutableStateOf(false) }
     var copiedReportBanner by remember { mutableStateOf(false) }
 
@@ -300,18 +303,45 @@ fun SettingsScreen(
                                 Text(if (isRegisterMode) "Use Existing" else "Register")
                             }
                         }
+                    }
+                }
 
-                        DarkroomSectionLabel("SYNC SERVER", modifier = Modifier.padding(top = 4.dp))
-                        OutlinedTextField(
-                            value = serverUrlInput,
-                            onValueChange = { serverUrlInput = it },
-                            label = { Text("Sync Server URL") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
+                // Server URL stays reachable whether signed in or not.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = DesignTokens.Spacing.MinTouchTargetDp)
+                        .clickable { showServerSettings = !showServerSettings }
+                        .padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        DarkroomSectionLabel("SYNC SERVER")
+                        Text(
+                            text = prefs.apiBaseUrl.ifBlank { "Not configured" },
+                            color = DesignTokens.Colors.TextMuted,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        OutlinedButton(onClick = { viewModel.setApiBaseUrl(serverUrlInput) }) {
-                            Text("Save Server URL")
-                        }
+                    }
+                    Icon(
+                        imageVector = if (showServerSettings) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = if (showServerSettings) "Collapse server settings" else "Expand server settings",
+                        tint = DesignTokens.Colors.TextMuted
+                    )
+                }
+                if (showServerSettings) {
+                    OutlinedTextField(
+                        value = serverUrlInput,
+                        onValueChange = { serverUrlInput = it },
+                        label = { Text("Sync Server URL") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedButton(onClick = { viewModel.setApiBaseUrl(serverUrlInput) }) {
+                        Text("Save Server URL")
                     }
                 }
             }
