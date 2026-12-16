@@ -127,15 +127,30 @@ data class CameraDeviceCapabilities(
     val notes: List<String> = emptyList()
 ) {
     fun findLens(id: String?): LensCapability? {
-        if (id == null) return lenses.firstOrNull { it.facing == LensFacing.BACK } ?: lenses.firstOrNull()
-        return lenses.firstOrNull { it.id == id }
-            ?: lenses.firstOrNull { it.logicalCameraId == id }
-            ?: lenses.firstOrNull { it.facing == LensFacing.BACK }
-            ?: lenses.firstOrNull()
+        if (id == null) return primaryLensForFacing(LensFacing.BACK) ?: lenses.firstOrNull()
+        lenses.firstOrNull { it.id == id }?.let { return it }
+        val logicalMatches = lenses.filter { it.logicalCameraId == id }
+        if (logicalMatches.isNotEmpty()) {
+            return logicalMatches.firstOrNull { it.lensType == LensType.WIDE } ?: logicalMatches.first()
+        }
+        return primaryLensForFacing(LensFacing.BACK) ?: lenses.firstOrNull()
     }
 
     fun lensesForFacing(facing: LensFacing): List<LensCapability> =
         lenses.filter { it.facing == facing }
+
+    fun primaryLensForFacing(facing: LensFacing): LensCapability? {
+        val candidates = lensesForFacing(facing)
+        if (candidates.isEmpty()) return null
+        val wide = candidates.filter { it.lensType == LensType.WIDE }
+        if (wide.isNotEmpty()) {
+            return wide.minByOrNull { lens ->
+                val eq = lens.equivalentFocalLengthMm ?: lens.focalLengthMm?.let { it * 5f }
+                if (eq == null) Float.MAX_VALUE else kotlin.math.abs(eq - 26f)
+            } ?: wide.first()
+        }
+        return candidates.firstOrNull { it.lensType != LensType.UNKNOWN } ?: candidates.first()
+    }
 }
 
 @Serializable

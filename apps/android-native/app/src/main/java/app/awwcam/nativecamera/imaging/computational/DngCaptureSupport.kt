@@ -11,6 +11,7 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.TotalCaptureResult
 import android.hardware.camera2.DngCreator
 import android.hardware.camera2.params.OutputConfiguration
@@ -20,6 +21,7 @@ import android.media.ImageReader
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
+import android.util.Log
 import app.awwcam.nativecamera.camera.capabilities.StreamSize
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -36,16 +38,17 @@ data class RawCaptureResult(
 )
 
 object DngCaptureSupport {
+    private const val TAG = "DngCaptureSupport"
 
     /**
      * Writes a hardware-backed Adobe DNG file using Android [DngCreator] strictly when
-     * the incoming image is [ImageFormat.RAW_SENSOR] and [CameraCharacteristics] + [TotalCaptureResult] are valid.
+     * the incoming image is [ImageFormat.RAW_SENSOR] and [CameraCharacteristics] + [CaptureResult] are valid.
      */
     fun writeDngFile(
         context: Context,
         cameraId: String,
         rawImage: Image,
-        captureResult: TotalCaptureResult,
+        captureResult: CaptureResult,
         orientationDegrees: Int,
         outputFile: File
     ): Boolean {
@@ -60,7 +63,7 @@ object DngCaptureSupport {
         }
 
         outputFile.parentFile?.mkdirs()
-        return runCatching {
+        val ok = runCatching {
             DngCreator(chars, captureResult).use { dngCreator ->
                 dngCreator.setOrientation(toExifOrientation(orientationDegrees))
                 dngCreator.setDescription("Awwcam RAW DNG (${Build.MODEL})")
@@ -70,10 +73,17 @@ object DngCaptureSupport {
             }
             outputFile.exists() && outputFile.length() > 0L
         }.getOrDefault(false)
+        if (!ok) {
+            runCatching { if (outputFile.exists()) outputFile.delete() }
+        }
+        return ok
     }
 
     /**
      * Executes a hardware Camera2 RAW_SENSOR + JPEG capture session and writes a real DNG via [DngCreator].
+     * When [physicalCameraId] is set on API 28+, both output streams target that physical camera and
+     * DNG metadata is resolved from the physical capture result. If physical RAW capture fails, it
+     * retries once on the logical parent before returning so the caller can fall back to JPEG.
      * Caller should unbind CameraX before invoking and rebind afterward.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -81,13 +91,59 @@ object DngCaptureSupport {
     suspend fun captureRawWithCamera2(
         context: Context,
         cameraId: String,
+        physicalCameraId: String? = null,
         rawSize: StreamSize,
         jpegSize: StreamSize,
         orientationDegrees: Int,
         outputDngFile: File
     ): RawCaptureResult = withContext(Dispatchers.IO) {
+        val effectivePhysicalId = physicalCameraId?.takeIf {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && it.isNotBlank() && it != cameraId
+        }
+        val primary = captureRawAttempt(
+            context = context,
+            cameraId = cameraId,
+            physicalCameraId = effectivePhysicalId,
+            rawSize = rawSize,
+            jpegSize = jpegSize,
+            orientationDegrees = orientationDegrees,
+            outputDngFile = outputDngFile
+        )
+        if (effectivePhysicalId == null || primary.dngFile != null) {
+            return@withContext primary
+        }
+        Log.w(TAG, "Physical RAW capture via $effectivePhysicalId failed; retrying logical camera $cameraId")
+        primary.companionBitmap?.takeIf { !it.isRecycled }?.recycle()
+        runCatching { if (outputDngFile.exists()) outputDngFile.delete() }
+        val fallback = captureRawAttempt(
+            context = context,
+            cameraId = cameraId,
+            physicalCameraId = null,
+            rawSize = rawSize,
+            jpegSize = jpegSize,
+            orientationDegrees = orientationDegrees,
+            outputDngFile = outputDngFile
+        )
+        if (fallback.dngFile != null || fallback.companionBitmap != null) {
+            fallback
+        } else {
+            RawCaptureResult(null, null)
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @SuppressLint("MissingPermission")
+    private suspend fun captureRawAttempt(
+        context: Context,
+        cameraId: String,
+        physicalCameraId: String?,
+        rawSize: StreamSize,
+        jpegSize: StreamSize,
+        orientationDegrees: Int,
+        outputDngFile: File
+    ): RawCaptureResult {
         val manager = context.getSystemService(CameraManager::class.java)
-            ?: return@withContext RawCaptureResult(null, null)
+            ?: return RawCaptureResult(null, null)
 
         val thread = HandlerThread("AwwcamRawCapture").apply { start() }
         val handler = Handler(thread.looper)
@@ -106,7 +162,7 @@ object DngCaptureSupport {
         var companionBitmapReturned = false
 
         try {
-            rawReader = ImageReader.newInstance(rawSize.width, rawSize.height, ImageFormat.RAW_SENSOR, 1).apply {
+            val raw = ImageReader.newInstance(rawSize.width, rawSize.height, ImageFormat.RAW_SENSOR, 1).apply {
                 setOnImageAvailableListener({ reader ->
                     val img = reader.acquireLatestImage()
                     if (img != null && !finished.get() && !rawImageDeferred.isCompleted) {
@@ -116,8 +172,9 @@ object DngCaptureSupport {
                     }
                 }, handler)
             }
+            rawReader = raw
 
-            jpegReader = ImageReader.newInstance(jpegSize.width, jpegSize.height, ImageFormat.JPEG, 1).apply {
+            val jpeg = ImageReader.newInstance(jpegSize.width, jpegSize.height, ImageFormat.JPEG, 1).apply {
                 setOnImageAvailableListener({ reader ->
                     val img = reader.acquireLatestImage()
                     if (img != null) {
@@ -125,13 +182,13 @@ object DngCaptureSupport {
                             val buf = img.planes[0].buffer
                             val bytes = ByteArray(buf.remaining())
                             buf.get(bytes)
-                            val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                            if (orientationDegrees != 0 && raw != null) {
+                            val rawBmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                            if (orientationDegrees != 0 && rawBmp != null) {
                                 val m = Matrix().apply { postRotate(orientationDegrees.toFloat()) }
-                                Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, m, true).also {
-                                    if (it !== raw) raw.recycle()
+                                Bitmap.createBitmap(rawBmp, 0, 0, rawBmp.width, rawBmp.height, m, true).also {
+                                    if (it !== rawBmp) rawBmp.recycle()
                                 }
-                            } else raw
+                            } else rawBmp
                         }.getOrNull()
                         img.close()
                         if (finished.get() || jpegBitmapDeferred.isCompleted) {
@@ -143,6 +200,7 @@ object DngCaptureSupport {
                     }
                 }, handler)
             }
+            jpegReader = jpeg
 
             val openedDeviceDeferred = CompletableDeferred<CameraDevice?>()
             manager.openCamera(cameraId, object : CameraDevice.StateCallback() {
@@ -167,11 +225,11 @@ object DngCaptureSupport {
             }, handler)
 
             val opened = withTimeoutOrNull(4000L) { openedDeviceDeferred.await() }
-                ?: return@withContext RawCaptureResult(null, null)
+                ?: return RawCaptureResult(null, null)
             cameraDevice = opened
 
             val sessionDeferred = CompletableDeferred<CameraCaptureSession?>()
-            val surfaces = listOf(rawReader.surface, jpegReader.surface)
+            val surfaces = listOf(raw.surface, jpeg.surface)
             val stateCallback = object : CameraCaptureSession.StateCallback() {
                 override fun onConfigured(s: CameraCaptureSession) {
                     if (finished.get()) {
@@ -188,27 +246,37 @@ object DngCaptureSupport {
             }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                val configs = surfaces.map { OutputConfiguration(it) }
-                cameraDevice.createCaptureSession(
-                    SessionConfiguration(SessionConfiguration.SESSION_REGULAR, configs, executor, stateCallback)
+                val rawConfig = OutputConfiguration(raw.surface)
+                val jpegConfig = OutputConfiguration(jpeg.surface)
+                if (!physicalCameraId.isNullOrBlank()) {
+                    rawConfig.setPhysicalCameraId(physicalCameraId)
+                    jpegConfig.setPhysicalCameraId(physicalCameraId)
+                }
+                opened.createCaptureSession(
+                    SessionConfiguration(
+                        SessionConfiguration.SESSION_REGULAR,
+                        listOf(rawConfig, jpegConfig),
+                        executor,
+                        stateCallback
+                    )
                 )
             } else {
                 @Suppress("DEPRECATION")
-                cameraDevice.createCaptureSession(surfaces, stateCallback, handler)
+                opened.createCaptureSession(surfaces, stateCallback, handler)
             }
 
             val configuredSession = withTimeoutOrNull(4000L) { sessionDeferred.await() }
-                ?: return@withContext RawCaptureResult(null, null)
+                ?: return RawCaptureResult(null, null)
             session = configuredSession
 
-            val req = cameraDevice.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
-                addTarget(rawReader.surface)
-                addTarget(jpegReader.surface)
+            val req = opened.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
+                addTarget(raw.surface)
+                addTarget(jpeg.surface)
                 set(CaptureRequest.JPEG_ORIENTATION, orientationDegrees)
                 set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
             }.build()
 
-            session.capture(req, object : CameraCaptureSession.CaptureCallback() {
+            configuredSession.capture(req, object : CameraCaptureSession.CaptureCallback() {
                 override fun onCaptureCompleted(
                     s: CameraCaptureSession,
                     request: CaptureRequest,
@@ -222,9 +290,21 @@ object DngCaptureSupport {
             val result = withTimeoutOrNull(5000L) { captureResultDeferred.await() }
             val jpegBmp = withTimeoutOrNull(5000L) { jpegBitmapDeferred.await() }
 
-            val dngOk = if (rawImg != null && result != null) {
+            val resultForDng = when {
+                result == null -> null
+                physicalCameraId != null -> resolvePhysicalCaptureResult(result, physicalCameraId)
+                else -> result
+            }
+            val dngOk = if (rawImg != null && resultForDng != null) {
                 try {
-                    writeDngFile(context, cameraId, rawImg, result, orientationDegrees, outputDngFile)
+                    writeDngFile(
+                        context = context,
+                        cameraId = physicalCameraId ?: cameraId,
+                        rawImage = rawImg,
+                        captureResult = resultForDng,
+                        orientationDegrees = orientationDegrees,
+                        outputFile = outputDngFile
+                    )
                 } finally {
                     rawImg.close()
                 }
@@ -233,7 +313,7 @@ object DngCaptureSupport {
                 false
             }
 
-            RawCaptureResult(
+            return RawCaptureResult(
                 dngFile = outputDngFile.takeIf { dngOk },
                 companionBitmap = jpegBmp
             ).also { if (jpegBmp != null) companionBitmapReturned = true }
@@ -242,7 +322,7 @@ object DngCaptureSupport {
             // otherwise stay allocated until GC.
             runCatching { jpegBitmapDeferred.getCompleted()?.recycle() }
             runCatching { rawImageDeferred.getCompleted().close() }
-            RawCaptureResult(null, null)
+            return RawCaptureResult(null, null)
         } finally {
             finished.set(true)
             runCatching { session?.close() }
@@ -263,6 +343,21 @@ object DngCaptureSupport {
             runCatching { thread.quitSafely() }
             executor.shutdown()
         }
+    }
+
+    private fun resolvePhysicalCaptureResult(
+        result: TotalCaptureResult,
+        physicalCameraId: String
+    ): CaptureResult? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            result.getPhysicalCameraTotalResults()[physicalCameraId]?.let { return it }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            @Suppress("DEPRECATION")
+            val legacy = result.getPhysicalCameraResults()[physicalCameraId]
+            if (legacy != null) return legacy
+        }
+        return null
     }
 
     private fun toExifOrientation(degrees: Int): Int = when (((degrees % 360) + 360) % 360) {

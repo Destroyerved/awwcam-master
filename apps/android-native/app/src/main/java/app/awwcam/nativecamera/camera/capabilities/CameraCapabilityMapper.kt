@@ -299,33 +299,18 @@ object CameraCapabilityMapper {
         sdkInt: Int,
         timestampIso: String
     ): CameraDeviceCapabilities {
-        val expandedInputs = mutableListOf<RawCameraCharacteristicsInput>()
-        inputs.forEach { logical ->
-            if (logical.physicalChildren.isNotEmpty()) {
-                // Keep physical lenses AND preserve logical wide fallback info if physical lacks zoom range
-                logical.physicalChildren.forEach { phys ->
-                    expandedInputs.add(
-                        phys.copy(
-                            logicalCameraId = logical.cameraId,
-                            isPhysical = true,
-                            zoomRatioRange = phys.zoomRatioRange ?: logical.zoomRatioRange,
-                            flashAvailable = phys.flashAvailable || logical.flashAvailable
-                        )
-                    )
-                }
-            } else {
-                expandedInputs.add(logical)
-            }
-        }
-
+        val expandedInputs = expandSelectableInputs(inputs)
         val eqFocals = expandedInputs.mapNotNull {
             computeEquivalent35mmFocalLength(it.focalLengthsMm.firstOrNull(), it.sensorPhysicalWidthMm)
         }
         val rawMappedLenses = expandedInputs.map { mapLens(it, eqFocals) }
+        val sortedLenses = sortLenses(rawMappedLenses)
+        val uniquelyLabeledLenses = ensureUniqueLabels(sortedLenses)
 
-        val backLenses = rawMappedLenses.filter { it.facing == LensFacing.BACK }
-        val primaryBack = backLenses.firstOrNull { it.lensType == LensType.WIDE } ?: backLenses.firstOrNull()
-        val primaryFront = rawMappedLenses.firstOrNull { it.facing == LensFacing.FRONT }
+        val backLenses = uniquelyLabeledLenses.filter { it.facing == LensFacing.BACK }
+        val frontLenses = uniquelyLabeledLenses.filter { it.facing == LensFacing.FRONT }
+        val primaryBack = selectPrimaryLens(backLenses)
+        val primaryFront = selectPrimaryLens(frontLenses)
 
         val backOpticalStops = computeOpticalZoomStops(
             primaryWideLens = primaryBack,
@@ -333,7 +318,7 @@ object CameraCapabilityMapper {
             zoomRange = primaryBack?.zoomRatioRange ?: FloatRangeBounds(1f, 1f)
         )
 
-        val finalizedLenses = rawMappedLenses.map { lens ->
+        val finalizedLenses = uniquelyLabeledLenses.map { lens ->
             if (lens.facing == LensFacing.BACK) {
                 lens.copy(opticalZoomStops = backOpticalStops)
             } else {
@@ -350,7 +335,7 @@ object CameraCapabilityMapper {
         if (finalizedLenses.isEmpty()) {
             deviceNotes.add("No Camera2 camera devices detected on this hardware.")
         } else {
-            deviceNotes.add("Detected ${finalizedLenses.size} lens stream(s) across ${inputs.size} logical camera(s).")
+            deviceNotes.add("Detected ${finalizedLenses.size} selectable lens(es) across ${inputs.size} Camera2 camera entry(ies).")
             if (overallLevel == HardwareLevel.LEGACY || overallLevel == HardwareLevel.LIMITED) {
                 deviceNotes.add("Hardware level ${overallLevel.name}: unsupported manual parameters remain honestly locked in AUTO.")
             }
@@ -364,8 +349,8 @@ object CameraCapabilityMapper {
             sdkInt = sdkInt,
             hardwareLevel = overallLevel,
             cameraAccessAvailable = finalizedLenses.isNotEmpty(),
-            primaryBackCameraId = primaryBack?.logicalCameraId ?: primaryBack?.id,
-            primaryFrontCameraId = primaryFront?.logicalCameraId ?: primaryFront?.id,
+            primaryBackCameraId = primaryBack?.logicalCameraId,
+            primaryFrontCameraId = primaryFront?.logicalCameraId,
             lenses = finalizedLenses,
             supportsRawDng = finalizedLenses.any { it.supportsRawSensor },
             supportsHeif = finalizedLenses.any { it.supportsHeif },
@@ -379,6 +364,159 @@ object CameraCapabilityMapper {
             supportsFlash = finalizedLenses.any { it.supportsFlash },
             notes = deviceNotes
         )
+    }
+
+    /**
+     * Flattens logical cameras into their selectable physical lenses while keeping
+     * standalone cameras intact. Camera2 may list a physical camera both inside its
+     * logical parent's physicalCameraIds and as a standalone cameraIdList entry; both
+     * representations must collapse to one selectable lens with logical-parent metadata.
+     */
+    private fun expandSelectableInputs(
+        inputs: List<RawCameraCharacteristicsInput>
+    ): List<RawCameraCharacteristicsInput> {
+        val byCameraId = LinkedHashMap<String, RawCameraCharacteristicsInput>()
+        inputs.forEach { logical ->
+            if (logical.cameraId.isBlank()) return@forEach
+            val validChildren = logical.physicalChildren.filter { it.cameraId.isNotBlank() }
+            if (validChildren.isNotEmpty()) {
+                validChildren.forEach { child ->
+                    val normalized = child.copy(
+                        logicalCameraId = logical.cameraId,
+                        isPhysical = true,
+                        hardwareLevelCode = child.hardwareLevelCode ?: logical.hardwareLevelCode,
+                        lensFacingCode = child.lensFacingCode ?: logical.lensFacingCode,
+                        zoomRatioRange = child.zoomRatioRange ?: logical.zoomRatioRange,
+                        flashAvailable = child.flashAvailable || logical.flashAvailable
+                    )
+                    val existing = byCameraId[child.cameraId]
+                    byCameraId[child.cameraId] = when {
+                        existing == null -> normalized
+                        !existing.isPhysical -> mergeFallback(preferred = normalized, fallback = existing)
+                        else -> mergeFallback(preferred = existing, fallback = normalized)
+                    }
+                }
+            } else {
+                val existing = byCameraId[logical.cameraId]
+                byCameraId[logical.cameraId] = when {
+                    existing == null -> logical.copy(
+                        logicalCameraId = logical.cameraId,
+                        isPhysical = false
+                    )
+                    !existing.isPhysical -> mergeFallback(preferred = existing, fallback = logical)
+                    else -> mergeFallback(preferred = existing, fallback = logical)
+                }
+            }
+        }
+        return byCameraId.values.toList()
+    }
+
+    private fun mergeFallback(
+        preferred: RawCameraCharacteristicsInput,
+        fallback: RawCameraCharacteristicsInput
+    ): RawCameraCharacteristicsInput = preferred.copy(
+        logicalCameraId = preferred.logicalCameraId.ifBlank { fallback.logicalCameraId },
+        hardwareLevelCode = preferred.hardwareLevelCode ?: fallback.hardwareLevelCode,
+        lensFacingCode = preferred.lensFacingCode ?: fallback.lensFacingCode,
+        focalLengthsMm = preferred.focalLengthsMm.ifEmpty { fallback.focalLengthsMm },
+        sensorPhysicalWidthMm = preferred.sensorPhysicalWidthMm ?: fallback.sensorPhysicalWidthMm,
+        aperturesF = preferred.aperturesF.ifEmpty { fallback.aperturesF },
+        minFocusDistanceDiopters = preferred.minFocusDistanceDiopters ?: fallback.minFocusDistanceDiopters,
+        hyperFocalDistanceDiopters = preferred.hyperFocalDistanceDiopters ?: fallback.hyperFocalDistanceDiopters,
+        isoRange = preferred.isoRange ?: fallback.isoRange,
+        exposureTimeNsRange = preferred.exposureTimeNsRange ?: fallback.exposureTimeNsRange,
+        evCompensationRange = preferred.evCompensationRange ?: fallback.evCompensationRange,
+        aeModes = preferred.aeModes.ifEmpty { fallback.aeModes },
+        afModes = preferred.afModes.ifEmpty { fallback.afModes },
+        awbModes = preferred.awbModes.ifEmpty { fallback.awbModes },
+        capabilities = preferred.capabilities.ifEmpty { fallback.capabilities },
+        requestKeyNames = preferred.requestKeyNames.ifEmpty { fallback.requestKeyNames },
+        flashAvailable = preferred.flashAvailable || fallback.flashAvailable,
+        oisModes = preferred.oisModes.ifEmpty { fallback.oisModes },
+        edgeModes = preferred.edgeModes.ifEmpty { fallback.edgeModes },
+        noiseReductionModes = preferred.noiseReductionModes.ifEmpty { fallback.noiseReductionModes },
+        zoomRatioRange = preferred.zoomRatioRange ?: fallback.zoomRatioRange,
+        jpegSizes = preferred.jpegSizes.ifEmpty { fallback.jpegSizes },
+        heifSizes = preferred.heifSizes.ifEmpty { fallback.heifSizes },
+        rawSizes = preferred.rawSizes.ifEmpty { fallback.rawSizes }
+    )
+
+    private fun sortLenses(lenses: List<LensCapability>): List<LensCapability> =
+        lenses.sortedWith(
+            compareBy<LensCapability> { facingSortRank(it.facing) }
+                .thenBy { lensTypeSortRank(it.lensType) }
+                .thenBy { effectiveFocalForSort(it) }
+                .thenBy { it.focalLengthMm ?: Float.MAX_VALUE }
+                .thenBy { it.id }
+        )
+
+    private fun facingSortRank(facing: LensFacing): Int = when (facing) {
+        LensFacing.BACK -> 0
+        LensFacing.FRONT -> 1
+        LensFacing.EXTERNAL -> 2
+    }
+
+    private fun lensTypeSortRank(type: LensType): Int = when (type) {
+        LensType.WIDE -> 0
+        LensType.ULTRA_WIDE -> 1
+        LensType.TELEPHOTO -> 2
+        LensType.MACRO -> 3
+        LensType.UNKNOWN -> 4
+    }
+
+    private fun effectiveFocalForSort(lens: LensCapability): Float =
+        lens.equivalentFocalLengthMm ?: lens.focalLengthMm?.let { it * 5f } ?: Float.MAX_VALUE
+
+    private fun selectPrimaryLens(lenses: List<LensCapability>): LensCapability? {
+        if (lenses.isEmpty()) return null
+        val wide = lenses.filter { it.lensType == LensType.WIDE }
+        val pool = wide.ifEmpty {
+            lenses.filter { it.lensType != LensType.UNKNOWN }.ifEmpty { lenses }
+        }
+        return pool.minWithOrNull(
+            compareBy<LensCapability> { lens ->
+                val eq = lens.equivalentFocalLengthMm ?: lens.focalLengthMm?.let { it * 5f }
+                if (eq == null) Float.MAX_VALUE else kotlin.math.abs(eq - 26f)
+            }
+                .thenBy { it.focalLengthMm ?: Float.MAX_VALUE }
+                .thenBy { it.id }
+        )
+    }
+
+    private fun ensureUniqueLabels(lenses: List<LensCapability>): List<LensCapability> {
+        val used = mutableSetOf<String>()
+        return lenses.map { lens ->
+            val base = lens.label
+            if (used.add(base)) {
+                lens
+            } else {
+                var uniqueLabel: String? = null
+                val aperture = lens.apertureFNumber
+                if (aperture != null) {
+                    val withAperture = "$base f/${formatAperture(aperture)}"
+                    if (used.add(withAperture)) {
+                        uniqueLabel = withAperture
+                    }
+                }
+                if (uniqueLabel == null) {
+                    var ordinal = 2
+                    while (true) {
+                        val candidate = "$base • $ordinal"
+                        if (used.add(candidate)) {
+                            uniqueLabel = candidate
+                            break
+                        }
+                        ordinal++
+                    }
+                }
+                lens.copy(label = uniqueLabel!!)
+            }
+        }
+    }
+
+    private fun formatAperture(value: Float): String {
+        val rounded = (value * 10f).roundToInt() / 10f
+        return if (rounded % 1f == 0f) rounded.toInt().toString() else "%.1f".format(rounded)
     }
 
     fun toCapabilityReport(capabilities: CameraDeviceCapabilities): DeviceCapabilityReport {

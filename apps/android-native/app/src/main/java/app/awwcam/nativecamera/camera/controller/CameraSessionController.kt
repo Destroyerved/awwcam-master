@@ -23,6 +23,7 @@ import androidx.camera.core.Camera
 import androidx.camera.core.CameraFilter
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ExperimentalLensFacing
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
@@ -111,90 +112,51 @@ class CameraSessionController(private val context: Context) {
     ): Result<Unit> = withContext(Dispatchers.Main) {
         runCatching {
             val provider = cameraProvider ?: obtainProvider().also { cameraProvider = it }
-            provider.unbindAll()
-
-            val selector = buildCameraSelector(lens)
-
-            val previewBuilder = Preview.Builder()
-            val captureBuilder = ImageCapture.Builder()
-                .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
-                .setFlashMode(mapFlashMode(params.flashSetting))
-
-            // Attach capture telemetry listener via Camera2Interop
-            val captureExt = Camera2Interop.Extender(captureBuilder)
-            captureExt.setSessionCaptureCallback(object : CameraCaptureSession.CaptureCallback() {
-                override fun onCaptureCompleted(
-                    session: android.hardware.camera2.CameraCaptureSession,
-                    request: CaptureRequest,
-                    result: TotalCaptureResult
-                ) {
-                    result.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY)?.let {
-                        liveSensorIso.set(it)
-                    }
-                    result.get(android.hardware.camera2.CaptureResult.SENSOR_EXPOSURE_TIME)?.let {
-                        liveSensorExposureNs.set(it)
-                    }
+            val plan = LensBindingPlanner.buildPlan(lens, Build.VERSION.SDK_INT)
+            var lastError: Throwable? = null
+            var bound: BoundCameraSession? = null
+            for (attempt in plan.attempts) {
+                provider.unbindAll()
+                val attemptResult = runCatching {
+                    bindSessionAttempt(provider, lifecycleOwner, surfaceProvider, params, attempt)
                 }
-            })
-
-            val previewExt = Camera2Interop.Extender(previewBuilder)
-            previewExt.setSessionCaptureCallback(object : CameraCaptureSession.CaptureCallback() {
-                override fun onCaptureCompleted(
-                    session: android.hardware.camera2.CameraCaptureSession,
-                    request: CaptureRequest,
-                    result: TotalCaptureResult
-                ) {
-                    result.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY)?.let {
-                        liveSensorIso.set(it)
+                val session = attemptResult.getOrNull()
+                if (session != null) {
+                    bound = session
+                    when {
+                        attempt.physicalCameraId != null -> Log.i(
+                            TAG,
+                            "Bound physical lens ${lens?.label} via camera ${attempt.cameraId} / physical ${attempt.physicalCameraId}"
+                        )
+                        lens?.isPhysical == true && attempt.label == "logical-parent" -> Log.w(
+                            TAG,
+                            "Physical binding unavailable for ${lens.label}; bound logical parent camera"
+                        )
+                        attempt.label == "facing-fallback" -> Log.w(
+                            TAG,
+                            "Exact lens binding unavailable for ${lens?.label}; bound facing fallback"
+                        )
                     }
-                    result.get(android.hardware.camera2.CaptureResult.SENSOR_EXPOSURE_TIME)?.let {
-                        liveSensorExposureNs.set(it)
-                    }
+                    break
                 }
-            })
-
-            val analysis = ImageAnalysis.Builder()
-                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
-                .build()
-                .also { useCase ->
-                    useCase.setAnalyzer(analysisExecutor) { image ->
-                        analyzeFrame(image)
-                    }
-                }
-
-            val recorder = Recorder.Builder()
-                .setQualitySelector(QualitySelector.from(Quality.FHD))
-                .build()
-            val videoCapture = VideoCapture.withOutput(recorder)
-
-            val preview = previewBuilder.build().apply {
-                setSurfaceProvider(surfaceProvider)
+                val error = attemptResult.exceptionOrNull()
+                lastError = error
+                Log.w(TAG, "Camera bind attempt '${attempt.label}' failed: ${error?.message}", error)
             }
+            val session = bound ?: throw (lastError ?: IllegalStateException("No camera available"))
+            activeCamera = session.camera
+            previewUseCase = session.preview
+            imageCaptureUseCase = session.imageCapture
+            imageAnalysisUseCase = session.imageAnalysis
+            videoCaptureUseCase = session.videoCapture
             lastLifecycleOwner = lifecycleOwner
             lastSurfaceProvider = surfaceProvider
             lastBoundCaptureFormat.value = params.captureFormat
-
-            val imageCapture = captureBuilder.build()
-
-            val camera = if (params.captureMode == CaptureMode.VIDEO) {
-                provider.bindToLifecycle(lifecycleOwner, selector, preview, videoCapture, analysis)
-            } else {
-                provider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture, analysis)
-            }
-
-            activeCamera = camera
-            previewUseCase = preview
-            // In video mode CameraX does not bind ImageCapture; keeping a stale
-            // reference would make flash/parameter updates target an unbound use case.
-            imageCaptureUseCase = if (params.captureMode == CaptureMode.VIDEO) null else imageCapture
-            imageAnalysisUseCase = analysis
-            videoCaptureUseCase = videoCapture
             _isBound.value = true
-
             applyParameters(params, lens)
         }.onFailure {
             Log.e(TAG, "Failed to bind CameraX use cases: ${it.message}", it)
+            runCatching { cameraProvider?.unbindAll() }
             activeCamera = null
             previewUseCase = null
             imageCaptureUseCase = null
@@ -202,6 +164,91 @@ class CameraSessionController(private val context: Context) {
             videoCaptureUseCase = null
             _isBound.value = false
         }
+    }
+
+    private data class BoundCameraSession(
+        val camera: Camera,
+        val preview: Preview,
+        val imageCapture: ImageCapture?,
+        val imageAnalysis: ImageAnalysis,
+        val videoCapture: VideoCapture<Recorder>
+    )
+
+    private fun bindSessionAttempt(
+        provider: ProcessCameraProvider,
+        lifecycleOwner: LifecycleOwner,
+        surfaceProvider: Preview.SurfaceProvider,
+        params: ActiveCameraParameters,
+        attempt: LensBindingAttempt
+    ): BoundCameraSession {
+        val selector = buildCameraSelector(attempt)
+
+        val previewBuilder = Preview.Builder()
+        val previewExt = Camera2Interop.Extender(previewBuilder)
+        attachCaptureTelemetry(previewExt)
+
+        val captureBuilder = ImageCapture.Builder()
+            .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+            .setFlashMode(mapFlashMode(params.flashSetting))
+        val captureExt = Camera2Interop.Extender(captureBuilder)
+        attachCaptureTelemetry(captureExt)
+
+        val analysisBuilder = ImageAnalysis.Builder()
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
+        val analysisExt = Camera2Interop.Extender(analysisBuilder)
+
+        val physicalId = attempt.physicalCameraId
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && !physicalId.isNullOrBlank()) {
+            previewExt.setPhysicalCameraId(physicalId)
+            captureExt.setPhysicalCameraId(physicalId)
+            analysisExt.setPhysicalCameraId(physicalId)
+        }
+
+        val analysis = analysisBuilder.build().also { useCase ->
+            useCase.setAnalyzer(analysisExecutor) { image ->
+                analyzeFrame(image)
+            }
+        }
+        val recorder = Recorder.Builder()
+            .setQualitySelector(QualitySelector.from(Quality.FHD))
+            .build()
+        val videoCapture = VideoCapture.withOutput(recorder)
+        val preview = previewBuilder.build().apply {
+            setSurfaceProvider(surfaceProvider)
+        }
+        val imageCapture = captureBuilder.build()
+
+        val camera = if (params.captureMode == CaptureMode.VIDEO) {
+            provider.bindToLifecycle(lifecycleOwner, selector, preview, videoCapture, analysis)
+        } else {
+            provider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture, analysis)
+        }
+
+        return BoundCameraSession(
+            camera = camera,
+            preview = preview,
+            imageCapture = imageCapture.takeIf { params.captureMode != CaptureMode.VIDEO },
+            imageAnalysis = analysis,
+            videoCapture = videoCapture
+        )
+    }
+
+    private fun attachCaptureTelemetry(extender: Camera2Interop.Extender<*>) {
+        extender.setSessionCaptureCallback(object : CameraCaptureSession.CaptureCallback() {
+            override fun onCaptureCompleted(
+                session: CameraCaptureSession,
+                request: CaptureRequest,
+                result: TotalCaptureResult
+            ) {
+                result.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY)?.let {
+                    liveSensorIso.set(it)
+                }
+                result.get(android.hardware.camera2.CaptureResult.SENSOR_EXPOSURE_TIME)?.let {
+                    liveSensorExposureNs.set(it)
+                }
+            }
+        })
     }
 
     fun applyParameters(params: ActiveCameraParameters, lens: LensCapability?) {
@@ -392,9 +439,11 @@ class CameraSessionController(private val context: Context) {
                 cameraProvider?.unbindAll()
             }
             val rawResult = try {
+                val rawTarget = LensBindingPlanner.primaryCaptureTarget(lens, Build.VERSION.SDK_INT)
                 DngCaptureSupport.captureRawWithCamera2(
                     context = context,
-                    cameraId = lens.logicalCameraId,
+                    cameraId = rawTarget.cameraId ?: lens.logicalCameraId,
+                    physicalCameraId = rawTarget.physicalCameraId,
                     rawSize = lens.rawSizes.first(),
                     jpegSize = lens.jpegSizes.first(),
                     orientationDegrees = rotationDegrees,
@@ -699,23 +748,26 @@ class CameraSessionController(private val context: Context) {
         )
     }
 
-    private fun buildCameraSelector(lens: LensCapability?): CameraSelector {
-        if (lens == null) return CameraSelector.DEFAULT_BACK_CAMERA
-        val targetLogicalId = lens.logicalCameraId
-        val fallbackFacing = if (lens.facing == LensFacing.FRONT) {
-            CameraSelector.LENS_FACING_FRONT
-        } else {
-            CameraSelector.LENS_FACING_BACK
+    @OptIn(ExperimentalLensFacing::class)
+    private fun buildCameraSelector(attempt: LensBindingAttempt): CameraSelector {
+        val selectorBuilder = CameraSelector.Builder()
+        val selectorFacing = when (attempt.facing) {
+            LensFacing.FRONT -> CameraSelector.LENS_FACING_FRONT
+            LensFacing.BACK -> CameraSelector.LENS_FACING_BACK
+            LensFacing.EXTERNAL -> CameraSelector.LENS_FACING_EXTERNAL
         }
-        return CameraSelector.Builder()
-            .requireLensFacing(fallbackFacing)
-            .addCameraFilter(CameraFilter { infos: List<CameraInfo> ->
-                val exact = infos.filter { info ->
-                    runCatching { Camera2CameraInfo.from(info).cameraId == targetLogicalId }.getOrDefault(false)
+        selectorBuilder.requireLensFacing(selectorFacing)
+        val targetCameraId = attempt.cameraId
+        if (!targetCameraId.isNullOrBlank()) {
+            selectorBuilder.addCameraFilter(CameraFilter { infos: List<CameraInfo> ->
+                infos.filter { info ->
+                    runCatching {
+                        Camera2CameraInfo.from(info).cameraId == targetCameraId
+                    }.getOrDefault(false)
                 }
-                exact.ifEmpty { infos }
             })
-            .build()
+        }
+        return selectorBuilder.build()
     }
 
     private fun mapFlashMode(flash: FlashSetting): Int = when (flash) {

@@ -345,7 +345,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun flipFrontBackCamera() {
         val currentFacing = activeLens.value?.facing ?: LensFacing.BACK
         val targetFacing = if (currentFacing == LensFacing.FRONT) LensFacing.BACK else LensFacing.FRONT
-        val target = _capabilities.value.lensesForFacing(targetFacing).firstOrNull() ?: return
+        val target = _capabilities.value.primaryLensForFacing(targetFacing) ?: return
         switchLens(target.id)
     }
 

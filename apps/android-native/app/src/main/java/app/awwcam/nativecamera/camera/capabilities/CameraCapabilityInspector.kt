@@ -40,10 +40,11 @@ class CameraCapabilityInspector(private val context: Context) {
                 chars = chars
             )
 
-            val physicalChildren = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
-                logicalInput.capabilities.contains(CameraCapabilityMapper.CAPABILITY_LOGICAL_MULTI_CAMERA)
-            ) {
-                chars.physicalCameraIds.mapNotNull { physicalId ->
+            val physicalChildren = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                // Query physical IDs directly: some OEMs expose physical lenses without
+                // advertising LOGICAL_MULTI_CAMERA consistently.
+                val physicalIds = runCatching { chars.physicalCameraIds }.getOrDefault(emptySet())
+                physicalIds.mapNotNull { physicalId ->
                     runCatching {
                         val physChars = manager.getCameraCharacteristics(physicalId)
                         extractRawInput(
