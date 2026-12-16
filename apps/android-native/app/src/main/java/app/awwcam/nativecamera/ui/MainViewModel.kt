@@ -29,6 +29,7 @@ import app.awwcam.nativecamera.data.db.AlbumEntity
 import app.awwcam.nativecamera.data.db.AlbumPhotoCrossRef
 import app.awwcam.nativecamera.data.db.PhotoEntity
 import app.awwcam.nativecamera.data.db.SyncStatus
+import app.awwcam.nativecamera.imaging.CameraFormats
 import app.awwcam.nativecamera.imaging.EditRecipe
 import app.awwcam.nativecamera.imaging.FilmProfile
 import app.awwcam.nativecamera.permissions.AppPermission
@@ -349,10 +350,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectFilmProfile(profile: FilmProfile) {
+        val current = _cameraParams.value
+        val previousFormat = filmProfiles.value.firstOrNull { it.id == current.filmProfileId }?.format
         updateCameraParameters {
             it.copy(
                 filmProfileId = profile.id,
-                aspectRatio = profile.format
+                aspectRatio = CameraFormats.aspectRatioForFilmChange(
+                    currentAspectRatio = current.aspectRatio,
+                    previousFilmFormat = previousFormat,
+                    nextFilmFormat = profile.format
+                )
             )
         }
     }

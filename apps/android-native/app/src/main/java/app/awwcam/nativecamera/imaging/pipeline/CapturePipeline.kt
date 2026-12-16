@@ -18,6 +18,7 @@ import app.awwcam.nativecamera.data.db.PhotoDao
 import app.awwcam.nativecamera.data.db.PhotoEntity
 import app.awwcam.nativecamera.data.db.SyncQueueDao
 import app.awwcam.nativecamera.data.db.SyncStatus
+import app.awwcam.nativecamera.imaging.CameraFormats
 import app.awwcam.nativecamera.imaging.DateStampRecipe
 import app.awwcam.nativecamera.imaging.EditRecipe
 import app.awwcam.nativecamera.imaging.EditRecipeSerializer
@@ -285,32 +286,28 @@ class CapturePipeline(
         aspectRatio: String,
         mirrorHorizontal: Boolean
     ): Bitmap {
-        val targetRatio = when (aspectRatio) {
-            "3:2" -> 1.5f
-            "1:1" -> 1.0f
-            "16:9" -> 16f / 9f
-            "4:5" -> 0.8f
-            "3:4" -> 0.75f
-            else -> 4f / 3f
-        }
+        val targetRatio = CameraFormats.cropRatioFor(aspectRatio)
         val w = source.width
         val h = source.height
-        val portrait = h > w
-        val effectiveTarget = if (portrait && targetRatio > 1f) 1f / targetRatio else targetRatio
-        val currentRatio = w.toFloat() / h.toFloat()
 
         var cropX = 0
         var cropY = 0
         var cropW = w
         var cropH = h
 
-        if (kotlin.math.abs(currentRatio - effectiveTarget) > 0.02f) {
-            if (currentRatio > effectiveTarget) {
-                cropW = (h * effectiveTarget).roundToInt().coerceIn(1, w)
-                cropX = (w - cropW) / 2
-            } else {
-                cropH = (w / effectiveTarget).roundToInt().coerceIn(1, h)
-                cropY = (h - cropH) / 2
+        if (targetRatio != null) {
+            val portrait = h > w
+            val effectiveTarget = if (portrait && targetRatio > 1f) 1f / targetRatio else targetRatio
+            val currentRatio = w.toFloat() / h.toFloat()
+
+            if (kotlin.math.abs(currentRatio - effectiveTarget) > 0.02f) {
+                if (currentRatio > effectiveTarget) {
+                    cropW = (h * effectiveTarget).roundToInt().coerceIn(1, w)
+                    cropX = (w - cropW) / 2
+                } else {
+                    cropH = (w / effectiveTarget).roundToInt().coerceIn(1, h)
+                    cropY = (h - cropH) / 2
+                }
             }
         }
 

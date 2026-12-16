@@ -49,6 +49,8 @@ import app.awwcam.nativecamera.camera.controller.FlashSetting
 import app.awwcam.nativecamera.camera.controller.FocusModeSetting
 import app.awwcam.nativecamera.camera.controller.GridOverlayMode
 import app.awwcam.nativecamera.camera.controller.WhiteBalancePreset
+import app.awwcam.nativecamera.imaging.CameraFormats
+import app.awwcam.nativecamera.imaging.FormatCategory
 import app.awwcam.nativecamera.procontrols.CameraControlLayout
 import app.awwcam.nativecamera.procontrols.ControlAvailability
 import app.awwcam.nativecamera.procontrols.ControlCategory
@@ -568,13 +570,38 @@ private fun ActiveControlDetailBar(
             }
 
             ProControlId.ASPECT_RATIO -> {
+                // Full web-parity format library: Photo, Portrait, Classic
+                // Cinema, IMAX, Wide Cinema, and native sensor. Categories
+                // keep the 20+ formats compact instead of one giant chip row.
+                var formatCategory by remember(params.aspectRatio) {
+                    mutableStateOf(CameraFormats.categoryOf(params.aspectRatio) ?: FormatCategory.PHOTO)
+                }
                 ChipRow {
-                    listOf("4:3", "3:2", "1:1", "16:9", "4:5").forEach { ratio ->
-                        ToggleMiniChip(ratio, params.aspectRatio == ratio) {
-                            onUpdateParams { it.copy(aspectRatio = ratio) }
+                    FormatCategory.entries.forEach { category ->
+                        ToggleMiniChip(category.title, formatCategory == category) {
+                            formatCategory = category
                         }
                     }
                 }
+                ChipRow {
+                    CameraFormats.presets
+                        .filter { it.category == formatCategory }
+                        .forEach { preset ->
+                            ToggleMiniChip(preset.ratio, params.aspectRatio == preset.id) {
+                                onUpdateParams { it.copy(aspectRatio = preset.id) }
+                            }
+                        }
+                }
+                val selectedPreset = CameraFormats.preset(params.aspectRatio)
+                Text(
+                    text = if (selectedPreset != null) {
+                        "${selectedPreset.name} · ${selectedPreset.description}"
+                    } else {
+                        "Custom framing · ${params.aspectRatio}"
+                    },
+                    color = DesignTokens.Colors.TextMuted,
+                    fontSize = 11.sp
+                )
             }
 
             ProControlId.DATE_STAMP -> {
@@ -749,7 +776,7 @@ fun formatControlReadout(
     ProControlId.ZOOM_SLIDER -> "${"%.1f".format(params.zoomRatio)}x"
     ProControlId.FLASH_MODE -> params.flashSetting.label
     ProControlId.CAPTURE_FORMAT -> params.captureFormat.shortLabel
-    ProControlId.ASPECT_RATIO -> params.aspectRatio
+    ProControlId.ASPECT_RATIO -> CameraFormats.chipLabel(params.aspectRatio)
     ProControlId.DATE_STAMP -> if (params.dateStampEnabled) "ON" else "OFF"
     ProControlId.FILM_PROFILE -> params.filmProfileId.uppercase()
     ProControlId.FILM_STRENGTH -> "${(params.filmStrength * 100).roundToInt()}%"
