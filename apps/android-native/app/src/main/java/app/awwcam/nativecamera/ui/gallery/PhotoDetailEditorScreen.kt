@@ -61,7 +61,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -105,10 +107,12 @@ fun PhotoDetailEditorScreen(
         return
     }
 
+    val processedFile = remember(photo.processedPath) { File(photo.processedPath) }
+    val originalFile = remember(photo.originalPath) { photo.originalPath?.let(::File) }
     // Re-editing must always start from the preserved unedited original;
     // without it the processed JPEG would get the film look stacked again.
-    val hasOriginalCopy = remember(photo.originalPath) {
-        photo.originalPath?.let { File(it).exists() } == true
+    val hasOriginalCopy = remember(originalFile) {
+        originalFile?.exists() == true
     }
 
     val initialRecipe = remember(photo.editRecipeJson) { EditRecipeSerializer.decode(photo.editRecipeJson) }
@@ -191,21 +195,33 @@ fun PhotoDetailEditorScreen(
                     .background(DesignTokens.Colors.BgSurface)
             ) {
                 Image(
-                    painter = rememberAsyncImagePainter(File(photo.processedPath)),
+                    painter = rememberAsyncImagePainter(processedFile),
                     contentDescription = "Processed Photo",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
                 )
 
-                if (showBeforeAfter && hasOriginalCopy && photo.originalPath != null) {
+                if (showBeforeAfter && hasOriginalCopy && originalFile != null) {
+                    val fraction = splitFraction.coerceIn(0.05f, 0.95f)
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(splitFraction.coerceIn(0.05f, 0.95f))
-                            .fillMaxHeight()
+                            .fillMaxSize()
                             .clipToBounds()
+                            .drawWithContent {
+                                // Clip the original to the left portion without
+                                // re-laying it out (keeping before/after pixel-aligned).
+                                clipRect(
+                                    left = 0f,
+                                    top = 0f,
+                                    right = size.width * fraction,
+                                    bottom = size.height
+                                ) {
+                                    this@drawWithContent.drawContent()
+                                }
+                            }
                     ) {
                         Image(
-                            painter = rememberAsyncImagePainter(File(photo.originalPath)),
+                            painter = rememberAsyncImagePainter(originalFile),
                             contentDescription = "Original Copy",
                             contentScale = ContentScale.Fit,
                             modifier = Modifier.fillMaxSize()

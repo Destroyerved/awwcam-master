@@ -163,8 +163,12 @@ fun CameraScreen(
         }
     }
 
-    LaunchedEffect(cameraPermissionGranted, activeLens?.id, params.captureMode, params.captureFormat) {
-        if (cameraPermissionGranted) {
+    val capabilitiesReady = capabilities.lenses.isNotEmpty()
+
+    LaunchedEffect(cameraPermissionGranted, capabilitiesReady, activeLens?.id, params.captureMode, params.captureFormat) {
+        // Wait for the async Camera2 capability inspection to populate real lenses
+        // so we don't bind once with a null placeholder lens and immediately rebind.
+        if (cameraPermissionGranted && capabilitiesReady) {
             viewModel.cameraController.bindCamera(
                 lifecycleOwner = lifecycleOwner,
                 surfaceProvider = previewView.surfaceProvider,

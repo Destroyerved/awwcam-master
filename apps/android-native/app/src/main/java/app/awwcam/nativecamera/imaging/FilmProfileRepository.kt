@@ -7,6 +7,7 @@ import app.awwcam.nativecamera.data.db.CustomFilmProfileEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.util.UUID
@@ -24,10 +25,14 @@ class FilmProfileRepository(
     @Volatile
     private var cachedBundled: List<FilmProfile>? = null
 
+    @Volatile
+    private var cachedBundledById: Map<String, FilmProfile>? = null
+
     fun getBundledProfiles(): List<FilmProfile> {
         cachedBundled?.let { return it }
         val raw = context.assets.open("film_profiles.json").bufferedReader().use { it.readText() }
         val catalog = FilmProfileParser.parseCatalog(raw)
+        cachedBundledById = catalog.profiles.associateBy { it.id }
         cachedBundled = catalog.profiles
         return catalog.profiles
     }
@@ -37,9 +42,11 @@ class FilmProfileRepository(
         return combine(bundledFlow, customFilmDao.observeAll()) { bundled, customs ->
             val customMapped = customs.mapNotNull { entity ->
                 runCatching {
-                    json.decodeFromString<FilmProfile>(entity.profileJson).copy(
-                        isCustom = true,
-                        baseProfileId = entity.baseProfileId
+                    FilmProfileParser.normalize(
+                        json.decodeFromString<FilmProfile>(entity.profileJson).copy(
+                            isCustom = true,
+                            baseProfileId = entity.baseProfileId
+                        )
                     )
                 }.getOrNull()
             }
@@ -48,20 +55,20 @@ class FilmProfileRepository(
     }
 
     fun observeFavoriteIds(): Flow<Set<String>> =
-        preferencesRepository.preferences.combine(customFilmDao.observeAll()) { prefs, _ ->
-            prefs.favoriteFilmIds
-        }
+        preferencesRepository.preferences.map { it.favoriteFilmIds }
 
     suspend fun getProfileById(id: String): FilmProfile {
-        val bundled = getBundledProfiles().firstOrNull { it.id == id }
-        if (bundled != null) return bundled
+        val bundled = getBundledProfiles()
+        (cachedBundledById?.get(id) ?: bundled.firstOrNull { it.id == id })?.let { return it }
         val custom = customFilmDao.listAll().firstOrNull { it.id == id }
         if (custom != null) {
             runCatching {
-                return json.decodeFromString<FilmProfile>(custom.profileJson).copy(isCustom = true)
+                return FilmProfileParser.normalize(
+                    json.decodeFromString<FilmProfile>(custom.profileJson).copy(isCustom = true)
+                )
             }
         }
-        return getBundledProfiles().first()
+        return bundled.first()
     }
 
     suspend fun toggleFavorite(profileId: String) {

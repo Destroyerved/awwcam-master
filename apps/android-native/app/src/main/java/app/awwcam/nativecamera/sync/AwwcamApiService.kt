@@ -22,6 +22,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
+import java.io.InputStream
 import java.util.concurrent.TimeUnit
 
 sealed class ApiResponse<out T> {
@@ -412,10 +413,16 @@ class AwwcamApiService(
         file.inputStream().use { input ->
             val buf = ByteArray(chunkSize)
             for (idx in 0 until totalChunks) {
-                val read = input.read(buf)
+                val expected = minOf(chunkSize.toLong(), totalBytes - idx.toLong() * chunkSize)
+                    .toInt()
+                if (expected <= 0) break
+                if (received.contains(idx)) {
+                    skipFully(input, expected.toLong())
+                    continue
+                }
+                val read = readChunkFully(input, buf, expected)
                 if (read <= 0) break
-                if (received.contains(idx)) continue
-                val chunkBody = buf.copyOf(read).toRequestBody(octetStreamType)
+                val chunkBody = buf.toRequestBody(octetStreamType, 0, read)
                 val chunkReq = Request.Builder()
                     .url("${baseUrl()}/api/uploads/$uploadId/chunks/$idx")
                     .put(chunkBody)
@@ -551,5 +558,32 @@ class AwwcamApiService(
             tokenStore.clear()
         }
         refreshed
+    }
+}
+
+/**
+ * Reads up to [expected] bytes unless EOF is reached, defending against short reads
+ * from streams (e.g. buffered/network-backed file streams) so resumable chunks stay aligned.
+ */
+internal fun readChunkFully(input: InputStream, buffer: ByteArray, expected: Int): Int {
+    var offset = 0
+    while (offset < expected) {
+        val read = input.read(buffer, offset, expected - offset)
+        if (read < 0) break
+        offset += read
+    }
+    return offset
+}
+
+internal fun skipFully(input: InputStream, byteCount: Long) {
+    var remaining = byteCount
+    while (remaining > 0) {
+        val skipped = input.skip(remaining)
+        if (skipped > 0) {
+            remaining -= skipped
+        } else {
+            if (input.read() < 0) return
+            remaining--
+        }
     }
 }

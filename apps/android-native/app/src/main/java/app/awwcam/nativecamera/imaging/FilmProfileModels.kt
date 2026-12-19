@@ -197,6 +197,10 @@ object FilmProfileParser {
         encodeDefaults = true
     }
 
+    private val ZERO_RGB = listOf(0f, 0f, 0f)
+    private val DEFAULT_HALATION_COLOR = listOf(1f, 0.32f, 0.12f)
+    private val DEFAULT_LIGHT_LEAK_COLOR = listOf(1f, 0.45f, 0.15f)
+
     fun parseCatalog(jsonString: String): FilmProfileCatalog {
         val catalog = json.decodeFromString<FilmProfileCatalog>(jsonString)
         require(catalog.profiles.isNotEmpty()) { "Film profile catalog must not be empty" }
@@ -208,8 +212,36 @@ object FilmProfileParser {
                 "Profile ${profile.id} must have 3 whiteBalance channels"
             }
         }
-        return catalog
+        return catalog.copy(profiles = catalog.profiles.map(::normalize))
     }
+
+    /**
+     * Normalizes fixed-width color vectors so malformed custom JSON cannot trigger
+     * index exceptions in the GL/CPU renderers. Missing channels fall back to the
+     * engine defaults while extra channels are ignored.
+     */
+    fun normalize(profile: FilmProfile): FilmProfile {
+        require(profile.colorMatrix.size == 9) {
+            "Profile ${profile.id} must have a 9-element row-major 3x3 colorMatrix"
+        }
+        require(profile.whiteBalance.size == 3) {
+            "Profile ${profile.id} must have 3 whiteBalance channels"
+        }
+        return profile.copy(
+            halation = profile.halation.copy(
+                color = normalizeRgb(profile.halation.color, DEFAULT_HALATION_COLOR)
+            ),
+            lightLeak = profile.lightLeak.copy(
+                color = normalizeRgb(profile.lightLeak.color, DEFAULT_LIGHT_LEAK_COLOR),
+                corner = profile.lightLeak.corner.coerceIn(0, 3)
+            ),
+            shadowTint = normalizeRgb(profile.shadowTint, ZERO_RGB),
+            highlightTint = normalizeRgb(profile.highlightTint, ZERO_RGB)
+        )
+    }
+
+    private fun normalizeRgb(values: List<Float>, defaults: List<Float>): List<Float> =
+        List(3) { index -> values.getOrElse(index) { defaults[index] } }
 }
 
 object EditRecipeSerializer {

@@ -74,7 +74,8 @@ object FilmShaderProgram {
             uniform float uHalationStrength;
             uniform float uBloomThreshold;
             uniform float uBloomStrength;
-            uniform float uExposureEv;
+            uniform float uExposureScale;
+            uniform float uGammaInv;
             uniform float uTemperatureAdjust;
             uniform float uTintAdjust;
 
@@ -90,9 +91,10 @@ object FilmShaderProgram {
             }
 
             float applyToneCurveCh(float v) {
-                float denom = max(uWhitePoint - uBlackPoint, 0.0001);
-                float c = clamp((v - uBlackPoint) / denom, 0.0, 1.0);
-                c = pow(max(c, 0.0), 1.0 / max(uGamma, 0.0001));
+                float c = clamp((v - uBlackPoint) / max(uWhitePoint - uBlackPoint, 0.0001), 0.0, 1.0);
+                if (abs(uGammaInv - 1.0) > 0.001) {
+                    c = pow(max(c, 0.0), uGammaInv);
+                }
                 float sw = 1.0 - smoothstep(0.0, 0.5, c);
                 float hw = smoothstep(0.5, 1.0, c);
                 float mw = max(0.0, 1.0 - sw - hw);
@@ -139,8 +141,8 @@ object FilmShaderProgram {
                 }
 
                 // Recipe exposure + temperature/tint pre-balance
-                if (abs(uExposureEv) > 0.001) {
-                    src = clamp(src * pow(2.0, uExposureEv), 0.0, 1.0);
+                if (abs(uExposureScale - 1.0) > 0.00001) {
+                    src = clamp(src * uExposureScale, 0.0, 1.0);
                 }
                 if (abs(uTemperatureAdjust) > 0.001 || abs(uTintAdjust) > 0.001) {
                     src.r = clamp(src.r * (1.0 + uTemperatureAdjust * 0.25), 0.0, 1.0);
@@ -255,24 +257,18 @@ object FilmShaderProgram {
         in vec2 vTexCoord;
         uniform sampler2D uMaskTex;
         uniform vec2 uDirection;
-        uniform float uRadius;
+        uniform int uTapCount;
+        uniform float uWeights[${GaussianBlurKernel.WEIGHT_COUNT}];
         out vec4 outBlurred;
 
         void main() {
-            float r = clamp(uRadius, 1.0, 24.0);
-            float sigma = max(0.8, r * 0.45);
             vec4 sum = vec4(0.0);
-            float wSum = 0.0;
-            int ir = int(ceil(r));
-            for (int i = -16; i <= 16; i++) {
-                if (abs(i) > ir) continue;
-                float fi = float(i);
-                float w = exp(-(fi * fi) / (2.0 * sigma * sigma));
-                vec2 uv = clamp(vTexCoord + uDirection * fi, vec2(0.0), vec2(1.0));
-                sum += texture(uMaskTex, uv) * w;
-                wSum += w;
+            for (int i = -${GaussianBlurKernel.MAX_HALF_TAPS}; i <= ${GaussianBlurKernel.MAX_HALF_TAPS}; i++) {
+                if (i < -uTapCount || i > uTapCount) continue;
+                vec2 uv = clamp(vTexCoord + uDirection * float(i), vec2(0.0), vec2(1.0));
+                sum += texture(uMaskTex, uv) * uWeights[i + ${GaussianBlurKernel.MAX_HALF_TAPS}];
             }
-            outBlurred = sum / max(wSum, 0.0001);
+            outBlurred = sum;
         }
     """.trimIndent()
 
@@ -452,5 +448,17 @@ object FilmShaderProgram {
             return 0
         }
         return shader
+    }
+}
+
+/**
+ * Per-program uniform location cache. Looking up ~60 uniform locations every frame
+ * through JNI dominated preview CPU time; locations are immutable for a linked program.
+ */
+internal class UniformCache(private val program: Int) {
+    private val locations = HashMap<String, Int>(64)
+
+    operator fun get(name: String): Int = locations.getOrPut(name) {
+        GLES30.glGetUniformLocation(program, name)
     }
 }

@@ -177,6 +177,9 @@ object FilmEglRenderer {
         val texIds = IntArray(5) // 0=src, 1=graded, 2=masks, 3=blurTmp, 4=glow
         val fbos = IntArray(3)   // 0=pass1 MRT, 1=blurH, 2=blurV
         val vbo = IntArray(1)
+        val u1 = UniformCache(prog1)
+        val u2 = UniformCache(prog2)
+        val u3 = UniformCache(prog3)
 
         try {
             GLES30.glGenTextures(5, texIds, 0)
@@ -188,9 +191,14 @@ object FilmEglRenderer {
             configureClampLinear(texIds[0])
             GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, source, 0)
 
-            for (i in 1..4) {
-                allocateTexture(texIds[i], w, h)
-            }
+            allocateTexture(texIds[1], w, h)
+            allocateTexture(texIds[2], w, h)
+            // Glow sources are low-frequency masks; half-resolution buffers cut
+            // peak texture memory and blur fragment work by 4x with no visible loss.
+            val blurW = max(1, w / 2)
+            val blurH = max(1, h / 2)
+            allocateTexture(texIds[3], blurW, blurH)
+            allocateTexture(texIds[4], blurW, blurH)
 
             // Setup FBO 0 (MRT: graded + masks)
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbos[0])
@@ -236,8 +244,8 @@ object FilmEglRenderer {
             bindQuadAttribs()
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texIds[0])
-            GLES30.glUniform1i(GLES30.glGetUniformLocation(prog1, "uSourceTex"), 0)
-            bindPass1Uniforms(prog1, identity, w, h, profile, recipe, strength)
+            GLES30.glUniform1i(u1["uSourceTex"], 0)
+            bindPass1Uniforms(u1, identity, w, h, profile, recipe, strength)
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
 
             // ── Pass 2: Separable Gaussian Blur (only if halation/bloom active) ──
@@ -245,27 +253,29 @@ object FilmEglRenderer {
                 (profile.bloom.strength * strength > 0.0001f)
             if (needGlow) {
                 val radius = max(profile.halation.radius, profile.bloom.radius).coerceIn(1f, 24f)
+                GLES30.glViewport(0, 0, blurW, blurH)
                 // Horizontal
                 GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbos[1])
                 GLES30.glUseProgram(prog2)
                 bindQuadAttribs()
-                GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(prog2, "uTexMatrix"), 1, false, identity, 0)
                 GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texIds[2])
-                GLES30.glUniform1i(GLES30.glGetUniformLocation(prog2, "uMaskTex"), 0)
-                GLES30.glUniform2f(GLES30.glGetUniformLocation(prog2, "uDirection"), 1f / w, 0f)
-                GLES30.glUniform1f(GLES30.glGetUniformLocation(prog2, "uRadius"), radius)
+                GLES30.glUniform1i(u2["uMaskTex"], 0)
+                bindPass2Uniforms(u2, identity, 1f / w, 0f, radius)
                 GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
 
                 // Vertical
                 GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbos[2])
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texIds[3])
-                GLES30.glUniform2f(GLES30.glGetUniformLocation(prog2, "uDirection"), 0f, 1f / h)
+                bindPass2Uniforms(u2, identity, 0f, 1f / h, radius)
                 GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+                GLES30.glViewport(0, 0, w, h)
             } else {
                 GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbos[2])
+                GLES30.glViewport(0, 0, blurW, blurH)
                 GLES30.glClearColor(0f, 0f, 0f, 1f)
                 GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+                GLES30.glViewport(0, 0, w, h)
             }
 
             // ── Pass 3: Final Composite to Default Pbuffer ───────────────────
@@ -274,18 +284,18 @@ object FilmEglRenderer {
             bindQuadAttribs()
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texIds[0])
-            GLES30.glUniform1i(GLES30.glGetUniformLocation(prog3, "uOrigTex"), 0)
+            GLES30.glUniform1i(u3["uOrigTex"], 0)
 
             GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texIds[1])
-            GLES30.glUniform1i(GLES30.glGetUniformLocation(prog3, "uGradedTex"), 1)
+            GLES30.glUniform1i(u3["uGradedTex"], 1)
 
             GLES30.glActiveTexture(GLES30.GL_TEXTURE2)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texIds[4])
-            GLES30.glUniform1i(GLES30.glGetUniformLocation(prog3, "uGlowTex"), 2)
+            GLES30.glUniform1i(u3["uGlowTex"], 2)
 
             bindPass3Uniforms(
-                program = prog3,
+                uniforms = u3,
                 texMatrix = identity,
                 origTexMatrix = identity,
                 width = w,
@@ -326,7 +336,7 @@ object FilmEglRenderer {
     }
 
     internal fun bindPass1Uniforms(
-        program: Int,
+        uniforms: UniformCache,
         texMatrix: FloatArray,
         width: Int,
         height: Int,
@@ -338,58 +348,81 @@ object FilmEglRenderer {
         val grainScale = (adj.grain / 100f).coerceIn(0f, 2f)
         val sharpAdd = (adj.sharpness / 100f).coerceIn(0f, 1f)
 
-        GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(program, "uTexMatrix"), 1, false, texMatrix, 0)
-        GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "uResolution"), width.toFloat(), height.toFloat())
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uStrength"), strength)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uLensDistortion"), profile.lensDistortion)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uJpegStrength"), profile.jpegStrength)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uChromaticAberration"), profile.chromaticAberration)
+        GLES30.glUniformMatrix4fv(uniforms["uTexMatrix"], 1, false, texMatrix, 0)
+        GLES30.glUniform2f(uniforms["uResolution"], width.toFloat(), height.toFloat())
+        GLES30.glUniform1f(uniforms["uStrength"], strength)
+        GLES30.glUniform1f(uniforms["uLensDistortion"], profile.lensDistortion)
+        GLES30.glUniform1f(uniforms["uJpegStrength"], profile.jpegStrength)
+        GLES30.glUniform1f(uniforms["uChromaticAberration"], profile.chromaticAberration)
 
         val wb = profile.whiteBalance
-        GLES30.glUniform3f(GLES30.glGetUniformLocation(program, "uWhiteBalance"), wb[0], wb[1], wb[2])
+        GLES30.glUniform3f(uniforms["uWhiteBalance"], wb[0], wb[1], wb[2])
 
         val m = profile.colorMatrix
-        GLES30.glUniform3f(GLES30.glGetUniformLocation(program, "uColorMatrixRow0"), m[0], m[1], m[2])
-        GLES30.glUniform3f(GLES30.glGetUniformLocation(program, "uColorMatrixRow1"), m[3], m[4], m[5])
-        GLES30.glUniform3f(GLES30.glGetUniformLocation(program, "uColorMatrixRow2"), m[6], m[7], m[8])
+        GLES30.glUniform3f(uniforms["uColorMatrixRow0"], m[0], m[1], m[2])
+        GLES30.glUniform3f(uniforms["uColorMatrixRow1"], m[3], m[4], m[5])
+        GLES30.glUniform3f(uniforms["uColorMatrixRow2"], m[6], m[7], m[8])
 
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uSaturation"), profile.saturation)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFlashProfile"), profile.flashProfile)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uBlackPoint"), profile.toneCurve.blackPoint)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uWhitePoint"), profile.toneCurve.whitePoint)
+        GLES30.glUniform1f(uniforms["uSaturation"], profile.saturation)
+        GLES30.glUniform1f(uniforms["uFlashProfile"], profile.flashProfile)
+        GLES30.glUniform1f(uniforms["uBlackPoint"], profile.toneCurve.blackPoint)
+        GLES30.glUniform1f(uniforms["uWhitePoint"], profile.toneCurve.whitePoint)
+        val gamma = (adj.gamma ?: profile.toneCurve.gamma).coerceAtLeast(0.0001f)
+        GLES30.glUniform1f(uniforms["uGammaInv"], 1f / gamma)
         GLES30.glUniform1f(
-            GLES30.glGetUniformLocation(program, "uGamma"),
-            adj.gamma ?: profile.toneCurve.gamma
-        )
-        GLES30.glUniform1f(
-            GLES30.glGetUniformLocation(program, "uCurveShadows"),
+            uniforms["uCurveShadows"],
             profile.toneCurve.shadows + (adj.shadows / 200f)
         )
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uCurveMidtones"), profile.toneCurve.midtones)
+        GLES30.glUniform1f(uniforms["uCurveMidtones"], profile.toneCurve.midtones)
         GLES30.glUniform1f(
-            GLES30.glGetUniformLocation(program, "uCurveHighlights"),
+            uniforms["uCurveHighlights"],
             profile.toneCurve.highlights + (adj.highlights / 200f)
         )
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uContrast"), profile.contrast)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uShadowResponse"), profile.shadowResponse)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uHighlightResponse"), profile.highlightResponse)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uSharpening"), profile.sharpening + sharpAdd)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uNoise"), profile.noise)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uMonochrome"), if (profile.monochrome) 1f else 0f)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uGrainAmount"), profile.grain.amount * grainScale)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uGrainSize"), profile.grain.size)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uGrainRoughness"), profile.grain.roughness)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uHalationThreshold"), profile.halation.threshold)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uHalationStrength"), profile.halation.strength)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uBloomThreshold"), profile.bloom.threshold)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uBloomStrength"), profile.bloom.strength)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uExposureEv"), adj.exposure)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uTemperatureAdjust"), adj.temperature / 100f)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uTintAdjust"), adj.tint / 100f)
+        GLES30.glUniform1f(uniforms["uContrast"], profile.contrast)
+        GLES30.glUniform1f(uniforms["uShadowResponse"], profile.shadowResponse)
+        GLES30.glUniform1f(uniforms["uHighlightResponse"], profile.highlightResponse)
+        GLES30.glUniform1f(uniforms["uSharpening"], profile.sharpening + sharpAdd)
+        GLES30.glUniform1f(uniforms["uNoise"], profile.noise)
+        GLES30.glUniform1f(uniforms["uMonochrome"], if (profile.monochrome) 1f else 0f)
+        GLES30.glUniform1f(uniforms["uGrainAmount"], profile.grain.amount * grainScale)
+        GLES30.glUniform1f(uniforms["uGrainSize"], profile.grain.size)
+        GLES30.glUniform1f(uniforms["uGrainRoughness"], profile.grain.roughness)
+        GLES30.glUniform1f(uniforms["uHalationThreshold"], profile.halation.threshold)
+        GLES30.glUniform1f(uniforms["uHalationStrength"], profile.halation.strength)
+        GLES30.glUniform1f(uniforms["uBloomThreshold"], profile.bloom.threshold)
+        GLES30.glUniform1f(uniforms["uBloomStrength"], profile.bloom.strength)
+        val exposureScale = if (kotlin.math.abs(adj.exposure) > 0.001f) {
+            2f.pow(adj.exposure)
+        } else {
+            1f
+        }
+        GLES30.glUniform1f(uniforms["uExposureScale"], exposureScale)
+        GLES30.glUniform1f(uniforms["uTemperatureAdjust"], adj.temperature / 100f)
+        GLES30.glUniform1f(uniforms["uTintAdjust"], adj.tint / 100f)
+    }
+
+    internal fun bindPass2Uniforms(
+        uniforms: UniformCache,
+        texMatrix: FloatArray,
+        directionX: Float,
+        directionY: Float,
+        radius: Float
+    ) {
+        val clampedRadius = radius.coerceIn(1f, GaussianBlurKernel.MAX_RADIUS)
+        val taps = kotlin.math.ceil(clampedRadius).toInt().coerceAtMost(GaussianBlurKernel.MAX_HALF_TAPS)
+        GLES30.glUniformMatrix4fv(uniforms["uTexMatrix"], 1, false, texMatrix, 0)
+        GLES30.glUniform2f(uniforms["uDirection"], directionX, directionY)
+        GLES30.glUniform1i(uniforms["uTapCount"], taps)
+        GLES30.glUniform1fv(
+            uniforms["uWeights"],
+            GaussianBlurKernel.WEIGHT_COUNT,
+            GaussianBlurKernel.weightsForRadius(clampedRadius),
+            0
+        )
     }
 
     internal fun bindPass3Uniforms(
-        program: Int,
+        uniforms: UniformCache,
         texMatrix: FloatArray,
         origTexMatrix: FloatArray,
         width: Int,
@@ -404,51 +437,51 @@ object FilmEglRenderer {
         val vigScale = (adj.vignette / 100f).coerceIn(0f, 2f)
         val leakOrigin = LEAK_ORIGINS[profile.lightLeak.corner.coerceIn(0, 3)]
 
-        GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(program, "uTexMatrix"), 1, false, texMatrix, 0)
-        GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(program, "uOrigTexMatrix"), 1, false, origTexMatrix, 0)
-        GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "uResolution"), width.toFloat(), height.toFloat())
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uStrength"), strength)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uHalationStrength"), profile.halation.strength)
+        GLES30.glUniformMatrix4fv(uniforms["uTexMatrix"], 1, false, texMatrix, 0)
+        GLES30.glUniformMatrix4fv(uniforms["uOrigTexMatrix"], 1, false, origTexMatrix, 0)
+        GLES30.glUniform2f(uniforms["uResolution"], width.toFloat(), height.toFloat())
+        GLES30.glUniform1f(uniforms["uStrength"], strength)
+        GLES30.glUniform1f(uniforms["uHalationStrength"], profile.halation.strength)
 
         val hc = profile.halation.color
         GLES30.glUniform3f(
-            GLES30.glGetUniformLocation(program, "uHalationColor"),
+            uniforms["uHalationColor"],
             hc.getOrElse(0) { 1f },
             hc.getOrElse(1) { 0.32f },
             hc.getOrElse(2) { 0.12f }
         )
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uBloomStrength"), profile.bloom.strength)
+        GLES30.glUniform1f(uniforms["uBloomStrength"], profile.bloom.strength)
         GLES30.glUniform3f(
-            GLES30.glGetUniformLocation(program, "uShadowTint"),
+            uniforms["uShadowTint"],
             profile.shadowTint.getOrElse(0) { 0f },
             profile.shadowTint.getOrElse(1) { 0f },
             profile.shadowTint.getOrElse(2) { 0f }
         )
         GLES30.glUniform3f(
-            GLES30.glGetUniformLocation(program, "uHighlightTint"),
+            uniforms["uHighlightTint"],
             profile.highlightTint.getOrElse(0) { 0f },
             profile.highlightTint.getOrElse(1) { 0f },
             profile.highlightTint.getOrElse(2) { 0f }
         )
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFade"), profile.toneCurve.fade)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uLightLeakStrength"), profile.lightLeak.strength)
+        GLES30.glUniform1f(uniforms["uFade"], profile.toneCurve.fade)
+        GLES30.glUniform1f(uniforms["uLightLeakStrength"], profile.lightLeak.strength)
 
         val lc = profile.lightLeak.color
         GLES30.glUniform3f(
-            GLES30.glGetUniformLocation(program, "uLightLeakColor"),
+            uniforms["uLightLeakColor"],
             lc.getOrElse(0) { 1f },
             lc.getOrElse(1) { 0.45f },
             lc.getOrElse(2) { 0.15f }
         )
-        GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "uLightLeakOrigin"), leakOrigin.first, leakOrigin.second)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uVignetteStrength"), profile.vignette.strength * vigScale)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uVignetteRadius"), profile.vignette.radius)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uVignetteSoftness"), profile.vignette.softness)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uMonochrome"), if (profile.monochrome) 1f else 0f)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uRecipeContrast"), adj.contrast / 100f)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uRecipeSaturation"), adj.saturation / 100f)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFocusPeakingEnabled"), if (focusPeaking) 1f else 0f)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uZebraEnabled"), if (zebra) 1f else 0f)
+        GLES30.glUniform2f(uniforms["uLightLeakOrigin"], leakOrigin.first, leakOrigin.second)
+        GLES30.glUniform1f(uniforms["uVignetteStrength"], profile.vignette.strength * vigScale)
+        GLES30.glUniform1f(uniforms["uVignetteRadius"], profile.vignette.radius)
+        GLES30.glUniform1f(uniforms["uVignetteSoftness"], profile.vignette.softness)
+        GLES30.glUniform1f(uniforms["uMonochrome"], if (profile.monochrome) 1f else 0f)
+        GLES30.glUniform1f(uniforms["uRecipeContrast"], adj.contrast / 100f)
+        GLES30.glUniform1f(uniforms["uRecipeSaturation"], adj.saturation / 100f)
+        GLES30.glUniform1f(uniforms["uFocusPeakingEnabled"], if (focusPeaking) 1f else 0f)
+        GLES30.glUniform1f(uniforms["uZebraEnabled"], if (zebra) 1f else 0f)
     }
 
     internal fun allocateTexture(texId: Int, width: Int, height: Int) {
@@ -481,6 +514,7 @@ object FilmEglRenderer {
         val h = frame.height
         val count = w * h
         val s = strength.coerceIn(0f, 1f)
+        if (s <= 0f) return FrameBuffer(w, h, frame.argb.copyOf())
         val gradedR = FloatArray(count)
         val gradedG = FloatArray(count)
         val gradedB = FloatArray(count)
@@ -488,8 +522,52 @@ object FilmEglRenderer {
         val m = profile.colorMatrix
         val adj = recipe.adjustments
         val evMult = 2f.pow(adj.exposure)
+        val saturation = profile.saturation
+        val contrast = profile.contrast
+        val flashProfile = profile.flashProfile
+        val loClip = max(0f, profile.shadowResponse)
+        val hiClip = min(1f, profile.highlightResponse)
+        val grainAmount = profile.grain.amount
+        val grainSize = max(profile.grain.size, 0.5f)
+        val grainRoughness = profile.grain.roughness
+        val grainScale = s * (adj.grain / 100f)
+        val st0 = profile.shadowTint.getOrElse(0) { 0f }
+        val st1 = profile.shadowTint.getOrElse(1) { 0f }
+        val st2 = profile.shadowTint.getOrElse(2) { 0f }
+        val ht0 = profile.highlightTint.getOrElse(0) { 0f }
+        val ht1 = profile.highlightTint.getOrElse(1) { 0f }
+        val ht2 = profile.highlightTint.getOrElse(2) { 0f }
+        val fade = profile.toneCurve.fade
+        val leakStrength = profile.lightLeak.strength
+        val leakOrigin = LEAK_ORIGINS[profile.lightLeak.corner.coerceIn(0, 3)]
+        val lc0 = profile.lightLeak.color.getOrElse(0) { 1f }
+        val lc1 = profile.lightLeak.color.getOrElse(1) { 0.45f }
+        val lc2 = profile.lightLeak.color.getOrElse(2) { 0.15f }
+        val vigStrength = profile.vignette.strength
+        val vigAdjust = adj.vignette / 100f
+        val vigInner = max(0.05f, profile.vignette.radius * 0.6f)
+        val vigOuter = max(vigInner + 0.05f, profile.vignette.radius * 0.6f + profile.vignette.softness * 0.85f)
+        val monochrome = profile.monochrome
+        val tc = profile.toneCurve
+        val tcDenom = max(tc.whitePoint - tc.blackPoint, 0.0001f)
+        val tcInvGamma = 1f / max(tc.gamma, 0.0001f)
+        val tcGammaIdentity = tcInvGamma == 1f
+        val tcShadows = tc.shadows
+        val tcMidtones = tc.midtones
+        val tcHighlights = tc.highlights
+        fun applyTone(value: Float): Float {
+            var c = ((value - tc.blackPoint) / tcDenom).coerceIn(0f, 1f)
+            if (!tcGammaIdentity) c = c.pow(tcInvGamma)
+            val sw = 1f - smoothstep(0f, 0.5f, c)
+            val hw = smoothstep(0.5f, 1f, c)
+            val mw = max(0f, 1f - sw - hw)
+            return (c + tcShadows * sw * (1f - c) * 0.4f + tcMidtones * mw * 0.25f +
+                tcHighlights * hw * c * 0.4f).coerceIn(0f, 1f)
+        }
 
         for (y in 0 until h) {
+            val v = (y + 0.5f) / h
+            val gy = floor(y / grainSize)
             for (x in 0 until w) {
                 val idx = y * w + x
                 val px = frame.argb[idx]
@@ -506,35 +584,30 @@ object FilmEglRenderer {
                 val mb = (m[6] * r + m[7] * g + m[8] * b).coerceIn(0f, 1f)
 
                 val lum = 0.2126f * mr + 0.7152f * mg + 0.0722f * mb
-                r = lum + (mr - lum) * profile.saturation
-                g = lum + (mg - lum) * profile.saturation
-                b = lum + (mb - lum) * profile.saturation
+                r = lum + (mr - lum) * saturation
+                g = lum + (mg - lum) * saturation
+                b = lum + (mb - lum) * saturation
 
                 val u = (x + 0.5f) / w
-                val v = (y + 0.5f) / h
-                if (profile.flashProfile > 0.0001f) {
+                if (flashProfile > 0.0001f) {
                     val dist = hypot(u - 0.5f, v - 0.5f)
-                    val flashDelta = (1f - smoothstep(0.1f, 0.7f, dist)) * profile.flashProfile * 0.4f -
-                        smoothstep(0.4f, 0.9f, dist) * profile.flashProfile * 0.3f
+                    val flashDelta = (1f - smoothstep(0.1f, 0.7f, dist)) * flashProfile * 0.4f -
+                        smoothstep(0.4f, 0.9f, dist) * flashProfile * 0.3f
                     r += flashDelta
                     g += flashDelta
                     b += flashDelta
                 }
 
-                r = ((toneCurve(r, profile) - 0.5f) * profile.contrast + 0.5f)
-                    .coerceIn(max(0f, profile.shadowResponse), min(1f, profile.highlightResponse))
-                g = ((toneCurve(g, profile) - 0.5f) * profile.contrast + 0.5f)
-                    .coerceIn(max(0f, profile.shadowResponse), min(1f, profile.highlightResponse))
-                b = ((toneCurve(b, profile) - 0.5f) * profile.contrast + 0.5f)
-                    .coerceIn(max(0f, profile.shadowResponse), min(1f, profile.highlightResponse))
+                r = ((applyTone(r) - 0.5f) * contrast + 0.5f).coerceIn(loClip, hiClip)
+                g = ((applyTone(g) - 0.5f) * contrast + 0.5f).coerceIn(loClip, hiClip)
+                b = ((applyTone(b) - 0.5f) * contrast + 0.5f).coerceIn(loClip, hiClip)
 
-                if (profile.grain.amount > 0.0001f) {
-                    val gx = floor(x / max(profile.grain.size, 0.5f))
-                    val gy = floor(y / max(profile.grain.size, 0.5f))
+                if (grainAmount > 0.0001f) {
+                    val gx = floor(x / grainSize)
                     val fine = detHash(x + 3.1f, y + 7.3f, 12.9898f, 78.233f)
                     val clumped = detHash(gx + 1.618f, gy + 2.718f, 24.197f, 57.319f)
-                    val gv = fine * (1f - profile.grain.roughness) + clumped * profile.grain.roughness
-                    val gd = gv * profile.grain.amount * s * (adj.grain / 100f)
+                    val gv = fine * (1f - grainRoughness) + clumped * grainRoughness
+                    val gd = gv * grainAmount * grainScale
                     r += gd
                     g += gd
                     b += gd
@@ -544,35 +617,31 @@ object FilmEglRenderer {
                 val fLum = 0.2126f * r + 0.7152f * g + 0.0722f * b
                 val sw = 1f - smoothstep(0f, 0.55f, fLum)
                 val hw = smoothstep(0.45f, 1f, fLum)
-                r += profile.shadowTint[0] * sw + profile.highlightTint[0] * hw
-                g += profile.shadowTint[1] * sw + profile.highlightTint[1] * hw
-                b += profile.shadowTint[2] * sw + profile.highlightTint[2] * hw
+                r += st0 * sw + ht0 * hw
+                g += st1 * sw + ht1 * hw
+                b += st2 * sw + ht2 * hw
 
-                val fade = profile.toneCurve.fade
                 if (fade > 0.0001f) {
                     r = r * (1f - fade) + fade
                     g = g * (1f - fade) + fade
                     b = b * (1f - fade) + fade
                 }
 
-                if (profile.lightLeak.strength > 0.0001f) {
-                    val origin = LEAK_ORIGINS[profile.lightLeak.corner.coerceIn(0, 3)]
-                    val fx = u - origin.first
-                    val fy = (v - origin.second) * 1.4f
+                if (leakStrength > 0.0001f) {
+                    val fx = u - leakOrigin.first
+                    val fy = (v - leakOrigin.second) * 1.4f
                     val bloom = exp(-(fx * fx + fy * fy) * 5f)
-                    val streak = exp(-((u - origin.first) * (u - origin.first)) * 60f) *
-                        (0.6f + 0.4f * sin(v * 9f + origin.second * 3f))
-                    val leak = (bloom + streak * 0.5f).coerceIn(0f, 1f) * profile.lightLeak.strength
-                    r = 1f - (1f - r.coerceIn(0f, 1f)) * (1f - profile.lightLeak.color[0] * leak)
-                    g = 1f - (1f - g.coerceIn(0f, 1f)) * (1f - profile.lightLeak.color[1] * leak)
-                    b = 1f - (1f - b.coerceIn(0f, 1f)) * (1f - profile.lightLeak.color[2] * leak)
+                    val streak = exp(-((u - leakOrigin.first) * (u - leakOrigin.first)) * 60f) *
+                        (0.6f + 0.4f * sin(v * 9f + leakOrigin.second * 3f))
+                    val leak = (bloom + streak * 0.5f).coerceIn(0f, 1f) * leakStrength
+                    r = 1f - (1f - r.coerceIn(0f, 1f)) * (1f - lc0 * leak)
+                    g = 1f - (1f - g.coerceIn(0f, 1f)) * (1f - lc1 * leak)
+                    b = 1f - (1f - b.coerceIn(0f, 1f)) * (1f - lc2 * leak)
                 }
 
-                if (profile.vignette.strength > 0.0001f) {
-                    val inner = max(0.05f, profile.vignette.radius * 0.6f)
-                    val outer = max(inner + 0.05f, profile.vignette.radius * 0.6f + profile.vignette.softness * 0.85f)
+                if (vigStrength > 0.0001f) {
                     val dist = hypot((u - 0.5f) * 1.15f, v - 0.5f)
-                    val vig = (1f - smoothstep(inner, outer, dist) * profile.vignette.strength * (adj.vignette / 100f))
+                    val vig = (1f - smoothstep(vigInner, vigOuter, dist) * vigStrength * vigAdjust)
                         .coerceIn(0f, 1f)
                     r *= vig
                     g *= vig
@@ -582,7 +651,7 @@ object FilmEglRenderer {
                 r = r.coerceIn(0f, 1f)
                 g = g.coerceIn(0f, 1f)
                 b = b.coerceIn(0f, 1f)
-                if (profile.monochrome) {
+                if (monochrome) {
                     val ml = (0.2126f * r + 0.7152f * g + 0.0722f * b).coerceIn(0f, 1f)
                     r = ml
                     g = ml
@@ -595,29 +664,18 @@ object FilmEglRenderer {
         }
 
         val out = IntArray(count)
+        val invS = 1f - s
         for (i in 0 until count) {
             val orig = frame.argb[i]
             val or = ((orig ushr 16) and 0xFF) / 255f
             val og = ((orig ushr 8) and 0xFF) / 255f
             val ob = (orig and 0xFF) / 255f
-            val fr = ((or * (1f - s) + gradedR[i] * s).coerceIn(0f, 1f) * 255f).roundToInt()
-            val fg = ((og * (1f - s) + gradedG[i] * s).coerceIn(0f, 1f) * 255f).roundToInt()
-            val fb = ((ob * (1f - s) + gradedB[i] * s).coerceIn(0f, 1f) * 255f).roundToInt()
+            val fr = ((or * invS + gradedR[i] * s).coerceIn(0f, 1f) * 255f).roundToInt()
+            val fg = ((og * invS + gradedG[i] * s).coerceIn(0f, 1f) * 255f).roundToInt()
+            val fb = ((ob * invS + gradedB[i] * s).coerceIn(0f, 1f) * 255f).roundToInt()
             out[i] = (0xFF shl 24) or (fr shl 16) or (fg shl 8) or fb
         }
         return FrameBuffer(w, h, out)
-    }
-
-    private fun toneCurve(value: Float, profile: FilmProfile): Float {
-        val tc = profile.toneCurve
-        val denom = max(tc.whitePoint - tc.blackPoint, 0.0001f)
-        var c = ((value - tc.blackPoint) / denom).coerceIn(0f, 1f)
-        c = c.pow(1f / max(tc.gamma, 0.0001f))
-        val sw = 1f - smoothstep(0f, 0.5f, c)
-        val hw = smoothstep(0.5f, 1f, c)
-        val mw = max(0f, 1f - sw - hw)
-        return (c + tc.shadows * sw * (1f - c) * 0.4f + tc.midtones * mw * 0.25f + tc.highlights * hw * c * 0.4f)
-            .coerceIn(0f, 1f)
     }
 
     private fun smoothstep(e0: Float, e1: Float, x: Float): Float {

@@ -15,6 +15,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.OutputStream
 
 class MediaStoreRepository(private val context: Context) {
 
@@ -26,29 +27,13 @@ class MediaStoreRepository(private val context: Context) {
         if (!sourceFile.exists()) return@withContext null
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val values = ContentValues().apply {
-                put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
-                put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
-                put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Awwcam")
-                put(MediaStore.MediaColumns.IS_PENDING, 1)
-            }
-            val resolver = context.contentResolver
-            val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-            val uri = resolver.insert(collection, values) ?: return@withContext null
-            return@withContext runCatching {
-                resolver.openOutputStream(uri)?.use { out ->
-                    FileInputStream(sourceFile).use { input ->
-                        input.copyTo(out)
-                    }
-                }
-                val done = ContentValues().apply {
-                    put(MediaStore.MediaColumns.IS_PENDING, 0)
-                }
-                resolver.update(uri, done, null, null)
-                uri
-            }.onFailure {
-                resolver.delete(uri, null, null)
-            }.getOrNull()
+            saveToMediaStore(
+                sourceFile = sourceFile,
+                collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+                displayName = displayName,
+                mimeType = mimeType,
+                relativePath = "${Environment.DIRECTORY_PICTURES}/Awwcam"
+            )
         } else {
             // API 26-28 Scoped/Legacy compatibility
             val canWritePublic = context.checkSelfPermission(
@@ -62,21 +47,7 @@ class MediaStoreRepository(private val context: Context) {
                 fallbackDir.mkdirs()
                 fallbackDir
             }
-            val destFile = File(destDir, displayName)
-            return@withContext runCatching {
-                FileInputStream(sourceFile).use { input ->
-                    FileOutputStream(destFile).use { out ->
-                        input.copyTo(out)
-                    }
-                }
-                MediaScannerConnection.scanFile(
-                    context,
-                    arrayOf(destFile.absolutePath),
-                    arrayOf(mimeType),
-                    null
-                )
-                Uri.fromFile(destFile)
-            }.getOrNull()
+            saveLegacyMedia(sourceFile, File(destDir, displayName), mimeType)
         }
     }
 
@@ -87,22 +58,13 @@ class MediaStoreRepository(private val context: Context) {
     ): Uri? = withContext(Dispatchers.IO) {
         if (!sourceFile.exists()) return@withContext null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val values = ContentValues().apply {
-                put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
-                put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
-                put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/Awwcam")
-                put(MediaStore.MediaColumns.IS_PENDING, 1)
-            }
-            val resolver = context.contentResolver
-            val collection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-            val uri = resolver.insert(collection, values) ?: return@withContext null
-            return@withContext runCatching {
-                resolver.openOutputStream(uri)?.use { out ->
-                    FileInputStream(sourceFile).use { input -> input.copyTo(out) }
-                }
-                resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
-                uri
-            }.onFailure { resolver.delete(uri, null, null) }.getOrNull()
+            saveToMediaStore(
+                sourceFile = sourceFile,
+                collection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+                displayName = displayName,
+                mimeType = mimeType,
+                relativePath = "${Environment.DIRECTORY_MOVIES}/Awwcam"
+            )
         } else {
             val canWritePublic = context.checkSelfPermission(
                 Manifest.permission.WRITE_EXTERNAL_STORAGE
@@ -112,12 +74,65 @@ class MediaStoreRepository(private val context: Context) {
             val fallbackDir = File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "Awwcam")
             val dir = if (canWritePublic) publicMovies else fallbackDir
             if (!dir.exists()) dir.mkdirs()
-            val dest = File(dir, displayName)
-            return@withContext runCatching {
-                sourceFile.copyTo(dest, overwrite = true)
-                MediaScannerConnection.scanFile(context, arrayOf(dest.absolutePath), arrayOf(mimeType), null)
-                Uri.fromFile(dest)
-            }.getOrNull()
+            saveLegacyMedia(sourceFile, File(dir, displayName), mimeType)
+        }
+    }
+
+    private fun saveToMediaStore(
+        sourceFile: File,
+        collection: Uri,
+        displayName: String,
+        mimeType: String,
+        relativePath: String
+    ): Uri? {
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
+            put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val resolver = context.contentResolver
+        val uri = resolver.insert(collection, values) ?: return null
+        return runCatching {
+            // A null output stream must be treated as a failure instead of
+            // leaving an empty pending MediaStore row behind.
+            val out = resolver.openOutputStream(uri)
+                ?: error("Unable to open MediaStore output stream for $displayName")
+            out.use { copySource(sourceFile, it) }
+            val done = ContentValues().apply {
+                put(MediaStore.MediaColumns.IS_PENDING, 0)
+            }
+            resolver.update(uri, done, null, null)
+            uri
+        }.onFailure {
+            runCatching { resolver.delete(uri, null, null) }
+        }.getOrNull()
+    }
+
+    private fun saveLegacyMedia(sourceFile: File, destFile: File, mimeType: String): Uri? {
+        destFile.parentFile?.mkdirs()
+        return runCatching {
+            FileOutputStream(destFile).use { out -> copySource(sourceFile, out) }
+            MediaScannerConnection.scanFile(
+                context,
+                arrayOf(destFile.absolutePath),
+                arrayOf(mimeType),
+                null
+            )
+            Uri.fromFile(destFile)
+        }.onFailure {
+            runCatching { destFile.delete() }
+        }.getOrNull()
+    }
+
+    private fun copySource(sourceFile: File, out: OutputStream) {
+        FileInputStream(sourceFile).use { input ->
+            val buffer = ByteArray(COPY_BUFFER_BYTES)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                if (read > 0) out.write(buffer, 0, read)
+            }
         }
     }
 
@@ -127,5 +142,9 @@ class MediaStoreRepository(private val context: Context) {
             "${context.packageName}.fileprovider",
             file
         )
+    }
+
+    private companion object {
+        const val COPY_BUFFER_BYTES = 64 * 1024
     }
 }

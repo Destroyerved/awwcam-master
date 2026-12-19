@@ -104,7 +104,9 @@ fun GalleryScreen(
         if (sortOldestFirst) base.sortedBy { it.captureTimestamp } else base.sortedByDescending { it.captureTimestamp }
     }
 
-    val selectedFilmName = profiles.firstOrNull { it.id == selectedFilmId }?.name
+    val selectedFilmName = remember(profiles, selectedFilmId) {
+        profiles.firstOrNull { it.id == selectedFilmId }?.name
+    }
     val filtersActive = filterFavoritesOnly || selectedAlbumId != null || selectedFilmId != null || searchQuery.isNotBlank()
 
     Scaffold(
@@ -245,7 +247,9 @@ fun GalleryScreen(
                                 .background(DesignTokens.Colors.BgSurfaceElevated)
                                 .clickable { onOpenPhoto(photo.id) }
                         ) {
-                            val imgFile = File(photo.thumbnailPath).takeIf { it.exists() } ?: File(photo.processedPath)
+                            // Thumbnails are written before the photo row is persisted;
+                            // avoid a main-thread File.exists() stat on every grid cell.
+                            val imgFile = remember(photo.thumbnailPath) { File(photo.thumbnailPath) }
                             Image(
                                 painter = rememberAsyncImagePainter(imgFile),
                                 contentDescription = photo.filmProfileId,
@@ -303,7 +307,9 @@ fun GalleryScreen(
     }
 
     if (showFilterSheet) {
-        val usedProfiles = profiles.filter { prof -> photos.any { it.filmProfileId == prof.id } }
+        val usedProfiles = remember(profiles, photos) {
+            profiles.filter { prof -> photos.any { it.filmProfileId == prof.id } }
+        }
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { showFilterSheet = false },

@@ -25,6 +25,7 @@ import app.awwcam.nativecamera.imaging.EditRecipeSerializer
 import app.awwcam.nativecamera.imaging.ExifMetadata
 import app.awwcam.nativecamera.imaging.FilmProfile
 import app.awwcam.nativecamera.imaging.FilmProfileRepository
+import app.awwcam.nativecamera.imaging.computational.FrameBuffer
 import app.awwcam.nativecamera.imaging.computational.MultiFrameProcessor
 import app.awwcam.nativecamera.imaging.computational.toBitmap
 import app.awwcam.nativecamera.imaging.computational.toFrameBuffer
@@ -67,18 +68,30 @@ class CapturePipeline(
         val now = System.currentTimeMillis()
 
         // Stage 1: Computational photography merge / fusion
+        fun runProcessor(block: (List<FrameBuffer>) -> FrameBuffer): Bitmap {
+            val buffers = ArrayList<FrameBuffer>(captured.frames.size)
+            for (bitmap in captured.frames) {
+                buffers += bitmap.toFrameBuffer()
+                // The source bitmap is no longer needed once its pixels are copied;
+                // free it before allocating the next frame's buffer to cap peak memory.
+                bitmap.recycle()
+            }
+            return block(buffers).toBitmap()
+        }
         var baseBitmap = when {
             captured.isHdrBracket && captured.frames.size >= 2 -> {
-                MultiFrameProcessor.fuseHdrBrackets(captured.frames.map { it.toFrameBuffer() }).toBitmap()
+                runProcessor { MultiFrameProcessor.fuseHdrBrackets(it) }
             }
             captured.isNightBurst -> {
-                MultiFrameProcessor.processNightBurst(
-                    frames = captured.frames.map { it.toFrameBuffer() },
-                    shadowLift = 0.35f + params.highlightShadowRecovery * 0.25f
-                ).toBitmap()
+                runProcessor {
+                    MultiFrameProcessor.processNightBurst(
+                        frames = it,
+                        shadowLift = 0.35f + params.highlightShadowRecovery * 0.25f
+                    )
+                }
             }
             captured.isMultiFrameNr && captured.frames.size >= 2 -> {
-                MultiFrameProcessor.mergeNoiseReductionFrames(captured.frames.map { it.toFrameBuffer() }).toBitmap()
+                runProcessor { MultiFrameProcessor.mergeNoiseReductionFrames(it) }
             }
             else -> captured.frames.first()
         }
@@ -138,18 +151,23 @@ class CapturePipeline(
         saveJpeg(processedBitmap, processedFile, quality = 94)
 
         // Stage 8: Preserve DNG if captured
-        val savedDngFile = captured.dngTempFile?.takeIf { it.exists() && it.length() > 0L }?.let { temp ->
-            val dest = File(dngDir, "$photoId.dng")
-            temp.copyTo(dest, overwrite = true)
-            temp.delete()
-            dest
+        val savedDngFile = withContext(Dispatchers.IO) {
+            captured.dngTempFile?.takeIf { it.exists() && it.length() > 0L }?.let { temp ->
+                val dest = File(dngDir, "$photoId.dng")
+                temp.copyTo(dest, overwrite = true, bufferSize = 64 * 1024)
+                temp.delete()
+                dest
+            }
         }
 
         // Stage 9: Write EXIF metadata (geotag ONLY when user explicitly opted in)
         val exifMeta = buildExifMetadata(captured, now, prefs.geotagPhotos)
-        writeExifTags(processedFile, exifMeta, if (prefs.geotagPhotos) captured.telemetry.location else null)
-        if (originalFile.exists()) {
-            writeExifTags(originalFile, exifMeta, if (prefs.geotagPhotos) captured.telemetry.location else null)
+        val exifLocation = if (prefs.geotagPhotos) captured.telemetry.location else null
+        withContext(Dispatchers.IO) {
+            writeExifTags(processedFile, exifMeta, exifLocation)
+            if (originalFile.exists()) {
+                writeExifTags(originalFile, exifMeta, exifLocation)
+            }
         }
 
         // Stage 10: Generate thumbnail
@@ -159,51 +177,55 @@ class CapturePipeline(
         val outputHeight = processedBitmap.height
         processedBitmap.recycle()
 
-        // Stage 11: Checksum & MediaStore export
-        val sha256 = computeSha256(processedFile)
-        val mediaUri = mediaStoreRepository.saveImageToGallery(
-            sourceFile = processedFile,
-            displayName = "AWWCAM_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(now))}_${profile.code}.jpg",
-            mimeType = "image/jpeg"
-        )
-        if (savedDngFile != null) {
-            mediaStoreRepository.saveImageToGallery(
-                sourceFile = savedDngFile,
-                displayName = "AWWCAM_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(now))}.dng",
-                mimeType = "image/x-adobe-dng"
+        // Stage 11: Checksum, MediaStore export, DB persistence
+        val dateStampName = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(now))
+        return@withContext withContext(Dispatchers.IO) {
+            val sha256 = computeSha256(processedFile)
+            val mediaUri = mediaStoreRepository.saveImageToGallery(
+                sourceFile = processedFile,
+                displayName = "AWWCAM_${dateStampName}_${profile.code}.jpg",
+                mimeType = "image/jpeg"
             )
+            if (savedDngFile != null) {
+                mediaStoreRepository.saveImageToGallery(
+                    sourceFile = savedDngFile,
+                    displayName = "AWWCAM_${dateStampName}.dng",
+                    mimeType = "image/x-adobe-dng"
+                )
+            }
+
+            val originalExists = originalFile.exists()
+            val entity = PhotoEntity(
+                id = photoId,
+                originalPath = if (originalExists) originalFile.absolutePath else null,
+                processedPath = processedFile.absolutePath,
+                dngPath = savedDngFile?.absolutePath,
+                thumbnailPath = thumbFile.absolutePath,
+                mediaStoreUri = mediaUri?.toString(),
+                mimeType = "image/jpeg",
+                fileSizeBytes = processedFile.length(),
+                originalFileSizeBytes = if (originalExists) originalFile.length() else 0L,
+                width = outputWidth,
+                height = outputHeight,
+                aspectRatio = params.aspectRatio,
+                filmProfileId = profile.id,
+                editRecipeJson = EditRecipeSerializer.encode(recipe),
+                exifJson = EditRecipeSerializer.encodeExif(exifMeta),
+                checksumSha256 = sha256,
+                captureTimestamp = now,
+                createdAt = now,
+                updatedAt = now,
+                syncStatus = SyncStatus.LOCAL,
+                version = 1
+            )
+
+            photoDao.upsert(entity)
+            if (authTokenStore.isAuthenticated) {
+                SyncScheduler.enqueuePhotoOperation(context, syncQueueDao, entity.id, "upload")
+            }
+
+            entity
         }
-
-        val entity = PhotoEntity(
-            id = photoId,
-            originalPath = originalFile.takeIf { it.exists() }?.absolutePath,
-            processedPath = processedFile.absolutePath,
-            dngPath = savedDngFile?.absolutePath,
-            thumbnailPath = thumbFile.absolutePath,
-            mediaStoreUri = mediaUri?.toString(),
-            mimeType = "image/jpeg",
-            fileSizeBytes = processedFile.length(),
-            originalFileSizeBytes = originalFile.takeIf { it.exists() }?.length() ?: 0L,
-            width = outputWidth,
-            height = outputHeight,
-            aspectRatio = params.aspectRatio,
-            filmProfileId = profile.id,
-            editRecipeJson = EditRecipeSerializer.encode(recipe),
-            exifJson = EditRecipeSerializer.encodeExif(exifMeta),
-            checksumSha256 = sha256,
-            captureTimestamp = now,
-            createdAt = now,
-            updatedAt = now,
-            syncStatus = SyncStatus.LOCAL,
-            version = 1
-        )
-
-        photoDao.upsert(entity)
-        if (authTokenStore.isAuthenticated) {
-            SyncScheduler.enqueuePhotoOperation(context, syncQueueDao, entity.id, "upload")
-        }
-
-        entity
     }
 
     suspend fun reprocessPhotoNonDestructively(
@@ -214,14 +236,17 @@ class CapturePipeline(
         // Re-rendering must always start from the preserved unedited original.
         // Falling back to the already-graded processed JPEG would stack the old
         // film look under the new one and degrade the image on every edit.
-        val originalFile = existing.originalPath?.let(::File)?.takeIf { it.exists() }
-            ?: return@withContext null
-        val sourceBmp = BitmapFactory.decodeFile(originalFile.absolutePath) ?: return@withContext null
+        val originalFile = withContext(Dispatchers.IO) {
+            existing.originalPath?.let(::File)?.takeIf { it.exists() }
+        } ?: return@withContext null
+        val sourceBmp = withContext(Dispatchers.IO) {
+            BitmapFactory.decodeFile(originalFile.absolutePath)
+        } ?: return@withContext null
         val profile = filmRepository.getProfileById(newRecipe.filmProfileId)
         // Preserve geotags that were embedded in the preserved original copy,
         // but honour the user's current geotagging preference (re-editing after
         // switching geotagging off must strip the coordinates).
-        val sourceLocation = readExifLocation(originalFile)
+        val sourceLocation = withContext(Dispatchers.IO) { readExifLocation(originalFile) }
         val keepLocation = sourceLocation.takeIf { preferencesRepository.getSnapshot().geotagPhotos }
 
         var rendered = FilmEglRenderer.renderBitmap(sourceBmp, profile, newRecipe)
@@ -238,7 +263,9 @@ class CapturePipeline(
             hasGpsData = keepLocation != null,
             gpsStripped = keepLocation == null
         )
-        writeExifTags(processedFile, exifMeta, keepLocation)
+        withContext(Dispatchers.IO) {
+            writeExifTags(processedFile, exifMeta, keepLocation)
+        }
 
         val thumbFile = File(existing.thumbnailPath)
         saveThumbnail(rendered, thumbFile, maxDim = 512)
@@ -247,38 +274,40 @@ class CapturePipeline(
         rendered.recycle()
 
         val now = System.currentTimeMillis()
-        val updated = existing.copy(
-            filmProfileId = profile.id,
-            aspectRatio = newRecipe.aspectRatio,
-            editRecipeJson = EditRecipeSerializer.encode(newRecipe),
-            exifJson = EditRecipeSerializer.encodeExif(exifMeta),
-            fileSizeBytes = processedFile.length(),
-            checksumSha256 = computeSha256(processedFile),
-            updatedAt = now,
-            width = outputWidth,
-            height = outputHeight,
-            // A local re-render invalidates the server copy. Mark it LOCAL even
-            // while signed out so a later "Sync Now" uploads the new edit.
-            syncStatus = SyncStatus.LOCAL
-        )
-        photoDao.upsert(updated)
+        return@withContext withContext(Dispatchers.IO) {
+            val updated = existing.copy(
+                filmProfileId = profile.id,
+                aspectRatio = newRecipe.aspectRatio,
+                editRecipeJson = EditRecipeSerializer.encode(newRecipe),
+                exifJson = EditRecipeSerializer.encodeExif(exifMeta),
+                fileSizeBytes = processedFile.length(),
+                checksumSha256 = computeSha256(processedFile),
+                updatedAt = now,
+                width = outputWidth,
+                height = outputHeight,
+                // A local re-render invalidates the server copy. Mark it LOCAL even
+                // while signed out so a later "Sync Now" uploads the new edit.
+                syncStatus = SyncStatus.LOCAL
+            )
+            photoDao.upsert(updated)
 
-        if (authTokenStore.isAuthenticated) {
-            SyncScheduler.enqueuePhotoOperation(context, syncQueueDao, updated.id, "update")
+            if (authTokenStore.isAuthenticated) {
+                SyncScheduler.enqueuePhotoOperation(context, syncQueueDao, updated.id, "update")
+            }
+            updated
         }
-        updated
     }
 
-    suspend fun exportPhotoToMediaStore(photoId: String): Boolean {
-        val photo = photoDao.getById(photoId) ?: return false
+    suspend fun exportPhotoToMediaStore(photoId: String): Boolean = withContext(Dispatchers.IO) {
+        val photo = photoDao.getById(photoId) ?: return@withContext false
         val file = File(photo.processedPath)
-        if (!file.exists()) return false
+        if (!file.exists()) return@withContext false
         val uri = mediaStoreRepository.saveImageToGallery(
             sourceFile = file,
             displayName = "AWWCAM_EXPORT_${photo.id.takeLast(8)}.jpg",
             mimeType = photo.mimeType
         )
-        return uri != null
+        uri != null
     }
 
     private fun applyAspectCropAndMirror(
@@ -311,15 +340,19 @@ class CapturePipeline(
             }
         }
 
-        val matrix = Matrix()
-        if (mirrorHorizontal) {
-            matrix.postScale(-1f, 1f)
+        val cropApplied = cropX != 0 || cropY != 0 || cropW != w || cropH != h
+        if (!cropApplied && !mirrorHorizontal) return source
+        if (!mirrorHorizontal) {
+            return Bitmap.createBitmap(source, cropX, cropY, cropW, cropH)
         }
+        val matrix = Matrix().apply { postScale(-1f, 1f) }
         return Bitmap.createBitmap(source, cropX, cropY, cropW, cropH, matrix, true)
     }
 
     private fun burnDateStamp(bitmap: Bitmap, timestampMs: Long): Bitmap {
-        val mutable = bitmap.copy(Bitmap.Config.ARGB_8888, true)
+        // The renderer already hands us an owned mutable bitmap; draw in place
+        // instead of allocating another full-resolution ARGB copy.
+        val mutable = if (bitmap.isMutable) bitmap else bitmap.copy(Bitmap.Config.ARGB_8888, true)
         val canvas = Canvas(mutable)
         val stamp = SimpleDateFormat("''yy MM dd", Locale.US).format(Date(timestampMs))
         val textSize = (mutable.width.coerceAtMost(mutable.height) * 0.036f).coerceIn(22f, 96f)
@@ -344,7 +377,7 @@ class CapturePipeline(
         return mutable
     }
 
-    private fun saveJpeg(bitmap: Bitmap, file: File, quality: Int) = withContextSync {
+    private fun saveJpeg(bitmap: Bitmap, file: File, quality: Int) {
         file.parentFile?.mkdirs()
         FileOutputStream(file).use { out ->
             bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
@@ -410,7 +443,7 @@ class CapturePipeline(
     private fun computeSha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().use { input ->
-            val buf = ByteArray(8192)
+            val buf = ByteArray(64 * 1024)
             while (true) {
                 val read = input.read(buf)
                 if (read <= 0) break
@@ -432,6 +465,4 @@ class CapturePipeline(
     private fun Bitmap.recycleIfNot(other: Bitmap) {
         if (this !== other && !isRecycled) recycle()
     }
-
-    private inline fun withContextSync(block: () -> Unit) = block()
 }

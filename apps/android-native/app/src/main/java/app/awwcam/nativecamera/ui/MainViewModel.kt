@@ -11,6 +11,7 @@ import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.awwcam.nativecamera.AwwcamApplication
+import app.awwcam.nativecamera.camera.capabilities.CameraCapabilityMapper
 import app.awwcam.nativecamera.camera.capabilities.CameraDeviceCapabilities
 import app.awwcam.nativecamera.camera.capabilities.DeviceCapabilityReport
 import app.awwcam.nativecamera.camera.capabilities.LensCapability
@@ -47,6 +48,9 @@ import app.awwcam.nativecamera.sync.ApiResponse
 import app.awwcam.nativecamera.sync.StorageQuotaDto
 import app.awwcam.nativecamera.sync.StoredAuthSession
 import app.awwcam.nativecamera.sync.SyncScheduler
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,7 +63,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.time.Instant
 import java.util.UUID
 
 sealed class PermissionUiPrompt {
@@ -74,10 +80,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val cameraController: CameraSessionController = container.createCameraSessionController(application)
     val orientationSensor = container.orientationSensor
 
-    private val _capabilities = MutableStateFlow(container.capabilityInspector.inspect())
+    private val initialCapabilities = CameraCapabilityMapper.mapDeviceCapabilities(
+        inputs = emptyList(),
+        manufacturer = Build.MANUFACTURER,
+        model = Build.MODEL,
+        osVersion = Build.VERSION.RELEASE ?: "unknown",
+        sdkInt = Build.VERSION.SDK_INT,
+        timestampIso = Instant.now().toString()
+    )
+
+    // Start with a lightweight placeholder and inspect Camera2 characteristics off
+    // the main thread in init; the UI rebinds once the real lens list arrives.
+    private val _capabilities = MutableStateFlow(initialCapabilities)
     val capabilities: StateFlow<CameraDeviceCapabilities> = _capabilities.asStateFlow()
 
-    private val _capabilityReport = MutableStateFlow(container.capabilityInspector.generateReport())
+    private val _capabilityReport = MutableStateFlow(
+        CameraCapabilityMapper.toCapabilityReport(initialCapabilities)
+    )
     val capabilityReport: StateFlow<DeviceCapabilityReport> = _capabilityReport.asStateFlow()
 
     private val _cameraParams = MutableStateFlow(ActiveCameraParameters())
@@ -112,6 +131,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Legacy storage prompt is shown at most once per app session. */
     private var legacyStoragePromptShown = false
+
+    private var persistPreferencesJob: Job? = null
 
     val permissions: StateFlow<PermissionSnapshot> = container.permissionManager.snapshot
     val analysisMetrics: StateFlow<LiveAnalysisMetrics> = cameraController.analysisMetrics
@@ -182,11 +203,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
+            val capsDeferred = async(Dispatchers.Default) {
+                container.capabilityInspector.inspect()
+            }
             val saved = container.preferencesRepository.preferences.first()
             container.preferencesRepository.getOrCreateLocalDeviceId()
-            val caps = container.capabilityInspector.inspect()
-            _capabilities.value = caps
-            _capabilityReport.value = container.capabilityInspector.generateReport()
+            val caps = capsDeferred.await()
+            val report = withContext(Dispatchers.Default) {
+                container.capabilityInspector.generateReport(forceRefresh = false)
+            }
 
             val restoredLens = caps.findLens(saved.activeLensId)
             val restoredMode = runCatching { CaptureMode.valueOf(saved.lastCaptureMode) }
@@ -208,6 +233,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 dateStampEnabled = saved.dateStampEnabled,
                 mirrorFrontCamera = saved.mirrorFrontCamera
             )
+            _capabilityReport.value = report
+            _capabilities.value = caps
 
             container.permissionManager.refreshFromOs()
             if (container.authTokenStore.isAuthenticated) {
@@ -309,15 +336,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         // whose value can still be stale immediately after updating _cameraParams.
         cameraController.applyParameters(next, _capabilities.value.findLens(next.selectedLensId))
 
-        viewModelScope.launch {
-            container.preferencesRepository.updateActiveCameraState(
+        // Slider ticks arrive far faster than DataStore can persist; coalesce writes
+        // into one debounced save while camera controls themselves apply immediately.
+        persistPreferencesJob?.cancel()
+        persistPreferencesJob = viewModelScope.launch {
+            delay(PREFERENCE_PERSIST_DEBOUNCE_MS)
+            container.preferencesRepository.updateCameraUiState(
                 lensId = next.selectedLensId,
                 mode = next.captureMode.name,
                 filmId = next.filmProfileId,
                 filmStrength = next.filmStrength,
-                aspectRatio = next.aspectRatio
-            )
-            container.preferencesRepository.updateOverlayPrefs(
+                aspectRatio = next.aspectRatio,
                 gridMode = next.gridOverlayMode.name,
                 levelEnabled = next.levelEnabled,
                 histogramEnabled = next.histogramEnabled,
@@ -402,7 +431,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
 
                 _shutterFlashTick.value = System.currentTimeMillis()
-                val location = if (userPrefs.value.geotagPhotos) readLastLocationSafely() else null
+                val location = if (userPrefs.value.geotagPhotos) {
+                    withContext(Dispatchers.IO) { readLastLocationSafely() }
+                } else {
+                    null
+                }
                 val frames = cameraController.capturePhotoSet(
                     params = params,
                     lens = _capabilities.value.findLens(params.selectedLensId),
@@ -546,14 +579,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 container.database.photoDao().markDeleted(photo.id, SyncStatus.DELETING, now)
                 SyncScheduler.enqueuePhotoOperation(awwcamApp, container.database.syncQueueDao(), photo.id, "delete")
             } else {
-                container.database.photoDao().hardDelete(photo.id)
-                listOfNotNull(photo.processedPath, photo.originalPath, photo.dngPath, photo.thumbnailPath)
-                    .forEach { runCatching { File(it).delete() } }
-                // Also remove the copy auto-exported to Pictures/Awwcam so a
-                // local delete does not leave the photo visible in the system
-                // gallery (and leaking storage).
-                photo.mediaStoreUri?.let { uri ->
-                    runCatching { awwcamApp.contentResolver.delete(Uri.parse(uri), null, null) }
+                withContext(Dispatchers.IO) {
+                    container.database.photoDao().hardDelete(photo.id)
+                    listOfNotNull(photo.processedPath, photo.originalPath, photo.dngPath, photo.thumbnailPath)
+                        .forEach { runCatching { File(it).delete() } }
+                    // Also remove the copy auto-exported to Pictures/Awwcam so a
+                    // local delete does not leave the photo visible in the system
+                    // gallery (and leaking storage).
+                    photo.mediaStoreUri?.let { uri ->
+                        runCatching { awwcamApp.contentResolver.delete(Uri.parse(uri), null, null) }
+                    }
                 }
             }
             showBanner("Photo deleted")
@@ -614,8 +649,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun refreshCapabilities() {
-        _capabilities.value = container.capabilityInspector.inspect(forceRefresh = true)
-        _capabilityReport.value = container.capabilityInspector.generateReport(forceRefresh = false)
+        viewModelScope.launch {
+            val caps = withContext(Dispatchers.Default) {
+                container.capabilityInspector.inspect(forceRefresh = true)
+            }
+            _capabilities.value = caps
+            _capabilityReport.value = withContext(Dispatchers.Default) {
+                container.capabilityInspector.generateReport(forceRefresh = false)
+            }
+        }
     }
 
     fun login(email: String, password: String) {
@@ -721,7 +763,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         super.onCleared()
+        persistPreferencesJob = null
         orientationSensor.stop()
         cameraController.shutdown()
+    }
+
+    private companion object {
+        const val PREFERENCE_PERSIST_DEBOUNCE_MS = 180L
     }
 }

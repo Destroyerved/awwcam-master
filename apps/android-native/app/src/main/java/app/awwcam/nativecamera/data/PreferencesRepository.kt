@@ -100,23 +100,12 @@ class PreferencesRepository(private val context: Context) {
         return created
     }
 
-    suspend fun updateActiveCameraState(
+    suspend fun updateCameraUiState(
         lensId: String?,
         mode: String,
         filmId: String,
         filmStrength: Float,
-        aspectRatio: String
-    ) {
-        context.prefsDataStore.edit { prefs ->
-            if (lensId != null) prefs[Keys.ACTIVE_LENS_ID] = lensId
-            prefs[Keys.LAST_CAPTURE_MODE] = mode
-            prefs[Keys.DEFAULT_FILM_ID] = filmId
-            prefs[Keys.DEFAULT_FILM_STRENGTH] = filmStrength
-            prefs[Keys.DEFAULT_ASPECT_RATIO] = aspectRatio
-        }
-    }
-
-    suspend fun updateOverlayPrefs(
+        aspectRatio: String,
         gridMode: String,
         levelEnabled: Boolean,
         histogramEnabled: Boolean,
@@ -126,6 +115,11 @@ class PreferencesRepository(private val context: Context) {
         mirrorFrontCamera: Boolean
     ) {
         context.prefsDataStore.edit { prefs ->
+            if (lensId != null) prefs[Keys.ACTIVE_LENS_ID] = lensId
+            prefs[Keys.LAST_CAPTURE_MODE] = mode
+            prefs[Keys.DEFAULT_FILM_ID] = filmId
+            prefs[Keys.DEFAULT_FILM_STRENGTH] = filmStrength
+            prefs[Keys.DEFAULT_ASPECT_RATIO] = aspectRatio
             prefs[Keys.GRID_OVERLAY] = gridMode
             prefs[Keys.LEVEL_ENABLED] = levelEnabled
             prefs[Keys.HISTOGRAM_ENABLED] = histogramEnabled

@@ -87,6 +87,45 @@ class CameraSessionController(private val context: Context) {
     private var lastLifecycleOwner: LifecycleOwner? = null
     private var lastSurfaceProvider: Preview.SurfaceProvider? = null
 
+    // Reusable analysis buffers (analyzer runs on a single-thread executor).
+    private val lumaCounts = IntArray(32)
+    private val redCounts = IntArray(32)
+    private val greenCounts = IntArray(32)
+    private val blueCounts = IntArray(32)
+
+    // Last-applied control values so slider/zoom updates only push changed state.
+    private var lastControlCamera: Camera? = null
+    private var lastZoomRatio: Float? = null
+    private var lastTorchOn: Boolean? = null
+    private var lastFlashMode: Int? = null
+    private var lastEvIndex: Int? = null
+    private var lastOptionsCamera: Camera? = null
+    private var lastOptionsKey: CaptureOptionsKey? = null
+
+    private data class CaptureOptionsKey(
+        val aeMode: Int?,
+        val iso: Int?,
+        val exposureTimeNs: Long?,
+        val aeLocked: Boolean?,
+        val afMode: Int?,
+        val focusDistance: Float?,
+        val awbMode: Int?,
+        val kelvin: Int?,
+        val tint: Float?,
+        val edgeMode: Int?,
+        val noiseReductionMode: Int?
+    )
+
+    private fun resetParameterCaches() {
+        lastControlCamera = null
+        lastZoomRatio = null
+        lastTorchOn = null
+        lastFlashMode = null
+        lastEvIndex = null
+        lastOptionsCamera = null
+        lastOptionsKey = null
+    }
+
     private val _isBound = MutableStateFlow(false)
     val isBound: StateFlow<Boolean> = _isBound.asStateFlow()
 
@@ -153,6 +192,7 @@ class CameraSessionController(private val context: Context) {
             lastSurfaceProvider = surfaceProvider
             lastBoundCaptureFormat.value = params.captureFormat
             _isBound.value = true
+            resetParameterCaches()
             applyParameters(params, lens)
         }.onFailure {
             Log.e(TAG, "Failed to bind CameraX use cases: ${it.message}", it)
@@ -162,6 +202,7 @@ class CameraSessionController(private val context: Context) {
             imageCaptureUseCase = null
             imageAnalysisUseCase = null
             videoCaptureUseCase = null
+            resetParameterCaches()
             _isBound.value = false
         }
     }
@@ -171,7 +212,7 @@ class CameraSessionController(private val context: Context) {
         val preview: Preview,
         val imageCapture: ImageCapture?,
         val imageAnalysis: ImageAnalysis,
-        val videoCapture: VideoCapture<Recorder>
+        val videoCapture: VideoCapture<Recorder>?
     )
 
     private fun bindSessionAttempt(
@@ -210,16 +251,20 @@ class CameraSessionController(private val context: Context) {
                 analyzeFrame(image)
             }
         }
-        val recorder = Recorder.Builder()
-            .setQualitySelector(QualitySelector.from(Quality.FHD))
-            .build()
-        val videoCapture = VideoCapture.withOutput(recorder)
+        val videoCapture = if (params.captureMode == CaptureMode.VIDEO) {
+            val recorder = Recorder.Builder()
+                .setQualitySelector(QualitySelector.from(Quality.FHD))
+                .build()
+            VideoCapture.withOutput(recorder)
+        } else {
+            null
+        }
         val preview = previewBuilder.build().apply {
             setSurfaceProvider(surfaceProvider)
         }
         val imageCapture = captureBuilder.build()
 
-        val camera = if (params.captureMode == CaptureMode.VIDEO) {
+        val camera = if (videoCapture != null) {
             provider.bindToLifecycle(lifecycleOwner, selector, preview, videoCapture, analysis)
         } else {
             provider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture, analysis)
@@ -228,7 +273,7 @@ class CameraSessionController(private val context: Context) {
         return BoundCameraSession(
             camera = camera,
             preview = preview,
-            imageCapture = imageCapture.takeIf { params.captureMode != CaptureMode.VIDEO },
+            imageCapture = imageCapture.takeIf { videoCapture == null },
             imageAnalysis = analysis,
             videoCapture = videoCapture
         )
@@ -255,14 +300,27 @@ class CameraSessionController(private val context: Context) {
         val camera = activeCamera ?: return
         val control = camera.cameraControl
         val info = camera.cameraInfo
+        val sameCamera = camera === lastControlCamera
 
         // Zoom & Torch
         val zoomBounds = info.zoomState.value
         val minZ = zoomBounds?.minZoomRatio ?: 1f
         val maxZ = zoomBounds?.maxZoomRatio ?: 1f
-        runCatching { control.setZoomRatio(params.zoomRatio.coerceIn(minZ, maxZ)) }
-        runCatching { control.enableTorch(params.flashSetting == FlashSetting.TORCH) }
-        imageCaptureUseCase?.flashMode = mapFlashMode(params.flashSetting)
+        val zoomTarget = params.zoomRatio.coerceIn(minZ, maxZ)
+        if (!sameCamera || zoomTarget != lastZoomRatio) {
+            runCatching { control.setZoomRatio(zoomTarget) }
+            lastZoomRatio = zoomTarget
+        }
+        val torchOn = params.flashSetting == FlashSetting.TORCH
+        if (!sameCamera || torchOn != lastTorchOn) {
+            runCatching { control.enableTorch(torchOn) }
+            lastTorchOn = torchOn
+        }
+        val flashMode = mapFlashMode(params.flashSetting)
+        if (!sameCamera || flashMode != lastFlashMode) {
+            imageCaptureUseCase?.flashMode = flashMode
+            lastFlashMode = flashMode
+        }
 
         // EV compensation (only when not in full manual AE)
         val isManualAe = lens?.supportsManualExposure == true &&
@@ -271,80 +329,134 @@ class CameraSessionController(private val context: Context) {
         if (!isManualAe) {
             val evRange = info.exposureState.exposureCompensationRange
             if (evRange.lower < evRange.upper) {
-                runCatching {
-                    control.setExposureCompensationIndex(params.evIndex.coerceIn(evRange.lower, evRange.upper))
+                val evTarget = params.evIndex.coerceIn(evRange.lower, evRange.upper)
+                if (!sameCamera || evTarget != lastEvIndex) {
+                    runCatching { control.setExposureCompensationIndex(evTarget) }
+                    lastEvIndex = evTarget
                 }
             }
         }
 
-        // Camera2Interop overrides — strictly capability-gated!
-        val camera2Control = Camera2CameraControl.from(control)
-        val reqBuilder = CaptureRequestOptions.Builder()
-
+        // Camera2Interop overrides — strictly capability-gated! Compute the effective
+        // option set first and skip the binder round-trip when nothing changed
+        // (e.g. zoom or torch-only updates).
+        var aeMode: Int? = null
+        var iso: Int? = null
+        var exposureTimeNs: Long? = null
+        var aeLocked: Boolean? = null
         if (isManualAe) {
             val isoRange = lens!!.isoRange
             val expRange = lens.exposureTimeNsRange
             if (isoRange != null && expRange != null) {
-                val safeIso = params.manualIso!!.coerceIn(isoRange.min, isoRange.max)
-                val safeExp = params.manualExposureTimeNs!!.coerceIn(expRange.min, expRange.max)
-                reqBuilder.setCaptureRequestOption(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
-                reqBuilder.setCaptureRequestOption(CaptureRequest.SENSOR_SENSITIVITY, safeIso)
-                reqBuilder.setCaptureRequestOption(CaptureRequest.SENSOR_EXPOSURE_TIME, safeExp)
+                aeMode = CaptureRequest.CONTROL_AE_MODE_OFF
+                iso = params.manualIso!!.coerceIn(isoRange.min, isoRange.max)
+                exposureTimeNs = params.manualExposureTimeNs!!.coerceIn(expRange.min, expRange.max)
             }
         } else {
-            reqBuilder.setCaptureRequestOption(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
-            reqBuilder.setCaptureRequestOption(CaptureRequest.CONTROL_AE_LOCK, params.aeLocked)
+            aeMode = CaptureRequest.CONTROL_AE_MODE_ON
+            aeLocked = params.aeLocked
         }
 
         // Focus mode / manual focus distance
         val isManualAf = lens?.supportsManualFocus == true &&
             params.focusMode == FocusModeSetting.MANUAL &&
             params.manualFocusDiopters != null
+        val afMode: Int?
+        val focusDistance: Float?
         if (isManualAf) {
             val maxDiopters = lens!!.minFocusDistanceDiopters ?: 10f
-            val safeDiopters = params.manualFocusDiopters!!.coerceIn(0f, maxDiopters)
-            reqBuilder.setCaptureRequestOption(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
-            reqBuilder.setCaptureRequestOption(CaptureRequest.LENS_FOCUS_DISTANCE, safeDiopters)
+            afMode = CaptureRequest.CONTROL_AF_MODE_OFF
+            focusDistance = params.manualFocusDiopters!!.coerceIn(0f, maxDiopters)
         } else {
-            val afMode = when (params.focusMode) {
+            val candidate = when (params.focusMode) {
                 FocusModeSetting.AUTO -> CaptureRequest.CONTROL_AF_MODE_AUTO
                 else -> CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE
             }
-            if (lens == null || lens.supportedAfModes.contains(afMode)) {
-                reqBuilder.setCaptureRequestOption(CaptureRequest.CONTROL_AF_MODE, afMode)
-            }
+            afMode = if (lens == null || lens.supportedAfModes.contains(candidate)) candidate else null
+            focusDistance = null
         }
 
         // White balance preset / Kelvin
+        var awbMode: Int? = null
+        var kelvin: Int? = null
+        var tint: Float? = null
         if (params.wbPreset == WhiteBalancePreset.MANUAL_KELVIN && lens?.supportsKelvinWhiteBalance == true) {
-            reqBuilder.setCaptureRequestOption(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_OFF)
-            reqBuilder.setCaptureRequestOption(
-                CaptureRequest.COLOR_CORRECTION_MODE,
-                CaptureRequest.COLOR_CORRECTION_MODE_TRANSFORM_MATRIX
-            )
-            reqBuilder.setCaptureRequestOption(
-                CaptureRequest.COLOR_CORRECTION_GAINS,
-                kelvinToRggbGains(params.manualKelvin, params.manualTint)
-            )
+            kelvin = params.manualKelvin
+            tint = params.manualTint
         } else {
             val mode = params.wbPreset.awbMode
-            if (lens == null || lens.supportedAwbModes.contains(mode)) {
-                reqBuilder.setCaptureRequestOption(CaptureRequest.CONTROL_AWB_MODE, mode)
+            awbMode = if (lens == null || lens.supportedAwbModes.contains(mode)) {
+                mode
             } else {
-                reqBuilder.setCaptureRequestOption(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_AUTO)
+                CaptureRequest.CONTROL_AWB_MODE_AUTO
             }
         }
 
-        if (lens?.supportsEdgeMode == true) {
-            reqBuilder.setCaptureRequestOption(CaptureRequest.EDGE_MODE, params.sharpeningMode)
-        }
-        if (lens?.supportsNoiseReductionMode == true) {
-            reqBuilder.setCaptureRequestOption(CaptureRequest.NOISE_REDUCTION_MODE, params.noiseReductionMode)
-        }
+        val edgeMode = if (lens?.supportsEdgeMode == true) params.sharpeningMode else null
+        val noiseMode = if (lens?.supportsNoiseReductionMode == true) params.noiseReductionMode else null
 
-        runCatching {
-            camera2Control.setCaptureRequestOptions(reqBuilder.build())
+        val key = CaptureOptionsKey(
+            aeMode = aeMode,
+            iso = iso,
+            exposureTimeNs = exposureTimeNs,
+            aeLocked = aeLocked,
+            afMode = afMode,
+            focusDistance = focusDistance,
+            awbMode = awbMode,
+            kelvin = kelvin,
+            tint = tint,
+            edgeMode = edgeMode,
+            noiseReductionMode = noiseMode
+        )
+        if (camera !== lastOptionsCamera || key != lastOptionsKey) {
+            val reqBuilder = CaptureRequestOptions.Builder()
+            if (aeMode != null) {
+                reqBuilder.setCaptureRequestOption(CaptureRequest.CONTROL_AE_MODE, aeMode)
+            }
+            if (iso != null) {
+                reqBuilder.setCaptureRequestOption(CaptureRequest.SENSOR_SENSITIVITY, iso)
+            }
+            if (exposureTimeNs != null) {
+                reqBuilder.setCaptureRequestOption(CaptureRequest.SENSOR_EXPOSURE_TIME, exposureTimeNs)
+            }
+            if (aeLocked != null) {
+                reqBuilder.setCaptureRequestOption(CaptureRequest.CONTROL_AE_LOCK, aeLocked)
+            }
+            if (afMode != null) {
+                reqBuilder.setCaptureRequestOption(CaptureRequest.CONTROL_AF_MODE, afMode)
+            }
+            if (focusDistance != null) {
+                reqBuilder.setCaptureRequestOption(CaptureRequest.LENS_FOCUS_DISTANCE, focusDistance)
+            }
+            if (kelvin != null) {
+                reqBuilder.setCaptureRequestOption(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_OFF)
+                reqBuilder.setCaptureRequestOption(
+                    CaptureRequest.COLOR_CORRECTION_MODE,
+                    CaptureRequest.COLOR_CORRECTION_MODE_TRANSFORM_MATRIX
+                )
+                reqBuilder.setCaptureRequestOption(
+                    CaptureRequest.COLOR_CORRECTION_GAINS,
+                    kelvinToRggbGains(kelvin, tint ?: 0f)
+                )
+            } else if (awbMode != null) {
+                reqBuilder.setCaptureRequestOption(CaptureRequest.CONTROL_AWB_MODE, awbMode)
+            }
+            if (edgeMode != null) {
+                reqBuilder.setCaptureRequestOption(CaptureRequest.EDGE_MODE, edgeMode)
+            }
+            if (noiseMode != null) {
+                reqBuilder.setCaptureRequestOption(CaptureRequest.NOISE_REDUCTION_MODE, noiseMode)
+            }
+
+            val camera2Control = Camera2CameraControl.from(control)
+            runCatching {
+                camera2Control.setCaptureRequestOptions(reqBuilder.build())
+            }.onSuccess {
+                lastOptionsCamera = camera
+                lastOptionsKey = key
+            }
         }
+        lastControlCamera = camera
     }
 
     fun triggerTapToFocus(
@@ -569,6 +681,7 @@ class CameraSessionController(private val context: Context) {
         imageCaptureUseCase = null
         imageAnalysisUseCase = null
         videoCaptureUseCase = null
+        resetParameterCaches()
         _isBound.value = false
     }
 
@@ -584,14 +697,17 @@ class CameraSessionController(private val context: Context) {
                 captureExecutor,
                 object : ImageCapture.OnImageCapturedCallback() {
                     override fun onCaptureSuccess(image: ImageProxy) {
-                        try {
-                            val bmp = imageProxyToRotatedBitmap(image)
-                            image.close()
-                            if (cont.isActive) cont.resume(bmp)
-                        } catch (t: Throwable) {
-                            image.close()
-                            if (cont.isActive) cont.resumeWithException(t)
+                        val result = runCatching {
+                            try {
+                                imageProxyToRotatedBitmap(image)
+                            } finally {
+                                image.close()
+                            }
                         }
+                        result.fold(
+                            onSuccess = { bmp -> if (cont.isActive) cont.resume(bmp) },
+                            onFailure = { error -> if (cont.isActive) cont.resumeWithException(error) }
+                        )
                     }
 
                     override fun onError(exception: ImageCaptureException) {
@@ -637,10 +753,10 @@ class CameraSessionController(private val context: Context) {
             val yBuf = yPlane.buffer
             val yStride = yPlane.rowStride
 
-            val lumaCounts = IntArray(32)
-            val redCounts = IntArray(32)
-            val greenCounts = IntArray(32)
-            val blueCounts = IntArray(32)
+            lumaCounts.fill(0)
+            redCounts.fill(0)
+            greenCounts.fill(0)
+            blueCounts.fill(0)
 
             var samples = 0
             var hiClip = 0
