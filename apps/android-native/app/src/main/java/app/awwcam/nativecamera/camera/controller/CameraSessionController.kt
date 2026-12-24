@@ -10,9 +10,10 @@ import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.TotalCaptureResult
-import android.hardware.camera2.params.RggbChannelVector
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.util.Log
+import android.view.Display
 import androidx.annotation.OptIn
 import androidx.camera.camera2.interop.Camera2CameraControl
 import androidx.camera.camera2.interop.Camera2CameraInfo
@@ -23,16 +24,19 @@ import androidx.camera.core.Camera
 import androidx.camera.core.CameraFilter
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraState
+import androidx.camera.core.DisplayOrientedMeteringPointFactory
 import androidx.camera.core.ExperimentalLensFacing
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
-import androidx.camera.core.MeteringPointFactory
 import androidx.camera.core.Preview
-import androidx.camera.core.SurfaceOrientedMeteringPointFactory
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.video.FallbackStrategy
 import androidx.camera.video.MediaStoreOutputOptions
 import androidx.camera.video.Quality
 import androidx.camera.video.QualitySelector
@@ -42,16 +46,25 @@ import androidx.camera.video.VideoCapture
 import androidx.camera.video.VideoRecordEvent
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.Observer
+import app.awwcam.nativecamera.camera.capabilities.CameraCapabilityMapper
+import app.awwcam.nativecamera.camera.capabilities.IntRangeBounds
 import app.awwcam.nativecamera.camera.capabilities.LensCapability
 import app.awwcam.nativecamera.camera.capabilities.LensFacing
 import app.awwcam.nativecamera.imaging.computational.DngCaptureSupport
+import app.awwcam.nativecamera.imaging.computational.RawCaptureSettings
 import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -65,13 +78,24 @@ import kotlin.coroutines.resumeWithException
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.pow
 
 @OptIn(ExperimentalCamera2Interop::class)
 class CameraSessionController(private val context: Context) {
 
     companion object {
         private const val TAG = "CameraSessionController"
+        private const val EXPOSURE_SETTLE_TIMEOUT_MS = 1_500L
+        private const val LENS_START_TIMEOUT_MS = 3_000L
+        private const val CAMERA_CLOSE_TIMEOUT_MS = 2_000L
+
+        /** Outcomes that still leave a complete, playable clip in the gallery. */
+        private val SAVED_CLIP_ERRORS = setOf(
+            VideoRecordEvent.Finalize.ERROR_NONE,
+            VideoRecordEvent.Finalize.ERROR_SOURCE_INACTIVE,
+            VideoRecordEvent.Finalize.ERROR_INSUFFICIENT_STORAGE,
+            VideoRecordEvent.Finalize.ERROR_FILE_SIZE_LIMIT_REACHED,
+            VideoRecordEvent.Finalize.ERROR_DURATION_LIMIT_REACHED
+        )
     }
 
     private val analysisExecutor = Executors.newSingleThreadExecutor()
@@ -100,21 +124,11 @@ class CameraSessionController(private val context: Context) {
     private var lastFlashMode: Int? = null
     private var lastEvIndex: Int? = null
     private var lastOptionsCamera: Camera? = null
-    private var lastOptionsKey: CaptureOptionsKey? = null
+    private var lastOverrides: CaptureOverrides? = null
 
-    private data class CaptureOptionsKey(
-        val aeMode: Int?,
-        val iso: Int?,
-        val exposureTimeNs: Long?,
-        val aeLocked: Boolean?,
-        val afMode: Int?,
-        val focusDistance: Float?,
-        val awbMode: Int?,
-        val kelvin: Int?,
-        val tint: Float?,
-        val edgeMode: Int?,
-        val noiseReductionMode: Int?
-    )
+    private val bindMutex = Mutex()
+    private var fallbackZoom = 1f
+    private var deviceRotationDegrees = 0
 
     private fun resetParameterCaches() {
         lastControlCamera = null
@@ -123,7 +137,7 @@ class CameraSessionController(private val context: Context) {
         lastFlashMode = null
         lastEvIndex = null
         lastOptionsCamera = null
-        lastOptionsKey = null
+        lastOverrides = null
     }
 
     private val _isBound = MutableStateFlow(false)
@@ -149,8 +163,20 @@ class CameraSessionController(private val context: Context) {
         lens: LensCapability?,
         params: ActiveCameraParameters
     ): Result<Unit> = withContext(Dispatchers.Main) {
+        // One bind at a time: a cancelled bind must not tear down the one replacing it.
+        bindMutex.withLock { bindFirstWorkingLens(lifecycleOwner, surfaceProvider, lens, params) }
+    }
+
+    private suspend fun bindFirstWorkingLens(
+        lifecycleOwner: LifecycleOwner,
+        surfaceProvider: Preview.SurfaceProvider,
+        lens: LensCapability?,
+        params: ActiveCameraParameters
+    ): Result<Unit> =
         runCatching {
             val provider = cameraProvider ?: obtainProvider().also { cameraProvider = it }
+            // No photos until the new lens runs: they would go to the camera being closed.
+            _isBound.value = false
             val plan = LensBindingPlanner.buildPlan(lens, Build.VERSION.SDK_INT)
             var lastError: Throwable? = null
             var bound: BoundCameraSession? = null
@@ -158,7 +184,9 @@ class CameraSessionController(private val context: Context) {
                 provider.unbindAll()
                 val attemptResult = runCatching {
                     bindSessionAttempt(provider, lifecycleOwner, surfaceProvider, params, attempt)
+                        .also { if (attempt.physicalCameraId != null) requireStreaming(it) }
                 }
+                (attemptResult.exceptionOrNull() as? CancellationException)?.let { throw it }
                 val session = attemptResult.getOrNull()
                 if (session != null) {
                     bound = session
@@ -167,7 +195,7 @@ class CameraSessionController(private val context: Context) {
                             TAG,
                             "Bound physical lens ${lens?.label} via camera ${attempt.cameraId} / physical ${attempt.physicalCameraId}"
                         )
-                        lens?.isPhysical == true && attempt.label == "logical-parent" -> Log.w(
+                        lens?.isPhysical == true && attempt.label == LensBindingPlanner.LOGICAL_PARENT -> Log.w(
                             TAG,
                             "Physical binding unavailable for ${lens.label}; bound logical parent camera"
                         )
@@ -191,10 +219,13 @@ class CameraSessionController(private val context: Context) {
             lastLifecycleOwner = lifecycleOwner
             lastSurfaceProvider = surfaceProvider
             lastBoundCaptureFormat.value = params.captureFormat
+            // The parent camera starts on its main lens, so zoom to the one that was asked for.
+            fallbackZoom = if (session.physicalLensFailed) parentZoomFor(lens, session.camera) else 1f
             _isBound.value = true
             resetParameterCaches()
             applyParameters(params, lens)
         }.onFailure {
+            if (it is CancellationException) throw it
             Log.e(TAG, "Failed to bind CameraX use cases: ${it.message}", it)
             runCatching { cameraProvider?.unbindAll() }
             activeCamera = null
@@ -205,6 +236,49 @@ class CameraSessionController(private val context: Context) {
             resetParameterCaches()
             _isBound.value = false
         }
+
+    /**
+     * A lens that cannot stream is only reported after binding succeeded, through the
+     * camera state. Without this check the viewfinder would stay black and the next,
+     * working way to open the lens would never be tried.
+     */
+    private suspend fun requireStreaming(session: BoundCameraSession) {
+        val outcome = CompletableDeferred<CameraState.StateError?>()
+        val state = session.camera.cameraInfo.cameraState
+        val observer = Observer<CameraState> { current ->
+            current.error?.takeIf { it.code == CameraState.ERROR_STREAM_CONFIG }?.let(outcome::complete)
+        }
+        session.firstFrame.invokeOnCompletion { outcome.complete(null) }
+        state.observeForever(observer)
+        try {
+            val error = withTimeoutOrNull(LENS_START_TIMEOUT_MS) { outcome.await() }
+            if (error != null) throw IllegalStateException("Lens cannot stream", error.cause)
+        } finally {
+            state.removeObserver(observer)
+        }
+    }
+
+    private fun parentZoomFor(lens: LensCapability?, parent: Camera): Float {
+        val info = Camera2CameraInfo.from(parent.cameraInfo)
+        return CaptureMath.parentZoom(
+            lensEquivalentMm = lens?.equivalentFocalLengthMm,
+            parentEquivalentMm = CameraCapabilityMapper.computeEquivalent35mmFocalLength(
+                info.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull(),
+                info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE)?.width
+            )
+        )
+    }
+
+    /**
+     * Follows how the phone is held. The screen is locked to portrait, so without
+     * this every photo and video taken sideways would be saved sideways too.
+     */
+    fun setDeviceRotation(degrees: Int) {
+        deviceRotationDegrees = degrees
+        val rotation = CaptureMath.surfaceRotationFor(degrees)
+        imageCaptureUseCase?.targetRotation = rotation
+        // A running clip keeps the orientation it started with.
+        if (activeRecording == null) videoCaptureUseCase?.targetRotation = rotation
     }
 
     private data class BoundCameraSession(
@@ -212,7 +286,9 @@ class CameraSessionController(private val context: Context) {
         val preview: Preview,
         val imageCapture: ImageCapture?,
         val imageAnalysis: ImageAnalysis,
-        val videoCapture: VideoCapture<Recorder>?
+        val videoCapture: VideoCapture<Recorder>?,
+        val firstFrame: CompletableDeferred<Unit>,
+        val physicalLensFailed: Boolean
     )
 
     private fun bindSessionAttempt(
@@ -223,14 +299,28 @@ class CameraSessionController(private val context: Context) {
         attempt: LensBindingAttempt
     ): BoundCameraSession {
         val selector = buildCameraSelector(attempt)
+        val isVideo = params.captureMode == CaptureMode.VIDEO
+        val targetRotation = CaptureMath.surfaceRotationFor(deviceRotationDegrees)
 
+        // The viewfinder shows the whole picture that will be saved, so its stream
+        // must have the same shape as the photo (4:3) or video (16:9) stream.
         val previewBuilder = Preview.Builder()
+            .setResolutionSelector(
+                ResolutionSelector.Builder()
+                    .setAspectRatioStrategy(
+                        if (isVideo) AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
+                        else AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
+                    )
+                    .build()
+            )
         val previewExt = Camera2Interop.Extender(previewBuilder)
-        attachCaptureTelemetry(previewExt)
+        val firstFrame = CompletableDeferred<Unit>()
+        attachCaptureTelemetry(previewExt, firstFrame)
 
         val captureBuilder = ImageCapture.Builder()
             .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
             .setFlashMode(mapFlashMode(params.flashSetting))
+            .setTargetRotation(targetRotation)
         val captureExt = Camera2Interop.Extender(captureBuilder)
         attachCaptureTelemetry(captureExt)
 
@@ -251,11 +341,18 @@ class CameraSessionController(private val context: Context) {
                 analyzeFrame(image)
             }
         }
-        val videoCapture = if (params.captureMode == CaptureMode.VIDEO) {
+        val videoCapture = if (isVideo) {
             val recorder = Recorder.Builder()
-                .setQualitySelector(QualitySelector.from(Quality.FHD))
+                .setQualitySelector(
+                    QualitySelector.from(
+                        Quality.FHD,
+                        FallbackStrategy.lowerQualityOrHigherThan(Quality.FHD)
+                    )
+                )
                 .build()
-            VideoCapture.withOutput(recorder)
+            VideoCapture.Builder(recorder)
+                .setTargetRotation(targetRotation)
+                .build()
         } else {
             null
         }
@@ -275,17 +372,23 @@ class CameraSessionController(private val context: Context) {
             preview = preview,
             imageCapture = imageCapture.takeIf { videoCapture == null },
             imageAnalysis = analysis,
-            videoCapture = videoCapture
+            videoCapture = videoCapture,
+            firstFrame = firstFrame,
+            physicalLensFailed = attempt.label == LensBindingPlanner.LOGICAL_PARENT
         )
     }
 
-    private fun attachCaptureTelemetry(extender: Camera2Interop.Extender<*>) {
+    private fun attachCaptureTelemetry(
+        extender: Camera2Interop.Extender<*>,
+        firstFrame: CompletableDeferred<Unit>? = null
+    ) {
         extender.setSessionCaptureCallback(object : CameraCaptureSession.CaptureCallback() {
             override fun onCaptureCompleted(
                 session: CameraCaptureSession,
                 request: CaptureRequest,
                 result: TotalCaptureResult
             ) {
+                firstFrame?.complete(Unit)
                 result.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY)?.let {
                     liveSensorIso.set(it)
                 }
@@ -306,7 +409,7 @@ class CameraSessionController(private val context: Context) {
         val zoomBounds = info.zoomState.value
         val minZ = zoomBounds?.minZoomRatio ?: 1f
         val maxZ = zoomBounds?.maxZoomRatio ?: 1f
-        val zoomTarget = params.zoomRatio.coerceIn(minZ, maxZ)
+        val zoomTarget = (params.zoomRatio * fallbackZoom).coerceIn(minZ, maxZ)
         if (!sameCamera || zoomTarget != lastZoomRatio) {
             runCatching { control.setZoomRatio(zoomTarget) }
             lastZoomRatio = zoomTarget
@@ -323,10 +426,7 @@ class CameraSessionController(private val context: Context) {
         }
 
         // EV compensation (only when not in full manual AE)
-        val isManualAe = lens?.supportsManualExposure == true &&
-            params.manualIso != null &&
-            params.manualExposureTimeNs != null
-        if (!isManualAe) {
+        if (!CaptureOverrides.isManualExposure(params, lens)) {
             val evRange = info.exposureState.exposureCompensationRange
             if (evRange.lower < evRange.upper) {
                 val evTarget = params.evIndex.coerceIn(evRange.lower, evRange.upper)
@@ -337,123 +437,20 @@ class CameraSessionController(private val context: Context) {
             }
         }
 
-        // Camera2Interop overrides — strictly capability-gated! Compute the effective
-        // option set first and skip the binder round-trip when nothing changed
-        // (e.g. zoom or torch-only updates).
-        var aeMode: Int? = null
-        var iso: Int? = null
-        var exposureTimeNs: Long? = null
-        var aeLocked: Boolean? = null
-        if (isManualAe) {
-            val isoRange = lens!!.isoRange
-            val expRange = lens.exposureTimeNsRange
-            if (isoRange != null && expRange != null) {
-                aeMode = CaptureRequest.CONTROL_AE_MODE_OFF
-                iso = params.manualIso!!.coerceIn(isoRange.min, isoRange.max)
-                exposureTimeNs = params.manualExposureTimeNs!!.coerceIn(expRange.min, expRange.max)
-            }
-        } else {
-            aeMode = CaptureRequest.CONTROL_AE_MODE_ON
-            aeLocked = params.aeLocked
-        }
-
-        // Focus mode / manual focus distance
-        val isManualAf = lens?.supportsManualFocus == true &&
-            params.focusMode == FocusModeSetting.MANUAL &&
-            params.manualFocusDiopters != null
-        val afMode: Int?
-        val focusDistance: Float?
-        if (isManualAf) {
-            val maxDiopters = lens!!.minFocusDistanceDiopters ?: 10f
-            afMode = CaptureRequest.CONTROL_AF_MODE_OFF
-            focusDistance = params.manualFocusDiopters!!.coerceIn(0f, maxDiopters)
-        } else {
-            val candidate = when (params.focusMode) {
-                FocusModeSetting.AUTO -> CaptureRequest.CONTROL_AF_MODE_AUTO
-                else -> CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE
-            }
-            afMode = if (lens == null || lens.supportedAfModes.contains(candidate)) candidate else null
-            focusDistance = null
-        }
-
-        // White balance preset / Kelvin
-        var awbMode: Int? = null
-        var kelvin: Int? = null
-        var tint: Float? = null
-        if (params.wbPreset == WhiteBalancePreset.MANUAL_KELVIN && lens?.supportsKelvinWhiteBalance == true) {
-            kelvin = params.manualKelvin
-            tint = params.manualTint
-        } else {
-            val mode = params.wbPreset.awbMode
-            awbMode = if (lens == null || lens.supportedAwbModes.contains(mode)) {
-                mode
-            } else {
-                CaptureRequest.CONTROL_AWB_MODE_AUTO
-            }
-        }
-
-        val edgeMode = if (lens?.supportsEdgeMode == true) params.sharpeningMode else null
-        val noiseMode = if (lens?.supportsNoiseReductionMode == true) params.noiseReductionMode else null
-
-        val key = CaptureOptionsKey(
-            aeMode = aeMode,
-            iso = iso,
-            exposureTimeNs = exposureTimeNs,
-            aeLocked = aeLocked,
-            afMode = afMode,
-            focusDistance = focusDistance,
-            awbMode = awbMode,
-            kelvin = kelvin,
-            tint = tint,
-            edgeMode = edgeMode,
-            noiseReductionMode = noiseMode
-        )
-        if (camera !== lastOptionsCamera || key != lastOptionsKey) {
-            val reqBuilder = CaptureRequestOptions.Builder()
-            if (aeMode != null) {
-                reqBuilder.setCaptureRequestOption(CaptureRequest.CONTROL_AE_MODE, aeMode)
-            }
-            if (iso != null) {
-                reqBuilder.setCaptureRequestOption(CaptureRequest.SENSOR_SENSITIVITY, iso)
-            }
-            if (exposureTimeNs != null) {
-                reqBuilder.setCaptureRequestOption(CaptureRequest.SENSOR_EXPOSURE_TIME, exposureTimeNs)
-            }
-            if (aeLocked != null) {
-                reqBuilder.setCaptureRequestOption(CaptureRequest.CONTROL_AE_LOCK, aeLocked)
-            }
-            if (afMode != null) {
-                reqBuilder.setCaptureRequestOption(CaptureRequest.CONTROL_AF_MODE, afMode)
-            }
-            if (focusDistance != null) {
-                reqBuilder.setCaptureRequestOption(CaptureRequest.LENS_FOCUS_DISTANCE, focusDistance)
-            }
-            if (kelvin != null) {
-                reqBuilder.setCaptureRequestOption(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_OFF)
-                reqBuilder.setCaptureRequestOption(
-                    CaptureRequest.COLOR_CORRECTION_MODE,
-                    CaptureRequest.COLOR_CORRECTION_MODE_TRANSFORM_MATRIX
-                )
-                reqBuilder.setCaptureRequestOption(
-                    CaptureRequest.COLOR_CORRECTION_GAINS,
-                    kelvinToRggbGains(kelvin, tint ?: 0f)
-                )
-            } else if (awbMode != null) {
-                reqBuilder.setCaptureRequestOption(CaptureRequest.CONTROL_AWB_MODE, awbMode)
-            }
-            if (edgeMode != null) {
-                reqBuilder.setCaptureRequestOption(CaptureRequest.EDGE_MODE, edgeMode)
-            }
-            if (noiseMode != null) {
-                reqBuilder.setCaptureRequestOption(CaptureRequest.NOISE_REDUCTION_MODE, noiseMode)
-            }
-
-            val camera2Control = Camera2CameraControl.from(control)
+        // Skip the binder round-trip when nothing changed (e.g. zoom-only updates).
+        val overrides = CaptureOverrides.from(params, lens)
+        if (camera !== lastOptionsCamera || overrides != lastOverrides) {
+            val options = CaptureRequestOptions.Builder()
+            overrides.writeTo(object : CaptureRequestSink {
+                override fun <T : Any> set(key: CaptureRequest.Key<T>, value: T) {
+                    options.setCaptureRequestOption(key, value)
+                }
+            })
             runCatching {
-                camera2Control.setCaptureRequestOptions(reqBuilder.build())
+                Camera2CameraControl.from(control).setCaptureRequestOptions(options.build())
             }.onSuccess {
                 lastOptionsCamera = camera
-                lastOptionsKey = key
+                lastOverrides = overrides
             }
         }
         lastControlCamera = camera
@@ -467,14 +464,18 @@ class CameraSessionController(private val context: Context) {
         lockAe: Boolean = false
     ) {
         val camera = activeCamera ?: return
-        val factory: MeteringPointFactory = SurfaceOrientedMeteringPointFactory(
-            viewWidth.coerceAtLeast(1f),
-            viewHeight.coerceAtLeast(1f)
+        val (x, y) = ViewfinderGeometry.toStreamPoint(
+            x = xNorm.coerceIn(0f, 1f),
+            y = yNorm.coerceIn(0f, 1f),
+            viewAspect = viewWidth.coerceAtLeast(1f) / viewHeight.coerceAtLeast(1f),
+            isVideo = videoCaptureUseCase != null
         )
-        val point = factory.createPoint(
-            (xNorm.coerceIn(0f, 1f)) * viewWidth,
-            (yNorm.coerceIn(0f, 1f)) * viewHeight
-        )
+        // Display-oriented: the sensor is mounted sideways and the selfie preview is
+        // mirrored, so screen coordinates must be converted before they reach it.
+        val display = context.getSystemService(DisplayManager::class.java)
+            ?.getDisplay(Display.DEFAULT_DISPLAY) ?: return
+        val point = DisplayOrientedMeteringPointFactory(display, camera.cameraInfo, 1f, 1f)
+            .createPoint(x, y)
         val flags = FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE or FocusMeteringAction.FLAG_AWB
         val actionBuilder = FocusMeteringAction.Builder(point, flags)
         if (lockAe) {
@@ -483,6 +484,21 @@ class CameraSessionController(private val context: Context) {
             actionBuilder.setAutoCancelDuration(4, TimeUnit.SECONDS)
         }
         runCatching { camera.cameraControl.startFocusAndMetering(actionBuilder.build()) }
+    }
+
+    /** Unbinds CameraX and waits until the camera is closed, so RAW capture can open it. */
+    private suspend fun releaseCameraForRaw() {
+        val state = activeCamera?.cameraInfo?.cameraState
+        cameraProvider?.unbindAll()
+        if (state == null) return
+        val closed = CompletableDeferred<Unit>()
+        val observer = Observer<CameraState> { if (it.type == CameraState.Type.CLOSED) closed.complete(Unit) }
+        state.observeForever(observer)
+        try {
+            withTimeoutOrNull(CAMERA_CLOSE_TIMEOUT_MS) { closed.await() }
+        } finally {
+            state.removeObserver(observer)
+        }
     }
 
     suspend fun capturePhotoSet(
@@ -495,22 +511,26 @@ class CameraSessionController(private val context: Context) {
         var imageCapture = imageCaptureUseCase ?: error("ImageCapture not bound")
         val telemetry = buildTelemetry(params, lens, rotationDegrees, location)
 
-        // HDR Exposure Bracketing (-2 EV, 0 EV, +2 EV)
+        // HDR exposure bracketing: dark, normal, bright
         if (params.hdrEnabled && params.captureMode != CaptureMode.NIGHT) {
-            val evRange = activeCamera?.cameraInfo?.exposureState?.exposureCompensationRange
-            val canStepEv = evRange != null && evRange.lower < evRange.upper && params.manualIso == null
+            val exposure = activeCamera?.cameraInfo?.exposureState
+            val evRange = exposure?.exposureCompensationRange
+            val canStepEv = evRange != null && evRange.lower < evRange.upper &&
+                !CaptureOverrides.isManualExposure(params, lens)
             val frames = mutableListOf<Bitmap>()
             val evSteps = if (canStepEv) {
-                val lo = max(evRange!!.lower, params.evIndex - 4)
-                val hi = min(evRange.upper, params.evIndex + 4)
-                listOf(lo, params.evIndex.coerceIn(evRange.lower, evRange.upper), hi)
+                CaptureMath.bracketIndices(
+                    currentIndex = params.evIndex,
+                    range = IntRangeBounds(evRange!!.lower, evRange.upper),
+                    stepEv = exposure.exposureCompensationStep.toFloat()
+                )
             } else {
                 listOf(0, 0, 0)
             }
             try {
                 for (ev in evSteps) {
                     if (canStepEv) {
-                        activeCamera?.cameraControl?.setExposureCompensationIndex(ev)
+                        applyExposureStep(ev)
                     }
                     frames.add(takeSingleBitmap(imageCapture))
                 }
@@ -547,9 +567,7 @@ class CameraSessionController(private val context: Context) {
             lens.jpegSizes.isNotEmpty()
         ) {
             val dngTemp = File(context.cacheDir, "raw_${System.currentTimeMillis()}.dng")
-            withContext(Dispatchers.Main) {
-                cameraProvider?.unbindAll()
-            }
+            withContext(Dispatchers.Main) { releaseCameraForRaw() }
             val rawResult = try {
                 val rawTarget = LensBindingPlanner.primaryCaptureTarget(lens, Build.VERSION.SDK_INT)
                 DngCaptureSupport.captureRawWithCamera2(
@@ -558,7 +576,12 @@ class CameraSessionController(private val context: Context) {
                     physicalCameraId = rawTarget.physicalCameraId,
                     rawSize = lens.rawSizes.first(),
                     jpegSize = lens.jpegSizes.first(),
-                    orientationDegrees = rotationDegrees,
+                    deviceRotationDegrees = rotationDegrees,
+                    settings = RawCaptureSettings(
+                        overrides = CaptureOverrides.from(params, lens),
+                        evIndex = params.evIndex,
+                        zoomRatio = params.zoomRatio
+                    ),
                     outputDngFile = dngTemp
                 )
             } finally {
@@ -619,6 +642,19 @@ class CameraSessionController(private val context: Context) {
         )
     }
 
+    /**
+     * Changes the exposure and waits until the sensor has actually reached it;
+     * a photo requested straight away would still use the previous exposure.
+     */
+    private suspend fun applyExposureStep(index: Int) {
+        val pending = activeCamera?.cameraControl?.setExposureCompensationIndex(index) ?: return
+        withTimeoutOrNull(EXPOSURE_SETTLE_TIMEOUT_MS) {
+            suspendCancellableCoroutine { cont ->
+                pending.addListener({ if (cont.isActive) cont.resume(Unit) }, Runnable::run)
+            }
+        }
+    }
+
     @SuppressLint("MissingPermission")
     fun startVideoRecording(
         withAudio: Boolean,
@@ -658,10 +694,15 @@ class CameraSessionController(private val context: Context) {
                     _isRecording.value = false
                     _recordingDurationMs.value = 0L
                     activeRecording = null
-                    if (event.hasError()) {
-                        onFinished(null, event.cause)
-                    } else {
+                    // Pick up any turn of the phone that was ignored while recording.
+                    setDeviceRotation(deviceRotationDegrees)
+                    if (event.error in SAVED_CLIP_ERRORS) {
                         onFinished(event.outputResults.outputUri, null)
+                    } else {
+                        onFinished(
+                            null,
+                            event.cause ?: IllegalStateException("recording error ${event.error}")
+                        )
                     }
                 }
             }
@@ -669,8 +710,8 @@ class CameraSessionController(private val context: Context) {
     }
 
     fun stopVideoRecording() {
+        // Cleared by the Finalize event, once the file is complete.
         activeRecording?.stop()
-        activeRecording = null
     }
 
     fun unbindCamera() {
@@ -890,20 +931,6 @@ class CameraSessionController(private val context: Context) {
         FlashSetting.OFF, FlashSetting.TORCH -> ImageCapture.FLASH_MODE_OFF
         FlashSetting.AUTO -> ImageCapture.FLASH_MODE_AUTO
         FlashSetting.ON -> ImageCapture.FLASH_MODE_ON
-    }
-
-    private fun kelvinToRggbGains(kelvin: Int, tint: Float): RggbChannelVector {
-        // Approximate Planckian locus to RGGB channel gains for Camera2 manual WB
-        val t = kelvin.coerceIn(2200, 9500) / 100f
-        val redGain = if (t <= 66f) 1.6f else (1.29f * (t - 60f).pow(-0.133f)).coerceIn(1.0f, 3.0f)
-        val blueGain = if (t >= 66f) 2.2f else if (t <= 19f) 1.0f else (0.54f * kotlin.math.ln(t - 10f) + 0.3f).coerceIn(1.0f, 3.2f)
-        val tintScale = (1.0f - tint.coerceIn(-1f, 1f) * 0.25f).coerceIn(0.65f, 1.45f)
-        return RggbChannelVector(
-            (redGain * (6500f / kelvin.coerceIn(2200, 9500))).coerceIn(0.8f, 3.5f),
-            tintScale,
-            tintScale,
-            (blueGain * (kelvin.coerceIn(2200, 9500) / 5500f)).coerceIn(0.8f, 3.5f)
-        )
     }
 
     private suspend fun obtainProvider(): ProcessCameraProvider =

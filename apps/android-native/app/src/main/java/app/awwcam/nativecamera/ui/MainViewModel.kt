@@ -241,6 +241,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 refreshStorageQuota()
             }
         }
+        viewModelScope.launch {
+            orientationSensor.deviceRotationDegrees.collect(cameraController::setDeviceRotation)
+        }
     }
 
     fun onAppForegrounded(activity: Activity?) {
@@ -330,7 +333,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun updateCameraParameters(transform: (ActiveCameraParameters) -> ActiveCameraParameters) {
-        val next = transform(_cameraParams.value)
+        val current = _cameraParams.value
+        val requested = transform(current)
+        // Changing mode, lens or format rebinds the camera, which would cut a running clip short.
+        val next = if (isRecordingVideo.value) {
+            requested.copy(
+                captureMode = current.captureMode,
+                selectedLensId = current.selectedLensId,
+                captureFormat = current.captureFormat
+            )
+        } else {
+            requested
+        }
         _cameraParams.value = next
         // Resolve the lens from the *new* parameters instead of the derived StateFlow,
         // whose value can still be stale immediately after updating _cameraParams.
@@ -445,7 +459,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 val saved = container.capturePipeline.processAndSaveCapture(frames, params)
                 val profileName = filmProfiles.value.firstOrNull { it.id == saved.filmProfileId }?.name ?: "Film"
-                showBanner("Saved $profileName (${saved.width}×${saved.height})")
+                val wantedRaw = params.captureFormat == CaptureFormat.RAW_DNG ||
+                    params.captureFormat == CaptureFormat.RAW_PLUS_JPEG
+                showBanner(
+                    if (wantedRaw && saved.dngPath == null) "Saved as JPEG only: no RAW file from this camera"
+                    else "Saved $profileName (${saved.width}×${saved.height})"
+                )
             } catch (t: Throwable) {
                 showBanner("Capture error: ${t.message ?: "unknown"}")
             } finally {

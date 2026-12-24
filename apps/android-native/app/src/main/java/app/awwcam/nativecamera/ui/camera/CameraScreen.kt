@@ -10,22 +10,24 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -52,12 +54,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -66,9 +70,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -79,6 +85,8 @@ import app.awwcam.nativecamera.camera.controller.CaptureFormat
 import app.awwcam.nativecamera.camera.controller.CaptureMode
 import app.awwcam.nativecamera.camera.controller.FlashSetting
 import app.awwcam.nativecamera.camera.controller.FocusModeSetting
+import app.awwcam.nativecamera.camera.controller.ViewfinderFrame
+import app.awwcam.nativecamera.camera.controller.ViewfinderGeometry
 import app.awwcam.nativecamera.camera.controller.WhiteBalancePreset
 import app.awwcam.nativecamera.imaging.EditRecipe
 import app.awwcam.nativecamera.imaging.gl.LiveFilmPreviewView
@@ -113,6 +121,7 @@ fun CameraScreen(
     val favoriteIds by viewModel.favoriteFilmIds.collectAsState()
     val metrics by viewModel.analysisMetrics.collectAsState()
     val rollDegrees by viewModel.rollDegrees.collectAsState()
+    val deviceRotation by viewModel.deviceRotationDegrees.collectAsState()
     val isCapturing by viewModel.isCapturing.collectAsState()
     val countdownSec by viewModel.countdownRemainingSec.collectAsState()
     val shutterFlashTick by viewModel.shutterFlashTick.collectAsState()
@@ -132,7 +141,7 @@ fun CameraScreen(
     var viewfinderSize by remember { mutableStateOf(IntSize(1080, 1440)) }
     var showShutterPulse by remember { mutableStateOf(false) }
     var evDragAccum by remember { mutableFloatStateOf(0f) }
-    var modeSwipeAccum by remember { mutableFloatStateOf(0f) }
+    var captureDeckHeight by remember { mutableIntStateOf(0) }
 
     val previewView = remember { LiveFilmPreviewView(context) }
 
@@ -145,13 +154,14 @@ fun CameraScreen(
     }
 
     LaunchedEffect(activeProfile, params.filmStrength, params.focusPeakingEnabled, params.zebraEnabled) {
+        val recipe = EditRecipe(
+            filmProfileId = params.filmProfileId,
+            filmStrength = params.filmStrength,
+            aspectRatio = params.aspectRatio
+        )
         previewView.updateRenderParams(
             profile = activeProfile,
-            recipe = EditRecipe(
-                filmProfileId = params.filmProfileId,
-                filmStrength = params.filmStrength,
-                aspectRatio = params.aspectRatio
-            ),
+            recipe = recipe,
             focusPeakingEnabled = params.focusPeakingEnabled,
             zebraEnabled = params.zebraEnabled
         )
@@ -219,15 +229,37 @@ fun CameraScreen(
             params.aeLocked ||
             params.captureFormat != CaptureFormat.JPEG
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(DesignTokens.Colors.BgCanvas)
     ) {
+        val density = LocalDensity.current
+        val topBarHeight = WindowInsets.statusBars.getTop(density) + with(density) { 56.dp.roundToPx() }
+
+        // The viewfinder has the shape of the picture that will be saved.
+        val frame = if (cameraPermissionGranted) {
+            ViewfinderGeometry.fit(
+                screenWidth = constraints.maxWidth,
+                screenHeight = constraints.maxHeight,
+                topBar = topBarHeight,
+                bottomDeck = captureDeckHeight,
+                aspect = ViewfinderGeometry.screenAspect(
+                    aspectRatio = params.aspectRatio,
+                    isVideo = params.captureMode == CaptureMode.VIDEO,
+                    deviceRotationDegrees = deviceRotation
+                )
+            )
+        } else {
+            ViewfinderFrame(0, 0, constraints.maxWidth, constraints.maxHeight)
+        }
+
         // ── Viewfinder Stage ─────────────────────────────────────────────────
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .offset { IntOffset(frame.left, frame.top) }
+                .size(with(density) { frame.width.toDp() }, with(density) { frame.height.toDp() })
+                .clipToBounds()
                 .onSizeChanged { viewfinderSize = it }
                 .pointerInput(activeLens?.id, viewfinderSize, params.captureMode) {
                     detectTapGestures(
@@ -256,54 +288,40 @@ fun CameraScreen(
                         }
                     )
                 }
-                .pointerInput(activeLens?.id) {
-                    detectTransformGestures { _, _, zoom, _ ->
-                        if (abs(zoom - 1f) > 0.01f) {
-                            val zr = activeLens?.zoomRatioRange
-                            val minZ = zr?.min ?: 1f
-                            val maxZ = zr?.max ?: 4f
+                .viewfinderGestures(
+                    onZoom = { zoom ->
+                        val range = activeLens?.zoomRatioRange
+                        viewModel.updateCameraParameters {
+                            it.copy(
+                                zoomRatio = (it.zoomRatio * zoom)
+                                    .coerceIn(range?.min ?: 1f, range?.max ?: 4f)
+                            )
+                        }
+                    },
+                    onVerticalDrag = { dy ->
+                        // Exposure drag is available once the user has tapped a subject.
+                        val range = activeLens?.evCompensationRange
+                        if (focusTapNorm != null && range != null && range.min < range.max) {
+                            evDragAccum -= dy / 65f
+                            val steps = evDragAccum.toInt()
+                            if (steps != 0) {
+                                evDragAccum -= steps
+                                viewModel.updateCameraParameters {
+                                    it.copy(evIndex = (it.evIndex + steps).coerceIn(range.min, range.max))
+                                }
+                            }
+                        }
+                    },
+                    onHorizontalSwipe = { dx ->
+                        if (abs(dx) > 120f) {
+                            val modes = CaptureMode.entries
+                            val next = modes.indexOf(params.captureMode) + if (dx < 0) 1 else -1
                             viewModel.updateCameraParameters {
-                                it.copy(zoomRatio = (it.zoomRatio * zoom).coerceIn(minZ, maxZ))
+                                it.copy(captureMode = modes[next.coerceIn(0, modes.lastIndex)])
                             }
                         }
                     }
-                }
-                .pointerInput(params.captureMode, activeLens?.id) {
-                    detectDragGestures(
-                        onDragStart = {
-                            evDragAccum = 0f
-                            modeSwipeAccum = 0f
-                        },
-                        onDrag = { change, dragAmount ->
-                            change.consume()
-                            if (abs(dragAmount.y) > abs(dragAmount.x) * 1.4f && focusTapNorm != null) {
-                                // Vertical drag adjusts EV compensation cleanly
-                                evDragAccum += -dragAmount.y / 65f
-                                if (abs(evDragAccum) >= 1f) {
-                                    val stepDelta = evDragAccum.toInt()
-                                    evDragAccum -= stepDelta
-                                    val range = activeLens?.evCompensationRange
-                                    if (range != null && range.min < range.max) {
-                                        viewModel.updateCameraParameters {
-                                            it.copy(evIndex = (it.evIndex + stepDelta).coerceIn(range.min, range.max))
-                                        }
-                                    }
-                                }
-                            } else if (abs(dragAmount.x) > abs(dragAmount.y) * 1.5f) {
-                                modeSwipeAccum += dragAmount.x
-                            }
-                        },
-                        onDragEnd = {
-                            if (abs(modeSwipeAccum) > 120f) {
-                                val modes = CaptureMode.entries
-                                val curIdx = modes.indexOf(params.captureMode)
-                                val nextIdx = if (modeSwipeAccum < 0) (curIdx + 1).coerceAtMost(modes.lastIndex)
-                                else (curIdx - 1).coerceAtLeast(0)
-                                viewModel.updateCameraParameters { it.copy(captureMode = modes[nextIdx]) }
-                            }
-                        }
-                    )
-                }
+                )
         ) {
             if (cameraPermissionGranted) {
                 AndroidView(
@@ -536,6 +554,7 @@ fun CameraScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
+                .onSizeChanged { captureDeckHeight = it.height }
                 .background(
                     Brush.verticalGradient(
                         listOf(Color.Transparent, DesignTokens.Colors.BgCanvas.copy(alpha = 0.92f), DesignTokens.Colors.BgCanvas)

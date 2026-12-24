@@ -26,6 +26,9 @@ data class LensBindingPlan(
 object LensBindingPlanner {
     const val PHYSICAL_CAMERA_MIN_API = 28
 
+    /** The phone's combined camera, used when a single lens cannot be opened on its own. */
+    const val LOGICAL_PARENT = "logical-parent"
+
     fun buildPlan(lens: LensCapability?, sdkInt: Int): LensBindingPlan {
         if (lens == null) {
             return LensBindingPlan(
@@ -65,7 +68,7 @@ object LensBindingPlanner {
                 cameraId = exactCameraId,
                 physicalCameraId = null,
                 facing = lens.facing,
-                label = if (lens.isPhysical) "logical-parent" else "camera"
+                label = if (lens.isPhysical) LOGICAL_PARENT else "camera"
             )
         )
         attempts.add(
