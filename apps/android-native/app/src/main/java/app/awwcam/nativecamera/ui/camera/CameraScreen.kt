@@ -159,6 +159,7 @@ fun CameraScreen(
             filmStrength = params.filmStrength,
             aspectRatio = params.aspectRatio
         )
+        viewModel.cameraController.setFilm(activeProfile, recipe)
         previewView.updateRenderParams(
             profile = activeProfile,
             recipe = recipe,

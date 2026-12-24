@@ -33,6 +33,7 @@ import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.UseCaseGroup
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -51,8 +52,11 @@ import app.awwcam.nativecamera.camera.capabilities.CameraCapabilityMapper
 import app.awwcam.nativecamera.camera.capabilities.IntRangeBounds
 import app.awwcam.nativecamera.camera.capabilities.LensCapability
 import app.awwcam.nativecamera.camera.capabilities.LensFacing
+import app.awwcam.nativecamera.imaging.EditRecipe
+import app.awwcam.nativecamera.imaging.FilmProfile
 import app.awwcam.nativecamera.imaging.computational.DngCaptureSupport
 import app.awwcam.nativecamera.imaging.computational.RawCaptureSettings
+import app.awwcam.nativecamera.imaging.gl.FilmVideoEffect
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -129,6 +133,8 @@ class CameraSessionController(private val context: Context) {
     private val bindMutex = Mutex()
     private var fallbackZoom = 1f
     private var deviceRotationDegrees = 0
+    private val filmVideoEffect = lazy { FilmVideoEffect() }
+    private var film: Pair<FilmProfile?, EditRecipe> = null to EditRecipe()
 
     private fun resetParameterCaches() {
         lastControlCamera = null
@@ -281,6 +287,12 @@ class CameraSessionController(private val context: Context) {
         if (activeRecording == null) videoCaptureUseCase?.targetRotation = rotation
     }
 
+    /** The film look that recorded video gets. Photos are graded after capture instead. */
+    fun setFilm(profile: FilmProfile?, recipe: EditRecipe) {
+        film = profile to recipe
+        if (filmVideoEffect.isInitialized()) filmVideoEffect.value.setFilm(profile, recipe)
+    }
+
     private data class BoundCameraSession(
         val camera: Camera,
         val preview: Preview,
@@ -362,7 +374,17 @@ class CameraSessionController(private val context: Context) {
         val imageCapture = captureBuilder.build()
 
         val camera = if (videoCapture != null) {
-            provider.bindToLifecycle(lifecycleOwner, selector, preview, videoCapture, analysis)
+            filmVideoEffect.value.setFilm(film.first, film.second)
+            provider.bindToLifecycle(
+                lifecycleOwner,
+                selector,
+                UseCaseGroup.Builder()
+                    .addUseCase(preview)
+                    .addUseCase(videoCapture)
+                    .addUseCase(analysis)
+                    .addEffect(filmVideoEffect.value)
+                    .build()
+            )
         } else {
             provider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture, analysis)
         }
@@ -728,6 +750,7 @@ class CameraSessionController(private val context: Context) {
 
     fun shutdown() {
         unbindCamera()
+        if (filmVideoEffect.isInitialized()) filmVideoEffect.value.release()
         analysisExecutor.shutdown()
         captureExecutor.shutdown()
     }
