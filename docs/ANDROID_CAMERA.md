@@ -10,7 +10,8 @@ The native Android client (`app.awwcam.nativecamera`) is a standalone **Kotlin +
 | --- | --- | --- |
 | **App Startup & DI** | Camera-first startup (`startDestination = "camera"`), `SplashScreen`, manual AppContainer | `AwwcamApplication.kt`, `MainActivity.kt`, `MainViewModel.kt` |
 | **Camera Session & HAL** | CameraX `ProcessCameraProvider` (`Preview`, `ImageCapture`, `ImageAnalysis`, `VideoCapture`) + `Camera2Interop` | `CameraSessionController.kt`, `CameraCapabilityInspector.kt`, `CameraCapabilityMapper.kt` |
-| **Live GPU Viewfinder** | `GLSurfaceView` (`GLES30` + `GL_OES_EGL_image_external_essl3`) rendering 3-pass film shader live | `LiveFilmPreviewView.kt`, `FilmShaderProgram.kt` |
+| **Live GPU Viewfinder** | `GLSurfaceView` (`GLES30` + `GL_OES_EGL_image_external_essl3`) rendering 3-pass film shader live | `LiveFilmPreviewView.kt`, `FilmOesRenderer.kt`, `FilmShaderProgram.kt`, `ViewfinderGeometry.kt` |
+| **Film Look in Video** | CameraX `CameraEffect` that grades every recorded frame on the GPU before it reaches the encoder | `FilmVideoEffect.kt`, `FilmOesRenderer.kt` |
 | **Still Capture & Computational Imaging** | MFNR burst alignment, Mertens HDR fusion, H/S recovery, Camera2 `RAW_SENSOR` + `DngCreator` | `CapturePipeline.kt`, `MultiFrameProcessor.kt`, `DngCaptureSupport.kt`, `FilmEglRenderer.kt` |
 | **Configurable Pro Controls** | 31 controls across 8 categories, 5 built-in presets + custom presets, hardware capability gating | `ControlLayoutModels.kt`, `ProControlResolver.kt`, `ControlLayoutRepository.kt`, `ProControlsTray.kt`, `ControlLayoutEditorScreen.kt` |
 | **Local Persistence & Gallery** | Room (`AwwcamDatabase` v1), DataStore Preferences, `MediaStoreRepository` (`Pictures/Awwcam`, `Movies/Awwcam`), `FileProvider` | `AwwcamDatabase.kt`, `AwwcamEntities.kt`, `MediaStoreRepository.kt`, `GalleryScreen.kt`, `PhotoDetailEditorScreen.kt` |
@@ -34,16 +35,16 @@ The native Android client (`app.awwcam.nativecamera`) is a standalone **Kotlin +
 
 ## 3. Viewfinder Gesture Map & Conflict Avoidance
 
-`CameraScreen.kt` separates tap, transform, and directional drag recognizers cleanly so gestures never fight:
+`CameraScreen.kt` uses one tap detector and one combined drag/pinch detector (`ViewfinderGestures.kt`). Pinch, vertical drag and horizontal swipe are decided in the same place, because separate detectors consume each other's touches:
 
 | Surface | Gesture | Action | Conflict Avoidance |
 | --- | --- | --- | --- |
 | **Viewfinder** | Single Tap | Focus & meter (`triggerTapToFocus(..., lockAe = false)`) + cyan reticle | `detectTapGestures` (`onTap`) |
 | **Viewfinder** | Long Press | Lock AE/AF (`lockAe = true`) + amber reticle + haptic feedback | `detectTapGestures` (`onLongPress`) |
 | **Viewfinder** | Double Tap | Flip front ↔ rear camera (`flipFrontBackCamera()`) | `detectTapGestures` (`onDoubleTap`) |
-| **Viewfinder** | Pinch | Smooth optical/digital zoom clamped to `lens.zoomRatioRange` | `detectTransformGestures` (zoom threshold `> 0.01f`) |
-| **Viewfinder** | Vertical Drag (when focus reticle active) | Adjust EV compensation index step-by-step | Requires `abs(dy) > abs(dx) * 1.4f` and `focusTapNorm != null` |
-| **Viewfinder** | Horizontal Swipe | Switch `CaptureMode` (`PHOTO`, `NIGHT`, `HDR`, `PORTRAIT`, `VIDEO`) | Requires `abs(dx) > abs(dy) * 1.5f` and accumulated delta `> 120f` |
+| **Viewfinder** | Pinch | Smooth optical/digital zoom clamped to `lens.zoomRatioRange` | A second finger always means pinch; the gesture can no longer change the mode |
+| **Viewfinder** | Vertical Drag (when focus reticle active) | Adjust EV compensation index step-by-step | One finger, mostly vertical, and `focusTapNorm != null` |
+| **Viewfinder** | Horizontal Swipe | Switch `CaptureMode` (`PHOTO`, `NIGHT`, `HDR`, `PORTRAIT`, `VIDEO`) | One finger, mostly horizontal; ignored while recording |
 | **Shutter Button** | Tap | Single capture (or start/stop video in `VIDEO` mode) | `detectTapGestures` (`onTap`) |
 | **Shutter Button** | Long Press | 4-frame burst MFNR capture (still modes) or toggle recording (`VIDEO` mode) | `detectTapGestures` (`onLongPress`) |
 
@@ -80,13 +81,23 @@ Implemented across `CameraSessionController.kt`, `MultiFrameProcessor.kt`, `DngC
    - Estimates translational alignment offsets (`dx, dy ∈ [-6..6]`) using coarse-to-fine normalized SAD on luma.
    - Merges frames using Gaussian luma-similarity weights (`motionRejectionSigma`) to suppress sensor noise while rejecting moving ghosts.
 2. **HDR Exposure Fusion (`fuseHdrBrackets`)**:
-   - Captures a 3-bracket EV sequence (`-EV`, `0 EV`, `+EV`) when AE compensation is available.
+   - Captures `-2 EV`, `0 EV` and `+2 EV` when AE compensation is available. The step size differs per phone, so the index is worked out from `exposureCompensationStep`, and each frame waits until the exposure has settled.
    - Computes Mertens-style per-pixel weights from local Laplacian contrast, RGB standard-deviation saturation, and Gaussian well-exposedness centered at `0.5`, spatially smoothed with a 3×3 box filter to prevent halos.
 3. **Highlight/Shadow Recovery & Night Chroma Denoise**:
    - `applyHighlightShadowRecovery()` applies smoothstep luma-ratio shadow lifting and highlight roll-off without color shifts.
    - `chromaDenoiseShadows()` smooths `(R-G, B-G)` chroma differentials in regions below `0.30` luma while keeping edge luminance crisp.
-4. **Hardware RAW DNG (`DngCaptureSupport`)**:
-   - When `RAW_DNG` or `RAW_PLUS_JPEG` is selected on a lens advertising `REQUEST_AVAILABLE_CAPABILITIES_RAW`, `CameraSessionController` temporarily unbinds CameraX, opens a Camera2 session targeting `ImageFormat.RAW_SENSOR` + `ImageFormat.JPEG`, writes a hardware-backed Adobe DNG via Android `DngCreator` (with `CameraCharacteristics` + `TotalCaptureResult`), and rebinds CameraX.
+4. **Memory (`MergeMemoryBudget`)**:
+   - Night and HDR merges need several full-size frames at once. If the free heap is too small, the frames are scaled down first, so the photo is smaller instead of the capture failing.
+5. **Hardware RAW DNG (`DngCaptureSupport`)**:
+   - When `RAW_DNG` or `RAW_PLUS_JPEG` is selected on a lens advertising `REQUEST_AVAILABLE_CAPABILITIES_RAW`, `CameraSessionController` temporarily unbinds CameraX, opens a Camera2 session targeting `ImageFormat.RAW_SENSOR` + `ImageFormat.JPEG`, writes a hardware-backed Adobe DNG via Android `DngCreator` (with `CameraCharacteristics` + `TotalCaptureResult`), and rebinds CameraX. It lets exposure and focus settle first and uses the same manual ISO, shutter, focus and white balance as a normal photo.
+
+### Lens fallback
+
+Some phones list a separate lens but refuse to stream from it on its own, and CameraX reports that only after binding. `CameraSessionController` waits for the first frame of such a lens. If it gets a stream error instead, it opens the phone's combined camera and zooms to the field of view of the requested lens.
+
+### Orientation
+
+The screen is locked to portrait. `OrientationSensor` follows how the phone is held and `CameraSessionController.setDeviceRotation()` passes that on, so photos, RAW files and videos taken sideways are saved the right way round. A clip keeps the orientation it started with.
 
 ---
 

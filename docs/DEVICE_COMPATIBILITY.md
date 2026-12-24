@@ -59,6 +59,17 @@ Implemented in `CameraCapabilityInspector.kt` + `CameraCapabilityMapper.kt`:
 
 Because automated tests run on headless Node/JVM/jsdom environments, the following behaviors are **Compile / Unit-Test Verified** and require hands-on physical hardware sign-off before public release:
 
+### Automated Android Device Tests
+
+`CameraScreenDeviceTest` and `FullSizeMergeDeviceTest` drive the real camera screen on a connected phone or an emulator: pinch zoom, sideways photos and videos, RAW, the film look in video, lens fallback, and full-size Night/HDR merges. Tests a device cannot run are skipped. They are not part of CI.
+
+```bash
+cd apps/android-native
+./gradlew :app:connectedDebugAndroidTest
+```
+
+An emulator needs `-camera-back virtualscene -camera-front emulated`, and `-gpu host` to finish in a reasonable time. It has no flash or real optics, so the checklist below still needs a phone.
+
 ### Native Android Physical Devices (Target: Pixel `LEVEL_3`, Samsung Galaxy Multi-Cam, Mid-Range `LIMITED`/`LEGACY`)
 - [ ] Install signed `app-release.apk` (`adb install`) and verify cold start lands on live GLES3 viewfinder `< 1.5s` without forced login.
 - [ ] Verify all 18 film profiles render live at smooth frame rate without green/black frame artifacts or OES orientation inversion in portrait, landscape-left, landscape-right, and 180°.
@@ -66,7 +77,8 @@ Because automated tests run on headless Node/JVM/jsdom environments, the followi
 - [ ] Test manual `ISO`, `Shutter Speed`, `Manual Focus` (+ Focus Peaking cyan overlay), and `Kelvin WB` on `FULL`/`LEVEL_3` device; verify unsupported controls show `AUTO`/lock on `LEGACY`/`LIMITED` device.
 - [ ] Capture `RAW + JPEG` on a `CAPABILITY_RAW` device and verify the generated `.dng` opens cleanly in Adobe Lightroom / Snapseed with valid `DngCreator` metadata and orientation.
 - [ ] Capture 3-bracket `HDR` and `NIGHT` 4-frame burst scenes; verify alignment sharpness, absence of ghosting, and highlight/shadow balance.
-- [ ] Record MP4 video both with `RECORD_AUDIO` granted and with `RECORD_AUDIO` denied (silent fallback), confirming output in `Movies/Awwcam`.
+- [ ] Record MP4 video both with `RECORD_AUDIO` granted and with `RECORD_AUDIO` denied (silent fallback), confirming output in `Movies/Awwcam`, that the clip has the selected film look, and that a clip recorded sideways plays sideways.
+- [ ] Test flash `Auto` and `On` in the dark, and tap-to-focus on near and far subjects with both cameras.
 - [ ] Revoke Camera permission in Android System Settings while app is backgrounded, return to app, and confirm `REVOKED_BY_OS` guidance appears with zero auto-prompt loop.
 - [ ] Verify exported JPEGs appear in `Pictures/Awwcam` (Google Photos) and remain intact after app uninstall.
 
