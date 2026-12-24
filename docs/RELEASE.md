@@ -48,7 +48,19 @@ node scripts/validate-profiles.mjs --check-sync --require-all-categories
 ## 4. GitHub Repository Secrets Setup
 
 ### Android Release Signing (`android-release.yml`)
-When the 4 signing secrets are unset, tagging `v*` still publishes a `--prerelease` containing `Awwcam-<version>-debug.apk` and `awwcam-web-<version>.zip`. For production signed APKs and Play Store AABs, generate a private release keystore offline and keep an encrypted backup:
+When the 4 signing secrets are unset, tagging `v*` still publishes a `--prerelease` containing `Awwcam-<version>-debug.apk` and `awwcam-web-<version>.zip`. Each of those debug APKs is signed with a different temporary key, so Android will not install one over another.
+
+For signed APKs that update in place, run this once (needs JDK 21 and the GitHub CLI):
+
+```bash
+node scripts/setup-android-signing.mjs
+```
+
+It creates `awwcam-release.jks` in `Documents/Awwcam-signing-key`, outside the repository, and saves the 4 secrets below. You choose the password. Keep a private backup of the key and the password: without them, installed apps can no longer be updated.
+
+The signed app is `app.awwcam.nativecamera`, not `app.awwcam.nativecamera.debug`, so it installs next to a debug APK instead of replacing it.
+
+To do it by hand instead:
 
 ```bash
 keytool -genkeypair -v -keystore awwcam-release.jks -alias awwcam \
