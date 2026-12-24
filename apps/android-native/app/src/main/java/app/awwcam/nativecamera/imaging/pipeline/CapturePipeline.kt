@@ -26,6 +26,8 @@ import app.awwcam.nativecamera.imaging.ExifMetadata
 import app.awwcam.nativecamera.imaging.FilmProfile
 import app.awwcam.nativecamera.imaging.FilmProfileRepository
 import app.awwcam.nativecamera.imaging.computational.FrameBuffer
+import app.awwcam.nativecamera.imaging.computational.MergeKind
+import app.awwcam.nativecamera.imaging.computational.MergeMemoryBudget
 import app.awwcam.nativecamera.imaging.computational.MultiFrameProcessor
 import app.awwcam.nativecamera.imaging.computational.toBitmap
 import app.awwcam.nativecamera.imaging.computational.toFrameBuffer
@@ -68,10 +70,25 @@ class CapturePipeline(
         val now = System.currentTimeMillis()
 
         // Stage 1: Computational photography merge / fusion
-        fun runProcessor(block: (List<FrameBuffer>) -> FrameBuffer): Bitmap {
+        fun runProcessor(kind: MergeKind, block: (List<FrameBuffer>) -> FrameBuffer): Bitmap {
+            val first = captured.frames.first()
+            val scale = MergeMemoryBudget.scaleFor(
+                kind = kind,
+                frames = captured.frames.size,
+                width = first.width,
+                height = first.height,
+                freeHeapBytes = MergeMemoryBudget.freeHeapBytes()
+            )
             val buffers = ArrayList<FrameBuffer>(captured.frames.size)
             for (bitmap in captured.frames) {
-                buffers += bitmap.toFrameBuffer()
+                val fitted = if (scale == 1f) bitmap else Bitmap.createScaledBitmap(
+                    bitmap,
+                    (first.width * scale).toInt().coerceAtLeast(1),
+                    (first.height * scale).toInt().coerceAtLeast(1),
+                    true
+                )
+                buffers += fitted.toFrameBuffer()
+                fitted.recycleIfNot(bitmap)
                 // The source bitmap is no longer needed once its pixels are copied;
                 // free it before allocating the next frame's buffer to cap peak memory.
                 bitmap.recycle()
@@ -80,10 +97,10 @@ class CapturePipeline(
         }
         var baseBitmap = when {
             captured.isHdrBracket && captured.frames.size >= 2 -> {
-                runProcessor { MultiFrameProcessor.fuseHdrBrackets(it) }
+                runProcessor(MergeKind.HDR) { MultiFrameProcessor.fuseHdrBrackets(it) }
             }
             captured.isNightBurst -> {
-                runProcessor {
+                runProcessor(MergeKind.BURST) {
                     MultiFrameProcessor.processNightBurst(
                         frames = it,
                         shadowLift = 0.35f + params.highlightShadowRecovery * 0.25f
@@ -91,7 +108,7 @@ class CapturePipeline(
                 }
             }
             captured.isMultiFrameNr && captured.frames.size >= 2 -> {
-                runProcessor { MultiFrameProcessor.mergeNoiseReductionFrames(it) }
+                runProcessor(MergeKind.BURST) { MultiFrameProcessor.mergeNoiseReductionFrames(it) }
             }
             else -> captured.frames.first()
         }
@@ -315,18 +332,16 @@ class CapturePipeline(
         aspectRatio: String,
         mirrorHorizontal: Boolean
     ): Bitmap {
-        val targetRatio = CameraFormats.cropRatioFor(aspectRatio)
         val w = source.width
         val h = source.height
+        val effectiveTarget = CameraFormats.sceneCropRatio(aspectRatio, sceneIsPortrait = h > w)
 
         var cropX = 0
         var cropY = 0
         var cropW = w
         var cropH = h
 
-        if (targetRatio != null) {
-            val portrait = h > w
-            val effectiveTarget = if (portrait && targetRatio > 1f) 1f / targetRatio else targetRatio
+        if (effectiveTarget != null) {
             val currentRatio = w.toFloat() / h.toFloat()
 
             if (kotlin.math.abs(currentRatio - effectiveTarget) > 0.02f) {

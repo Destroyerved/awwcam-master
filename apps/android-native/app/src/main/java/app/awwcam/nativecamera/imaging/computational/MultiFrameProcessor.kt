@@ -315,6 +315,9 @@ object MultiFrameProcessor {
      * Combines contrast (Laplacian), saturation (RGB std-dev), and well-exposedness
      * (Gaussian around 0.5) across brackets, spatially smooths weight maps to prevent halos,
      * and blends linearly to preserve shadow detail and highlight roll-off simultaneously.
+     *
+     * Weights are produced a few rows at a time. Keeping full-size weight maps for three
+     * 12.5 MP brackets took about 400 MB of heap, more than Android gives most apps.
      */
     fun fuseHdrBrackets(
         frames: List<FrameBuffer>,
@@ -334,8 +337,6 @@ object MultiFrameProcessor {
             }
         }
 
-        val weights = Array(frames.size) { FloatArray(count) }
-        val rawWeights = FloatArray(count)
         val invTwoExposeSq = 1.0f / (2.0f * 0.22f * 0.22f)
         val exposeLut = FloatArray(256) { i ->
             val v = i / 255f - 0.5f
@@ -346,86 +347,34 @@ object MultiFrameProcessor {
         } else {
             FastToneLut.buildUnitPowerLut(exposednessPower)
         }
-        val contrastIsLinear = contrastPower == 1f
-        val saturationIsLinear = saturationPower == 1f
-        val luma = ShortArray(count)
-
-        for (fIdx in frames.indices) {
-            val argb = frames[fIdx].argb
-            fillFixedLuma(frames[fIdx], luma)
-
-            for (y in 0 until height) {
-                val yUp = max(0, y - 1)
-                val yDn = min(height - 1, y + 1)
-                val row = y * width
-                val rowUp = yUp * width
-                val rowDn = yDn * width
-                for (x in 0 until width) {
-                    val xLt = max(0, x - 1)
-                    val xRt = min(width - 1, x + 1)
-                    val idx = row + x
-
-                    val px = argb[idx]
-                    val rByte = (px ushr 16) and 0xFF
-                    val gByte = (px ushr 8) and 0xFF
-                    val bByte = px and 0xFF
-                    val r = BYTE_TO_UNIT[rByte]
-                    val g = BYTE_TO_UNIT[gByte]
-                    val b = BYTE_TO_UNIT[bByte]
-
-                    // 1. Local contrast (Laplacian response) in fixed-point luma units.
-                    val lapFixed = abs(
-                        4 * luma[idx].toInt() -
-                            luma[row + xLt].toInt() -
-                            luma[row + xRt].toInt() -
-                            luma[rowUp + x].toInt() -
-                            luma[rowDn + x].toInt()
-                    )
-                    val lap = lapFixed * INV_LUMA_FIXED_MAX
-                    val cBase = lap + 1e-4f
-                    val cW = if (contrastIsLinear) cBase else cBase.pow(contrastPower)
-
-                    // 2. Saturation (RGB std dev)
-                    val mean = (r + g + b) / 3f
-                    val dr = r - mean
-                    val dg = g - mean
-                    val db = b - mean
-                    val sat = sqrt((dr * dr + dg * dg + db * db) / 3f)
-                    val sBase = sat + 1e-3f
-                    val sW = if (saturationIsLinear) sBase else sBase.pow(saturationPower)
-
-                    // 3. Well-exposedness (Gaussian peak at 0.5)
-                    val eBase = exposeLut[rByte] * exposeLut[gByte] * exposeLut[bByte] + 1e-4f
-                    val eW = if (exposednessLut == null) eBase else FastToneLut.applyUnitPowerLut(eBase, exposednessLut)
-
-                    rawWeights[idx] = cW * sW * eW
-                }
-            }
-            boxBlur3x3Into(rawWeights, width, height, weights[fIdx])
+        val brackets = Array(frames.size) {
+            BracketWeights(frames[it], exposeLut, exposednessLut, contrastPower, saturationPower)
         }
 
         val out = IntArray(count)
-        for (i in 0 until count) {
-            var wSum = 0f
-            for (fIdx in frames.indices) {
-                wSum += weights[fIdx][i]
-            }
-            val invSum = if (wSum > 1e-6f) 1f / wSum else 1f / frames.size
+        for (y in 0 until height) {
+            for (bracket in brackets) bracket.advanceTo(y)
+            val row = y * width
+            for (x in 0 until width) {
+                var wSum = 0f
+                for (bracket in brackets) wSum += bracket.weights[x]
+                val invSum = if (wSum > 1e-6f) 1f / wSum else 1f / frames.size
 
-            var accR = 0f
-            var accG = 0f
-            var accB = 0f
-            for (fIdx in frames.indices) {
-                val w = if (wSum > 1e-6f) weights[fIdx][i] * invSum else invSum
-                val px = frames[fIdx].argb[i]
-                accR += ((px ushr 16) and 0xFF) * w
-                accG += ((px ushr 8) and 0xFF) * w
-                accB += (px and 0xFF) * w
+                var accR = 0f
+                var accG = 0f
+                var accB = 0f
+                for (fIdx in frames.indices) {
+                    val w = if (wSum > 1e-6f) brackets[fIdx].weights[x] * invSum else invSum
+                    val px = frames[fIdx].argb[row + x]
+                    accR += ((px ushr 16) and 0xFF) * w
+                    accG += ((px ushr 8) and 0xFF) * w
+                    accB += (px and 0xFF) * w
+                }
+                val r = accR.roundToInt().coerceIn(0, 255)
+                val g = accG.roundToInt().coerceIn(0, 255)
+                val b = accB.roundToInt().coerceIn(0, 255)
+                out[row + x] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
             }
-            val r = accR.roundToInt().coerceIn(0, 255)
-            val g = accG.roundToInt().coerceIn(0, 255)
-            val b = accB.roundToInt().coerceIn(0, 255)
-            out[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
         }
 
         return FrameBuffer(width, height, out)
@@ -552,17 +501,114 @@ object MultiFrameProcessor {
         return FrameBuffer(w, h, out)
     }
 
+    /**
+     * Blurred fusion weights of one bracket, one row at a time. Rows must be
+     * requested in order; only three rows of luma and weights are kept.
+     */
+    private class BracketWeights(
+        private val frame: FrameBuffer,
+        private val exposeLut: FloatArray,
+        private val exposednessLut: FloatArray?,
+        private val contrastPower: Float,
+        private val saturationPower: Float
+    ) {
+        private val width = frame.width
+        private val lastRow = frame.height - 1
+        private val lumaRows = Array(3) { IntArray(width) }
+        private var lumaReady = -1
+        private val rowSums = Array(3) { FloatArray(width) }
+        private var rowSumsReady = -1
+        private val raw = FloatArray(width)
+
+        /** Weights of the row passed to [advanceTo]. */
+        val weights = FloatArray(width)
+
+        fun advanceTo(y: Int) {
+            val below = min(lastRow, y + 1)
+            while (rowSumsReady < below) computeRowSum(++rowSumsReady)
+            val prev = rowSums[max(0, y - 1) % 3]
+            val cur = rowSums[y % 3]
+            val next = rowSums[below % 3]
+            val inv9 = 1f / 9f
+            for (x in 0 until width) weights[x] = (prev[x] + cur[x] + next[x]) * inv9
+        }
+
+        private fun computeLuma(y: Int) {
+            val row = y * width
+            val out = lumaRows[y % 3]
+            for (x in 0 until width) out[x] = fixedLuma(frame.argb[row + x])
+        }
+
+        private fun computeRowSum(y: Int) {
+            val below = min(lastRow, y + 1)
+            while (lumaReady < below) computeLuma(++lumaReady)
+            val luma = lumaRows[y % 3]
+            val lumaUp = lumaRows[max(0, y - 1) % 3]
+            val lumaDown = lumaRows[below % 3]
+            val row = y * width
+
+            for (x in 0 until width) {
+                val px = frame.argb[row + x]
+                val rByte = (px ushr 16) and 0xFF
+                val gByte = (px ushr 8) and 0xFF
+                val bByte = px and 0xFF
+                val r = BYTE_TO_UNIT[rByte]
+                val g = BYTE_TO_UNIT[gByte]
+                val b = BYTE_TO_UNIT[bByte]
+
+                // 1. Local contrast (Laplacian response) in fixed-point luma units.
+                val lapFixed = abs(
+                    4 * luma[x] -
+                        luma[max(0, x - 1)] -
+                        luma[min(width - 1, x + 1)] -
+                        lumaUp[x] -
+                        lumaDown[x]
+                )
+                val lap = lapFixed * INV_LUMA_FIXED_MAX
+                val cBase = lap + 1e-4f
+                val cW = if (contrastPower == 1f) cBase else cBase.pow(contrastPower)
+
+                // 2. Saturation (RGB std dev)
+                val mean = (r + g + b) / 3f
+                val dr = r - mean
+                val dg = g - mean
+                val db = b - mean
+                val sat = sqrt((dr * dr + dg * dg + db * db) / 3f)
+                val sBase = sat + 1e-3f
+                val sW = if (saturationPower == 1f) sBase else sBase.pow(saturationPower)
+
+                // 3. Well-exposedness (Gaussian peak at 0.5)
+                val eBase = exposeLut[rByte] * exposeLut[gByte] * exposeLut[bByte] + 1e-4f
+                val eW = if (exposednessLut == null) eBase else FastToneLut.applyUnitPowerLut(eBase, exposednessLut)
+
+                raw[x] = cW * sW * eW
+            }
+
+            // Horizontal part of the 3x3 blur that hides seams between brackets.
+            val out = rowSums[y % 3]
+            if (width == 1) {
+                out[0] = raw[0] * 3f
+                return
+            }
+            out[0] = raw[0] * 2f + raw[1]
+            for (x in 1 until width - 1) out[x] = raw[x - 1] + raw[x] + raw[x + 1]
+            out[width - 1] = raw[width - 2] + raw[width - 1] * 2f
+        }
+    }
+
+    private fun fixedLuma(px: Int): Int {
+        val r = (px ushr 16) and 0xFF
+        val g = (px ushr 8) and 0xFF
+        val b = px and 0xFF
+        return (LUMA_R * r + LUMA_G * g + LUMA_B * b)
+            .roundToInt()
+            .coerceIn(0, LUMA_FIXED_MAX)
+    }
+
     private fun fillFixedLuma(frame: FrameBuffer, out: ShortArray) {
         val argb = frame.argb
         for (i in argb.indices) {
-            val px = argb[i]
-            val r = (px ushr 16) and 0xFF
-            val g = (px ushr 8) and 0xFF
-            val b = px and 0xFF
-            val y = (LUMA_R * r + LUMA_G * g + LUMA_B * b)
-                .roundToInt()
-                .coerceIn(0, LUMA_FIXED_MAX)
-            out[i] = y.toShort()
+            out[i] = fixedLuma(argb[i]).toShort()
         }
     }
 

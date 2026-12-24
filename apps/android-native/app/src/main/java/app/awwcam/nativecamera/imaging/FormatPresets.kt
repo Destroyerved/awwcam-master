@@ -76,6 +76,15 @@ object CameraFormats {
         return parseRatio(aspectRatio) ?: (4f / 3f)
     }
 
+    /**
+     * Crop ratio for an upright scene. Landscape formats turn with the phone, so
+     * 3:2 becomes 2:3 when it is held upright; portrait formats stay as they are.
+     */
+    fun sceneCropRatio(aspectRatio: String, sceneIsPortrait: Boolean): Float? {
+        val ratio = cropRatioFor(aspectRatio) ?: return null
+        return if (sceneIsPortrait && ratio > 1f) 1f / ratio else ratio
+    }
+
     fun parseRatio(raw: String): Float? {
         val value = raw.trim()
         if (value.isEmpty() || value.equals("original", ignoreCase = true)) return null
