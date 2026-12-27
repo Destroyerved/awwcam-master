@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Awwcam: the digicam look, on your phone</title>
+  <meta name="description" content="A free camera app with 18 digicam and film looks, live in the viewfinder. For Android, iPhone and any browser. No account, and your photos stay on your phone.">
+  <meta name="theme-color" content="#FFD3E3">
+  <meta property="og:title" content="Awwcam: the digicam look, on your phone">
+  <meta property="og:description" content="18 digicam and film looks, live in the viewfinder. Free, no account, and your photos stay on your phone.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://destroyerved.github.io/awwcam-master/">
+  <meta property="og:image" content="https://destroyerved.github.io/awwcam-master/images/preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="preload" href="fonts/unbounded-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="site.css">
+  <!-- The web app used to be at this address. A phone that installed it back then goes straight on to it. -->
+  <script>if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) location.replace('app/' + location.search)</script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="./"><img src="icon.svg" alt="" width="36" height="36">awwcam</a>
+    <nav aria-label="Main"><a href="#looks">Looks</a><a href="#app">The app</a><a href="guide.html">Guide</a><a href="https://github.com/Destroyerved/awwcam-master">Source code</a></nav>
+    <a class="btn" href="#get">Get the app</a>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="pitch">
+        <h1>Take pics that look like 2005.</h1>
+        <p>Awwcam puts 18 digicam and film looks on your phone. You see the look while you shoot, so there's nothing to fix later.</p>
+        <p>Free, no account, no ads.</p>
+        <p class="buttons"><a class="btn btn-pink" href="#get">Get the app</a><a class="btn" href="app/?demo=1">Try it in your browser</a></p>
+      </div>
+
+      <div class="stage">
+        <div class="prints" aria-live="polite"></div>
+        <form class="camera" aria-label="A camera to try the looks on">
+          <div class="screen">
+            <img class="shot" src="images/shot/table-film-11.webp" width="1000" height="750" alt="A pink camera, cherries and a disco ball in the look Vivid Slide" fetchpriority="high">
+            <span class="look-name" aria-hidden="true">Vivid Slide</span>
+            <span class="stamp" aria-hidden="true"></span>
+            <span class="flash" aria-hidden="true"></span>
+          </div>
+          <div class="controls">
+            <button type="button" class="shutter" aria-label="Take a photo"></button>
+            <button type="button" class="round flip" aria-label="Switch to the other scene"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a7.2 7.2 0 0 1 12.6-3.2M19 14a7.2 7.2 0 0 1-12.6 3.2"/><path d="M18 3v4.2h-4.2M6 21v-4.2h4.2"/></svg></button>
+            <button type="button" class="round compare" aria-label="Hold to see it without the look"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="M12 3v18"/></svg></button>
+          </div>
+          <fieldset class="strip">
+            <legend>Pick a look</legend>
+          <!-- look strip -->
+          </fieldset>
+        </form>
+      </div>
+    </section>
+
+    <section class="shelf" id="looks">
+      <div class="heading">
+        <h2>18 looks, all yours</h2>
+        <fieldset class="switch">
+          <legend>Show them on</legend>
+          <label><input type="radio" name="scene" value="table" checked><span>Day</span></label>
+          <label><input type="radio" name="scene" value="street"><span>Night</span></label>
+        </fieldset>
+      </div>
+      <p>None of them is locked. Tap one to shoot with it in the demo.</p>
+      <ul>
+        <!-- film shelf -->
+      </ul>
+    </section>
+
+    <section class="flow" id="app">
+      <h2>Open it, swipe, shoot, post</h2>
+      <ol>
+        <li><img src="images/app/swipe.webp" width="720" height="1600" loading="lazy" alt="The camera in the Android app. The name of the look, Neon Night 800, is on the picture."><h3>Swipe for a look</h3><p>The camera is open the second the app is. Swipe the picture to go through the looks.</p></li>
+        <li><img src="images/app/edit.webp" width="720" height="1600" loading="lazy" alt="Editing a photo: a row of looks, a slider for the strength and a switch for the date stamp."><h3>Change your mind later</h3><p>Every photo keeps its original. Give it another look, more light or a date stamp, as often as you want.</p></li>
+        <li><img src="images/app/gallery.webp" width="720" height="1600" loading="lazy" alt="The gallery with thirteen photos in different looks."><h3>Fill your roll</h3><p>Photos land in your phone's gallery too, ready to post anywhere.</p></li>
+      </ol>
+    </section>
+
+    <section class="more">
+      <h2>Simple on top, serious underneath</h2>
+      <dl>
+        <div><dt>Video in every look</dt><dd>What you see while recording is what you get, sound included.</dd></div>
+        <div><dt>All your lenses</dt><dd>Ultrawide, telephoto and front camera, with your phone's own zoom and stabilization.</dd></div>
+        <div><dt>Every shape</dt><dd>4:3, square, 9:16 for stories, and movie formats up to very wide.</dd></div>
+        <div><dt>Pro mode</dt><dd>ISO, shutter, focus and white balance by hand, as far as your phone allows it.</dd></div>
+        <div><dt>Frames and effects</dt><dd>Instant print borders, film strips, CRT, night vision and a receipt printer. In the web app.</dd></div>
+        <div><dt>A studio on your computer</dt><dd>Drop photos into the web app on a big screen, edit several at once and export them.</dd></div>
+      </dl>
+      <img src="images/studio.webp" width="1280" height="800" loading="lazy" alt="The Studio in a desktop browser: photos on the left, one of them half before and half after in the middle, looks on the right.">
+    </section>
+
+    <section class="plain" id="privacy">
+      <h2>Your photos are yours</h2>
+      <div>
+        <p>Awwcam develops your photos on your phone. There's no account to make, nothing is counted, and nothing is sent anywhere.</p>
+        <p>Location is off until you turn it on. If you'd like a backup, you can connect Awwcam to a server that you run yourself.</p>
+        <p>You don't have to take our word for it: <a href="https://github.com/Destroyerved/awwcam-master">all of the code is public</a>.</p>
+      </div>
+    </section>
+
+    <section class="plain" id="limits">
+      <h2>What it can't do yet</h2>
+      <ul>
+        <li>Be found in the Play Store or the App Store. You install it from here.</li>
+        <li>Record video in the web app on some older iPhones.</li>
+        <li>Show videos in its own gallery. You'll find them in your phone's gallery.</li>
+        <li>Unlock what a phone keeps for its own camera app, such as the full resolution of some sensors.</li>
+      </ul>
+    </section>
+
+    <section class="get" id="get">
+      <h2>Get Awwcam</h2>
+      <div class="ways">
+        <article>
+          <h3>Android</h3>
+          <p>Android 8 or newer. Your phone asks once if it may install an app from your browser.</p>
+          <a class="btn btn-pink" href="https://github.com/Destroyerved/awwcam-master/releases/latest/download/Awwcam-Android.apk">Download for Android</a>
+          <small>Version %VERSION%. New versions install over the old one.</small>
+        </article>
+        <article>
+          <h3>iPhone</h3>
+          <p>Open the web app in Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>. From then on it opens like any app, even offline.</p>
+          <a class="btn btn-pink" href="app/">Open the web app</a>
+        </article>
+        <article>
+          <h3>Computer</h3>
+          <p>The web app works in any browser, with your webcam or with photos you already have.</p>
+          <a class="btn btn-pink" href="app/">Open the web app</a>
+        </article>
+      </div>
+      <p>New here? <a href="guide.html">The guide</a> shows everything in five minutes.</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>Made by <a href="https://github.com/Destroyerved">Ved Sharma</a> and <a href="https://github.com/harsheellhu">Harsheell</a>. <a href="https://github.com/Destroyerved/awwcam-master">Source code</a>, <a href="https://github.com/Destroyerved/awwcam-master/releases">all versions</a>.</p>
+    <p>The pink camera and the vending machines are computer-made scenes. The looks on them are the real ones.</p>
+  </footer>
+  <script src="site.js"></script>
+</body>
+</html>
