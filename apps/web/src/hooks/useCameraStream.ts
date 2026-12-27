@@ -7,6 +7,16 @@ import {
   CameraStatus,
   CameraTrackCapabilities,
 } from '../types/camera';
+import {
+  createDemoStream,
+  DEMO_CAMERAS,
+  demoCameraFor,
+  isDemoSceneReady,
+  loadDemoScene,
+  demoFrameSize,
+  isDemoCamera,
+  isDemoRequested,
+} from '../capture/demoCamera';
 import { webPermissionManager } from '../permissions/webPermissionManager';
 import {
   applyTrackConstraint,
@@ -206,7 +216,8 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
       setStatus('requesting');
       setErrorMessage(null);
 
-      const deviceIdToUse = targetDeviceId !== undefined ? targetDeviceId : activeDeviceId;
+      const wantedDeviceId = targetDeviceId !== undefined ? targetDeviceId : activeDeviceId;
+      const deviceIdToUse = isDemoCamera(wantedDeviceId) ? null : wantedDeviceId;
       const facingToUse = targetFacing !== undefined ? targetFacing : facingMode;
 
       const constraints: MediaStreamConstraints = {
@@ -316,29 +327,6 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
     ]
   );
 
-  // Switch to a specific device ID, stopping old tracks first
-  const switchDevice = useCallback(
-    async (deviceId: string) => {
-      setActiveDeviceId(deviceId);
-      const target = devices.find((d) => d.deviceId === deviceId);
-      if (target?.facingMode) {
-        setFacingMode(target.facingMode);
-      }
-      await requestCamera(deviceId);
-    },
-    [devices, setActiveDeviceId, setFacingMode, requestCamera]
-  );
-
-  // Switch facing mode (e.g. user <-> environment)
-  const toggleFacing = useCallback(async () => {
-    const nextFacing: CameraFacingMode = facingMode === 'user' ? 'environment' : 'user';
-    setFacingMode(nextFacing);
-    const matchingDevice = devices.find((d) => d.facingMode === nextFacing);
-    const targetDeviceId = matchingDevice ? matchingDevice.deviceId : null;
-    setActiveDeviceId(targetDeviceId);
-    await requestCamera(targetDeviceId, nextFacing);
-  }, [facingMode, devices, setFacingMode, setActiveDeviceId, requestCamera]);
-
   const applyHardwareConstraint = useCallback(
     async (patch: Record<string, unknown>): Promise<boolean> => {
       const track = streamRef.current?.getVideoTracks?.()[0];
@@ -351,24 +339,31 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
     [refreshTrackCapabilities]
   );
 
-  // Activate virtual test camera stream (for devices without webcams or restricted browser permissions)
-  const useVirtualCamera = useCallback(
-    (customWidth = 1920, customHeight = 1080) => {
-      operationIdRef.current++;
-      if (streamRef.current) {
-        stopTracks(streamRef.current);
+  // Shows one of the demo scenes instead of a real camera (no camera, no permission needed)
+  const startDemoCamera = useCallback(
+    async (facing: CameraFacingMode = 'environment') => {
+      const operationId = ++operationIdRef.current;
+      const camera = demoCameraFor(facing);
+      if (!isDemoSceneReady(camera.deviceId)) {
+        await loadDemoScene(camera.deviceId);
+        if (operationId !== operationIdRef.current || !isMountedRef.current) return;
       }
-      const virtualStream = createVirtualCameraStream(customWidth, customHeight);
-      streamRef.current = virtualStream;
-      setStream(virtualStream);
+      stopTracks(streamRef.current);
+      const size = demoFrameSize();
+      const demoStream = createDemoStream(camera.deviceId, size);
+      streamRef.current = demoStream;
+      activeDeviceTrackRef.current = camera.deviceId;
+      setStream(demoStream);
       setStatus('ready');
       setErrorMessage(null);
-      setDevices([
-        { deviceId: 'virtual-test-cam', label: 'Virtual Test Camera', facingMode: 'environment' },
-      ]);
-      setActiveDeviceId('virtual-test-cam');
-      setTrackResolution({ width: customWidth, height: customHeight });
-      refreshTrackCapabilities(virtualStream);
+      setDevices(DEMO_CAMERAS.map(({ deviceId, label, facingMode }) => ({ deviceId, label, facingMode })));
+      setActiveDeviceId(camera.deviceId);
+      setFacingMode(camera.facingMode);
+      setTrackResolution(size);
+      setCapabilities({ zoom: null, torch: false });
+      setZoom(1);
+      setTorchOn(false);
+      refreshTrackCapabilities(demoStream);
     },
     [
       stopTracks,
@@ -376,10 +371,53 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
       setErrorMessage,
       setDevices,
       setActiveDeviceId,
+      setFacingMode,
       setTrackResolution,
+      setCapabilities,
+      setZoom,
+      setTorchOn,
       refreshTrackCapabilities,
     ]
   );
+
+  // Switch to a specific device ID, stopping old tracks first
+  const switchDevice = useCallback(
+    async (deviceId: string) => {
+      const target = devices.find((d) => d.deviceId === deviceId);
+      if (isDemoCamera(deviceId)) {
+        await startDemoCamera(target?.facingMode);
+        return;
+      }
+      setActiveDeviceId(deviceId);
+      if (target?.facingMode) {
+        setFacingMode(target.facingMode);
+      }
+      await requestCamera(deviceId);
+    },
+    [devices, setActiveDeviceId, setFacingMode, requestCamera, startDemoCamera]
+  );
+
+  // Switch facing mode (e.g. user <-> environment)
+  const toggleFacing = useCallback(async () => {
+    const nextFacing: CameraFacingMode = facingMode === 'user' ? 'environment' : 'user';
+    if (isDemoCamera(activeDeviceId)) {
+      await startDemoCamera(nextFacing);
+      return;
+    }
+    setFacingMode(nextFacing);
+    const matchingDevice = devices.find((d) => d.facingMode === nextFacing);
+    const targetDeviceId = matchingDevice ? matchingDevice.deviceId : null;
+    setActiveDeviceId(targetDeviceId);
+    await requestCamera(targetDeviceId, nextFacing);
+  }, [
+    activeDeviceId,
+    facingMode,
+    devices,
+    setFacingMode,
+    setActiveDeviceId,
+    requestCamera,
+    startDemoCamera,
+  ]);
 
   // Recover stream after backgrounding or track ended by the OS.
   const statusRef = useRef(status);
@@ -387,7 +425,7 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
   const recoverRef = useRef<(reason: 'resume' | 'visible' | 'ended') => void>(() => {});
   recoverRef.current = (reason) => {
     if (!enabled || !isMountedRef.current) return;
-    if (activeDeviceId === 'virtual-test-cam') return;
+    if (isDemoCamera(activeDeviceId)) return;
     const current = statusRef.current;
     const track = streamRef.current?.getVideoTracks?.()[0];
     const ended = needsRestartRef.current || (current === 'ready' && track?.readyState === 'ended');
@@ -448,11 +486,8 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
         return;
       }
 
-      if (
-        typeof window !== 'undefined' &&
-        (window.location.search.includes('sensor=demo') || window.location.search.includes('demo=1'))
-      ) {
-        useVirtualCamera();
+      if (isDemoRequested()) {
+        startDemoCamera();
         return;
       }
 
@@ -502,7 +537,7 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
     trackCapabilities,
     applyHardwareConstraint,
     retry,
-    useVirtualCamera,
+    startDemoCamera,
     switchDevice,
     toggleFacing,
     stopStream: () => {
@@ -519,109 +554,4 @@ export function useCameraStream(options: UseCameraStreamOptions = {}) {
       }
     },
   };
-}
-
-/**
- * Creates a synthetic high-resolution live video stream from a canvas.
- * Useful as a reliable test sensor for desktop PCs without webcams or restricted browser environments.
- */
-export function createVirtualCameraStream(
-  customWidth = 1920,
-  customHeight = 1080
-): MediaStream {
-  if (typeof document === 'undefined') return {} as MediaStream;
-
-  const canvas = document.createElement('canvas');
-  canvas.width = customWidth;
-  canvas.height = customHeight;
-  const ctx = canvas.getContext('2d');
-
-  let frame = 0;
-  let active = true;
-
-  const draw = () => {
-    if (!active || !ctx) return;
-    frame++;
-    const w = canvas.width;
-    const h = canvas.height;
-
-    const bgGrad = ctx.createLinearGradient(0, 0, w, h);
-    bgGrad.addColorStop(0, '#1E293B');
-    bgGrad.addColorStop(0.5, '#0F172A');
-    bgGrad.addColorStop(1, '#020617');
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, w, h);
-
-    const sunX = w * 0.5 + Math.sin(frame * 0.02) * 260;
-    const sunY = h * 0.45 + Math.cos(frame * 0.02) * 90;
-    const sunGrad = ctx.createRadialGradient(sunX, sunY, 20, sunX, sunY, 320);
-    sunGrad.addColorStop(0, 'rgba(255, 220, 160, 0.95)');
-    sunGrad.addColorStop(0.35, 'rgba(235, 120, 70, 0.6)');
-    sunGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = sunGrad;
-    ctx.beginPath();
-    ctx.arc(sunX, sunY, 320, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
-    ctx.lineWidth = 1.5;
-    const horizon = h * 0.65;
-    ctx.beginPath();
-    ctx.moveTo(0, horizon);
-    ctx.lineTo(w, horizon);
-    for (let i = -10; i <= 10; i++) {
-      ctx.moveTo(w * 0.5, horizon);
-      ctx.lineTo(w * 0.5 + i * 220, h);
-    }
-    ctx.stroke();
-
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(w * 0.5 - 70, h * 0.5 - 50, 140, 100);
-    ctx.beginPath();
-    ctx.moveTo(w * 0.5 - 20, h * 0.5);
-    ctx.lineTo(w * 0.5 + 20, h * 0.5);
-    ctx.moveTo(w * 0.5, h * 0.5 - 20);
-    ctx.lineTo(w * 0.5, h * 0.5 + 20);
-    ctx.stroke();
-
-    ctx.fillStyle = '#F5F5F0';
-    ctx.font = 'bold 24px monospace';
-    ctx.fillText('AWWCAM // VIRTUAL TEST SENSOR', 60, 80);
-    ctx.font = '18px monospace';
-    ctx.fillStyle = '#94A3B8';
-    ctx.fillText(new Date().toLocaleTimeString(), 60, 115);
-
-    requestAnimationFrame(draw);
-  };
-
-  draw();
-
-  if (typeof canvas.captureStream === 'function') {
-    const stream = canvas.captureStream(30);
-    const videoTrack = stream.getVideoTracks()[0];
-    if (videoTrack) {
-      const origGetSettings = videoTrack.getSettings?.bind(videoTrack);
-      videoTrack.getSettings = function () {
-        const base = origGetSettings ? origGetSettings() : {};
-        return {
-          ...base,
-          width: customWidth,
-          height: customHeight,
-          aspectRatio: customWidth / customHeight,
-          frameRate: 30,
-          deviceId: 'virtual-test-cam',
-          facingMode: 'environment',
-        };
-      };
-      const origStop = videoTrack.stop;
-      videoTrack.stop = function () {
-        active = false;
-        origStop?.call(this);
-      };
-    }
-    return stream;
-  }
-
-  return new MediaStream();
 }
