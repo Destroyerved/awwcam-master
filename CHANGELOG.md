@@ -1,6 +1,6 @@
 # Changes
 
-## Next version
+## 2.3.0, 27 December 2026
 
 - **New:** both apps have a new design and a new logo. Every look has a picture, they all sit in one row above the shutter, and a swipe over the viewfinder changes the look.
 - **New:** a website, with every look shown on real pictures, a guide, and the downloads: https://destroyerved.github.io/awwcam-master/
