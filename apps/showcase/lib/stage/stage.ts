@@ -52,6 +52,15 @@ const DISTANCE = 12;
 const VIEW = 2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
 const BACKDROPS = { blush: '#ff9fc3', night: '#2a0f1c', butter: '#ffcb2e', ice: '#58b4ea' };
 
+/** Frames per second that look smooth. Faster screens get every second or third frame. */
+const SMOOTH = 60;
+/** Fewer pixels than this per point on the page gets too blurry. */
+const LEAST = 0.6;
+
+const TOUCH = '(pointer: coarse)';
+/** Phones pack their pixels so tightly that fewer of them look the same. */
+const pixelRatio = (quality = 1) => Math.min(window.devicePixelRatio || 1, window.matchMedia(TOUCH).matches ? 1.5 : 1.75) * quality;
+
 const smooth = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 const clamp = (value: number, low = 0, high = 1) => Math.min(high, Math.max(low, value));
 
@@ -88,8 +97,15 @@ export class Stage {
   private time = 0;
   private running = false;
   private ready = false;
-  private slow = 0;
   private quality = 1;
+  /** Milliseconds between two frames of this screen, and when the last one was */
+  private refresh = 1000 / 60;
+  private beat = { at: 0, gap: 0, count: 0 };
+  /** Frames since the last look at the speed, and what the last cut in pixels was meant to fix */
+  private pace = { time: 0, frames: 0 };
+  private cut: { ms: number; quality: number; misses: number } | null = null;
+  /** Shows only as many frames as look smooth, because the screen is faster than the graphics card */
+  private steady = window.matchMedia(TOUCH).matches;
 
   private look: Look = lookById('film-17');
   private next: Look | null = null;
@@ -122,14 +138,19 @@ export class Stage {
   private popped: { mesh: THREE.Mesh; age: number }[] = [];
 
   private toneBusy = false;
+  private levels = new Map<string, number>();
   private toneAt = 0;
   private tone: 'light' | 'dark' = 'light';
   private stopListening = new AbortController();
 
   /** Builds everything in short steps, so the page can already be read and scrolled. */
   static async create(canvas: HTMLCanvasElement, options: Options) {
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
     renderer.autoClear = false;
+    // Asking for errors makes the page wait for the graphics card
+    renderer.debug.checkShaderErrors = process.env.NODE_ENV !== 'production';
+    // Before there's any work for the graphics card, because a new size has to wait until all of it is done
+    renderer.setDrawingBufferSize(canvas.clientWidth, canvas.clientHeight, pixelRatio());
     renderer.setClearColor('#000');
     await rest();
 
@@ -266,9 +287,9 @@ export class Stage {
   resize(width: number, height: number) {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
-    const ratio = Math.min(window.devicePixelRatio || 1, 1.75) * this.quality;
-    this.renderer.setPixelRatio(ratio);
-    this.renderer.setSize(width, height, false);
+    const ratio = pixelRatio(this.quality);
+    const { x, y } = this.renderer.getSize(new THREE.Vector2());
+    if (x !== width || y !== height || this.renderer.getPixelRatio() !== ratio) this.renderer.setDrawingBufferSize(width, height, ratio);
     this.film.setSize(Math.round(width * ratio), Math.round(height * ratio));
     this.backdrop.uniforms.ratio.value = width / height;
   }
@@ -574,36 +595,83 @@ export class Stage {
     if (on === this.running) return;
     this.running = on;
     if (on) {
-      this.last = performance.now();
+      this.last = this.beat.at = performance.now();
+      this.restartPace();
       this.frame = requestAnimationFrame(this.tick);
     } else {
       cancelAnimationFrame(this.frame);
     }
   }
 
+  /** After a jump to another part of the page: be there already, instead of flying through all of it. */
+  land() {
+    const target = this.target();
+    if (target) this.pose = { ...target };
+  }
+
   private tick = (now: number) => {
     if (!this.running) return;
     this.frame = requestAnimationFrame(this.tick);
+    const { beat } = this;
+    const gap = now - beat.at;
+    // Two short gaps in a row are the speed of the screen
+    if (gap > 4 && Math.abs(gap - beat.gap) < 1) this.refresh = Math.min(this.refresh, gap);
+    beat.at = now;
+    beat.gap = gap;
+    if (!this.ready || ++beat.count % this.every() > 0) return;
     const passed = (now - this.last) / 1000;
     this.last = now;
-    if (!this.ready) return;
-    this.watchSpeed(passed);
+    this.watchSpeed(passed * 1000);
     this.step(Math.min(passed, 0.05));
     this.render();
     this.watchTone(now);
   };
 
-  /** Renders fewer pixels when a phone or an old computer can't keep up. */
+  private every() {
+    return this.steady ? Math.max(1, Math.floor(1000 / SMOOTH / this.refresh + 0.3)) : 1;
+  }
+
+  private restartPace() {
+    // The first frames after a change are always slow, so they don't count
+    this.pace = { time: 0, frames: -4 };
+  }
+
+  /** Keeps up with the scrolling: when frames come too slowly, first fewer frames and then fewer pixels. */
   private watchSpeed(passed: number) {
+    const { pace } = this;
+    if (++pace.frames <= 0) return;
+    pace.time += passed;
+    if (pace.time < 500 || pace.frames < 3) return;
+    const ms = pace.time / pace.frames;
+    this.pace = { time: 0, frames: 0 };
+    const goal = this.steady ? Math.max(this.refresh * this.every(), 1000 / SMOOTH) : this.refresh;
+    if (ms < goal * 1.25) {
+      this.cut = null;
+      return;
+    }
+    if (!this.steady && this.refresh < 12) {
+      this.steady = true;
+      this.restartPace();
+      return;
+    }
+    if (this.cut && ms > this.cut.ms * 0.92) {
+      // Fewer pixels didn't help, so it's not the graphics card. Phones that save power stay at 30 frames, for example.
+      if (++this.cut.misses < 2) return;
+      this.setQuality(this.cut.quality);
+      this.cut.misses = -Infinity;
+      return;
+    }
     const ratio = this.renderer.getPixelRatio();
-    if (passed > 0.25 || ratio <= 0.6) return;
-    // Sharp screens have pixels to spare. Below one pixel per point it only goes when it has to,
-    // because some phones hold back to 30 frames by themselves.
-    this.slow = Math.max(0, this.slow + (passed > (ratio > 1.05 ? 0.024 : 0.04) ? 1 : -0.6));
-    if (this.slow < 45) return;
-    this.slow = 0;
-    this.quality *= 0.8;
+    if (ratio <= LEAST) return;
+    const quality = this.quality * Math.max(clamp(Math.sqrt(goal / ms), 0.6, 0.85), LEAST / ratio);
+    this.cut = { ms, quality: this.quality, misses: 0 };
+    this.setQuality(quality);
+  }
+
+  private setQuality(quality: number) {
+    this.quality = quality;
     this.resize(this.canvas.clientWidth, this.canvas.clientHeight);
+    this.restartPace();
   }
 
   private target(): Pose | null {
@@ -635,7 +703,7 @@ export class Stage {
       }
     }
     const { pose, digicam } = this;
-    const follow = still ? 1 : 1 - Math.exp(-dt * 6.5);
+    const follow = still ? 1 : 1 - Math.exp(-dt * 8);
     for (const name of Object.keys(pose) as (keyof Pose)[]) pose[name] += (target[name] - pose[name]) * follow;
 
     const approach = (value: number, goal: number, speed: number) => value + (goal - value) * (1 - Math.exp(-dt * speed));
@@ -763,20 +831,36 @@ export class Stage {
 
   /** Tells the page whether its text has to be dark or light, now that any look can be on. */
   private watchTone(now: number) {
-    if (this.toneBusy || now < this.toneAt || this.flash > 0.05) return;
-    this.toneBusy = true;
+    const { pose } = this;
+    // Inside the camera the text has a color of its own
+    if (!pose || pose.inside > 0.4 || this.toneBusy || now < this.toneAt || this.flash > 0.05) return;
     this.toneAt = now + 220;
+    const look = this.next ?? this.look;
     const upright = this.camera.aspect < 0.9;
+    const under = upright && pose.y < 0;
+    // Reading the picture back makes the graphics card wait, so every kind of background is only read once
+    const kind = [look.id, upright, under, ...[pose.r, pose.g, pose.b].map((value) => Math.round(value * 10))].join();
+    const known = this.levels.get(kind);
+    if (known !== undefined) {
+      this.setTone(known);
+      return;
+    }
+    this.toneBusy = true;
     this.film
-      .brightness(this.next ?? this.look, upright ? ((this.pose?.y ?? 0) < 0 ? [0.05, 0.95, 0.68, 0.98] : [0.05, 0.95, 0.12, 0.45]) : [0.04, 0.42, 0.2, 0.85])
+      .brightness(look, upright ? (under ? [0.05, 0.95, 0.68, 0.98] : [0.05, 0.95, 0.12, 0.45]) : [0.04, 0.42, 0.2, 0.85])
       .then((level) => {
-        const tone = level > (this.tone === 'light' ? 0.4 : 0.47) ? 'light' : 'dark';
-        if (tone === this.tone) return;
-        this.tone = tone;
-        this.options.events.onTone(tone);
+        this.levels.set(kind, level);
+        this.setTone(level);
       })
       .catch(() => {})
       .finally(() => (this.toneBusy = false));
+  }
+
+  private setTone(level: number) {
+    const tone = level > (this.tone === 'light' ? 0.4 : 0.47) ? 'light' : 'dark';
+    if (tone === this.tone) return;
+    this.tone = tone;
+    this.options.events.onTone(tone);
   }
 
   dispose() {

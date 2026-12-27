@@ -19,7 +19,7 @@ export function roundedRect(width: number, height: number, radius: number) {
 }
 
 /** Gives an extruded shape round edges that catch the light, instead of flat facets. */
-export function extrude(shape: THREE.Shape, depth: number, bevel: number, segments = 6) {
+export function extrude(shape: THREE.Shape, depth: number, bevel: number, segments = 4) {
   const inner = Math.max(depth - 2 * bevel, 0.001);
   const geometry = new THREE.ExtrudeGeometry(shape, {
     depth: inner,
@@ -28,7 +28,7 @@ export function extrude(shape: THREE.Shape, depth: number, bevel: number, segmen
     bevelSize: bevel,
     bevelOffset: -bevel,
     bevelSegments: segments,
-    curveSegments: 20,
+    curveSegments: 12,
   });
   geometry.translate(0, 0, -inner / 2);
   geometry.deleteAttribute('normal');
@@ -39,7 +39,7 @@ export function extrude(shape: THREE.Shape, depth: number, bevel: number, segmen
 }
 
 /** A block with round corners, centered on 0. */
-export const slab = (width: number, height: number, radius: number, depth: number, bevel: number, segments = 6) =>
+export const slab = (width: number, height: number, radius: number, depth: number, bevel: number, segments = 4) =>
   extrude(roundedRect(width, height, radius), depth, bevel, segments);
 
 /** A ring along the z axis, from z = 0 to z = height, with a rounded front edge. */

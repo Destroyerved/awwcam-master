@@ -21,8 +21,7 @@ const toUniform = (value: UniformValue) => {
  * shader. Every pixel behind the text of this site has been through it.
  */
 export class FilmPass {
-  // Small floats: half the memory of the usual format, which built-in graphics notice
-  private light = new THREE.WebGLRenderTarget(4, 4, { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat, samples: 4 });
+  private light: THREE.WebGLRenderTarget;
   private photo = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });
   private probe = new THREE.WebGLRenderTarget(16, 16, { depthBuffer: false });
   private camera = new THREE.Camera();
@@ -32,6 +31,13 @@ export class FilmPass {
   private looks = new Map<string, THREE.RawShaderMaterial>();
 
   constructor(private renderer: THREE.WebGLRenderer) {
+    // Small floats: half the memory of the usual format, which built-in graphics notice. Some phones don't have them.
+    const small = renderer.extensions.has('EXT_color_buffer_float');
+    this.light = new THREE.WebGLRenderTarget(4, 4, {
+      ...(small ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat } : { type: THREE.HalfFloatType }),
+      samples: 4,
+      resolveDepthBuffer: false,
+    });
     this.sensor = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3,
       depthTest: false,
