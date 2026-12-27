@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.UiAutomation
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Rect
 import android.hardware.camera2.CaptureRequest
 import android.media.MediaMetadataRetriever
 import android.net.Uri
@@ -11,6 +12,9 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -19,7 +23,9 @@ import app.awwcam.nativecamera.camera.capabilities.LensCapability
 import app.awwcam.nativecamera.camera.controller.CaptureFormat
 import app.awwcam.nativecamera.camera.controller.CaptureMode
 import app.awwcam.nativecamera.data.db.PhotoEntity
+import app.awwcam.nativecamera.imaging.CameraFormats
 import app.awwcam.nativecamera.imaging.FilmProfile
+import app.awwcam.nativecamera.imaging.gl.LiveFilmPreviewView
 import app.awwcam.nativecamera.ui.MainActivity
 import app.awwcam.nativecamera.ui.MainViewModel
 import org.junit.After
@@ -147,11 +153,99 @@ class CameraScreenDeviceTest {
         assertTrue("Sideways clip is ${frame.width}x${frame.height}", frame.width > frame.height)
     }
 
+    @Test
+    fun everyFormatIsShownWholeAboveTheControls() {
+        for (mode in listOf(CaptureMode.PHOTO, CaptureMode.VIDEO)) {
+            for (ratio in listOf("4:3", "3:2", "16:9", "1:1", "4:5", "2.39:1")) {
+                onMain {
+                    viewModel.updateCameraParameters { it.copy(captureMode = mode).withAspectRatio(ratio) }
+                }
+                SystemClock.sleep(1_000)
+                val view = viewfinderBounds()
+                val controls = topOf("MIX")
+                assertEquals("$mode $ratio: $view", shapeOf(ratio), view.width().toFloat() / view.height(), 0.02f)
+                assertTrue("$mode $ratio: $view goes behind the controls at $controls", view.bottom <= controls)
+            }
+        }
+    }
+
+    @Test
+    fun photosAreSavedInTheChosenFormat() {
+        for (ratio in listOf("3:2", "1:1", "16:9", "2.39:1")) {
+            onMain { viewModel.updateCameraParameters { it.withAspectRatio(ratio) } }
+            val photo = takePhoto()
+            assertEquals(
+                "$ratio photo is ${photo.width}x${photo.height}",
+                shapeOf(ratio), photo.width.toFloat() / photo.height, 0.02f
+            )
+        }
+    }
+
+    @Test
+    fun videosAreRecordedInTheChosenFormat() {
+        val film = viewModel.filmProfiles.value.first()
+        val ratios = listOf("4:3", "1:1", "2.39:1")
+        val clips = ratios.map { recordClip(film, it) }
+        readFrames(clips).forEachIndexed { i, frame ->
+            assertEquals(
+                "${ratios[i]} clip is ${frame.width}x${frame.height}",
+                shapeOf(ratios[i]), frame.width.toFloat() / frame.height, 0.03f
+            )
+        }
+    }
+
+    @Test
+    fun aPickedFormatSurvivesChangingFilms() {
+        val films = viewModel.filmProfiles.value
+        val matching = films.first { it.format == "3:2" }
+        val other = films.first { it.format == "4:3" }
+        onMain {
+            viewModel.selectFilmProfile(matching)
+            viewModel.updateCameraParameters { it.withAspectRatio("3:2") }
+            viewModel.selectFilmProfile(other)
+        }
+        assertEquals("3:2", viewModel.cameraParams.value.aspectRatio)
+    }
+
+    /** Width / height a format has while the phone is held upright. */
+    private fun shapeOf(ratio: String) = CameraFormats.sceneCropRatio(ratio, sceneIsPortrait = true)!!
+
+    private fun viewfinderBounds(): Rect {
+        val bounds = Rect()
+        scenario.onActivity { activity ->
+            fun find(view: View): View? = when (view) {
+                is LiveFilmPreviewView -> view
+                is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it)) }
+                else -> null
+            }
+            val at = IntArray(2)
+            val view = find(activity.window.decorView)!!.apply { getLocationOnScreen(at) }
+            bounds.set(at[0], at[1], at[0] + view.width, at[1] + view.height)
+        }
+        return bounds
+    }
+
+    private fun topOf(text: String): Int {
+        // Compose does not answer findAccessibilityNodeInfosByText, so look through the tree.
+        fun find(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? = when {
+            node == null -> null
+            node.text?.toString() == text -> node
+            else -> (0 until node.childCount).firstNotNullOfOrNull { find(node.getChild(it)) }
+        }
+        val bounds = Rect()
+        waitUntil("\"$text\" on screen") {
+            find(automation.rootInActiveWindow)?.getBoundsInScreen(bounds) != null
+        }
+        return bounds.top
+    }
+
     /** Records a short clip with [film]. */
-    private fun recordClip(film: FilmProfile): Uri {
+    private fun recordClip(film: FilmProfile, ratio: String = "16:9"): Uri {
         onMain {
             viewModel.selectFilmProfile(film)
-            viewModel.updateCameraParameters { it.copy(captureMode = CaptureMode.VIDEO, filmStrength = 1f) }
+            viewModel.updateCameraParameters {
+                it.copy(captureMode = CaptureMode.VIDEO, filmStrength = 1f).withAspectRatio(ratio)
+            }
         }
         SystemClock.sleep(3_000)
         waitUntil("camera to bind") { viewModel.isCameraBound.value }
