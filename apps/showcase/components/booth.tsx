@@ -70,8 +70,7 @@ export function Booth() {
 
   const draw = useCallback((index: number, looks: string[], seed = 1 + Math.random() * 40) => {
     const now = source.current;
-    if (!now || !screen.current) return false;
-    film.current ??= new FilmCanvas(screen.current);
+    if (!now || !film.current) return false;
     const { source: picture, framing } = now.frames[index % now.frames.length];
     return film.current.draw(picture, lookById(looks[index % looks.length]), { ...framing, mirror: now.kind === 'camera', seed });
   }, []);
@@ -96,6 +95,7 @@ export function Booth() {
     setProblem('');
     setState('waiting');
     try {
+      film.current ??= new FilmCanvas(screen.current!);
       let next: Source;
       if (kind === 'camera') {
         const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
@@ -130,7 +130,9 @@ export function Booth() {
       const name = error instanceof DOMException ? error.name : '';
       setState('closed');
       setProblem(
-        kind === 'photos'
+        !film.current
+          ? "The photobooth needs WebGL, and that's off or missing in this browser."
+          : kind === 'photos'
           ? "That picture couldn't be opened. JPEG, PNG and WebP work."
           : name === 'NotAllowedError'
             ? 'Your browser said no to the camera. Allow it at the address bar, or use photos you already have.'

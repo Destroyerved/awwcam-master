@@ -232,7 +232,7 @@ footer { display: grid; gap: 4px; padding: 70px var(--edge) 0; font-size: 1rem; 
 /* Without WebGL: a normal page with a picture */
 [data-stage='off'] .plan-b { display: block; position: absolute; top: 0; right: 0; width: 48vw; height: 100svh; object-fit: cover; z-index: -1; }
 [data-stage='off'] :is(.tour, .pocket, .style) { height: auto; }
-[data-stage='off'] .tour, [data-stage='off'] .style, [data-stage='off'] .dock { display: none; }
+[data-stage='off'] :is(.tour, .style, .roll, .dock) { display: none; }
 [data-stage='off'] .pocket li { opacity: 1; }
 [data-stage='off'] .look-name { display: none; }
 [data-stage='off'] .plan-b-phone { inset: 0 var(--edge) 0 auto; width: auto; height: 72svh; margin: auto 0; border-radius: 28px; z-index: 0; }
