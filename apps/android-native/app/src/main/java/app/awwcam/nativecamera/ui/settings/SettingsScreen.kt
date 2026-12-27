@@ -45,6 +45,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.awwcam.nativecamera.BuildConfig
+import app.awwcam.nativecamera.data.isServerAddress
+import app.awwcam.nativecamera.data.tidyServerAddress
 import app.awwcam.nativecamera.permissions.AppPermission
 import app.awwcam.nativecamera.permissions.PermissionStatus
 import app.awwcam.nativecamera.ui.MainViewModel
@@ -189,14 +191,23 @@ private fun BackupCard(viewModel: MainViewModel) {
             color = DesignTokens.Colors.TextSecondary,
             style = MaterialTheme.typography.bodySmall
         )
+        val tidied = tidyServerAddress(address)
+        val isWrong = tidied.isNotEmpty() && !isServerAddress(tidied)
         OutlinedTextField(
             value = address,
             onValueChange = { address = it },
             label = { Text("Server address") },
+            placeholder = { Text("photos.example.com") },
+            isError = isWrong,
+            supportingText = if (isWrong) ({ Text("That isn't an address.") }) else null,
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
-        if (address != prefs.apiBaseUrl) SecondaryButton("Save address", { viewModel.setApiBaseUrl(address) })
+        // Signing out needs the address, so it can only be emptied after that
+        val canSave = tidied != prefs.apiBaseUrl && !isWrong && (tidied.isNotEmpty() || session == null)
+        if (canSave) SecondaryButton("Save address", { viewModel.setApiBaseUrl(address) })
+        // The account is on that server, so signing in comes after it
+        if (prefs.apiBaseUrl.isEmpty()) return@ExpandableCard
 
         if (session != null) {
             Text(

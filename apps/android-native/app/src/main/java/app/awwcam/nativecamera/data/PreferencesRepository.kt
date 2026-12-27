@@ -10,10 +10,10 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import app.awwcam.nativecamera.BuildConfig
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.util.UUID
 
 private val Context.prefsDataStore: DataStore<Preferences> by preferencesDataStore(name = "awwcam_settings")
@@ -37,11 +37,21 @@ data class UserCameraPreferences(
     val stripGpsOnUpload: Boolean = true,
     val saveOriginalCopy: Boolean = true,
     val syncNotificationsEnabled: Boolean = false,
-    val apiBaseUrl: String = BuildConfig.DEFAULT_API_BASE_URL,
+    /** The address of somebody's own Awwcam server, or empty. */
+    val apiBaseUrl: String = "",
     val favoriteFilmIds: Set<String> = emptySet(),
     val localDeviceId: String = "",
     val syncCursor: Long = 0L
 )
+
+/** People type `photos.example.com` or paste the address with `/api` behind it. Both should work. */
+internal fun tidyServerAddress(typed: String): String {
+    val address = typed.trim().trimEnd('/').removeSuffix("/api").trimEnd('/')
+    return if (address.isEmpty() || "://" in address) address else "https://$address"
+}
+
+/** False for text that no request can be sent to, such as an address with a space in it. */
+internal fun isServerAddress(tidied: String): Boolean = tidied.toHttpUrlOrNull() != null
 
 class PreferencesRepository(private val context: Context) {
     private object Keys {
@@ -89,7 +99,7 @@ class PreferencesRepository(private val context: Context) {
             stripGpsOnUpload = prefs[Keys.STRIP_GPS_UPLOAD] ?: true,
             saveOriginalCopy = prefs[Keys.SAVE_ORIGINAL_COPY] ?: true,
             syncNotificationsEnabled = prefs[Keys.SYNC_NOTIFICATIONS] ?: false,
-            apiBaseUrl = prefs[Keys.API_BASE_URL] ?: BuildConfig.DEFAULT_API_BASE_URL,
+            apiBaseUrl = prefs[Keys.API_BASE_URL].orEmpty(),
             favoriteFilmIds = prefs[Keys.FAVORITE_FILMS] ?: emptySet(),
             localDeviceId = prefs[Keys.LOCAL_DEVICE_ID] ?: "",
             syncCursor = prefs[Keys.SYNC_CURSOR] ?: 0L
@@ -157,8 +167,7 @@ class PreferencesRepository(private val context: Context) {
     }
 
     suspend fun setApiBaseUrl(url: String) {
-        val normalized = url.trim().trimEnd('/').ifEmpty { BuildConfig.DEFAULT_API_BASE_URL }
-        context.prefsDataStore.edit { it[Keys.API_BASE_URL] = normalized }
+        context.prefsDataStore.edit { it[Keys.API_BASE_URL] = tidyServerAddress(url) }
     }
 
     suspend fun toggleFavoriteFilm(profileId: String) {
