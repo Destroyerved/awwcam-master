@@ -40,7 +40,7 @@ Awwcam is a multiplatform creative photography ecosystem designed around one cor
 - Strongly typed contracts for Auth (`UserProfile`, `AuthTokens`), `DeviceRecord`, `PhotoMetadata`, `EditRecipe`, `ExifMetadata`, `AlbumRecord`, `UserSettings` (including per-device `CameraControlLayout`), `SyncDeltaRequest`/`SyncDeltaResponse`, `ResumableUpload*`, and `DeviceCapabilityReport`.
 
 ### C. Design Tokens (`packages/design-tokens/`)
-- Darkroom palette (`#0A0A0A` obsidian background, `#141412` elevated panels, `#F5F5F0` warm ivory ink, `#F59E0B` amber film accent, `#E8492A` shutter/record accent, `#00F0FF` HUD cyan) compiled to both CSS variables (`tokens.css`) and Jetpack Compose Kotlin objects (`DesignTokens.kt`).
+- The palette (plum black `#0D070A`, hot pink `#FF2E7E`, blush `#FFD3E3`, butter `#FFE07A`), sizes and fonts, compiled to both CSS variables (`tokens.css`) and Jetpack Compose Kotlin objects (`DesignTokens.kt`).
 
 ---
 

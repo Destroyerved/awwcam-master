@@ -18,6 +18,7 @@
     "build:packages": "npm --workspace @awwcam/shared-types run build && npm --workspace @awwcam/design-tokens run build && npm --workspace @awwcam/film-profiles run build && npm --workspace @awwcam/api-client run build",
     "build:web": "npm run build:packages && npm --workspace @awwcam/web run build",
     "build:backend": "npm run build:packages && npm --workspace @awwcam/backend run build",
+    "set-version": "node scripts/bump-version.mjs",
     "build:site": "node scripts/build-site.mjs",
     "build": "npm run build:packages && npm --workspace @awwcam/backend run build && npm --workspace @awwcam/web run build",
     "typecheck": "npm run build:packages && npm --workspace @awwcam/web run typecheck && npm --workspace @awwcam/backend run typecheck && npm --workspace @awwcam/image-reference-tests run typecheck",

@@ -14,7 +14,7 @@ Across both **Native Android** (`PermissionStateMachine.kt`, `PermissionManager.
 | **Android** | `RECORD_AUDIO` | Starting Video recording for the first time | **No** | Records silent MP4 video (`Movies/Awwcam`) without audio |
 | **Android** | `ACCESS_FINE_LOCATION` / `COARSE` | Toggling **"Geotag New Local Photos"** ON in Settings | **No** | Photos save normally without GPS coordinates |
 | **Android** | `POST_NOTIFICATIONS` (API 33+) | Enabling optional cloud sync notifications | **No** | Background WorkManager sync runs silently |
-| **Web / Safari** | Browser `camera` (`getUserMedia`) | Opening Camera view or clicking **ENABLE CAM** in Studio | **No** | Shows `PermissionGate` with **Use Demo Sensor** (`/?sensor=demo`) and **Import Photo Library** |
+| **Web / Safari** | Browser `camera` (`getUserMedia`) | Opening Camera view or clicking **ENABLE CAM** in Studio | **No** | Shows `PermissionGate` with **Try the demo** (`/?demo=1`) and **Choose a photo instead** |
 
 ---
 
@@ -76,5 +76,5 @@ Across both **Native Android** (`PermissionStateMachine.kt`, `PermissionManager.
 - **Android Settings Permissions Dashboard**: Displays live status badges (`GRANTED`, `DENIED`, `PERMANENTLY_DENIED`, `REVOKED_BY_OS`, `NOT_REQUESTED`) for all 4 permissions with one-tap **App Settings** links.
 - **Web Permission Gate**: Offers three clear recovery paths:
   1. **Try Again** (explicit manual re-prompt / retry).
-  2. **Use Demo Sensor** (synthetic 1080p animated test camera stream for webcams-free desktops or blocked browsers).
-  3. **Import Photo Library** (load local JPEG/PNG/WebP/HEIF files directly into Darkroom & Gallery).
+  2. **Try the demo** (two computer-made scenes, for devices without a camera).
+  3. **Choose a photo instead** (load local JPEG/PNG/WebP/HEIF files directly into Darkroom & Gallery).

@@ -51,7 +51,7 @@ Implemented in `CameraCapabilityInspector.kt` + `CameraCapabilityMapper.kt`:
 - **Android CPU Reference Fallback (`FilmEglRenderer.kt`)**: If an image exceeds `GL_MAX_TEXTURE_SIZE` or an emulator lacks an EGL ES 3.0 Pbuffer config, `FilmEglRenderer.renderBitmap()` falls back seamlessly to `renderCpuReference()` matching `referenceProcessor.ts`.
 - **Android Half-Resolution Live Preview (`LiveFilmPreviewView.kt`)**: Runs Pass 1 and Pass 2 blur on half-resolution intermediate FBOs (`viewWidth/2` clamped to `360..1080`) for smooth 60fps viewfinder performance on mid-range GPUs while rendering full sensor resolution on capture.
 - **Web Canvas2D Fallback (`Canvas2DFallback.ts`)**: Automatically engages if WebGL2 context creation fails or is lost.
-- **Web Demo Sensor (`createVirtualCameraStream`)**: Provides a synthetic 1080p animated camera feed (`Use Demo Sensor` or `/?sensor=demo`) when no physical camera exists or permission is blocked.
+- **Web demo camera (`demoCamera.ts`)**: Provides two computer-made scenes (**Try the demo** or `/?demo=1`) when no physical camera exists or permission is blocked.
 
 ---
 
@@ -87,7 +87,7 @@ An emulator needs `-camera-back virtualscene -camera-front emulated`, and `-gpu 
 - [ ] Verify live WebGL2 viewfinder, front/rear camera toggle, horizontal profile swipe, and `Save` → iOS Share Sheet → **Save Image** to Apple Photos at full resolution.
 - [ ] Verify zero fake manual ISO/shutter/RAW controls appear on iOS Safari.
 - [ ] Test offline capture/gallery browsing in Airplane Mode after initial load.
-- [ ] Verify camera permission denial recovery (`Import Photo Library` and `Demo Sensor` work cleanly).
+- [ ] Verify camera permission denial recovery (`Import Photo Library` and the demo work cleanly).
 
 ### Desktop Studio Browsers (Chrome, Edge, Safari, Firefox)
 - [ ] Verify 3-pane Studio activates on `>= 1024px` viewports and switches cleanly via `C` / `E` / `G` shortcuts.

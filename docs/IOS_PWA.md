@@ -11,7 +11,7 @@ On iPhone and iPad, Awwcam runs in Safari / WebKit as a **touch-first, local-fir
   - `isIosSafari()` identifies WebKit engines on iOS/iPadOS (including standalone Home Screen PWAs where `"Safari"` may be omitted from the user agent).
   - `resolvePlatformExperience()` routes all iOS/iPadOS devices to `'ios-pwa'` (never the 3-pane desktop studio layout).
 - **Install Hint (`apps/web/src/pwa/InstallHint.tsx`)**:
-  - Because iOS Safari does not expose `beforeinstallprompt`, `InstallHint` displays explicit **Share → Add to Home Screen** instructions on the landing view when not already running in `standalone` display mode.
+  - Because iOS Safari does not expose `beforeinstallprompt`, `InstallHint` displays explicit **Share → Add to Home Screen** instructions on the camera, after the swipe hint, when not already running in `standalone` display mode.
   - Once added to the Home Screen (`display: 'standalone'`, `navigator.standalone === true`), Awwcam opens full screen (`100dvh` with `viewport-fit=cover` safe-area padding) without Safari browser chrome.
 
 ---
@@ -46,7 +46,7 @@ Awwcam follows a strict **never fake unsupported hardware controls** rule (`apps
 ## 4. Photo Library Import & Export
 
 ### Importing Photos (`apps/web/src/utils/photoImporter.ts`)
-- Accessible from the **Permission Gate** (`IMPORT PHOTO LIBRARY` button) even if camera permission is denied, as well as the Gallery and Studio.
+- Accessible from the **Permission Gate** (**Choose a photo instead**) even if camera permission is denied, as well as the Gallery and Studio.
 - Supports JPEG, PNG, WebP, and browser-decodable HEIF/HEIC/AVIF files from the iOS Photos picker.
 - Parses JPEG EXIF headers (`exifParser.ts`) and saves both the original blob (`rawBlob`) and metadata into IndexedDB v3.
 - Rejects raw sensor files (`.DNG`, `.CR2`, `.NEF`, `.ARW`, `.RAF`) with honest conversion instructions.
@@ -63,8 +63,8 @@ Awwcam follows a strict **never fake unsupported hardware controls** rule (`apps
 
 - **Service Worker (`apps/web/vite.config.ts`)**:
   - Uses `vite-plugin-pwa` with `registerType: 'prompt'` so updates never interrupt an active camera session; `UpdateToast.tsx` prompts the user to reload when ready.
-  - Precaches app shell assets (`js, css, html, svg, png, ico`) with `navigateFallback: 'index.html'`.
-  - Caches Google Fonts stylesheets (`StaleWhileRevalidate`) and font files (`CacheFirst`, 1-year TTL).
+  - Precaches app shell assets (`js, css, html, svg, png, ico, webp, woff2`) with `navigateFallback: 'index.html'`.
+  - The fonts are part of the app. Nothing is loaded from other websites.
 - **IndexedDB v3 (`apps/web/src/storage/db.ts`)**:
   - Stores `photos` (with `rawBlob`, `blob`, `thumbnailBlob`, `editRecipe`, `exifMetadata`, `filmProfileId`), `syncQueue`, `preferences`, `albums`, `customProfiles`, and `editRecipes`.
   - Requests persistent storage (`navigator.storage.persist()`) and surfaces capacity warnings via `storage/persistence.ts`.

@@ -67,8 +67,6 @@ Security-relevant actions are recorded in the `audit_logs` table with `user_id`,
 
 ---
 
-## 6. Dependency Audit Status (`npm audit --omit=dev`)
+## 6. Known holes in the packages
 
-- **Critical advisories**: `0`
-- **High advisories**: `1` transitive/direct constraint on `zod <4.6.6` (`GHSA-mrhx-c7xc-m3w5`: *"Zod can exhaust memory while validating oversized constrained collections"*, fix requires major upgrade to `zod@4.6.7`).
-- **Compensating Controls**: All backend Zod collection schemas specify tight `.max(...)` bounds (e.g. `mutations.max(200)`, `clientPhotoIds.max(1000)`, `tags.max(32)`), Express caps JSON payloads (`MAX_UPLOAD_MB + 5` MB), Multer caps parts (`files: 5, fields: 30`), and rate limiters bound request velocity.
+`npm audit` finds none in what people run. The [Security workflow](../.github/workflows/security.yml) checks it on every push and every Monday, and fails when a serious one becomes known.

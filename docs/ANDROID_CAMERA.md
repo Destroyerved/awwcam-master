@@ -13,8 +13,8 @@ The native Android client (`app.awwcam.nativecamera`) is a standalone **Kotlin +
 | **Live GPU Viewfinder** | `GLSurfaceView` (`GLES30` + `GL_OES_EGL_image_external_essl3`) rendering 3-pass film shader live | `LiveFilmPreviewView.kt`, `FilmOesRenderer.kt`, `FilmShaderProgram.kt`, `ViewfinderGeometry.kt` |
 | **Film Look in Video** | CameraX `CameraEffect` that grades every recorded frame on the GPU before it reaches the encoder | `FilmVideoEffect.kt`, `FilmOesRenderer.kt` |
 | **Still Capture & Computational Imaging** | MFNR burst alignment, Mertens HDR fusion, H/S recovery, Camera2 `RAW_SENSOR` + `DngCreator` | `CapturePipeline.kt`, `MultiFrameProcessor.kt`, `DngCaptureSupport.kt`, `FilmEglRenderer.kt` |
-| **Configurable Pro Controls** | 31 controls across 8 categories, 5 built-in presets + custom presets, hardware capability gating | `ControlLayoutModels.kt`, `ProControlResolver.kt`, `ControlLayoutRepository.kt`, `ProControlsTray.kt`, `ControlLayoutEditorScreen.kt` |
-| **Local Persistence & Gallery** | Room (`AwwcamDatabase` v1), DataStore Preferences, `MediaStoreRepository` (`Pictures/Awwcam`, `Movies/Awwcam`), `FileProvider` | `AwwcamDatabase.kt`, `AwwcamEntities.kt`, `MediaStoreRepository.kt`, `GalleryScreen.kt`, `PhotoDetailEditorScreen.kt` |
+| **Configurable Pro Controls** | 31 controls across 8 categories, 5 built-in presets + custom presets, hardware capability gating | `ControlLayoutModels.kt`, `ProControlResolver.kt`, `ControlLayoutRepository.kt`, `CameraOptionsSheet.kt`, `ControlLayoutEditorScreen.kt` |
+| **Local Persistence & Gallery** | Room (`AwwcamDatabase` v1), DataStore Preferences, `MediaStoreRepository` (`Pictures/Awwcam`, `Movies/Awwcam`), `FileProvider` | `AwwcamDatabase.kt`, `AwwcamEntities.kt`, `MediaStoreRepository.kt`, `GalleryScreen.kt`, `PhotoScreen.kt`, `PhotoEditor.kt` |
 | **Optional Cloud Sync** | Android Keystore AES-256-GCM token encryption (`AuthTokenStore`), OkHttp single-flight JWT refresh, WorkManager queue | `AuthTokenStore.kt`, `AwwcamApiService.kt`, `PhotoSyncWorker.kt` |
 
 ---
@@ -28,7 +28,7 @@ The native Android client (`app.awwcam.nativecamera`) is a standalone **Kotlin +
    - `camera`: Fullscreen GLES3 viewfinder, HUD, lens stops, Expert RAW tray, film carousel, shutter deck.
    - `control_layout`: Expert RAW control visibility, ordering, quick-pin, and preset manager (`ControlLayoutEditorScreen`).
    - `gallery`: Local-first photo grid, album filtering, sync status badges (`GalleryScreen`).
-   - `photo/{photoId}`: Non-destructive film re-editor, Before/After wipe comparison, EXIF/storage inspector, MediaStore export, share sheet (`PhotoDetailEditorScreen`).
+   - `photo/{photoId}`: Non-destructive film re-editor, Before/After wipe comparison, EXIF/storage inspector, MediaStore export, share sheet (`PhotoScreen`, `PhotoEditor`).
    - `settings`: Control layout shortcut, permissions dashboard, privacy/geotagging toggles, optional cloud sync sign-in, live Camera2 capability JSON inspector (`SettingsScreen`).
 
 ---
@@ -42,9 +42,9 @@ The native Android client (`app.awwcam.nativecamera`) is a standalone **Kotlin +
 | **Viewfinder** | Single Tap | Focus & meter (`triggerTapToFocus(..., lockAe = false)`) + cyan reticle | `detectTapGestures` (`onTap`) |
 | **Viewfinder** | Long Press | Lock AE/AF (`lockAe = true`) + amber reticle + haptic feedback | `detectTapGestures` (`onLongPress`) |
 | **Viewfinder** | Double Tap | Flip front ↔ rear camera (`flipFrontBackCamera()`) | `detectTapGestures` (`onDoubleTap`) |
-| **Viewfinder** | Pinch | Smooth optical/digital zoom clamped to `lens.zoomRatioRange` | A second finger always means pinch; the gesture can no longer change the mode |
+| **Viewfinder** | Pinch | Smooth optical/digital zoom clamped to `lens.zoomRatioRange` | A second finger always means pinch; the gesture can no longer change the look |
 | **Viewfinder** | Vertical Drag (when focus reticle active) | Adjust EV compensation index step-by-step | One finger, mostly vertical, and `focusTapNorm != null` |
-| **Viewfinder** | Horizontal Swipe | Switch `CaptureMode` (`PHOTO`, `NIGHT`, `HDR`, `PORTRAIT`, `VIDEO`) | One finger, mostly horizontal; ignored while recording |
+| **Viewfinder** | Horizontal Swipe | Next or previous look | One finger, mostly horizontal; ignored while recording |
 | **Shutter Button** | Tap | Single capture (or start/stop video in `VIDEO` mode) | `detectTapGestures` (`onTap`) |
 | **Shutter Button** | Long Press | 4-frame burst MFNR capture (still modes) or toggle recording (`VIDEO` mode) | `detectTapGestures` (`onLongPress`) |
 
@@ -66,7 +66,7 @@ Defined in `ControlLayoutModels.kt` and `ProControlResolver.kt`:
 2. **FOCUS**: `FOCUS_MODE`, `MANUAL_FOCUS_DISTANCE`, `FOCUS_PEAKING`
 3. **WHITE_BALANCE**: `WB_PRESET`, `WB_KELVIN`, `WB_TINT`
 4. **LENS_OPTICS**: `LENS_SWITCHER`, `ZOOM_SLIDER`, `FLASH_MODE`
-5. **IMAGE_FORMAT**: `CAPTURE_FORMAT` (`JPEG` / `HEIF` / `RAW_DNG` / `RAW+JPEG`), `ASPECT_RATIO`, `DATE_STAMP`
+5. **IMAGE_FORMAT**: `CAPTURE_FORMAT` (`JPEG` / `RAW+JPEG`), `ASPECT_RATIO`, `DATE_STAMP`
 6. **IMAGE_PROCESSING**: `FILM_PROFILE`, `FILM_STRENGTH`, `SHARPENING`, `NOISE_REDUCTION`, `HIGHLIGHT_SHADOW_RECOVERY`, `HDR_BRACKETING`, `NIGHT_MULTI_FRAME`
 7. **COMPOSITION**: `GRID_OVERLAY`, `HORIZON_LEVEL`, `LIVE_HISTOGRAM`, `ZEBRA_STRIPES`
 8. **CAPTURE**: `SHUTTER_TIMER`, `BURST_CAPTURE`, `VIDEO_RECORDING`, `MIRROR_FRONT_CAMERA`

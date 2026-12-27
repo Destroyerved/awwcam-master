@@ -1,126 +1,154 @@
+<img src="apps/web/public/icon.svg" width="84" height="84" alt="Awwcam's logo: a camera lens with lashes and a sparkle, on hot pink">
+
 # Awwcam
 
-**A multiplatform creative film & digicam photography ecosystem — native Android camera, touch-first iPhone/iPad Safari PWA, 3-pane Desktop Photography Studio, unified 18-stock film engine, and optional zero-trust cloud sync.**
+Take photos that look like they came from a 2005 digicam or an old roll of film. You pick one of 18 looks, see it live, and shoot. It's free, for Android, iPhone and the web, and your photos never leave your device.
 
-> **Local-first by default:** Camera preview, film rendering, and photo storage run 100% on-device. No account is required, no telemetry is collected, and optional GPS metadata is stripped on upload/export by default.
+**[Try the demo](https://destroyerved.github.io/awwcam-master/app/?demo=1)** · **[Download](https://github.com/Destroyerved/awwcam-master/releases/latest)** · [Website](https://destroyerved.github.io/awwcam-master/) · [Guide](https://destroyerved.github.io/awwcam-master/guide.html)
 
----
+[![The Android app: swiping through the looks, taking a photo, giving it another look afterwards, and the gallery.](docs/images/demo.webp)](https://destroyerved.github.io/awwcam-master/app/?demo=1)
 
-## Download & Releases
+The demo opens in your browser and doesn't ask for your camera. It has two scenes to photograph, and it's the real app.
 
-- **Native Android APK & Releases Page:** [GitHub Releases (`Latest`)](https://github.com/Destroyerved/awwcam-master/releases/latest) — download the native Android APK, self-hosted PWA zip, and `SHA256SUMS.txt`.
-- **Live iPhone, iPad & Desktop Studio PWA:** [https://destroyerved.github.io/awwcam-master/](https://destroyerved.github.io/awwcam-master/) — open in Safari (**Share → Add to Home Screen**) or a desktop browser (**Install**).
+## What you can do with it
 
----
+- **Swipe for a look.** 18 digicams and films, each with its own color, grain, glow and flash. What you see is what you get.
+- **Record video** with the look on it, with sound.
+- **Change your mind later.** Another look, softer light, more grain, a date stamp. The original is always kept.
+- **Use all of your phone's camera.** Ultrawide, telephoto and front camera, zoom, flash, timer, Night, HDR and RAW, as far as your phone has them.
+- **Set it by hand.** Pro mode has ISO, shutter time, focus and white balance.
+- **Pick any shape.** 4:3, square, 9:16 for stories, and movie formats up to very wide.
+- **Edit on a big screen.** On a computer, the web app has a studio for many photos at once.
 
-## Platform Experiences
+![All 18 looks, each on a picture: Cool CCD, Direct Flash, Pocket Color, Low Light, Sunny Compact, Snap JPEG, Sunday 200, Party Flash, Milky Instant, Neon Night 800, Vivid Slide, Lost Roll, Tri-Mono 400, Silver Nocturne, Daylight Natural, Golden 70s, Anamorphic Teal and Prism Shift](docs/images/looks.webp)
 
-### 1. Native Android Camera (`apps/android-native`)
-- **Kotlin + Jetpack Compose + CameraX + Camera2 Interop + OpenGL ES 3.0** (`minSdk 26`, `targetSdk 35`).
-- **Camera-first startup**: Launches straight into a fullscreen live GLES3 film viewfinder with tap-to-focus, long-press AE/AF lock, double-tap front/rear flip, pinch-to-zoom, vertical EV drag, and horizontal capture-mode swipe.
-- **Expert RAW Configurable Control Panel**: 31 controls across 8 categories with 5 built-in presets (`Beginner`, `Street`, `Portrait`, `Night`, `Professional`) plus custom saved presets, per-device layout persistence, and honest Camera2 HAL (`LEGACY`, `LIMITED`, `FULL`, `LEVEL_3`) capability gating.
-- **Computational Photography**: 4-frame Night/MFNR burst alignment with Laplacian anchor selection & ghost rejection, 3-bracket Mertens HDR exposure fusion, local highlight/shadow recovery, and hardware `RAW_SENSOR` Adobe DNG capture via `DngCreator`.
-- **On-Device Darkroom**: Room database + `MediaStore` export (`Pictures/Awwcam`, `Movies/Awwcam`), non-destructive re-editing, Before/After split slider, EXIF inspector, and optional WorkManager background sync.
-- 📖 Read more: [`docs/ANDROID_CAMERA.md`](docs/ANDROID_CAMERA.md)
+## Download
 
-### 2. iPhone & iPad Safari / PWA (`apps/web` — `ios-pwa`)
-- Install directly via **Safari → Share → Add to Home Screen** (no Apple Developer certificate or App Store needed).
-- Touch-first fullscreen viewfinder (`100dvh` with safe-area padding), horizontal swipe profile switcher, filtered Web video recording (up to 3 minutes with video-track validation & MP4→WebM fallback), hardware/digital zoom presets + pinch-to-zoom + lens picker, calibrated tap-to-focus, optional LED torch flash on capture, settings sheet, optional instant-save, idle-fade clean view, offline Service Worker, and IndexedDB v3 storage.
-- **Honest Web API boundaries**: Never fabricates fake RAW DNG or manual ISO/shutter controls unsupported by iOS WebKit; supports Photo Library import and full-resolution Web Share **Save Image / Save Video** export to Apple Photos.
-- 📖 Read more: [`docs/IOS_PWA.md`](docs/IOS_PWA.md)
+| | Get it | Good to know |
+| :--- | :--- | :--- |
+| **Android** 8 and newer | [Awwcam-Android.apk](https://github.com/Destroyerved/awwcam-master/releases/latest/download/Awwcam-Android.apk) | Open the file on your phone. Newer versions install over it |
+| **iPhone, iPad** | [the web app](https://destroyerved.github.io/awwcam-master/app/), in Safari | Share, then **Add to Home Screen**. Do it before your first photos |
+| **Computer** | [the web app](https://destroyerved.github.io/awwcam-master/app/), in any browser | Uses your webcam, or photos you already have |
 
-### 3. Desktop Photography Studio PWA (`apps/web` — `desktop-studio`)
-- Activates automatically on desktop viewports (`>= 1024px`) with **`CAMERA (C)`**, **`STUDIO (E)`**, and **`GALLERY (G)`** workspace modes.
-- **3-Pane Darkroom**: Left Rail (Webcam tether + device switcher, Drag-and-Drop import, Albums & multi-select Filmstrip), Center Stage (WebGL2/Canvas2D engine, Before/After wipe `B`, crop presets + straighten, `FIT`/`100%`/`200%` zoom, Zebra clipping), Right Inspector (live 256-bin RGB/Luma histogram, 18 film stocks + custom variations, Batch Edit, EXIF viewer/editor with GPS privacy toggle, JPEG/PNG/WebP export).
-- 📖 Read more: [`docs/DESKTOP_PWA.md`](docs/DESKTOP_PWA.md)
+Android asks whether your browser may install apps, because the file doesn't come from a store. Every release lists a checksum for each file, and [the changelog](CHANGELOG.md) says what is new.
 
-### 4. Unified Film Engine (`packages/film-profiles`, `packages/image-reference-tests`)
-- **18 calibrated profiles across 8 categories** (`retro`, `analog`, `vintage`, `cinematic`, `disposable`, `black-and-white`, `experimental`, `natural`) — preserving all 6 original CCD digicams (`ccd-01..06`) and 6 original film stocks (`film-07..12`) alongside 6 new curated stocks (`film-13..18`).
-- Single JSON truth (`packages/film-profiles/data/profiles.json`) validated with Zod + JSON Schema Draft-07 and synchronized directly to Android (`apps/android-native/app/src/main/assets/film_profiles.json`).
-- Deterministic synthetic test-chart visual regression (`PSNR > 45 dB`, `0` RMS diff across baseline PNGs).
+Did you have version 2.2.0 or older? Those were test builds, and they stay on the phone as a second app. You can remove it; the photos in your phone's gallery stay.
 
-### 5. Optional Cloud Sync Backend (`apps/backend`, `packages/api-client`)
-- Express + Node `node:sqlite` + Sharp + Local/S3 storage.
-- `scrypt` password hashing, HS256 JWTs (`15m`), opaque SHA-256 refresh token rotation with **reuse-attack family revocation**, strict `user_id` ownership checks, magic-byte & 50 MP decompression-bomb validation, resumable chunked uploads, optimistic concurrency (`409 CONFLICT`), cursor delta sync, and structured security audit logs.
-- 📖 Read more: [`docs/API.md`](docs/API.md) · [`docs/SECURITY.md`](docs/SECURITY.md)
+## On your phone
 
----
+<img src="website/images/app/edit.webp" width="215" align="right" hspace="8" alt="Editing a photo: the row of looks, a strength slider and the date stamp switch">
+<img src="website/images/app/camera.webp" width="215" align="right" hspace="8" alt="The camera: the picture, the row of looks, the modes and a pink shutter button">
 
-## Quick Start (Development)
+- **Swipe the picture**, or tap a look in the row above the shutter.
+- **Tap the look you're using** to make it stronger or softer.
+- **Tap the picture** to focus there, and pinch to zoom.
+- **Hold the shutter** on Android to take a few in a row.
+- **The heart** keeps your favorite looks in front.
 
-Requires **Node.js >= 22.13.0** (for built-in `node:sqlite`). Android builds require **JDK 21** and the **Android SDK (`ANDROID_HOME`)**.
+The top bar has the flash, the timer and the shape of the photo. Its last button opens everything else: date stamp, grid, level, mirrored selfies and the tools to set the camera by hand.
 
-```bash
-npm ci
-npm run build:packages
-npm run dev:web          # Web/PWA + Desktop Studio at http://localhost:5173
+Photos are saved in Awwcam and in your phone's own gallery. [The guide](https://destroyerved.github.io/awwcam-master/guide.html) shows the rest.
+
+<br clear="right">
+
+## On a computer
+
+![The studio in a browser: photos on the left, one photo before and after in the middle, the looks on the right](website/images/studio.webp)
+
+In a wide window the web app has three parts: **Camera**, **Studio** and **Gallery**. In the studio you drop photos in, compare before and after, crop, straighten, give many photos the same look, and export them as JPEG, PNG or WebP. Press `?` for the keyboard shortcuts.
+
+## Your photos are yours
+
+Awwcam develops your photos on your own device. It has no ads, no statistics and no account, and it doesn't load anything from other websites.
+
+The place where you took a photo is only saved if you turn that on, and is taken out when you export from the studio.
+
+If you'd like a backup, you can [run your own server](docs/SERVER.md) and connect the apps to it. Nobody else can see what's on it, except whoever runs that computer. [How the security works](docs/SECURITY.md) has the details.
+
+## What it can't do yet
+
+- Be found in the Play Store or the App Store. You install it from here.
+- Show videos in its own gallery. They're in your phone's gallery, in the album Awwcam.
+- Move photos between your devices without your own server.
+- Record video in the web app on some older iPhones.
+- Use what a phone keeps for its own camera app, such as the full resolution of some sensors.
+
+## How it works
+
+```mermaid
+flowchart LR
+  films["18 looks<br/>one JSON file"]
+  android["Android app<br/>Kotlin, CameraX, OpenGL"]
+  web["Web app<br/>React, WebGL"]
+  server["Your own server<br/>optional"]
+  films --> android
+  films --> web
+  android -. "backup" .-> server
+  web -. "backup" .-> server
 ```
 
-To run the optional sync backend locally:
-
-```bash
-cp apps/backend/.env.example apps/backend/.env
-npm run dev:backend      # Sync API at http://localhost:3000
-```
-
-> Tip: On webcam-free machines, click **Use Demo Sensor** or visit `http://localhost:5173/?sensor=demo`.
-
-### Deploying the PWA & Cutting GitHub Releases
-- **GitHub Pages (Automatic & Free)**: Every push to `main` deploys the PWA automatically via [`.github/workflows/pwa-deploy.yml`](.github/workflows/pwa-deploy.yml) (`https://destroyerved.github.io/awwcam-master/`).
-- **Netlify / Cloudflare Pages / Vercel (Custom Domain)**: Build command `npm run build:web`, publish directory `apps/web/dist` (set `NETLIFY_AUTH_TOKEN` + `NETLIFY_SITE_ID` for automatic Netlify deploys).
-- **GitHub Releases**: Push a version tag matching `package.json` (`git tag -a v2.0.0 -m "Release v2.0.0" && git push public v2.0.0`) to publish APK + PWA web zip + `SHA256SUMS.txt` on GitHub Releases ([`docs/RELEASE.md`](docs/RELEASE.md)).
-
----
-
-## Monorepo Layout
+A look is a set of numbers: colors, a tone curve, grain, glow, vignette and a few flaws. Both apps read the same file and do the same steps on the graphics chip, for the live picture and for the saved photo. That's why a look is the same everywhere, and why the photo matches the viewfinder.
 
 ```text
-apps/
-  android-native/        Native Kotlin + Jetpack Compose + CameraX/Camera2 + GLES3 app
-  web/                   React + Vite PWA (iPhone Touch PWA + Desktop 3-Pane Studio)
-  backend/               Optional Express + node:sqlite + Sharp sync & storage server
-packages/
-  shared-types/          Canonical Zod schemas & TypeScript contracts
-  film-profiles/         18 film/CCD profiles, 8 categories, JSON Schema & Zod validator
-  design-tokens/         Darkroom design tokens -> CSS variables & Kotlin DesignTokens.kt
-  api-client/            Cross-platform Fetch client with single-flight JWT refresh
-  image-reference-tests/ Deterministic film pipeline reference engine & PNG fixtures
-tests/                   Cross-platform API contract, parity, and security audit suites
-scripts/                 Asset sync, profile validation, Gradle wrapper, version bumper
-docs/                    Architecture, platform guides, API spec, security, QA & release docs
+apps/android-native/    the Android app (Kotlin, Jetpack Compose, CameraX, OpenGL ES 3)
+apps/web/               the web app and the studio (React, WebGL 2)
+apps/backend/           the optional server (Express, SQLite)
+packages/film-profiles/ the 18 looks and their pictures
+packages/design-tokens/ colors, sizes and fonts for both apps
+packages/               types, the client for the server, and reference pictures for the tests
+website/                the website, with its pictures and its tests
+tests/                  tests that span the apps, the server and the documentation
+scripts/                the website, versions, signing and release checks
 ```
 
----
+More in the docs: [the architecture](docs/ARCHITECTURE.md), [the Android camera](docs/ANDROID_CAMERA.md), the web app [on iPhone](docs/IOS_PWA.md) and [on a computer](docs/DESKTOP_PWA.md), [permissions](docs/PERMISSIONS.md), [phones and browsers](docs/DEVICE_COMPATIBILITY.md) and [the server's API](docs/API.md).
 
-## Quality Gates & Commands
+## Build it yourself
 
-| Command | Purpose |
-| --- | --- |
-| `npm run typecheck` | Builds shared packages and typechecks Web, Backend, and Reference Tests |
-| `npm run lint` | Runs ESLint across workspaces & scripts (`--max-warnings=0`) |
-| `node scripts/validate-profiles.mjs --check-sync --require-all-categories` | Validates all 18 profiles, 8 categories, and byte-parity with Android assets |
-| `node scripts/sync-shared-assets.mjs --check` | Verifies Android `film_profiles.json` and `DesignTokens.kt` are in sync |
-| `npm run test:packages` | Runs `@awwcam/film-profiles`, `@awwcam/image-reference-tests`, and `@awwcam/api-client` |
-| `npm run test:backend` | Runs Express/SQLite auth, security, upload, album, sync, and audit suites |
-| `npm run test:web` | Runs Web/PWA & Desktop Studio unit and integration tests |
-| `npm run test:contracts` | Runs cross-platform HTTP contract, parity, and security audit suites (`tests/`) |
-| `npm run android:test` | Runs native Android JVM unit tests (`:app:testDebugUnitTest`) |
-| `npm run android:lint` | Runs Android Lint (`:app:lintDebug`) |
-| `npm run android:debug` | Assembles debug APK (`apps/android-native/app/build/outputs/apk/debug/app-debug.apk`) |
+You need [Node.js](https://nodejs.org) 22.13 or newer. For the Android app you also need JDK 21 and the Android SDK.
 
----
+```bash
+git clone https://github.com/Destroyerved/awwcam-master.git
+cd awwcam-master
+npm install
+npm run dev:web
+```
 
-## Documentation Index
+| Command | What it does |
+| :--- | :--- |
+| `npm run dev:web` | starts the web app at `http://localhost:5173`. Add `?demo=1` to use the demo camera |
+| `npm run android:debug` | builds a test version of the Android app |
+| `npm run dev:backend` | starts the server at `http://localhost:3000` |
+| `npm run build:site` | builds the website with the web app inside, in `website/dist` |
+| `npm test` | runs the tests of the web app, the packages and the server |
+| `npm run android:test` | runs the tests of the Android app |
+| `npm run typecheck`, `npm run lint` | check the types and the style of the code |
 
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Monorepo architecture and single-source-of-truth design
-- [`docs/ANDROID_CAMERA.md`](docs/ANDROID_CAMERA.md) — Native Android CameraX/Camera2, Expert RAW controls, computational imaging & GLES3
-- [`docs/IOS_PWA.md`](docs/IOS_PWA.md) — iPhone/iPad Safari PWA architecture, WebKit boundaries & Photos export
-- [`docs/DESKTOP_PWA.md`](docs/DESKTOP_PWA.md) — 3-pane Desktop Photography Studio, batch editing, histogram, EXIF & shortcuts
-- [`docs/PERMISSIONS.md`](docs/PERMISSIONS.md) — Request-once contextual permission state machines across Android & Web
-- [`docs/API.md`](docs/API.md) — REST API specification, JWT rotation, resumable uploads & delta sync
-- [`docs/SECURITY.md`](docs/SECURITY.md) — Threat model, cryptography, upload hardening, EXIF privacy & audit logs
-- [`docs/DEVICE_COMPATIBILITY.md`](docs/DEVICE_COMPATIBILITY.md) — Camera2 HAL tiers, Safari constraints & physical device QA checklist
-- [`docs/RELEASE.md`](docs/RELEASE.md) — Versioning, GitHub Actions CI/CD, Android signing & PWA deployment
-- [`FEATURE_STATUS.md`](FEATURE_STATUS.md) — Verification matrix separating automated-test proof vs physical-hardware pending checks
-- [`ROADMAP.md`](ROADMAP.md) — Milestone progress and post-release hardening plan
-- [`docs/INTEGRATION_STATUS.md`](docs/INTEGRATION_STATUS.md) — Cross-module integration checkpoints
+GitHub runs all of this [on every push](.github/workflows/ci.yml), and puts the website online when it passes.
+
+### Making a release
+
+1. In [CHANGELOG.md](CHANGELOG.md), describe what's new under `## Next version`.
+2. Set the version. This also gives that section its number and date.
+
+   ```bash
+   npm run set-version 2.3.0
+   ```
+
+3. Commit it, tag it, and push both:
+
+   ```bash
+   git commit -am "Release 2.3.0"
+   git tag v2.3.0
+   git push origin main v2.3.0
+   ```
+
+GitHub then runs the tests, signs the Android app, updates the previous version to it on an emulator, takes a photo with it, and publishes everything with the notes from the changelog. If anything fails, nothing is published.
+
+To try it without publishing, open **Actions**, then **Release**, and press **Run workflow**. [Releases and signing](docs/RELEASE.md) explains the signing key.
+
+## Made by
+
+[Ved Sharma](https://github.com/Destroyerved) and [Harsheell](https://github.com/harsheellhu).
+
+Found a problem, or have an idea for a look? [Open an issue](https://github.com/Destroyerved/awwcam-master/issues). For a security problem, see [SECURITY.md](SECURITY.md).
