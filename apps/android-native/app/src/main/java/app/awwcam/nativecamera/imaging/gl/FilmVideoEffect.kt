@@ -105,6 +105,12 @@ internal class FilmVideoProcessor : SurfaceProcessor {
                 display, config, surface, intArrayOf(EGL14.EGL_NONE), 0
             )
             check(eglSurface != EGL14.EGL_NO_SURFACE) { "No EGL surface for the video encoder" }
+            // The encoder takes no frames between clips. Replace the waiting frame then: blocking
+            // this thread would keep the encoder from closing and the next clip without picture.
+            if (EGL14.eglMakeCurrent(display, eglSurface, eglSurface, context)) {
+                EGL14.eglSwapInterval(display, 0)
+            }
+            makeCurrent(idleSurface)
             outputs[output] = eglSurface
         }
     }
