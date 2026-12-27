@@ -219,7 +219,7 @@ private fun LookTab(
     val hasLook = recipe.filmStrength > 0f
     val start = remember { if (hasLook) looks.indexOf(current).coerceAtLeast(0) else 0 }
 
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         LazyRow(
             state = rememberLazyListState(initialFirstVisibleItemIndex = start),
             contentPadding = PaddingValues(horizontal = 14.dp),
