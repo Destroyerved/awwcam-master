@@ -48,6 +48,13 @@ The native Android client (`app.awwcam.nativecamera`) is a standalone **Kotlin +
 | **Shutter Button** | Tap | Single capture (or start/stop video in `VIDEO` mode) | `detectTapGestures` (`onTap`) |
 | **Shutter Button** | Long Press | 4-frame burst MFNR capture (still modes) or toggle recording (`VIDEO` mode) | `detectTapGestures` (`onLongPress`) |
 
+### Picture Format on Screen
+
+- The viewfinder always shows the whole picture in the shape it will be saved in, between the top bar and the capture controls (`ViewfinderGeometry.fit`). Tall formats such as 16:9 get side margins instead of running under the controls.
+- The format button in the top bar offers 4:3, 3:2, 16:9, 1:1 and 4:5. **More** opens every other format. The button is off while a clip is recording.
+- Photos and videos remember their own format. Videos are cut to it by the CameraX `ViewPort`, photos after capture.
+- A film brings its own format until one is picked by hand. From then on the picked format stays when the film changes.
+
 ---
 
 ## 4. Expert RAW Configurable Control Architecture
