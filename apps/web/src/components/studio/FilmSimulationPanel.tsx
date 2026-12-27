@@ -25,7 +25,7 @@ export const FilmSimulationPanel: FC<FilmSimulationPanelProps> = ({ onRecipeChan
       {/* 1. Film & CCD Catalog (All 18 profiles, 8 categories, favorites, custom variations) */}
       <div className="space-y-2">
         <h4 className="text-xs font-bold text-gray-300 border-b border-white/10 pb-1.5">
-          Film &amp; CCD stocks
+          Looks
         </h4>
         <DigicamCollectionList compact />
       </div>
@@ -34,7 +34,7 @@ export const FilmSimulationPanel: FC<FilmSimulationPanelProps> = ({ onRecipeChan
       <div className="space-y-2.5 border-t border-white/10 pt-3">
         <div className="flex items-center justify-between">
           <h4 className="text-xs font-bold text-gray-300">
-            Exposure &amp; tone grading
+            Light
           </h4>
           <button
             type="button"
@@ -168,7 +168,7 @@ export const FilmSimulationPanel: FC<FilmSimulationPanelProps> = ({ onRecipeChan
 
         {/* Quick Color Treatment Switch */}
         <div className="pt-1 flex items-center justify-between gap-2 text-xs">
-          <span className="text-gray-400">Color treatment</span>
+          <span className="text-gray-400">Color</span>
           <div className="flex items-center gap-1">
             {(['none', 'monochrome', 'duotone'] as const).map((t) => (
               <button
@@ -184,7 +184,7 @@ export const FilmSimulationPanel: FC<FilmSimulationPanelProps> = ({ onRecipeChan
  : 'border-white/10 text-gray-400 hover:text-white'
  } rounded-xl`}
               >
-                {t}
+                {{ none: 'Full', monochrome: 'None', duotone: 'Two tones' }[t]}
               </button>
             ))}
           </div>

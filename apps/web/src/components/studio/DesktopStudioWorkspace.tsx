@@ -937,8 +937,8 @@ export const DesktopStudioWorkspace: FC = () => {
             className="grid shrink-0 grid-cols-4 border-b border-white/10"
           >
             {([
-              ['film', 'Film'],
-              ['batch', `Batch (${selectedFilmstripIds.length})`],
+              ['film', 'Look'],
+              ['batch', selectedFilmstripIds.length ? `Several (${selectedFilmstripIds.length})` : 'Several'],
               ['exif', 'Info'],
               ['export', 'Export'],
             ] as const).map(([tabId, label]) => (

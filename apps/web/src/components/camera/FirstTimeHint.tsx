@@ -1,4 +1,6 @@
 import { useEffect, useCallback, type FC } from 'react';
+import { isDemoCamera } from '../../capture/demoCamera';
+import { useCameraStore } from '../../stores/cameraStore';
 import { useUIStore } from '../../stores/uiStore';
 
 export interface FirstTimeHintProps {
@@ -8,6 +10,8 @@ export interface FirstTimeHintProps {
 
 export const FirstTimeHint: FC<FirstTimeHintProps> = ({ onDismiss, className = '' }) => {
   const { hasSeenFirstTimeHint, setHasSeenFirstTimeHint } = useUIStore();
+  // The demo has a message of its own in this place, so this one goes below it
+  const showsDemo = useCameraStore((state) => isDemoCamera(state.activeDeviceId));
 
   const handleDismiss = useCallback(() => {
     setHasSeenFirstTimeHint(true);
@@ -35,23 +39,17 @@ export const FirstTimeHint: FC<FirstTimeHintProps> = ({ onDismiss, className = '
       aria-live="polite"
       aria-label="First-time guidance"
       data-testid="first-time-hint"
-      className={`pointer-events-auto flex items-center justify-between gap-3 px-3.5 py-2 bg-gray-950/95 border border-gray-700 text-gray-200 text-xs shadow-scrim-lg backdrop-blur-md animate-in fade-in slide-in-from-bottom-2 duration-200 max-w-sm mx-auto ${className} rounded-xl`}
+      className={`pointer-events-auto mx-auto flex w-fit items-center gap-1 rounded-full bg-blush py-1 pl-4 pr-1 text-sm font-semibold text-ink shadow-xl duration-200 animate-in fade-in ${
+        showsDemo ? 'mt-12' : ''
+      } ${className}`}
     >
-      <div className="flex items-center space-x-2">
-        <span className="text-gray-200 font-bold text-xs" aria-hidden="true">
-          ✦
-        </span>
-        <span className="text-xs font-medium text-gray-200">
-          Swipe the picture to change the look
-        </span>
-      </div>
-
+      <span>Swipe the picture to change the look</span>
       <button
         type="button"
         onClick={handleDismiss}
         data-testid="dismiss-first-time-hint-btn"
         aria-label="Dismiss hint"
-        className="text-gray-400 hover:text-white px-1 py-0.5 text-xs transition-fade-120 cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-gray-300"
+        className="cursor-pointer rounded-full px-3 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ink"
       >
         ✕
       </button>
