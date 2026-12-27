@@ -148,7 +148,9 @@ export function Experience({ version }: { version: string | null }) {
       update();
     };
 
-    void (async () => {
+    let losses = 0;
+    const start = async () => {
+      const before = losses;
       const font = getComputedStyle(root).getPropertyValue('--font-display');
       // The list ends with a stand-in made from Arial, which phones don't have. Waiting for it would fail there.
       const lettering = document.fonts.load(`800 20px ${font.split(',')[0]}`).catch(() => {});
@@ -165,17 +167,36 @@ export function Experience({ version }: { version: string | null }) {
             onReady: () => (root.dataset.stage = 'on'),
           },
         });
-        if (gone) return made.dispose();
+        if (gone || losses > before) return made.dispose();
         stage.current = made;
         picked.current();
         tour = -2;
         measure();
       } catch (error) {
         // Without WebGL the page stays a normal page with a picture
+        if (losses > before) return;
         console.warn(error);
         root.dataset.stage = 'off';
       }
-    })();
+    };
+    void start();
+
+    // Phones that run out of memory take the graphics away from a page, and give them back later
+    const onLost = (event: Event) => {
+      event.preventDefault();
+      losses++;
+      stage.current?.dispose();
+      stage.current = null;
+      setStuck(0);
+      if (losses < 3) delete root.dataset.stage;
+      else root.dataset.stage = 'off';
+    };
+    const onRestored = () => {
+      if (losses < 3) void start();
+    };
+    target.addEventListener('webglcontextlost', onLost);
+    target.addEventListener('webglcontextrestored', onRestored);
+
     const observer = new ResizeObserver(measure);
     observer.observe(target);
     observer.observe(document.body);
@@ -185,6 +206,8 @@ export function Experience({ version }: { version: string | null }) {
     return () => {
       gone = true;
       observer.disconnect();
+      target.removeEventListener('webglcontextlost', onLost);
+      target.removeEventListener('webglcontextrestored', onRestored);
       window.removeEventListener('scroll', update);
       document.removeEventListener('visibilitychange', update);
       stage.current?.dispose();
