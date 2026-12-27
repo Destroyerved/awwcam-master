@@ -83,4 +83,14 @@ describe('baseFragmentShader', () => {
     expect(baseFragmentShader).toContain('duotoneColor = mix(u_midtoneColor, u_highlightColor, (L - 0.5) * 2.0);');
     expect(baseFragmentShader).toContain('fragColor = vec4(finalColorRgb, color.a);');
   });
+
+  it('sharpens the detail of the camera picture, not the color change of the look', () => {
+    expect(baseFragmentShader).toContain('(rawSensorRgb - blur) * u_digicamSharpening');
+    expect(baseFragmentShader).not.toContain('(color.rgb - blur)');
+  });
+
+  it('shrinks the blocks of the JPEG effect along with a small preview', () => {
+    expect(baseFragmentShader).toContain('float previewScale = min(max(u_resolution.x, u_resolution.y) / 1440.0, 1.0);');
+    expect(baseFragmentShader).toContain('if (blockSize > 1.0)');
+  });
 });

@@ -142,8 +142,14 @@ void main() {
       tc = tc + cc * distSq * (u_digicamLensDistortion * 0.8);
     }
     if (u_digicamJpegStrength > 0.0001) {
-      vec2 gridRes = u_resolution / (1.0 + (u_digicamJpegStrength * 3.0));
-      tc = floor(tc * gridRes) / gridRes;
+      // The live preview has fewer pixels than the photo, so its blocks shrink along with it.
+      // Otherwise the preview would look much coarser than what is saved.
+      float previewScale = min(max(u_resolution.x, u_resolution.y) / 1440.0, 1.0);
+      float blockSize = (1.0 + u_digicamJpegStrength * 3.0) * previewScale;
+      if (blockSize > 1.0) {
+        vec2 gridRes = u_resolution / blockSize;
+        tc = floor(tc * gridRes) / gridRes;
+      }
     }
   }
 
@@ -214,14 +220,15 @@ void main() {
     // 6. Highlight & Shadow Clipping / Response
     color.rgb = clamp(color.rgb, max(0.0, u_digicamShadowClip), min(1.0, u_digicamHighlightClip));
 
-    // 7. Unsharp Mask Sharpening
+    // 7. Unsharp Mask Sharpening. Detail is measured in the camera picture before the look is
+    // applied; measured against the finished colours, every colour change would count as detail.
     if (u_digicamSharpening > 0.0) {
-      vec3 s0 = texture(u_videoTexture, clamp(v_texCoord + vec2(u_texelSize.x, 0.0), 0.0, 1.0)).rgb;
-      vec3 s1 = texture(u_videoTexture, clamp(v_texCoord - vec2(u_texelSize.x, 0.0), 0.0, 1.0)).rgb;
-      vec3 s2 = texture(u_videoTexture, clamp(v_texCoord + vec2(0.0, u_texelSize.y), 0.0, 1.0)).rgb;
-      vec3 s3 = texture(u_videoTexture, clamp(v_texCoord - vec2(0.0, u_texelSize.y), 0.0, 1.0)).rgb;
+      vec3 s0 = texture(u_videoTexture, clamp(tc + vec2(u_texelSize.x, 0.0), 0.0, 1.0)).rgb;
+      vec3 s1 = texture(u_videoTexture, clamp(tc - vec2(u_texelSize.x, 0.0), 0.0, 1.0)).rgb;
+      vec3 s2 = texture(u_videoTexture, clamp(tc + vec2(0.0, u_texelSize.y), 0.0, 1.0)).rgb;
+      vec3 s3 = texture(u_videoTexture, clamp(tc - vec2(0.0, u_texelSize.y), 0.0, 1.0)).rgb;
       vec3 blur = (s0 + s1 + s2 + s3) * 0.25;
-      color.rgb += (color.rgb - blur) * u_digicamSharpening * 2.0;
+      color.rgb += (rawSensorRgb - blur) * u_digicamSharpening * 0.75;
     }
 
     // 8. Digicam Sensor Noise
