@@ -38,6 +38,23 @@ jobs:
         run: npm run build:site
       - run: npm run test:site
 
+  showcase:
+    name: Interactive website
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/showcase
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/showcase/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+
   server:
     name: Sync server and contracts
     runs-on: ubuntu-latest

@@ -9,6 +9,7 @@ export default tseslint.config(
       '**/build/**',
       'apps/android-native/**',
       'apps/web/dev-dist/**',
+      '**/.next/**',
       '**/*.d.ts',
     ],
   },

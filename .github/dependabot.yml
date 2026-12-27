@@ -15,6 +15,19 @@ updates:
         update-types: ['version-update:semver-major']
     open-pull-requests-limit: 5
 
+  # The interactive website is a project of its own, with its own package-lock.json
+  - package-ecosystem: npm
+    directory: /apps/showcase
+    schedule:
+      interval: monthly
+    groups:
+      showcase-npm-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+    open-pull-requests-limit: 2
+
   - package-ecosystem: gradle
     directory: /apps/android-native
     schedule:
