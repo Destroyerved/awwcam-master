@@ -3,6 +3,8 @@
 ## Next version
 
 - **New:** a second, interactive website. It's a 3D digital camera that you scroll into, dress up with stickers and charms, and take pictures with, and it has a photobooth. The whole page runs on the app's own looks: https://awwcam.vercel.app
+- **Fixed:** on Android phones, the interactive website stayed an empty pink page, without its 3D camera.
+- **Changed:** the interactive website scrolls more smoothly, starts faster, and keeps up on slower phones.
 
 ## 2.3.0, 27 December 2026
 

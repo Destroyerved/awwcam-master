@@ -56,6 +56,7 @@ scripts/        the copying
 ## Good to know
 
 - **Privacy:** the photobooth works in the browser. Pictures aren't uploaded, and the camera switches off when you close the curtain. There's no tracking and there are no cookies.
-- **Slow computers:** the site lowers the sharpness of the 3D scene until it runs smoothly, and stops drawing while you can't see it.
+- **Slow phones and computers:** the site lowers the sharpness of the 3D scene until it runs smoothly, and stops drawing while you can't see it. If a phone takes the graphics memory away, the camera comes back by itself.
+- **Scrolling:** on computers the page glides, with [Lenis](https://github.com/darkroomengineering/lenis). Phones scroll the way they always do.
 - **Without 3D graphics:** it's a normal page with pictures. If someone has asked their device for less motion, the camera stands still.
 - **The version number** at the download button comes from the newest release on GitHub, and is looked up once an hour.
