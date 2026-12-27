@@ -1,4 +1,7 @@
 import { useEffect, useState, type FC } from 'react';
+import { isDemoCamera } from '../capture/demoCamera';
+import { useCameraStore } from '../stores/cameraStore';
+import { useCaptureStore } from '../stores/captureStore';
 import { useUIStore } from '../stores/uiStore';
 import { isIosDevice, isNativeApp, isStandaloneDisplay } from './platform';
 
@@ -27,11 +30,17 @@ function writeDismissed(): void {
 
 /**
  * Invites the user to install Awwcam on the home screen.
+ * A phone sees it on the camera right after the swipe hint, because an iPhone keeps the photos taken
+ * in Safari apart from those of the installed app. The demo is left alone.
  * iOS has no install API, so Safari users get Share → Add to Home Screen instructions;
  * Chromium browsers get a one-tap INSTALL button.
  */
 export const InstallHint: FC = () => {
   const currentScreen = useUIStore((state) => state.currentScreen);
+  const swipeHintDone = useUIStore((state) => state.hasSeenFirstTimeHint);
+  const somethingIsOpen = useUIStore((state) => state.activePanel === 'gallery' || state.activeSidebar !== 'none');
+  const showsPhoto = useCaptureStore((state) => state.flowState !== 'idle');
+  const showsDemo = useCameraStore((state) => isDemoCamera(state.activeDeviceId));
   const [dismissed, setDismissed] = useState(readDismissed);
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
 
@@ -52,8 +61,10 @@ export const InstallHint: FC = () => {
 
   const ios = isIosDevice();
   const canOffer = ios || installEvent !== null;
+  const isPhone = ios || (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches);
+  const onCamera = currentScreen === 'camera' && isPhone && swipeHintDone && !showsDemo && !somethingIsOpen && !showsPhoto;
 
-  if (dismissed || !canOffer || currentScreen !== 'landing' || isStandaloneDisplay() || isNativeApp()) {
+  if (dismissed || !canOffer || !(currentScreen === 'landing' || onCamera) || isStandaloneDisplay() || isNativeApp()) {
     return null;
   }
 
@@ -74,25 +85,25 @@ export const InstallHint: FC = () => {
       role="dialog"
       aria-label="Install Awwcam"
       data-testid="install-hint"
-      className="fixed left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-2rem)] max-w-sm flex items-start gap-3 px-3.5 py-3 bg-background/95 border border-white/15 rounded-lg text-foreground shadow-2xl backdrop-blur-xl animate-in fade-in slide-in-from-bottom-2 duration-200"
-      style={{ bottom: 'calc(env(safe-area-inset-bottom) + 5.5rem)' }}
+      className="fixed left-1/2 z-[60] flex w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 items-start gap-3 rounded-3xl bg-blush py-3.5 pl-4 pr-2 text-ink shadow-2xl duration-200 animate-in fade-in"
+      style={onCamera ? { top: 'calc(env(safe-area-inset-top) + 4.5rem)' } : { bottom: 'calc(env(safe-area-inset-bottom) + 5.5rem)' }}
     >
-      <img src={`${import.meta.env.BASE_URL}pwa-64x64.png`} alt="" className="w-10 h-10 rounded-lg shrink-0" />
+      <img src={`${import.meta.env.BASE_URL}pwa-64x64.png`} alt="" className="h-11 w-11 shrink-0 rounded-xl" />
 
       <div className="flex-1 min-w-0">
-        <p className="text-xs font-bold">Install Awwcam</p>
+        <p className="text-sm font-bold">{ios ? 'Put Awwcam on your home screen' : 'Install Awwcam'}</p>
         {ios ? (
-          <p data-testid="install-hint-ios-steps" className="mt-1 text-xs leading-snug text-gray-300">
-            Tap <span className="font-semibold text-white">Share</span>{' '}
+          <p data-testid="install-hint-ios-steps" className="mt-1 text-[13px] leading-snug">
+            Tap <span className="font-bold">Share</span>{' '}
             <svg viewBox="0 0 16 16" className="inline w-3.5 h-3.5 -mt-0.5 fill-none stroke-current stroke-[1.5]" aria-hidden="true">
               <path d="M8 10V2M5 4.5 8 1.5l3 3M3.5 7H3v7.5h10V7h-.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>{' '}
-            then <span className="font-semibold text-white">Add to Home Screen</span>. It opens full screen,
-            works offline and keeps your photos on this phone.
+            then <span className="font-bold">Add to Home Screen</span>. Best before your first
+            photos: the ones you take here stay in Safari.
           </p>
         ) : (
-          <p className="mt-1 text-xs leading-snug text-gray-300">
-            Full screen, works offline and keeps your photos on this device.
+          <p className="mt-1 text-[13px] leading-snug">
+            It opens full screen and works without internet.
           </p>
         )}
         {!ios && (
@@ -100,7 +111,7 @@ export const InstallHint: FC = () => {
             type="button"
             onClick={install}
             data-testid="install-hint-install-btn"
-            className="mt-2 px-3 py-1.5 bg-foreground text-black text-[13px] font-bold rounded-lg cursor-pointer"
+            className="mt-2.5 cursor-pointer rounded-full bg-accent-deep px-4 py-2 text-[13px] font-bold text-white outline-none focus-visible:ring-2 focus-visible:ring-ink"
           >
             Install
           </button>
@@ -112,7 +123,7 @@ export const InstallHint: FC = () => {
         onClick={dismiss}
         data-testid="install-hint-dismiss-btn"
         aria-label="Dismiss install hint"
-        className="text-gray-400 hover:text-white px-1 text-xs cursor-pointer"
+        className="cursor-pointer rounded-full px-3 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ink"
       >
         ✕
       </button>

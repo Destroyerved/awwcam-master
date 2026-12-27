@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { InstallHint } from './InstallHint';
+import { DEMO_CAMERAS } from '../capture/demoCamera';
+import { useCameraStore } from '../stores/cameraStore';
+import { useCaptureStore } from '../stores/captureStore';
 import { useUIStore } from '../stores/uiStore';
 
 const IPHONE_UA =
@@ -21,6 +24,7 @@ describe('InstallHint', () => {
     localStorage.clear();
     useUIStore.getState().resetUI();
     useUIStore.setState({ currentScreen: 'landing' });
+    useCameraStore.setState({ activeDeviceId: null });
     setStandalone(false);
   });
 
@@ -46,12 +50,36 @@ describe('InstallHint', () => {
     expect(screen.queryByTestId('install-hint')).not.toBeInTheDocument();
   });
 
-  it('only appears on the landing screen', () => {
+  it('shows on the camera of an iPhone once the swipe hint is gone', () => {
     setUserAgent(IPHONE_UA);
-    useUIStore.setState({ currentScreen: 'camera' });
+    useUIStore.setState({ currentScreen: 'camera', hasSeenFirstTimeHint: false });
     render(<InstallHint />);
-
     expect(screen.queryByTestId('install-hint')).not.toBeInTheDocument();
+
+    act(() => useUIStore.setState({ hasSeenFirstTimeHint: true }));
+    expect(screen.getByTestId('install-hint')).toHaveTextContent('Best before your first photos');
+  });
+
+  it('stays away from the demo, the gallery and the photo you just took', () => {
+    setUserAgent(IPHONE_UA);
+    useUIStore.setState({ currentScreen: 'camera', hasSeenFirstTimeHint: true });
+    render(<InstallHint />);
+    const hint = () => screen.queryByTestId('install-hint');
+    expect(hint()).toBeInTheDocument();
+
+    act(() => useCameraStore.setState({ activeDeviceId: DEMO_CAMERAS[0]!.deviceId }));
+    expect(hint()).not.toBeInTheDocument();
+    act(() => useCameraStore.setState({ activeDeviceId: 'back' }));
+    expect(hint()).toBeInTheDocument();
+
+    act(() => useUIStore.setState({ activePanel: 'gallery' }));
+    expect(hint()).not.toBeInTheDocument();
+    act(() => useUIStore.setState({ activePanel: 'none' }));
+
+    act(() => useCaptureStore.setState({ flowState: 'reviewing' }));
+    expect(hint()).not.toBeInTheDocument();
+    act(() => useCaptureStore.setState({ flowState: 'idle' }));
+    expect(hint()).toBeInTheDocument();
   });
 
   it('remembers dismissal across visits', () => {
