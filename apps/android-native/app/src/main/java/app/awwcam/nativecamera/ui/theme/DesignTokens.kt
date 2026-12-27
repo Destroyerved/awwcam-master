@@ -10,21 +10,24 @@ import androidx.compose.ui.unit.dp
 
 object DesignTokens {
     object Colors {
-        val BgCanvas: Color = Color(0xFF0A0A0A)
-        val BgSurface: Color = Color(0xFF141412)
-        val BgSurfaceElevated: Color = Color(0xFF1E1E1C)
-        val BgSurfaceOverlay: Color = Color(0xFF2A2A26)
-        val BorderSubtle: Color = Color(0xFF2E2E2A)
-        val BorderStrong: Color = Color(0xFF474742)
-        val TextPrimary: Color = Color(0xFFF5F5F0)
-        val TextSecondary: Color = Color(0xFFB0B0A8)
-        val TextMuted: Color = Color(0xFF8A8A82)
-        val AccentShutter: Color = Color(0xFFE8492A)
-        val AccentFilmAmber: Color = Color(0xFFF59E0B)
-        val AccentHudCyan: Color = Color(0xFF00F0FF)
-        val StatusSuccess: Color = Color(0xFF22C55E)
-        val StatusWarning: Color = Color(0xFFF59E0B)
-        val StatusDanger: Color = Color(0xFFEF4444)
+        val BgCanvas: Color = Color(0xFF0D070A)
+        val BgSurface: Color = Color(0xFF1A0F15)
+        val BgSurfaceElevated: Color = Color(0xFF281821)
+        val BgSurfaceOverlay: Color = Color(0xFF3A2430)
+        val BorderSubtle: Color = Color(0xFF3D2733)
+        val BorderStrong: Color = Color(0xFF6E4C5D)
+        val TextPrimary: Color = Color(0xFFFFF3F7)
+        val TextSecondary: Color = Color(0xFFDCC3CE)
+        val TextMuted: Color = Color(0xFFAB8E9B)
+        val AccentPink: Color = Color(0xFFFF2E7E)
+        val AccentPinkDeep: Color = Color(0xFFE0115F)
+        val AccentBlush: Color = Color(0xFFFFD3E3)
+        val AccentButter: Color = Color(0xFFFFE07A)
+        val AccentIce: Color = Color(0xFFA9E5FF)
+        val Ink: Color = Color(0xFF2B0716)
+        val StatusSuccess: Color = Color(0xFF6EE7A8)
+        val StatusWarning: Color = Color(0xFFFFC45C)
+        val StatusDanger: Color = Color(0xFFFF5C5C)
     }
 
     object Spacing {
@@ -39,9 +42,9 @@ object DesignTokens {
 
     object Radius {
         val None: Dp = 0.dp
-        val Sm: Dp = 2.dp
-        val Md: Dp = 6.dp
-        val Lg: Dp = 12.dp
+        val Sm: Dp = 10.dp
+        val Md: Dp = 16.dp
+        val Lg: Dp = 24.dp
         val Pill: Dp = 9999.dp
     }
 
@@ -54,8 +57,7 @@ object DesignTokens {
     }
 
     object Typography {
-        const val FontSans: String = "Inter"
-        const val FontHud: String = "Barlow Condensed"
-        const val FontMono: String = "JetBrains Mono"
+        const val FontDisplay: String = "Unbounded"
+        const val FontSans: String = "Figtree"
     }
 }

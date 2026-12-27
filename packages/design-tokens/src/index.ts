@@ -1,68 +1,24 @@
-export interface DesignTokens {
+// Made from tokens.json by scripts/sync-shared-assets.mjs. Do not edit.
+export const DESIGN_TOKENS = {
   color: {
-    bgCanvas: string;
-    bgSurface: string;
-    bgSurfaceElevated: string;
-    bgSurfaceOverlay: string;
-    borderSubtle: string;
-    borderStrong: string;
-    textPrimary: string;
-    textSecondary: string;
-    textMuted: string;
-    accentShutter: string;
-    accentFilmAmber: string;
-    accentHudCyan: string;
-    statusSuccess: string;
-    statusWarning: string;
-    statusDanger: string;
-  };
-  spacing: {
-    xs: number;
-    sm: number;
-    md: number;
-    lg: number;
-    xl: number;
-    xxl: number;
-    minTouchTargetDp: number;
-  };
-  radius: {
-    none: number;
-    sm: number;
-    md: number;
-    lg: number;
-    pill: number;
-  };
-  typography: {
-    fontSans: string;
-    fontHud: string;
-    fontMono: string;
-  };
-  motion: {
-    fadeFastMs: number;
-    fadeMs: number;
-    viewfinderMs: number;
-    shutterMs: number;
-    snapMs: number;
-  };
-}
-
-export const DESIGN_TOKENS: DesignTokens = {
-  color: {
-    bgCanvas: '#0A0A0A',
-    bgSurface: '#141412',
-    bgSurfaceElevated: '#1E1E1C',
-    bgSurfaceOverlay: '#2A2A26',
-    borderSubtle: '#2E2E2A',
-    borderStrong: '#474742',
-    textPrimary: '#F5F5F0',
-    textSecondary: '#B0B0A8',
-    textMuted: '#8A8A82',
-    accentShutter: '#E8492A',
-    accentFilmAmber: '#F59E0B',
-    accentHudCyan: '#00F0FF',
-    statusSuccess: '#22C55E',
-    statusWarning: '#F59E0B',
-    statusDanger: '#EF4444',
+    bgCanvas: '#0D070A',
+    bgSurface: '#1A0F15',
+    bgSurfaceElevated: '#281821',
+    bgSurfaceOverlay: '#3A2430',
+    borderSubtle: '#3D2733',
+    borderStrong: '#6E4C5D',
+    textPrimary: '#FFF3F7',
+    textSecondary: '#DCC3CE',
+    textMuted: '#AB8E9B',
+    accentPink: '#FF2E7E',
+    accentPinkDeep: '#E0115F',
+    accentBlush: '#FFD3E3',
+    accentButter: '#FFE07A',
+    accentIce: '#A9E5FF',
+    ink: '#2B0716',
+    statusSuccess: '#6EE7A8',
+    statusWarning: '#FFC45C',
+    statusDanger: '#FF5C5C',
   },
   spacing: {
     xs: 4,
@@ -75,15 +31,14 @@ export const DESIGN_TOKENS: DesignTokens = {
   },
   radius: {
     none: 0,
-    sm: 2,
-    md: 6,
-    lg: 12,
+    sm: 10,
+    md: 16,
+    lg: 24,
     pill: 9999,
   },
   typography: {
-    fontSans: 'Inter',
-    fontHud: 'Barlow Condensed',
-    fontMono: 'JetBrains Mono',
+    fontDisplay: 'Unbounded',
+    fontSans: 'Figtree',
   },
   motion: {
     fadeFastMs: 120,
@@ -92,4 +47,6 @@ export const DESIGN_TOKENS: DesignTokens = {
     shutterMs: 220,
     snapMs: 280,
   },
-};
+} as const;
+
+export type DesignTokens = typeof DESIGN_TOKENS;

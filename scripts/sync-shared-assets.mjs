@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Syncs canonical multiplatform assets into the native Android project:
+ * Writes the files that are made from shared sources:
  *   1. packages/film-profiles/data/profiles.json -> apps/android-native/app/src/main/assets/film_profiles.json
- *   2. packages/design-tokens/tokens.json -> apps/android-native/app/src/main/java/app/awwcam/nativecamera/ui/theme/DesignTokens.kt
+ *   2. packages/design-tokens/tokens.json -> DesignTokens.kt for Android, tokens.css and src/index.ts for the web
  *
  * Usage:
  *   node scripts/sync-shared-assets.mjs           # write synced assets
@@ -29,6 +29,8 @@ const TARGETS = {
     rootDir,
     'apps/android-native/app/src/main/java/app/awwcam/nativecamera/ui/theme/DesignTokens.kt'
   ),
+  webTokensCss: path.join(rootDir, 'packages/design-tokens/tokens.css'),
+  webTokensTs: path.join(rootDir, 'packages/design-tokens/src/index.ts'),
 };
 
 function toPascalCase(key) {
@@ -155,6 +157,38 @@ export function renderDesignTokensKt(tokens) {
   ].join('\n');
 }
 
+const kebab = (key) => key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+
+function renderTokensCss(tokens) {
+  const lines = [
+    ...Object.entries(tokens.color).map(([key, hex]) => `--aww-${kebab(key)}: ${hex};`),
+    ...Object.entries(tokens.radius).map(([key, px]) => `--aww-radius-${kebab(key)}: ${px}px;`),
+    ...Object.entries(tokens.typography).map(([key, name]) => `--aww-${kebab(key)}: '${name}';`),
+    ...Object.entries(tokens.motion).map(([key, ms]) => `--aww-motion-${kebab(key.replace(/Ms$/, ''))}: ${ms}ms;`),
+  ];
+  return [
+    '/* Made from tokens.json by scripts/sync-shared-assets.mjs. Do not edit. */',
+    ':root {',
+    ...lines.map((line) => `  ${line}`),
+    '}',
+    '',
+  ].join('\n');
+}
+
+function renderTokensTs(tokens) {
+  const body = JSON.stringify(tokens, null, 2)
+    .replace(/"([A-Za-z]+)":/g, '$1:')
+    .replace(/"/g, "'")
+    .replace(/(['\d}])\n/g, '$1,\n');
+  return [
+    '// Made from tokens.json by scripts/sync-shared-assets.mjs. Do not edit.',
+    `export const DESIGN_TOKENS = ${body} as const;`,
+    '',
+    'export type DesignTokens = typeof DESIGN_TOKENS;',
+    '',
+  ].join('\n');
+}
+
 function syncFile(targetPath, expectedContent, checkOnly) {
   const relativeTarget = path.relative(rootDir, targetPath);
   if (checkOnly) {
@@ -204,19 +238,19 @@ function main() {
   const parsedTokens = JSON.parse(rawTokens);
   const designTokensKt = renderDesignTokensKt(parsedTokens);
 
-  const profilesChanged = syncFile(TARGETS.androidProfiles, normalizedProfilesContent, checkOnly);
-  const tokensChanged = syncFile(TARGETS.androidDesignTokensKt, designTokensKt, checkOnly);
-
+  const outputs = [
+    [TARGETS.androidProfiles, normalizedProfilesContent],
+    [TARGETS.androidDesignTokensKt, designTokensKt],
+    [TARGETS.webTokensCss, renderTokensCss(parsedTokens)],
+    [TARGETS.webTokensTs, renderTokensTs(parsedTokens)],
+  ];
+  for (const [target, content] of outputs) {
+    const changed = syncFile(target, content, checkOnly);
+    if (!checkOnly) console.log(`${changed ? 'Updated' : 'Up to date'}: ${path.relative(rootDir, target)}`);
+  }
   if (checkOnly) {
     console.log(
       `Shared assets are in sync (${parsedProfiles.profiles.length} film profiles, ${Object.keys(parsedTokens.color).length} colors).`
-    );
-  } else {
-    console.log(
-      `${profilesChanged ? 'Updated' : 'Up-to-date'}: ${path.relative(rootDir, TARGETS.androidProfiles)} (${parsedProfiles.profiles.length} profiles)`
-    );
-    console.log(
-      `${tokensChanged ? 'Updated' : 'Up-to-date'}: ${path.relative(rootDir, TARGETS.androidDesignTokensKt)}`
     );
   }
 }

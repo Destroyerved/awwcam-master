@@ -70,6 +70,19 @@ function hexToComposeColor(hex: string): string {
   return `Color(0x${alpha}${rgb})`;
 }
 
+/** WCAG contrast between two opaque colors: 4.5 is enough for text, 7 is great. */
+function contrast(first: string, second: string): number {
+  const luminance = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((start) => {
+      const value = parseInt(hex.slice(start, start + 2), 16) / 255;
+      return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [light, dark] = [luminance(first), luminance(second)].sort((a, b) => b - a);
+  return (light + 0.05) / (dark + 0.05);
+}
+
 describe('Cross-Platform Film Profile & Design Token Parity Suite', () => {
   it('verifies packages/film-profiles/data/profiles.json and Android assets/film_profiles.json are identical', () => {
     expect(fs.existsSync(CANONICAL_PROFILES_PATH)).toBe(true);
@@ -170,5 +183,20 @@ describe('Cross-Platform Film Profile & Design Token Parity Suite', () => {
       const propName = toPascalCase(key);
       expect(designTokensKt).toContain(`const val ${propName}: String = "${val}"`);
     }
+  });
+
+  it('has a picture of every look for the apps and the website', () => {
+    for (const id of ['none', ...FILM_PROFILES.map((profile) => profile.id)]) {
+      const picture = path.join(rootDir, `packages/film-profiles/pictures/looks/${id}.webp`);
+      expect(fs.existsSync(picture), `Missing picture of ${id}`).toBe(true);
+    }
+  });
+
+  it('uses colors that stay readable on each other', () => {
+    const { color } = JSON.parse(fs.readFileSync(TOKENS_JSON_PATH, 'utf8')) as { color: Record<string, string> };
+    expect(contrast('#FFFFFF', color.accentPinkDeep)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(color.ink, color.accentBlush)).toBeGreaterThanOrEqual(7);
+    expect(contrast(color.ink, color.accentButter)).toBeGreaterThanOrEqual(7);
+    expect(contrast(color.accentPink, color.bgCanvas)).toBeGreaterThanOrEqual(4.5);
   });
 });
