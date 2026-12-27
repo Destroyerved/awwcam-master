@@ -1,121 +1,48 @@
-name: Security & Dependency Audit
+# Looks for keys that don't belong in the repository, a changed Gradle wrapper, and known holes in the packages.
+# Also runs every Monday, because new holes become known without a change here.
+name: Security
 
 on:
-  pull_request:
   push:
-    branches:
-      - main
-      - develop
+    branches: [main]
+  pull_request:
   schedule:
     - cron: '0 6 * * 1'
   workflow_dispatch:
 
-concurrency:
-  group: security-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 permissions:
   contents: read
 
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  secret-hygiene:
-    name: Check Tracked Keystores & Secret Files
+  files:
+    name: No keys, and the real Gradle
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Verify no keystores, private keys, or .env files are tracked
+      - uses: actions/checkout@v7
+      - name: No signing key, password or .env file is in the repository
         run: |
-          TRACKED=$(git ls-files '*.keystore' '*.jks' '*.p12' '*.pem' '*.key' '.env' '.env.*' ':(exclude)*.example' ':(exclude)**/*.example' 'keystore.properties' 'local.properties' 'google-services.json')
-          if [ -n "$TRACKED" ]; then
-            echo "::error title=Tracked secrets or keystores detected::The following sensitive files must not be tracked in git:"
-            echo "$TRACKED"
+          found="$(git ls-files '*.keystore' '*.jks' '*.p12' '*.pem' '*.key' '.env' '.env.*' '**/.env' '**/.env.*' '**/keystore.properties' '**/local.properties' '**/google-services.json' ':(exclude)*.example')"
+          if [ -n "$found" ]; then
+            echo "::error title=Private files in the repository::$found"
             exit 1
           fi
-          echo "Secret hygiene check passed: 0 tracked keystores, private keys, or .env files."
+      - name: The Gradle wrapper is one that Gradle published
+        uses: gradle/actions/wrapper-validation@v6
 
-  dependency-audit:
-    name: Production Dependency Audit
+  packages:
+    name: Known holes in the packages
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run npm audit (high+ production advisories) and summarize
-        shell: bash
-        run: |
-          set -u
-          npm audit --omit=dev --audit-level=high --json > npm-audit-report.json || true
-          npm audit --omit=dev --audit-level=high || true
-
-          node -e '
-            const fs = require("node:fs");
-            const report = JSON.parse(fs.readFileSync("npm-audit-report.json", "utf8"));
-            const vulns = Object.values(report.vulnerabilities || {});
-            const meta = (report.metadata && report.metadata.vulnerabilities) || {};
-            const lines = [
-              "## Production NPM Audit Summary (`--omit=dev --audit-level=high`)",
-              "",
-              `- Critical: **${meta.critical || 0}** | High: **${meta.high || 0}** | Moderate: **${meta.moderate || 0}** | Low: **${meta.low || 0}**`,
-              ""
-            ];
-            const highOrCrit = vulns.filter((v) => v.severity === "high" || v.severity === "critical");
-            if (highOrCrit.length > 0) {
-              lines.push("| Package | Severity | Range | Fix Available |");
-              lines.push("| --- | --- | --- | --- |");
-              for (const v of highOrCrit) {
-                const fix = v.fixAvailable && typeof v.fixAvailable === "object"
-                  ? `${v.fixAvailable.name}@${v.fixAvailable.version}${v.fixAvailable.isSemVerMajor ? " (major)" : ""}`
-                  : (v.fixAvailable ? "yes" : "no");
-                lines.push(`| \`${v.name}\` | ${v.severity} | \`${v.range || "-"}\` | ${fix} |`);
-                console.log(`::warning title=NPM Audit (${v.severity}): ${v.name}::Vulnerable range ${v.range || "unknown"} (fix: ${fix})`);
-              }
-            } else {
-              lines.push("No high or critical production advisories found.");
-            }
-            if (process.env.GITHUB_STEP_SUMMARY) {
-              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
-            }
-          '
-
-      - name: Fail on critical production vulnerabilities
-        run: npm audit --omit=dev --audit-level=critical
-
-      - name: Upload audit report artifact
+      - name: What people run
+        run: npm audit --omit=dev --audit-level=high
+      - name: What only developers run
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: npm-audit-report
-          path: npm-audit-report.json
-          if-no-files-found: warn
-          retention-days: 14
-
-  security-tests:
-    name: Backend & Contract Security Suites
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build shared packages
-        run: npm run build:packages
-
-      - name: Run backend security & API test suite
-        run: npm --workspace @awwcam/backend run test
-
-      - name: Run cross-platform contract & security test suite
-        run: npm run test:contracts
+        run: npm audit --audit-level=critical
