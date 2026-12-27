@@ -86,4 +86,4 @@ npm run build:site
 
 If it isn't at the top of the domain, say where: `SITE_BASE=/camera/ npm run build:site`.
 
-The interactive website, https://awwcam.vercel.app, is separate. It's put online with `npm run deploy` in `apps/showcase`, and [its README](../apps/showcase/README.md) has the steps.
+The interactive website, https://awwcam.vercel.app, is separate. Vercel builds it from `apps/showcase` after every push to `main`, and [its README](../apps/showcase/README.md) says how to host a copy.

@@ -12,8 +12,7 @@
     "build": "next build",
     "start": "next start --port 3210",
     "typecheck": "next typegen && tsc --noEmit",
-    "sync": "node scripts/sync.mjs",
-    "deploy": "npx vercel deploy --prod --project awwcam"
+    "sync": "node scripts/sync.mjs"
   },
   "dependencies": {
     "next": "^16.5.3",

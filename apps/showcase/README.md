@@ -8,30 +8,16 @@ The whole page is a camera. You scroll into its screen, see the looks full size,
 
 It's a second website, next to [the one on GitHub Pages](https://destroyerved.github.io/awwcam-master/). Both can be online at the same time.
 
-## Put it on Vercel
+## How it gets online
 
-There are two ways. Use one of them: a project that follows GitHub expects the whole repository, and the command sends only this folder.
+Vercel is connected to this repository. Every push to `main` puts the newest version online after about a minute, and every pull request gets a preview at an address of its own. There's nothing to run, and there are no keys or variables to set.
 
-### From your computer
-
-```bash
-npx vercel login
-cd apps/showcase
-npm run deploy
-```
-
-The first line signs you in, and is only needed once. The last one sends the site to Vercel, builds it there, and prints the address. Run it again whenever something has changed.
-
-It uses the Vercel project `awwcam`. For another name, change it in `package.json`. If that project doesn't exist yet, Vercel asks whether to create it.
-
-### From GitHub, after every push
+To host a copy of your own, for example from a fork:
 
 1. Sign in at [vercel.com](https://vercel.com) with your GitHub account.
-2. Press **Add New**, then **Project**, and import `awwcam-master`. If it isn't in the list, let Vercel see the repository first.
+2. Press **Add New**, then **Project**, and import the repository. If it isn't in the list, let Vercel see it first.
 3. At **Root Directory**, press **Edit** and pick `apps/showcase`. This is the only setting to change: Vercel then finds Next.js by itself.
 4. Press **Deploy**.
-
-After about a minute Vercel shows the address. From then on it updates the site after every push to `main`, and gives every pull request a preview of its own. There are no keys or variables to set.
 
 To use your own domain, open the project, then **Settings**, **Domains**.
 
@@ -52,7 +38,6 @@ Then open `http://localhost:3210`.
 | `npm run dev` | starts the site, and shows changes at once |
 | `npm run build`, `npm start` | builds the site the way Vercel does, and starts it |
 | `npm run typecheck` | checks the types |
-| `npm run deploy` | puts the site on Vercel |
 | `npm run sync` | copies the looks, the shader, the pictures and the fonts from the apps again |
 
 Run `npm run sync` after a look, the shader or a picture has changed. A test fails if you forget.
