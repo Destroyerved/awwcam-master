@@ -2,21 +2,23 @@
 
 ## Next version
 
-- **New:** a new logo and a new look for both apps: big pictures of every look, one row to pick from, and a glossy pink shutter.
-- **New (Android):** swipe the picture to change the look. The editor shows every change at once.
-- **New (web):** a studio that shows your photo next to the original, and links that open the camera with a look, such as `?demo=1&look=film-08`.
-- **Changed (Android):** the Portrait mode is gone, because it did the same as Photo. Only file formats that really work are offered.
-- **Changed (Android):** the backup settings no longer start with a made-up address, and accept an address however you type it.
-- **Fixed (web):** the studio stayed empty for every photo, and only four of the picture formats were remembered.
-- **Security:** one oversized request could make the optional server run out of memory.
-- **New:** the app has a website, with every film shown on a real picture, a guide, and the downloads: https://destroyerved.github.io/awwcam-master/
-- **New:** a proper demo. It opens in the browser without asking for your camera, and shows two scenes you can photograph with every film. The camera flip button changes the scene.
+- **New:** both apps have a new design and a new logo. Every look has a picture, they all sit in one row above the shutter, and a swipe over the viewfinder changes the look.
+- **New:** a website, with every look shown on real pictures, a guide, and the downloads: https://destroyerved.github.io/awwcam-master/
+- **New:** a demo that opens in the browser without asking for your camera. It has two scenes to photograph, and the flip button changes the scene.
+- **New (Android):** the editor shows every change on the photo at once.
+- **New (web):** the studio shows your photo next to the original. A link can open the camera with a look, such as `?look=film-08`.
+- **New (web):** on an iPhone, the app says how to put it on the home screen before you take your first photos.
+- **New:** the code has an open license, MIT.
 - **Changed:** the web app moved to https://destroyerved.github.io/awwcam-master/app/. An installed app and its photos keep working, and the old link brings you to the new place.
 - **Changed:** the files of a release always have the same names, such as `Awwcam-Android.apk`, so a link to the newest one never breaks.
-- **Security:** a release is only published when the Android app is signed with Awwcam's own key and installs over the version before it. Until now, a missing key quietly led to a test build.
-- **Security:** the web app no longer loads its fonts from Google. It loads nothing from other websites now.
+- **Changed (Android):** the Portrait mode is gone, because it did the same as Photo. Only file formats that really work are offered.
+- **Fixed (Android):** a mistyped address of a backup server closed the app. It now says that something is wrong with it.
 - **Fixed (Android):** screen readers such as TalkBack can find and press the shutter button.
-- **Fixed (web):** the icon was missing from the install message.
+- **Fixed (web):** the studio stayed empty for every photo.
+- **Fixed (web):** the app remembers every picture format, not only four of them.
+- **Security:** a release is only published when the Android app is signed with Awwcam's own key and installs over the version before it. Until now, a missing key quietly led to a test build.
+- **Security:** the web app loads nothing from other websites. Its fonts came from Google before.
+- **Security:** one oversized request could make the optional server run out of memory.
 
 ## 2.2.1, 27 December 2026
 
