@@ -93,6 +93,7 @@ A look is a set of numbers: colors, a tone curve, grain, glow, vignette and a fe
 apps/android-native/    the Android app (Kotlin, Jetpack Compose, CameraX, OpenGL ES 3)
 apps/web/               the web app and the studio (React, WebGL 2)
 apps/backend/           the optional server (Express, SQLite)
+apps/showcase/          the interactive website, for Vercel (Next.js, three.js)
 packages/film-profiles/ the 18 looks and their pictures
 packages/design-tokens/ colors, sizes and fonts for both apps
 packages/               types, the client for the server, and reference pictures for the tests
@@ -123,6 +124,8 @@ npm run dev:web
 | `npm test` | runs the tests of the web app, the packages and the server |
 | `npm run android:test` | runs the tests of the Android app |
 | `npm run typecheck`, `npm run lint` | check the types and the style of the code |
+
+The interactive website is a project of its own, a 3D camera that you scroll through: [apps/showcase](apps/showcase/README.md) says how to start it and put it on Vercel.
 
 GitHub runs all of this [on every push](.github/workflows/ci.yml), and puts the website online when it passes.
 

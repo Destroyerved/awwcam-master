@@ -85,3 +85,5 @@ npm run build:site
 ```
 
 If it isn't at the top of the domain, say where: `SITE_BASE=/camera/ npm run build:site`.
+
+The interactive website is separate. Vercel builds it from `apps/showcase`, and [its README](../apps/showcase/README.md) has the steps.
