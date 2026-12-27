@@ -147,8 +147,8 @@ GitHub then runs the tests, signs the Android app, updates the previous version 
 
 To try it without publishing, open **Actions**, then **Release**, and press **Run workflow**. [Releases and signing](docs/RELEASE.md) explains the signing key.
 
-## Made by
+## License
 
-[Ved Sharma](https://github.com/Destroyerved) and [Harsheell](https://github.com/harsheellhu).
+[MIT](LICENSE). Made by [Ved Sharma](https://github.com/Destroyerved) and [Harsheell](https://github.com/harsheellhu). The fonts, Unbounded and Figtree, have [their own open license](apps/android-native/app/src/main/assets/licenses).
 
 Found a problem, or have an idea for a look? [Open an issue](https://github.com/Destroyerved/awwcam-master/issues). For a security problem, see [SECURITY.md](SECURITY.md).
