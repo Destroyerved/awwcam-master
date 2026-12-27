@@ -6,10 +6,12 @@
  *   - apps/backend/package.json
  *   - package-lock.json (workspace root, apps/web, apps/backend entries)
  *   - apps/android-native/app/build.gradle.kts (when present; updates static versionCode/versionName or documents dynamic root package.json linkage)
+ *   - CHANGELOG.md (the "Next version" section gets this version and today's date)
  *
  * Usage:
  *   node scripts/bump-version.mjs 2.1.0
  *   node scripts/bump-version.mjs 2.1.0 --dry-run
+ *   node scripts/bump-version.mjs --check      (fails if the files don't all have the same version)
  */
 import console from 'node:console';
 import fs from 'node:fs';
@@ -144,8 +146,54 @@ function updateAndroidGradleKts(filePath, version, versionCode, dryRun) {
   };
 }
 
+const NEXT_VERSION_HEADING = /^## Next version[ \t]*$/m;
+
+/** Gives the "Next version" section its number and date. A changelog without one stays as it is. */
+export function nameNextVersion(changelog, version, date = new Date()) {
+  const day = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  return changelog.replace(NEXT_VERSION_HEADING, `## ${version}, ${day}`);
+}
+
+function updateChangelog(filePath, version, dryRun) {
+  if (!fs.existsSync(filePath)) return 'not present';
+  const original = fs.readFileSync(filePath, 'utf8');
+  const next = nameNextVersion(original, version);
+  if (next === original) return 'has no "Next version" section, left as it is';
+  if (!dryRun) fs.writeFileSync(filePath, next, 'utf8');
+  return `"Next version" is now ${version}`;
+}
+
+/** Every place that states the version, with the version it states. */
+export function readVersions(dir = rootDir) {
+  const read = (file) => JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
+  const lock = read('package-lock.json');
+  return {
+    'package.json': read('package.json').version,
+    'apps/web/package.json': read('apps/web/package.json').version,
+    'apps/backend/package.json': read('apps/backend/package.json').version,
+    'package-lock.json': lock.version,
+    'package-lock.json (apps/web)': lock.packages['apps/web'].version,
+    'package-lock.json (apps/backend)': lock.packages['apps/backend'].version,
+  };
+}
+
+function check() {
+  const versions = readVersions();
+  const wanted = versions['package.json'];
+  const wrong = Object.entries(versions).filter(([, version]) => version !== wanted);
+  if (wrong.length > 0) {
+    const list = wrong.map(([file, version]) => `${file} says ${version}`).join(', ');
+    throw new Error(`package.json says ${wanted}, but ${list}. Run "node scripts/bump-version.mjs ${wanted}".`);
+  }
+  console.log(`Every file says ${wanted}.`);
+}
+
 function main() {
   const args = process.argv.slice(2);
+  if (args.includes('--check')) {
+    check();
+    return;
+  }
   const dryRun = args.includes('--dry-run');
   const skipLockfile = args.includes('--skip-lockfile');
   const positional = args.filter((arg) => !arg.startsWith('--'));
@@ -174,6 +222,8 @@ function main() {
     dryRun
   );
 
+  const changelogResult = updateChangelog(path.join(rootDir, 'CHANGELOG.md'), parsed.version, dryRun);
+
   const prefix = dryRun ? '[dry-run] ' : '';
   console.log(`${prefix}Awwcam version -> ${parsed.version} (Android versionCode: ${parsed.versionCode})`);
   for (const item of manifestUpdates) {
@@ -183,8 +233,9 @@ function main() {
     console.log(`  ${prefix}${lockfileResult.relPath}: ${lockfileResult.changed ? 'updated' : 'already up-to-date'}`);
   }
   console.log(`  ${prefix}${androidResult.relPath} [${androidResult.status}]: ${androidResult.detail}`);
+  console.log(`  ${prefix}CHANGELOG.md: ${changelogResult}`);
   if (!dryRun) {
-    console.log(`\nNext steps:\n  git commit -am "Release ${parsed.version}"\n  git tag v${parsed.version}\n  git push origin main v${parsed.version}`);
+    console.log(`\nNext steps:\n  git commit -am "Release ${parsed.version}"\n  git tag v${parsed.version}\n  git push --atomic origin main v${parsed.version}`);
   }
 }
 

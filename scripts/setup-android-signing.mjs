@@ -3,7 +3,7 @@
  * One-time setup of the permanent Android signing key: `node scripts/setup-android-signing.mjs`
  *
  * 1. Creates awwcam-release.jks in a private folder outside the repository.
- * 2. Stores the key and its password as the 4 secrets that android-release.yml reads.
+ * 2. Stores the key and its password as the 4 secrets that .github/workflows/release.yml reads.
  *
  * You choose the password. It is never printed, written to disk, or passed on a command line.
  * Running it again reuses the existing key, so it is safe to repeat after a failure.
