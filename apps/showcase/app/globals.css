@@ -304,6 +304,18 @@ footer { display: grid; gap: 4px; padding: 70px var(--edge) 0; font-size: 1rem; 
   .stickers label { width: 46px; height: 46px; }
 }
 
+/* Without WebGL on a tall screen: the pictures come after the text instead of next to it */
+@media (max-aspect-ratio: 9 / 10) {
+  [data-stage='off'] .hero { align-content: start; gap: 28px; padding-inline: 0; }
+  [data-stage='off'] .plan-b { position: static; width: 100%; height: auto; aspect-ratio: 1; }
+  [data-stage='off'] .pocket { padding: 64px 0; }
+  [data-stage='off'] .pocket .pin { position: static; display: grid; gap: 32px; height: auto; padding: 0; }
+  [data-stage='off'] .pocket ol { display: grid; gap: 20px; }
+  [data-stage='off'] .pocket li, [data-stage='off'] .pocket li[data-on] { height: auto; }
+  [data-stage='off'] .plan-b-phone { width: min(62vw, 300px); aspect-ratio: auto; margin: 0 auto; }
+  [data-stage='off'] .get { padding-top: 72px; }
+}
+
 /* A phone on its side */
 @media (max-height: 540px) and (min-aspect-ratio: 9 / 10) {
   :root { --dock: 76px; --edge: max(20px, env(safe-area-inset-left)); }
