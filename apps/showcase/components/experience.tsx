@@ -150,7 +150,9 @@ export function Experience({ version }: { version: string | null }) {
 
     void (async () => {
       const font = getComputedStyle(root).getPropertyValue('--font-display');
-      const [{ Stage: StageClass }] = await Promise.all([import('@/lib/stage/stage'), document.fonts.load(`800 20px ${font}`)]);
+      // The list ends with a stand-in made from Arial, which phones don't have. Waiting for it would fail there.
+      const lettering = document.fonts.load(`800 20px ${font.split(',')[0]}`).catch(() => {});
+      const [{ Stage: StageClass }] = await Promise.all([import('@/lib/stage/stage'), lettering]);
       if (gone) return;
       try {
         const made = await StageClass.create(target, {
