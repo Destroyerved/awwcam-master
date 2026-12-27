@@ -15,54 +15,53 @@ data class ViewfinderFrame(val left: Int, val top: Int, val width: Int, val heig
  * phone, while the scene can be landscape when the phone is held sideways.
  */
 object ViewfinderGeometry {
-    /** CameraX photo streams are 4:3; video is 16:9. Both are shown upright. */
-    private const val PHOTO_STREAM_ASPECT = 3f / 4f
-    private const val VIDEO_STREAM_ASPECT = 9f / 16f
+    /** Camera streams shown upright: the whole sensor (4:3), or 16:9 for tall video. */
+    const val FULL_STREAM_ASPECT = 3f / 4f
+    const val WIDE_STREAM_ASPECT = 9f / 16f
+    private const val WIDE_STREAM_LIMIT = 0.6f
 
-    /** Width / height of the viewfinder on the portrait screen. */
-    fun screenAspect(aspectRatio: String, isVideo: Boolean, deviceRotationDegrees: Int): Float {
-        if (isVideo) return VIDEO_STREAM_ASPECT
+    /** Width / height of the picture on the portrait screen, for photos and video alike. */
+    fun screenAspect(aspectRatio: String, deviceRotationDegrees: Int): Float {
         val sceneIsPortrait = deviceRotationDegrees % 180 == 0
         val sceneRatio = CameraFormats.sceneCropRatio(aspectRatio, sceneIsPortrait)
-            ?: return PHOTO_STREAM_ASPECT
+            ?: return FULL_STREAM_ASPECT
         return if (sceneIsPortrait) sceneRatio else 1f / sceneRatio
     }
 
     /**
-     * Fits a picture of [aspect] on the screen, centred between the top bar and
-     * the capture deck when there is room and overlapping them when there is not.
+     * Shape of the camera stream a picture of [viewAspect] is cut from. 16:9 video has
+     * its own stream with more detail; anything less tall is cut from the whole sensor
+     * picture, so a clip shows as much of the scene as a photo in the same format.
+     */
+    fun streamAspect(isVideo: Boolean, viewAspect: Float): Float =
+        if (isVideo && viewAspect < WIDE_STREAM_LIMIT) WIDE_STREAM_ASPECT else FULL_STREAM_ASPECT
+
+    /**
+     * Fits a picture of [aspect] between the top bar and the capture deck. The whole
+     * picture stays visible: if a part were hidden behind the controls, tall formats
+     * would all look the same and photos would contain things nobody saw.
      */
     fun fit(screenWidth: Int, screenHeight: Int, topBar: Int, bottomDeck: Int, aspect: Float): ViewfinderFrame {
-        if (screenWidth <= 0 || screenHeight <= 0 || aspect <= 0f) {
+        val clearHeight = screenHeight - topBar - bottomDeck
+        if (screenWidth <= 0 || clearHeight <= 0 || aspect <= 0f) {
             return ViewfinderFrame(0, 0, screenWidth.coerceAtLeast(0), screenHeight.coerceAtLeast(0))
         }
-        var width = screenWidth
-        var height = (width / aspect).roundToInt()
-        if (height > screenHeight) {
-            height = screenHeight
-            width = (height * aspect).roundToInt()
-        }
-        width = width.coerceIn(1, screenWidth)
-        height = height.coerceIn(1, screenHeight)
-
-        val clearHeight = screenHeight - topBar - bottomDeck
-        val top = if (height <= clearHeight) {
-            topBar + (clearHeight - height) / 2
-        } else {
-            minOf(topBar, screenHeight - height)
-        }
-        return ViewfinderFrame((screenWidth - width) / 2, top.coerceAtLeast(0), width, height)
+        val width = minOf(screenWidth, (clearHeight * aspect).roundToInt()).coerceAtLeast(1)
+        val height = (width / aspect).roundToInt().coerceIn(1, clearHeight)
+        return ViewfinderFrame(
+            left = (screenWidth - width) / 2,
+            top = topBar + (clearHeight - height) / 2,
+            width = width,
+            height = height
+        )
     }
 
     /**
      * Converts a tap on the viewfinder (0..1) to the matching point of the whole
      * camera picture, which can extend past the edges of a cropped viewfinder.
      */
-    fun toStreamPoint(x: Float, y: Float, viewAspect: Float, isVideo: Boolean): Pair<Float, Float> {
-        val (scaleX, scaleY) = visibleFraction(
-            contentAspect = if (isVideo) VIDEO_STREAM_ASPECT else PHOTO_STREAM_ASPECT,
-            viewAspect = viewAspect
-        )
+    fun toStreamPoint(x: Float, y: Float, viewAspect: Float, streamAspect: Float): Pair<Float, Float> {
+        val (scaleX, scaleY) = visibleFraction(contentAspect = streamAspect, viewAspect = viewAspect)
         return (0.5f + (x - 0.5f) * scaleX) to (0.5f + (y - 0.5f) * scaleY)
     }
 

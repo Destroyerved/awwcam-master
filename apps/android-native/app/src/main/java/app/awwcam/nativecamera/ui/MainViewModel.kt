@@ -225,6 +225,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 filmProfileId = saved.defaultFilmProfileId,
                 filmStrength = saved.defaultFilmStrength,
                 aspectRatio = saved.defaultAspectRatio,
+                aspectRatioChosen = saved.aspectRatioChosen,
+                videoAspectRatio = saved.videoAspectRatio,
                 gridOverlayMode = restoredGrid,
                 levelEnabled = saved.levelEnabled,
                 histogramEnabled = saved.histogramEnabled,
@@ -335,12 +337,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun updateCameraParameters(transform: (ActiveCameraParameters) -> ActiveCameraParameters) {
         val current = _cameraParams.value
         val requested = transform(current)
-        // Changing mode, lens or format rebinds the camera, which would cut a running clip short.
+        // Changing mode, lens, format or shape rebinds the camera, which would cut a running clip short.
         val next = if (isRecordingVideo.value) {
             requested.copy(
                 captureMode = current.captureMode,
                 selectedLensId = current.selectedLensId,
-                captureFormat = current.captureFormat
+                captureFormat = current.captureFormat,
+                videoAspectRatio = current.videoAspectRatio
             )
         } else {
             requested
@@ -361,6 +364,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 filmId = next.filmProfileId,
                 filmStrength = next.filmStrength,
                 aspectRatio = next.aspectRatio,
+                aspectRatioChosen = next.aspectRatioChosen,
+                videoAspectRatio = next.videoAspectRatio,
                 gridMode = next.gridOverlayMode.name,
                 levelEnabled = next.levelEnabled,
                 histogramEnabled = next.histogramEnabled,
@@ -400,6 +405,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 filmProfileId = profile.id,
                 aspectRatio = CameraFormats.aspectRatioForFilmChange(
                     currentAspectRatio = current.aspectRatio,
+                    chosenByUser = current.aspectRatioChosen,
                     previousFilmFormat = previousFormat,
                     nextFilmFormat = profile.format
                 )

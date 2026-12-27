@@ -74,7 +74,11 @@ data class ActiveCameraParameters(
     val highlightShadowRecovery: Float = 0.25f,
     val filmProfileId: String = "ccd-03",
     val filmStrength: Float = 1.0f,
+    /** Shape of photos. Films suggest one until the user picks one. */
     val aspectRatio: String = "4:3",
+    val aspectRatioChosen: Boolean = false,
+    /** Video remembers its own shape, so square photos don't turn every clip square. */
+    val videoAspectRatio: String = "16:9",
     val timerSeconds: Int = 0,
     val mirrorFrontCamera: Boolean = true,
     val gridOverlayMode: GridOverlayMode = GridOverlayMode.THIRDS,
@@ -83,7 +87,15 @@ data class ActiveCameraParameters(
     val zebraEnabled: Boolean = false,
     val focusPeakingEnabled: Boolean = false,
     val dateStampEnabled: Boolean = false
-)
+) {
+    /** Shape of what the shutter button takes in the current mode. */
+    val activeAspectRatio: String
+        get() = if (captureMode == CaptureMode.VIDEO) videoAspectRatio else aspectRatio
+
+    fun withAspectRatio(ratio: String): ActiveCameraParameters =
+        if (captureMode == CaptureMode.VIDEO) copy(videoAspectRatio = ratio)
+        else copy(aspectRatio = ratio, aspectRatioChosen = true)
+}
 
 data class LiveAnalysisMetrics(
     val lumaBins: List<Float> = List(32) { 0f },

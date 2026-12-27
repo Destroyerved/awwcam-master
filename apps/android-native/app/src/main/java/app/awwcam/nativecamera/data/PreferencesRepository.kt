@@ -24,6 +24,8 @@ data class UserCameraPreferences(
     val defaultFilmProfileId: String = "ccd-03",
     val defaultFilmStrength: Float = 1.0f,
     val defaultAspectRatio: String = "4:3",
+    val aspectRatioChosen: Boolean = false,
+    val videoAspectRatio: String = "16:9",
     val gridOverlayMode: String = "THIRDS", // OFF, THIRDS, GOLDEN, SQUARE
     val levelEnabled: Boolean = true,
     val histogramEnabled: Boolean = false,
@@ -48,6 +50,8 @@ class PreferencesRepository(private val context: Context) {
         val DEFAULT_FILM_ID = stringPreferencesKey("default_film_id")
         val DEFAULT_FILM_STRENGTH = floatPreferencesKey("default_film_strength")
         val DEFAULT_ASPECT_RATIO = stringPreferencesKey("default_aspect_ratio")
+        val ASPECT_RATIO_CHOSEN = booleanPreferencesKey("aspect_ratio_chosen")
+        val VIDEO_ASPECT_RATIO = stringPreferencesKey("video_aspect_ratio")
         val GRID_OVERLAY = stringPreferencesKey("grid_overlay_mode")
         val LEVEL_ENABLED = booleanPreferencesKey("level_enabled")
         val HISTOGRAM_ENABLED = booleanPreferencesKey("histogram_enabled")
@@ -72,6 +76,8 @@ class PreferencesRepository(private val context: Context) {
             defaultFilmProfileId = prefs[Keys.DEFAULT_FILM_ID] ?: "ccd-03",
             defaultFilmStrength = prefs[Keys.DEFAULT_FILM_STRENGTH] ?: 1.0f,
             defaultAspectRatio = prefs[Keys.DEFAULT_ASPECT_RATIO] ?: "4:3",
+            aspectRatioChosen = prefs[Keys.ASPECT_RATIO_CHOSEN] ?: false,
+            videoAspectRatio = prefs[Keys.VIDEO_ASPECT_RATIO] ?: "16:9",
             gridOverlayMode = prefs[Keys.GRID_OVERLAY] ?: "THIRDS",
             levelEnabled = prefs[Keys.LEVEL_ENABLED] ?: true,
             histogramEnabled = prefs[Keys.HISTOGRAM_ENABLED] ?: false,
@@ -106,6 +112,8 @@ class PreferencesRepository(private val context: Context) {
         filmId: String,
         filmStrength: Float,
         aspectRatio: String,
+        aspectRatioChosen: Boolean,
+        videoAspectRatio: String,
         gridMode: String,
         levelEnabled: Boolean,
         histogramEnabled: Boolean,
@@ -120,6 +128,8 @@ class PreferencesRepository(private val context: Context) {
             prefs[Keys.DEFAULT_FILM_ID] = filmId
             prefs[Keys.DEFAULT_FILM_STRENGTH] = filmStrength
             prefs[Keys.DEFAULT_ASPECT_RATIO] = aspectRatio
+            prefs[Keys.ASPECT_RATIO_CHOSEN] = aspectRatioChosen
+            prefs[Keys.VIDEO_ASPECT_RATIO] = videoAspectRatio
             prefs[Keys.GRID_OVERLAY] = gridMode
             prefs[Keys.LEVEL_ENABLED] = levelEnabled
             prefs[Keys.HISTOGRAM_ENABLED] = histogramEnabled

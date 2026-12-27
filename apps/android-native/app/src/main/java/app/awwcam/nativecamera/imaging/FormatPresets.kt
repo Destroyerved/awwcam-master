@@ -63,6 +63,15 @@ object CameraFormats {
 
     private val byId: Map<String, FormatPreset> = presets.associateBy { it.id }
 
+    /** Everyday formats offered straight on the camera screen. */
+    val quickPicks: List<String> = listOf("4:3", "3:2", "16:9", "1:1", "4:5")
+
+    private val alwaysWide = setOf(
+        FormatCategory.CLASSIC_CINEMA,
+        FormatCategory.IMAX,
+        FormatCategory.WIDE_CINEMA
+    )
+
     fun preset(id: String): FormatPreset? = byId[id]
 
     fun categoryOf(id: String): FormatCategory? = byId[id]?.category
@@ -77,12 +86,14 @@ object CameraFormats {
     }
 
     /**
-     * Crop ratio for an upright scene. Landscape formats turn with the phone, so
-     * 3:2 becomes 2:3 when it is held upright; portrait formats stay as they are.
+     * Crop ratio for an upright scene. Photo formats turn with the phone, so 3:2
+     * becomes 2:3 when it is held upright. Portrait formats are always tall and
+     * cinema formats always wide, however the phone is held.
      */
     fun sceneCropRatio(aspectRatio: String, sceneIsPortrait: Boolean): Float? {
         val ratio = cropRatioFor(aspectRatio) ?: return null
-        return if (sceneIsPortrait && ratio > 1f) 1f / ratio else ratio
+        val turnsWithPhone = ratio > 1f && categoryOf(aspectRatio) !in alwaysWide
+        return if (sceneIsPortrait && turnsWithPhone) 1f / ratio else ratio
     }
 
     fun parseRatio(raw: String): Float? {
@@ -126,17 +137,18 @@ object CameraFormats {
     }
 
     /**
-     * Film profiles carry a native default format. When a film is switched,
-     * adopt the new film's format only if the current format still matches the
-     * previous film's default; an explicit choice (e.g. IMAX 1.43:1) is kept.
+     * Film profiles carry a native default format, which a film brings along until
+     * the user picks a format. From then on changing films never changes the format.
+     * A format that differs from the previous film's default must have been picked too.
      */
     fun aspectRatioForFilmChange(
         currentAspectRatio: String,
+        chosenByUser: Boolean,
         previousFilmFormat: String?,
         nextFilmFormat: String
-    ): String = if (previousFilmFormat != null && currentAspectRatio != previousFilmFormat) {
-        currentAspectRatio
-    } else {
-        nextFilmFormat
+    ): String {
+        val picked = chosenByUser ||
+            (previousFilmFormat != null && currentAspectRatio != previousFilmFormat)
+        return if (picked) currentAspectRatio else nextFilmFormat
     }
 }

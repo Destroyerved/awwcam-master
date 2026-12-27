@@ -15,6 +15,9 @@ import app.awwcam.nativecamera.imaging.FilmProfile
 import java.util.concurrent.atomic.AtomicReference
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * Real-time OpenGL ES 3.0 viewfinder surface implementing CameraX [Preview.SurfaceProvider].
@@ -118,10 +121,13 @@ class LiveFilmPreviewView(context: Context) : GLSurfaceView(context) {
         override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
             viewWidth = width.coerceAtLeast(1)
             viewHeight = height.coerceAtLeast(1)
-            // Half resolution keeps the viewfinder at full frame rate.
+            // Half resolution keeps the viewfinder at full frame rate; small ones keep more.
+            // Both sides scale together, or grain would be stretched in wide formats.
+            val scale = (360f / min(viewWidth, viewHeight)).coerceAtLeast(0.5f)
+                .coerceAtMost(min(1f, 1440f / max(viewWidth, viewHeight)))
             film.setGradeSize(
-                (viewWidth / 2).coerceIn(360, 1080),
-                (viewHeight / 2).coerceIn(480, 1440)
+                (viewWidth * scale).roundToInt().coerceAtLeast(1),
+                (viewHeight * scale).roundToInt().coerceAtLeast(1)
             )
         }
 

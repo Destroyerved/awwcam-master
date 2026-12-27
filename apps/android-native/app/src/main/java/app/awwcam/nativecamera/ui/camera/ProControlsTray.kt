@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -74,6 +76,7 @@ fun ProControlsSheet(
     activeLens: LensCapability?,
     allLenses: List<LensCapability>,
     params: ActiveCameraParameters,
+    initialControl: ProControlId? = null,
     onDismiss: () -> Unit,
     onOpenLayoutEditor: () -> Unit,
     onSelectPreset: (ControlPresetId) -> Unit,
@@ -81,7 +84,7 @@ fun ProControlsSheet(
     onSelectLens: (String) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var selectedControlId by remember { mutableStateOf<ProControlId?>(null) }
+    var selectedControlId by remember { mutableStateOf(initialControl) }
     var selectedCategory by remember { mutableStateOf(ControlCategory.EXPOSURE) }
 
     val quickPins = resolvedControls.filter { it.isPinnedQuickAccess }
@@ -315,6 +318,7 @@ private fun ControlChip(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ActiveControlDetailBar(
     control: ResolvedProControl,
@@ -573,10 +577,15 @@ private fun ActiveControlDetailBar(
                 // Full web-parity format library: Photo, Portrait, Classic
                 // Cinema, IMAX, Wide Cinema, and native sensor. Categories
                 // keep the 20+ formats compact instead of one giant chip row.
-                var formatCategory by remember(params.aspectRatio) {
-                    mutableStateOf(CameraFormats.categoryOf(params.aspectRatio) ?: FormatCategory.PHOTO)
+                val ratio = params.activeAspectRatio
+                var formatCategory by remember(ratio) {
+                    mutableStateOf(CameraFormats.categoryOf(ratio) ?: FormatCategory.PHOTO)
                 }
-                ChipRow {
+                // Wraps instead of scrolling, so no category is hidden off the edge.
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     FormatCategory.entries.forEach { category ->
                         ToggleMiniChip(category.title, formatCategory == category) {
                             formatCategory = category
@@ -587,17 +596,17 @@ private fun ActiveControlDetailBar(
                     CameraFormats.presets
                         .filter { it.category == formatCategory }
                         .forEach { preset ->
-                            ToggleMiniChip(preset.ratio, params.aspectRatio == preset.id) {
-                                onUpdateParams { it.copy(aspectRatio = preset.id) }
+                            ToggleMiniChip(preset.ratio, ratio == preset.id) {
+                                onUpdateParams { it.withAspectRatio(preset.id) }
                             }
                         }
                 }
-                val selectedPreset = CameraFormats.preset(params.aspectRatio)
+                val selectedPreset = CameraFormats.preset(ratio)
                 Text(
                     text = if (selectedPreset != null) {
                         "${selectedPreset.name} · ${selectedPreset.description}"
                     } else {
-                        "Custom framing · ${params.aspectRatio}"
+                        "Custom framing · $ratio"
                     },
                     color = DesignTokens.Colors.TextMuted,
                     fontSize = 11.sp
@@ -776,7 +785,7 @@ fun formatControlReadout(
     ProControlId.ZOOM_SLIDER -> "${"%.1f".format(params.zoomRatio)}x"
     ProControlId.FLASH_MODE -> params.flashSetting.label
     ProControlId.CAPTURE_FORMAT -> params.captureFormat.shortLabel
-    ProControlId.ASPECT_RATIO -> CameraFormats.chipLabel(params.aspectRatio)
+    ProControlId.ASPECT_RATIO -> CameraFormats.chipLabel(params.activeAspectRatio)
     ProControlId.DATE_STAMP -> if (params.dateStampEnabled) "ON" else "OFF"
     ProControlId.FILM_PROFILE -> params.filmProfileId.uppercase()
     ProControlId.FILM_STRENGTH -> "${(params.filmStrength * 100).roundToInt()}%"

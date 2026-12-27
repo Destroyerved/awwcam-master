@@ -1,5 +1,6 @@
 package app.awwcam.nativecamera
 
+import app.awwcam.nativecamera.camera.controller.ViewfinderFrame
 import app.awwcam.nativecamera.camera.controller.ViewfinderGeometry
 import app.awwcam.nativecamera.imaging.CameraFormats
 import org.junit.Assert.assertEquals
@@ -19,7 +20,7 @@ class ViewfinderGeometryTest {
 
     @Test
     fun `landscape formats look the same on screen however the phone is held`() {
-        for (format in listOf("4:3", "3:2", "16:9", "2.39:1", "1:1")) {
+        for (format in listOf("4:3", "3:2", "16:9", "1:1")) {
             assertEquals(aspect(format, rotation = 0), aspect(format, rotation = 90), 0.001f)
         }
     }
@@ -31,28 +32,58 @@ class ViewfinderGeometryTest {
     }
 
     @Test
-    fun `video ignores the photo format`() {
-        assertEquals(9f / 16f, ViewfinderGeometry.screenAspect("1:1", isVideo = true, deviceRotationDegrees = 0), 0.001f)
+    fun `cinema formats are wide however the phone is held`() {
+        assertEquals(2.39f, aspect("2.39:1", rotation = 0), 0.001f)
+        assertEquals(1f / 2.39f, aspect("2.39:1", rotation = 90), 0.001f)
+        assertEquals(1.43f, CameraFormats.sceneCropRatio("1.43:1", sceneIsPortrait = true)!!, 0.001f)
     }
 
     @Test
-    fun `photo sits between the bars when there is room`() {
+    fun `video uses its own 16 by 9 stream only for tall clips`() {
+        val wide = ViewfinderGeometry.WIDE_STREAM_ASPECT
+        val full = ViewfinderGeometry.FULL_STREAM_ASPECT
+        assertEquals(wide, ViewfinderGeometry.streamAspect(isVideo = true, aspect("16:9", rotation = 0)), 0f)
+        for (format in listOf("4:3", "3:2", "1:1", "4:5", "2.39:1")) {
+            assertEquals(format, full, ViewfinderGeometry.streamAspect(isVideo = true, aspect(format, rotation = 0)), 0f)
+        }
+        assertEquals(full, ViewfinderGeometry.streamAspect(isVideo = false, aspect("16:9", rotation = 0)), 0f)
+    }
+
+    @Test
+    fun `photo fills the width when there is room`() {
         val frame = ViewfinderGeometry.fit(1080, 2340, topBar = 200, bottomDeck = 640, aspect = 3f / 4f)
-        assertEquals(1080, frame.width)
-        assertEquals(1440, frame.height)
-        assertEquals(230, frame.top)
+        assertEquals(ViewfinderFrame(left = 0, top = 230, width = 1080, height = 1440), frame)
     }
 
     @Test
-    fun `tall pictures overlap the bars but stay on screen`() {
-        val frame = ViewfinderGeometry.fit(1080, 2340, topBar = 200, bottomDeck = 640, aspect = 9f / 16f)
-        assertEquals(1920, frame.height)
-        assertEquals(200, frame.top)
+    fun `no part of any format is hidden behind the controls`() {
+        // Galaxy S24 FE-like and small phones, with room for the lens and film rows.
+        for ((height, topBar, deck) in listOf(Triple(2340, 236, 720), Triple(1800, 200, 640))) {
+            for (rotation in listOf(0, 90)) {
+                for (preset in CameraFormats.presets) {
+                    val wanted = aspect(preset.id, rotation)
+                    val frame = ViewfinderGeometry.fit(1080, height, topBar, deck, wanted)
+                    val label = "${preset.id} at $rotation on $height: $frame"
+                    assertTrue(label, frame.top >= topBar && frame.top + frame.height <= height - deck)
+                    assertTrue(label, frame.left >= 0 && frame.left + frame.width <= 1080)
+                    assertEquals(label, wanted, frame.width.toFloat() / frame.height, 0.01f)
+                }
+            }
+        }
+    }
 
-        val small = ViewfinderGeometry.fit(1080, 1800, topBar = 200, bottomDeck = 640, aspect = 9f / 16f)
-        assertEquals(1800, small.height)
-        assertEquals(0, small.top)
-        assertEquals((1080 - small.width) / 2, small.left)
+    @Test
+    fun `tall formats can be told apart on screen`() {
+        val widths = listOf("4:3", "3:2", "16:9").map {
+            ViewfinderGeometry.fit(1080, 2340, topBar = 236, bottomDeck = 720, aspect = aspect(it, rotation = 0)).width
+        }
+        assertTrue("$widths", widths[0] > widths[1] && widths[1] > widths[2])
+    }
+
+    @Test
+    fun `a screen without room for a picture does not crash`() {
+        val frame = ViewfinderGeometry.fit(1080, 700, topBar = 200, bottomDeck = 640, aspect = 0.75f)
+        assertEquals(ViewfinderFrame(0, 0, 1080, 700), frame)
     }
 
     @Test
@@ -83,12 +114,12 @@ class ViewfinderGeometryTest {
 
     @Test
     fun `taps on a cropped viewfinder map to the visible part of the picture`() {
-        val (cx, cy) = ViewfinderGeometry.toStreamPoint(0.5f, 0.5f, viewAspect = 1f, isVideo = false)
+        val (cx, cy) = ViewfinderGeometry.toStreamPoint(0.5f, 0.5f, viewAspect = 1f, streamAspect = ViewfinderGeometry.FULL_STREAM_ASPECT)
         assertEquals(0.5f, cx, 0.0001f)
         assertEquals(0.5f, cy, 0.0001f)
 
         // A square view hides 1/8 of a 3:4 picture at the top and at the bottom.
-        val (_, top) = ViewfinderGeometry.toStreamPoint(0f, 0f, viewAspect = 1f, isVideo = false)
+        val (_, top) = ViewfinderGeometry.toStreamPoint(0f, 0f, viewAspect = 1f, streamAspect = ViewfinderGeometry.FULL_STREAM_ASPECT)
         assertEquals(0.125f, top, 0.0001f)
     }
 
@@ -101,5 +132,5 @@ class ViewfinderGeometryTest {
     }
 
     private fun aspect(format: String, rotation: Int) =
-        ViewfinderGeometry.screenAspect(format, isVideo = false, deviceRotationDegrees = rotation)
+        ViewfinderGeometry.screenAspect(format, deviceRotationDegrees = rotation)
 }

@@ -1,6 +1,7 @@
 package app.awwcam.nativecamera.ui.camera
 
 import android.app.Activity
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -72,6 +73,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -88,12 +91,15 @@ import app.awwcam.nativecamera.camera.controller.FocusModeSetting
 import app.awwcam.nativecamera.camera.controller.ViewfinderFrame
 import app.awwcam.nativecamera.camera.controller.ViewfinderGeometry
 import app.awwcam.nativecamera.camera.controller.WhiteBalancePreset
+import app.awwcam.nativecamera.imaging.CameraFormats
 import app.awwcam.nativecamera.imaging.EditRecipe
 import app.awwcam.nativecamera.imaging.gl.LiveFilmPreviewView
 import app.awwcam.nativecamera.permissions.AppPermission
 import app.awwcam.nativecamera.permissions.PermissionStatus
+import app.awwcam.nativecamera.procontrols.ProControlId
 import app.awwcam.nativecamera.ui.MainViewModel
 import app.awwcam.nativecamera.ui.PermissionUiPrompt
+import app.awwcam.nativecamera.ui.components.AwwcamChip
 import app.awwcam.nativecamera.ui.theme.DesignTokens
 import coil.compose.rememberAsyncImagePainter
 import java.io.File
@@ -136,6 +142,8 @@ fun CameraScreen(
     val activeProfile = profiles.firstOrNull { it.id == params.filmProfileId } ?: profiles.firstOrNull()
 
     var showProSheet by remember { mutableStateOf(false) }
+    var proSheetControl by remember { mutableStateOf<ProControlId?>(null) }
+    var showRatioPicker by remember { mutableStateOf(false) }
     var showFilmSheet by remember { mutableStateOf(false) }
     var focusTapNorm by remember { mutableStateOf<Offset?>(null) }
     var viewfinderSize by remember { mutableStateOf(IntSize(1080, 1440)) }
@@ -176,7 +184,23 @@ fun CameraScreen(
 
     val capabilitiesReady = capabilities.lenses.isNotEmpty()
 
-    LaunchedEffect(cameraPermissionGranted, capabilitiesReady, activeLens?.id, params.captureMode, params.captureFormat) {
+    // A running clip keeps the shape it started with, even when the phone is turned.
+    val heldAspect = remember { floatArrayOf(0f) }
+    if (!isRecording || heldAspect[0] == 0f) {
+        heldAspect[0] = ViewfinderGeometry.screenAspect(params.activeAspectRatio, deviceRotation)
+    }
+    val pictureAspect = heldAspect[0]
+    // Video is cut to shape by the camera session, photos after they are taken.
+    val sessionAspect = pictureAspect.takeIf { params.captureMode == CaptureMode.VIDEO }
+
+    LaunchedEffect(
+        cameraPermissionGranted,
+        capabilitiesReady,
+        activeLens?.id,
+        params.captureMode,
+        params.captureFormat,
+        sessionAspect
+    ) {
         // Wait for the async Camera2 capability inspection to populate real lenses
         // so we don't bind once with a null placeholder lens and immediately rebind.
         if (cameraPermissionGranted && capabilitiesReady) {
@@ -245,11 +269,7 @@ fun CameraScreen(
                 screenHeight = constraints.maxHeight,
                 topBar = topBarHeight,
                 bottomDeck = captureDeckHeight,
-                aspect = ViewfinderGeometry.screenAspect(
-                    aspectRatio = params.aspectRatio,
-                    isVideo = params.captureMode == CaptureMode.VIDEO,
-                    deviceRotationDegrees = deviceRotation
-                )
+                aspect = pictureAspect
             )
         } else {
             ViewfinderFrame(0, 0, constraints.maxWidth, constraints.maxHeight)
@@ -395,7 +415,21 @@ fun CameraScreen(
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Row(
+            if (showRatioPicker) {
+                BackHandler { showRatioPicker = false }
+                RatioPicker(
+                    selected = params.activeAspectRatio,
+                    onSelect = { ratio ->
+                        viewModel.updateCameraParameters { it.withAspectRatio(ratio) }
+                        showRatioPicker = false
+                    },
+                    onMore = {
+                        showRatioPicker = false
+                        proSheetControl = ProControlId.ASPECT_RATIO
+                        showProSheet = true
+                    }
+                )
+            } else Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -458,8 +492,41 @@ fun CameraScreen(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    val ratioLabel = CameraFormats.chipLabel(params.activeAspectRatio)
+                    Box(
+                        modifier = Modifier
+                            .defaultMinSize(
+                                minWidth = DesignTokens.Spacing.MinTouchTargetDp,
+                                minHeight = DesignTokens.Spacing.MinTouchTargetDp
+                            )
+                            .clip(RoundedCornerShape(DesignTokens.Radius.Pill))
+                            // Changing the shape would cut a running clip short.
+                            .clickable(enabled = !isRecording) { showRatioPicker = true }
+                            .semantics { contentDescription = "Aspect ratio $ratioLabel" }
+                            // Keeps the outline clear of the rounded touch area.
+                            .padding(horizontal = 5.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = ratioLabel,
+                            color = if (isRecording) DesignTokens.Colors.TextMuted else DesignTokens.Colors.TextPrimary,
+                            fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .border(
+                                    1.5.dp,
+                                    if (isRecording) DesignTokens.Colors.TextMuted else DesignTokens.Colors.TextPrimary,
+                                    RoundedCornerShape(DesignTokens.Radius.Md)
+                                )
+                                .padding(horizontal = 6.dp, vertical = 3.dp)
+                        )
+                    }
                     IconButton(
-                        onClick = { showProSheet = true },
+                        onClick = {
+                            proSheetControl = null
+                            showProSheet = true
+                        },
                         modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
@@ -550,6 +617,50 @@ fun CameraScreen(
             }
         }
 
+        // ── Lens Buttons ─────────────────────────────────────────────────────
+        // Over the lower edge of the picture, so they don't take height away from it.
+        val facingLenses = capabilities.lensesForFacing(activeLens?.facing ?: LensFacing.BACK)
+        if (facingLenses.size > 1 && cameraPermissionGranted) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .offset { IntOffset(0, -captureDeckHeight) }
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                facingLenses.forEach { lens ->
+                    val selected = lens.id == activeLens?.id
+                    Box(
+                        modifier = Modifier
+                            .defaultMinSize(
+                                minWidth = DesignTokens.Spacing.MinTouchTargetDp,
+                                minHeight = DesignTokens.Spacing.MinTouchTargetDp
+                            )
+                            .clip(RoundedCornerShape(DesignTokens.Radius.Pill))
+                            .clickable { viewModel.switchLens(lens.id) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = lens.label,
+                            color = if (selected) DesignTokens.Colors.BgCanvas else DesignTokens.Colors.TextPrimary,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(DesignTokens.Radius.Pill))
+                                .background(
+                                    if (selected) DesignTokens.Colors.AccentFilmAmber
+                                    else DesignTokens.Colors.BgSurfaceElevated.copy(alpha = 0.85f)
+                                )
+                                .padding(horizontal = 14.dp, vertical = 7.dp)
+                        )
+                    }
+                }
+            }
+        }
+
         // ── Compact Bottom Capture Deck ──────────────────────────────────────
         Column(
             modifier = Modifier
@@ -574,48 +685,6 @@ fun CameraScreen(
                 onOpenPicker = { showFilmSheet = true }
             )
 
-            // Optical lens stops (only shown when the active facing really has multiple lenses)
-            val facingLenses = capabilities.lensesForFacing(activeLens?.facing ?: LensFacing.BACK)
-            if (facingLenses.size > 1) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    facingLenses.forEach { lens ->
-                        val selected = lens.id == activeLens?.id
-                        Box(
-                            modifier = Modifier
-                                .defaultMinSize(
-                                    minWidth = DesignTokens.Spacing.MinTouchTargetDp,
-                                    minHeight = DesignTokens.Spacing.MinTouchTargetDp
-                                )
-                                .clip(RoundedCornerShape(DesignTokens.Radius.Pill))
-                                .clickable { viewModel.switchLens(lens.id) },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = lens.label,
-                                color = if (selected) DesignTokens.Colors.BgCanvas else DesignTokens.Colors.TextPrimary,
-                                fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(DesignTokens.Radius.Pill))
-                                    .background(
-                                        if (selected) DesignTokens.Colors.AccentFilmAmber
-                                        else DesignTokens.Colors.BgSurfaceElevated.copy(alpha = 0.85f)
-                                    )
-                                    .padding(horizontal = 14.dp, vertical = 7.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
             // Capture Mode Selector
             Row(
                 modifier = Modifier
@@ -636,7 +705,10 @@ fun CameraScreen(
                             .clip(RoundedCornerShape(DesignTokens.Radius.Pill))
                             .clickable {
                                 viewModel.updateCameraParameters { it.copy(captureMode = mode) }
-                                if (mode == CaptureMode.PRO) showProSheet = true
+                                if (mode == CaptureMode.PRO) {
+                                    proSheetControl = null
+                                    showProSheet = true
+                                }
                             },
                         contentAlignment = Alignment.Center
                     ) {
@@ -768,6 +840,7 @@ fun CameraScreen(
             activeLens = activeLens,
             allLenses = capabilities.lenses,
             params = params,
+            initialControl = proSheetControl,
             onDismiss = { showProSheet = false },
             onOpenLayoutEditor = {
                 showProSheet = false
@@ -844,6 +917,28 @@ fun CameraScreen(
                 )
             }
         }
+    }
+}
+
+/** Everyday formats in place of the top bar, so the viewfinder stays in full view while choosing. */
+@Composable
+private fun RatioPicker(selected: String, onSelect: (String) -> Unit, onMore: () -> Unit) {
+    val ratios = CameraFormats.quickPicks.let { if (selected in it) it else listOf(selected) + it }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ratios.forEach { ratio ->
+            AwwcamChip(
+                label = CameraFormats.chipLabel(ratio),
+                selected = ratio == selected,
+                onClick = { onSelect(ratio) }
+            )
+        }
+        AwwcamChip(label = "More", selected = false, onClick = onMore)
     }
 }
 

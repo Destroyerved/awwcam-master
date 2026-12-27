@@ -1,5 +1,7 @@
 package app.awwcam.nativecamera
 
+import app.awwcam.nativecamera.camera.controller.ActiveCameraParameters
+import app.awwcam.nativecamera.camera.controller.CaptureMode
 import app.awwcam.nativecamera.imaging.CameraFormats
 import app.awwcam.nativecamera.imaging.FormatCategory
 import org.junit.Assert.assertEquals
@@ -82,6 +84,7 @@ class FormatPresetsTest {
             "1.43:1",
             CameraFormats.aspectRatioForFilmChange(
                 currentAspectRatio = "1.43:1",
+                chosenByUser = false,
                 previousFilmFormat = "4:3",
                 nextFilmFormat = "3:2"
             )
@@ -90,6 +93,7 @@ class FormatPresetsTest {
             "3:2",
             CameraFormats.aspectRatioForFilmChange(
                 currentAspectRatio = "4:3",
+                chosenByUser = false,
                 previousFilmFormat = "4:3",
                 nextFilmFormat = "3:2"
             )
@@ -98,9 +102,41 @@ class FormatPresetsTest {
             "3:2",
             CameraFormats.aspectRatioForFilmChange(
                 currentAspectRatio = "16:9",
+                chosenByUser = false,
                 previousFilmFormat = null,
                 nextFilmFormat = "3:2"
             )
         )
+    }
+
+    @Test
+    fun `a picked format is kept even when it equals the film's own format`() {
+        assertEquals(
+            "4:3",
+            CameraFormats.aspectRatioForFilmChange(
+                currentAspectRatio = "4:3",
+                chosenByUser = true,
+                previousFilmFormat = "4:3",
+                nextFilmFormat = "3:2"
+            )
+        )
+    }
+
+    @Test
+    fun `photos and videos remember their own format`() {
+        val photo = ActiveCameraParameters().withAspectRatio("1:1")
+        assertEquals("1:1", photo.activeAspectRatio)
+        assertTrue(photo.aspectRatioChosen)
+
+        val video = photo.copy(captureMode = CaptureMode.VIDEO)
+        assertEquals("16:9", video.activeAspectRatio)
+        val picked = video.withAspectRatio("4:3")
+        assertEquals("4:3", picked.activeAspectRatio)
+        assertEquals("1:1", picked.copy(captureMode = CaptureMode.PHOTO).activeAspectRatio)
+    }
+
+    @Test
+    fun `quick picks are real formats`() {
+        for (id in CameraFormats.quickPicks) assertNotNull(id, CameraFormats.preset(id))
     }
 }

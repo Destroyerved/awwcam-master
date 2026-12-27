@@ -13,13 +13,16 @@ import android.hardware.camera2.TotalCaptureResult
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.util.Log
+import android.util.Rational
 import android.view.Display
+import android.view.Surface
 import androidx.annotation.OptIn
 import androidx.camera.camera2.interop.Camera2CameraControl
 import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.Camera2Interop
 import androidx.camera.camera2.interop.CaptureRequestOptions
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
+import androidx.camera.core.AspectRatio
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraFilter
 import androidx.camera.core.CameraInfo
@@ -34,6 +37,7 @@ import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.core.UseCaseGroup
+import androidx.camera.core.ViewPort
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -82,6 +86,7 @@ import kotlin.coroutines.resumeWithException
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalCamera2Interop::class)
 class CameraSessionController(private val context: Context) {
@@ -132,6 +137,7 @@ class CameraSessionController(private val context: Context) {
 
     private val bindMutex = Mutex()
     private var fallbackZoom = 1f
+    private var boundStreamAspect = ViewfinderGeometry.FULL_STREAM_ASPECT
     private var deviceRotationDegrees = 0
     private val filmVideoEffect = lazy { FilmVideoEffect() }
     private var film: Pair<FilmProfile?, EditRecipe> = null to EditRecipe()
@@ -222,6 +228,7 @@ class CameraSessionController(private val context: Context) {
             imageCaptureUseCase = session.imageCapture
             imageAnalysisUseCase = session.imageAnalysis
             videoCaptureUseCase = session.videoCapture
+            boundStreamAspect = session.streamAspect
             lastLifecycleOwner = lifecycleOwner
             lastSurfaceProvider = surfaceProvider
             lastBoundCaptureFormat.value = params.captureFormat
@@ -300,6 +307,7 @@ class CameraSessionController(private val context: Context) {
         val imageAnalysis: ImageAnalysis,
         val videoCapture: VideoCapture<Recorder>?,
         val firstFrame: CompletableDeferred<Unit>,
+        val streamAspect: Float,
         val physicalLensFailed: Boolean
     )
 
@@ -313,14 +321,17 @@ class CameraSessionController(private val context: Context) {
         val selector = buildCameraSelector(attempt)
         val isVideo = params.captureMode == CaptureMode.VIDEO
         val targetRotation = CaptureMath.surfaceRotationFor(deviceRotationDegrees)
+        val pictureAspect = ViewfinderGeometry.screenAspect(params.activeAspectRatio, deviceRotationDegrees)
+        val streamAspect = ViewfinderGeometry.streamAspect(isVideo, pictureAspect)
+        val wideStream = streamAspect == ViewfinderGeometry.WIDE_STREAM_ASPECT
 
         // The viewfinder shows the whole picture that will be saved, so its stream
-        // must have the same shape as the photo (4:3) or video (16:9) stream.
+        // must have the same shape as the photo or video stream.
         val previewBuilder = Preview.Builder()
             .setResolutionSelector(
                 ResolutionSelector.Builder()
                     .setAspectRatioStrategy(
-                        if (isVideo) AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
+                        if (wideStream) AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
                         else AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
                     )
                     .build()
@@ -361,6 +372,7 @@ class CameraSessionController(private val context: Context) {
                         FallbackStrategy.lowerQualityOrHigherThan(Quality.FHD)
                     )
                 )
+                .setAspectRatio(if (wideStream) AspectRatio.RATIO_16_9 else AspectRatio.RATIO_4_3)
                 .build()
             VideoCapture.Builder(recorder)
                 .setTargetRotation(targetRotation)
@@ -383,6 +395,13 @@ class CameraSessionController(private val context: Context) {
                     .addUseCase(videoCapture)
                     .addUseCase(analysis)
                     .addEffect(filmVideoEffect.value)
+                    // Cuts the clip to the chosen format. Photos are cut after capture.
+                    .setViewPort(
+                        ViewPort.Builder(
+                            Rational((pictureAspect * 1_000).roundToInt(), 1_000),
+                            Surface.ROTATION_0
+                        ).build()
+                    )
                     .build()
             )
         } else {
@@ -396,6 +415,7 @@ class CameraSessionController(private val context: Context) {
             imageAnalysis = analysis,
             videoCapture = videoCapture,
             firstFrame = firstFrame,
+            streamAspect = streamAspect,
             physicalLensFailed = attempt.label == LensBindingPlanner.LOGICAL_PARENT
         )
     }
@@ -490,7 +510,7 @@ class CameraSessionController(private val context: Context) {
             x = xNorm.coerceIn(0f, 1f),
             y = yNorm.coerceIn(0f, 1f),
             viewAspect = viewWidth.coerceAtLeast(1f) / viewHeight.coerceAtLeast(1f),
-            isVideo = videoCaptureUseCase != null
+            streamAspect = boundStreamAspect
         )
         // Display-oriented: the sensor is mounted sideways and the selfie preview is
         // mirrored, so screen coordinates must be converted before they reach it.
