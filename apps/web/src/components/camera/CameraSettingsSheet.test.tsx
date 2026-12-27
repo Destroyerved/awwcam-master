@@ -80,8 +80,8 @@ describe('CameraSettingsSheet', () => {
       },
     });
     render(<CameraSettingsSheet />);
-    expect(screen.getByText('HARDWARE 0.6–10×')).toBeInTheDocument();
-    expect(screen.getAllByText('YES')).toHaveLength(2);
-    expect(screen.getByText('NOT OFFERED')).toBeInTheDocument();
+    expect(screen.getByText('Hardware 0.6–10×')).toBeInTheDocument();
+    expect(screen.getAllByText('Yes')).toHaveLength(2);
+    expect(screen.getByText('Not on this device')).toBeInTheDocument();
   });
 });

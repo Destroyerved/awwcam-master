@@ -201,7 +201,7 @@ export function createCustomTintDefinition(
 
   return {
     id: 'custom',
-    label: 'CUSTOM',
+    label: 'Custom',
     shadowHex,
     highlightHex,
     midtoneHex,
@@ -233,7 +233,7 @@ export function createCustomPaletteDefinition(
 
   return {
     id: CUSTOM_PALETTE_ID,
-    label: 'CUSTOM PALETTE',
+    label: 'Custom palette',
     shadowHex,
     midtoneHex,
     highlightHex,
@@ -250,7 +250,7 @@ export function createCustomPaletteDefinition(
 export const TINT_REGISTRY: readonly TintDefinition[] = [
   {
     id: 'neutral',
-    label: 'NEUTRAL',
+    label: 'Neutral',
     shadowHex: '#0A0A0A',
     highlightHex: '#F5F5F0',
     midtoneHex: '#80807D',
@@ -261,7 +261,7 @@ export const TINT_REGISTRY: readonly TintDefinition[] = [
   },
   {
     id: 'sepia',
-    label: 'SEPIA',
+    label: 'Sepia',
     shadowHex: '#2B1B0E',
     highlightHex: '#E4D2A8',
     midtoneHex: '#88775B',
@@ -272,7 +272,7 @@ export const TINT_REGISTRY: readonly TintDefinition[] = [
   },
   {
     id: 'van-dyke',
-    label: 'VAN DYKE',
+    label: 'Van Dyke',
     shadowHex: '#241206',
     highlightHex: '#D9B98A',
     midtoneHex: '#7F6648',
@@ -283,7 +283,7 @@ export const TINT_REGISTRY: readonly TintDefinition[] = [
   },
   {
     id: 'cyanotype',
-    label: 'CYANOTYPE',
+    label: 'Cyanotype',
     shadowHex: '#0B1B33',
     highlightHex: '#C9DCEF',
     midtoneHex: '#6A7C91',
@@ -294,7 +294,7 @@ export const TINT_REGISTRY: readonly TintDefinition[] = [
   },
   {
     id: 'selenium',
-    label: 'SELENIUM',
+    label: 'Selenium',
     shadowHex: '#221420',
     highlightHex: '#E4D3E0',
     midtoneHex: '#837480',
@@ -305,7 +305,7 @@ export const TINT_REGISTRY: readonly TintDefinition[] = [
   },
   {
     id: 'slate',
-    label: 'SLATE',
+    label: 'Slate',
     shadowHex: '#10161C',
     highlightHex: '#D6DEE4',
     midtoneHex: '#737A80',
@@ -316,7 +316,7 @@ export const TINT_REGISTRY: readonly TintDefinition[] = [
   },
   {
     id: 'platinum',
-    label: 'PLATINUM',
+    label: 'Platinum',
     shadowHex: '#1C1916',
     highlightHex: '#F2ECE0',
     midtoneHex: '#87837B',
@@ -335,7 +335,7 @@ export const DEFAULT_TINT_ID = 'neutral';
 export const PALETTE_REGISTRY: readonly PaletteDefinition[] = [
   {
     id: 'none',
-    label: 'NONE',
+    label: 'None',
     shadowHex: '#000000',
     midtoneHex: '#808080',
     highlightHex: '#FFFFFF',
@@ -347,7 +347,7 @@ export const PALETTE_REGISTRY: readonly PaletteDefinition[] = [
   // ── 1. Cinematic ──────────────────────────────────────────────────────────
   {
     id: 'teal-and-orange',
-    label: 'TEAL & ORANGE',
+    label: 'Teal & orange',
     shadowHex: '#0A2A3A',
     midtoneHex: '#8F532B',
     highlightHex: '#FFAA44',
@@ -358,7 +358,7 @@ export const PALETTE_REGISTRY: readonly PaletteDefinition[] = [
   },
   {
     id: 'bleach-bypass',
-    label: 'BLEACH BYPASS',
+    label: 'Bleach bypass',
     shadowHex: '#1A232A',
     midtoneHex: '#70786E',
     highlightHex: '#E2EAEF',
@@ -370,7 +370,7 @@ export const PALETTE_REGISTRY: readonly PaletteDefinition[] = [
   // ── 2. Warm ───────────────────────────────────────────────────────────────
   {
     id: 'golden-hour',
-    label: 'GOLDEN HOUR',
+    label: 'Golden hour',
     shadowHex: '#2E1224',
     midtoneHex: '#B86B27',
     highlightHex: '#FFE082',
@@ -381,7 +381,7 @@ export const PALETTE_REGISTRY: readonly PaletteDefinition[] = [
   },
   {
     id: 'sepia-glow',
-    label: 'SEPIA GLOW',
+    label: 'Sepia glow',
     shadowHex: '#24140A',
     midtoneHex: '#947143',
     highlightHex: '#F4E6C3',
@@ -392,7 +392,7 @@ export const PALETTE_REGISTRY: readonly PaletteDefinition[] = [
   },
   {
     id: 'sunset',
-    label: 'SUNSET',
+    label: 'Sunset',
     shadowHex: '#1D0B38',
     midtoneHex: '#B32E60',
     highlightHex: '#FF9E4A',
@@ -404,7 +404,7 @@ export const PALETTE_REGISTRY: readonly PaletteDefinition[] = [
   // ── 3. Cool ───────────────────────────────────────────────────────────────
   {
     id: 'arctic',
-    label: 'ARCTIC',
+    label: 'Arctic',
     shadowHex: '#081E2E',
     midtoneHex: '#468A9E',
     highlightHex: '#DFF8FF',
@@ -415,7 +415,7 @@ export const PALETTE_REGISTRY: readonly PaletteDefinition[] = [
   },
   {
     id: 'midnight',
-    label: 'MIDNIGHT',
+    label: 'Midnight',
     shadowHex: '#0B0A1C',
     midtoneHex: '#233A6B',
     highlightHex: '#B0C8E8',
@@ -427,7 +427,7 @@ export const PALETTE_REGISTRY: readonly PaletteDefinition[] = [
   // ── 4. Vivid / Neon ───────────────────────────────────────────────────────
   {
     id: 'cyberpunk',
-    label: 'CYBERPUNK',
+    label: 'Cyberpunk',
     shadowHex: '#003B46',
     midtoneHex: '#8C1D6B',
     highlightHex: '#00F0FF',
@@ -438,7 +438,7 @@ export const PALETTE_REGISTRY: readonly PaletteDefinition[] = [
   },
   {
     id: 'vaporwave',
-    label: 'VAPORWAVE',
+    label: 'Vaporwave',
     shadowHex: '#180B2B',
     midtoneHex: '#9B30FF',
     highlightHex: '#FF99C8',
@@ -449,7 +449,7 @@ export const PALETTE_REGISTRY: readonly PaletteDefinition[] = [
   },
   {
     id: 'neon-noir',
-    label: 'NEON NOIR',
+    label: 'Neon noir',
     shadowHex: '#060919',
     midtoneHex: '#5D176E',
     highlightHex: '#FF2A85',
@@ -461,7 +461,7 @@ export const PALETTE_REGISTRY: readonly PaletteDefinition[] = [
   // ── 5. Soft ───────────────────────────────────────────────────────────────
   {
     id: 'pastel-dream',
-    label: 'PASTEL DREAM',
+    label: 'Pastel dream',
     shadowHex: '#3C3247',
     midtoneHex: '#D49B8A',
     highlightHex: '#F5EBE6',
@@ -472,7 +472,7 @@ export const PALETTE_REGISTRY: readonly PaletteDefinition[] = [
   },
   {
     id: 'dreamy-lilac',
-    label: 'DREAMY LILAC',
+    label: 'Dreamy lilac',
     shadowHex: '#2C2828',
     midtoneHex: '#8C7B9E',
     highlightHex: '#E8DBFA',

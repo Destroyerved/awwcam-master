@@ -14,6 +14,7 @@ import { isQuotaExceededError } from '../../storage';
 import { WebGL2Renderer } from '../../rendering/WebGL2Renderer';
 import { Canvas2DFallback } from '../../rendering/Canvas2DFallback';
 import { AdjustmentPanel } from '../controls/AdjustmentPanel';
+import { ACTION, CHIP, CHIP_ON, FOCUS, Tool } from '../common/PhotoTools';
 import { BeforeAfterSlider } from './BeforeAfterSlider';
 import { AdjustmentValues, DEFAULT_ADJUSTMENT_VALUES } from '../../types/filter';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
@@ -110,7 +111,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
   const [isSaveConfirmed, setIsSaveConfirmed] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
-  const [initialFeedback, setInitialFeedback] = useState<string | null>('PHOTO CAPTURED');
+  const [initialFeedback, setInitialFeedback] = useState<string | null>('Nice shot');
 
   // Capability detection once on mount
   const canShare = useCanShareFiles();
@@ -414,13 +415,13 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
   // Reset Frame: removes active frame style
   const handleResetFrame = useCallback(() => {
     setFrameId('none');
-    showFeedback('FRAME RESET');
+    showFeedback('Frame reset');
   }, [setFrameId, showFeedback]);
 
   // Reset Texture: resets grain back to Clean (density 0)
   const handleResetTexture = useCallback(() => {
     resetTexture();
-    showFeedback('TEXTURE RESET');
+    showFeedback('Texture reset');
   }, [resetTexture, showFeedback]);
 
   // Restore Original: resets frame, texture, color treatment and reverts to clean captured photo
@@ -428,7 +429,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     setFrameId('none');
     resetTexture();
     useColorTreatmentStore.getState().resetColorTreatment();
-    showFeedback('ORIGINAL RESTORED');
+    showFeedback('Original restored');
   }, [setFrameId, resetTexture, showFeedback]);
 
   // 4 Explicit Export Options: Original, With Frame, With Grain, Frame + Grain
@@ -477,21 +478,21 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
       });
 
       if (!res.success) {
-        showFeedback('SAVE FAILED');
+        showFeedback('Save failed');
       } else if (res.method === 'saved_to_gallery') {
-        showFeedback('SAVED TO GALLERY');
+        showFeedback('Saved to gallery');
       } else if (res.method === 'shared') {
         if (!res.cancelled) {
-          showFeedback('PHOTO SAVED');
+          showFeedback('Photo saved');
         }
       } else if (res.method === 'opened_in_tab') {
-        showFeedback('PHOTO OPENED');
+        showFeedback('Photo opened');
       } else {
-        showFeedback('IMAGE DOWNLOADED');
+        showFeedback('Image downloaded');
       }
     } catch (err) {
       console.error('[Review] Export option failed:', err);
-      showFeedback('EXPORT FAILED');
+      showFeedback('Export failed');
     } finally {
       isExportingRef.current = false;
       setIsExporting(false);
@@ -556,21 +557,21 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
       });
 
       if (!res.success) {
-        showFeedback('SAVE FAILED');
+        showFeedback('Save failed');
       } else if (res.method === 'saved_to_gallery') {
-        showFeedback('SAVED TO GALLERY');
+        showFeedback('Saved to gallery');
       } else if (res.method === 'shared') {
         if (!res.cancelled) {
-          showFeedback('PHOTO SAVED');
+          showFeedback('Photo saved');
         }
       } else if (res.method === 'opened_in_tab') {
-        showFeedback('PHOTO OPENED');
+        showFeedback('Photo opened');
       } else {
-        showFeedback('IMAGE DOWNLOADED');
+        showFeedback('Image downloaded');
       }
     } catch (err) {
       console.error('[Review] Save photo to device failed:', err);
-      showFeedback('EXPORT FAILED');
+      showFeedback('Export failed');
     } finally {
       isExportingRef.current = false;
       setIsExporting(false);
@@ -581,7 +582,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
   const handleSave = useCallback(async () => {
     if (propOnSave) {
       setIsSaveConfirmed(true);
-      showFeedback('SAVED TO GALLERY');
+      showFeedback('Saved to gallery');
       propOnSave(result || undefined);
       return;
     }
@@ -601,7 +602,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
       await persistCapture(result, { framed: isFramed, framedOverride });
 
       setIsSaveConfirmed(true);
-      showFeedback('SAVED TO GALLERY');
+      showFeedback('Saved to gallery');
 
       // Seamless return to live camera after brief confirmation
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
@@ -612,10 +613,10 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     } catch (err) {
       if (isQuotaExceededError(err)) {
         console.error('[Review] Storage quota exceeded while saving photo:', err);
-        showFeedback('STORAGE FULL');
+        showFeedback('Storage full');
       } else {
         console.error('[Review] Save to IndexedDB failed:', err);
-        showFeedback('SAVE FAILED - TRY AGAIN');
+        showFeedback('Couldn’t save, try again');
       }
     } finally {
       setIsSaving(false);
@@ -742,10 +743,10 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
       setAdjustmentOverrides(editAdjustments);
 
       setIsEditing(false);
-      showFeedback('ADJUSTMENTS APPLIED');
+      showFeedback('Adjustments applied');
     } catch (err) {
       console.error('[Review] Re-encoding adjustments failed:', err);
-      showFeedback('EDIT FAILED');
+      showFeedback('Edit failed');
     } finally {
       setIsEncoding(false);
     }
@@ -788,6 +789,19 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     return null;
   }
 
+  const pictureUrl = grainedPreviewUrl || (showFramedPreview && framedUrl ? framedUrl : previewUrl) || '';
+  const feedback = feedbackMessage || initialFeedback;
+  const hasFrame = frameSettings.frameId !== 'none';
+  const hasTexture = grainSettings.density > 0;
+  const hasTreatment = activeColorTreatment !== 'none';
+  const hasFramedCopy = Boolean(result.framedBlob || dynamicFramedBlob);
+  const isBusy = isExporting || isSaving || isSaveConfirmed;
+  const openOnly = (panel: 'frame' | 'texture' | 'export') => {
+    setIsFrameOpen((open) => panel === 'frame' && !open);
+    setIsTextureOpen((open) => panel === 'texture' && !open);
+    setIsExportMenuOpen((open) => panel === 'export' && !open);
+  };
+
   return (
     <div
       ref={dialogRef}
@@ -796,451 +810,284 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
       aria-modal="true"
       aria-label="Photo review"
       tabIndex={-1}
-      className={`fixed inset-0 z-40 bg-black flex flex-col justify-between select-none overflow-hidden h-dvh-screen min-h-dvh-screen ${className}`}
+      className={`fixed inset-0 z-40 flex h-dvh-screen min-h-dvh-screen select-none flex-col overflow-hidden bg-background text-foreground outline-none ${className}`}
     >
-      {/* Top Minimal Chrome: Retake button + Metadata */}
-      <header className="absolute top-0 left-0 right-0 p-safe pt-3 sm:pt-4 px-3 sm:px-4 flex items-center justify-between pointer-events-none z-10">
+      <header className="z-10 flex shrink-0 items-center justify-between gap-2 px-3 pb-2 pt-[calc(env(safe-area-inset-top)+0.625rem)]">
         <button
           type="button"
           onClick={isEditing ? handleCancelEdit : handleRetake}
           data-testid="review-top-retake-btn"
           aria-label={isEditing ? 'Cancel adjustments' : 'Discard photo and return to camera'}
-          className="pointer-events-auto bg-gray-950/85 border border-gray-800 px-3 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center backdrop-blur-sm shadow-scrim hud-label text-xs tracking-hud text-gray-200 hover:text-white transition-fade-120 cursor-pointer rounded-none"
+          className={CHIP}
         >
-          {isEditing ? '✕ CANCEL' : '← RETAKE'}
+          {isEditing ? '✕ Cancel' : '← Retake'}
         </button>
 
-        <div className="pointer-events-auto flex items-center space-x-2">
-          {(feedbackMessage || initialFeedback) && (
-            <span
-              data-testid="review-feedback"
-              className="bg-gray-800 border border-gray-600 text-gray-200 px-2.5 py-1 min-h-[36px] flex items-center hud-label text-xs tracking-hud animate-in fade-in duration-150"
-            >
-              {feedbackMessage || initialFeedback}
-            </span>
-          )}
-
+        <div className="flex min-w-0 items-center gap-2">
           {isEditing && (
-            <span
-              data-testid="review-edit-badge"
-              className="bg-gray-900 border border-gray-700 text-gray-200 px-2.5 py-1 min-h-[36px] flex items-center hud-label text-xs tracking-hud uppercase"
-            >
-              EDIT MODE
+            <span data-testid="review-edit-badge" className="px-2 text-sm font-semibold text-gray-300">
+              Edit mode
             </span>
           )}
-
           {framedUrl && !isEditing && (
             <button
               type="button"
               onClick={() => setShowFramedPreview((prev) => !prev)}
               data-testid="review-frame-toggle-btn"
               aria-label="Toggle frame preview"
-              className={`px-3 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer rounded-none ${
-                showFramedPreview
-                  ? 'bg-amber-400 text-black font-bold border-amber-400'
-                  : 'text-gray-300 hover:text-white border-gray-700'
-              }`}
+              aria-pressed={showFramedPreview}
+              className={`${CHIP} ${showFramedPreview ? CHIP_ON : ''}`}
             >
-              {showFramedPreview ? 'FRAME: ON' : 'FRAME: OFF'}
+              {showFramedPreview ? 'Frame: on' : 'Frame: off'}
             </button>
           )}
-
-          <div
-            data-testid="review-metadata"
-            className="bg-gray-950/85 border border-gray-800 px-3 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center backdrop-blur-sm shadow-scrim font-tabular text-xs text-gray-300 hud-label tracking-hud"
-          >
-            <span className="text-gray-100">{result.width}×{result.height}</span>
-            <span className="text-gray-500 mx-1.5">|</span>
-            <span className="text-gray-200">{aspectRatio}</span>
-            <span className="text-gray-500 mx-1.5 hidden sm:inline">|</span>
-            <span className="text-gray-400 hidden sm:inline">{result.filename}</span>
-          </div>
+          <p data-testid="review-metadata" className="truncate px-1 text-[13px] tabular-nums text-gray-400">
+            <span>{result.width}×{result.height}</span>
+            <span aria-hidden="true"> · </span>
+            <span>{aspectRatio}</span>
+            <span className="hidden md:inline"> · {result.filename}</span>
+          </p>
         </div>
       </header>
 
-      {/* Center Viewport: Full-Bleed Image, Real-Time Edit Canvas, or BeforeAfterSlider */}
-      <main className="relative w-full h-full flex items-center justify-center overflow-hidden bg-[#0A0A0A]">
+      <main className="relative flex min-h-0 flex-1 items-center justify-center px-2">
         {isEditing ? (
           <canvas
             ref={editCanvasRef}
             data-testid="review-edit-canvas"
-            className="w-full h-full object-contain select-none pointer-events-none"
+            className="pointer-events-none h-full w-full select-none object-contain"
           />
         ) : isComparing && rawUrl ? (
-          <BeforeAfterSlider
-            rawSrc={rawUrl}
-            processedSrc={grainedPreviewUrl || ((showFramedPreview && framedUrl) ? framedUrl : (previewUrl || ''))}
-            alt={result.filename}
-          />
+          <BeforeAfterSlider rawSrc={rawUrl} processedSrc={pictureUrl} alt={result.filename} />
         ) : (
           <img
-            src={grainedPreviewUrl || ((showFramedPreview && framedUrl) ? framedUrl : (previewUrl || ''))}
+            src={pictureUrl}
             alt={`Captured photo ${result.filename}`}
             data-testid="review-image"
-            className="w-full h-full object-contain select-none pointer-events-none"
+            className="pointer-events-none max-h-full max-w-full select-none rounded-3xl object-contain"
           />
+        )}
+
+        {feedback && (
+          <p
+            data-testid="review-feedback"
+            role="status"
+            className="absolute bottom-4 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-foreground px-4 py-2 text-sm font-bold text-background shadow-scrim-lg"
+          >
+            {feedback}
+          </p>
         )}
       </main>
 
-      {/* Tonal Adjustment Panel Overlay in Edit Mode */}
       {isEditing && (
-        <div
-          className="absolute top-16 right-3 sm:right-4 z-30 pointer-events-auto animate-in fade-in zoom-in-95 duration-150"
-          data-testid="review-adjustments-container"
-        >
+        <div className={SHEET} data-testid="review-adjustments-container">
           <AdjustmentPanel
             context="review"
             values={editAdjustments}
             onChange={handleAdjustmentChange}
             onReset={handleResetAdjustments}
-            onClose={handleCancelEdit}
-            onConfirm={handleConfirmEdit}
-            onCancel={handleCancelEdit}
-            title="EDIT PHOTO"
+            title="Edit photo"
             isApplying={isEncoding}
           />
         </div>
       )}
 
-      {/* Frame Selector Panel Overlay in Review */}
       {isFrameOpen && !isEditing && (
-        <div
-          className="absolute top-16 right-3 sm:right-4 z-30 pointer-events-auto max-h-[80vh] w-80 max-w-[90vw] bg-black/90 border border-gray-800 shadow-scrim backdrop-blur-md animate-in fade-in zoom-in-95 duration-150"
-          data-testid="review-frame-container"
-        >
-          <div className="flex items-center justify-between p-2.5 border-b border-gray-800">
-            <span className="font-mono text-xs font-bold text-gray-200">FRAME & VIEWFINDER</span>
-            <button
-              type="button"
-              onClick={() => setIsFrameOpen(false)}
-              className="text-gray-400 hover:text-white px-2 py-0.5 cursor-pointer"
-            >
-              ✕
-            </button>
-          </div>
-          <div className="h-[65vh] overflow-y-auto">
-            <FrameSelectorPanel />
-          </div>
+        <div className={SHEET} data-testid="review-frame-container">
+          <SheetTitle title="Frames & guides" onClose={() => setIsFrameOpen(false)} />
+          <FrameSelectorPanel />
         </div>
       )}
 
-      {/* Texture & Film Grain Panel Overlay in Review */}
       {isTextureOpen && !isEditing && (
-        <div
-          className="absolute top-16 right-3 sm:right-4 z-30 pointer-events-auto animate-in fade-in zoom-in-95 duration-150"
-          data-testid="review-texture-container"
-        >
+        <div className={SHEET} data-testid="review-texture-container">
           <TexturePanel onClose={() => setIsTextureOpen(false)} />
         </div>
       )}
 
-      {/* Export Options Modal / Panel */}
       {isExportMenuOpen && !isEditing && (
-        <div
-          className="absolute bottom-20 z-30 pointer-events-auto bg-gray-950/95 border border-gray-800 p-3 shadow-scrim backdrop-blur-md animate-in fade-in zoom-in-95 duration-150 font-mono text-xs text-gray-200 max-w-[90vw] w-96"
-          data-testid="review-export-options"
-        >
-          <div className="flex items-center justify-between mb-2 pb-1 border-b border-gray-800">
-            <span className="font-bold text-gray-100">EXPORT FORMAT VARIATION</span>
-            <button
-              type="button"
-              onClick={() => setIsExportMenuOpen(false)}
-              className="text-gray-400 hover:text-white px-1.5 cursor-pointer"
-            >
-              ✕
-            </button>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => { setIsExportMenuOpen(false); handleExportOption('original'); }}
-              data-testid="export-opt-original"
-              className="p-2 border border-gray-800 hover:border-gray-600 bg-gray-900/60 hover:bg-gray-800 text-left transition-fade-120 cursor-pointer"
-            >
-              <div className="font-bold text-gray-100">ORIGINAL</div>
-              <div className="text-[10px] text-gray-400">Clean crop only</div>
-            </button>
-            <button
-              type="button"
-              onClick={() => { setIsExportMenuOpen(false); handleExportOption('frame'); }}
-              data-testid="export-opt-frame"
-              className="p-2 border border-gray-800 hover:border-gray-600 bg-gray-900/60 hover:bg-gray-800 text-left transition-fade-120 cursor-pointer"
-            >
-              <div className="font-bold text-amber-300">WITH FRAME</div>
-              <div className="text-[10px] text-gray-400">{getFrameDefinition(frameSettings.frameId).name}</div>
-            </button>
-            <button
-              type="button"
-              onClick={() => { setIsExportMenuOpen(false); handleExportOption('grain'); }}
-              data-testid="export-opt-grain"
-              className="p-2 border border-gray-800 hover:border-gray-600 bg-gray-900/60 hover:bg-gray-800 text-left transition-fade-120 cursor-pointer"
-            >
-              <div className="font-bold text-sky-300">WITH GRAIN</div>
-              <div className="text-[10px] text-gray-400">{getGrainPreset(grainSettings.presetId).name} ({grainSettings.density}%)</div>
-            </button>
-            <button
-              type="button"
-              onClick={() => { setIsExportMenuOpen(false); handleExportOption('frame_grain'); }}
-              data-testid="export-opt-frame-grain"
-              className="p-2 border border-amber-500/40 hover:border-amber-400 bg-amber-500/10 hover:bg-amber-500/20 text-left transition-fade-120 cursor-pointer"
-            >
-              <div className="font-bold text-amber-200">FRAME + GRAIN</div>
-              <div className="text-[10px] text-amber-400/80">Both baked</div>
-            </button>
+        <div className={SHEET} data-testid="review-export-options">
+          <SheetTitle title="Save a version" onClose={() => setIsExportMenuOpen(false)} />
+          <div className="grid grid-cols-2 gap-2 p-4 pt-0">
+            {(
+              [
+                ['original', 'export-opt-original', 'Original', 'No frame, no grain'],
+                ['frame', 'export-opt-frame', 'With frame', getFrameDefinition(frameSettings.frameId).name],
+                ['grain', 'export-opt-grain', 'With grain', `${getGrainPreset(grainSettings.presetId).name}, ${grainSettings.density}%`],
+                ['frame_grain', 'export-opt-frame-grain', 'Frame + grain', 'Both together'],
+              ] as const
+            ).map(([option, testId, label, detail]) => (
+              <button
+                key={option}
+                type="button"
+                onClick={() => {
+                  setIsExportMenuOpen(false);
+                  handleExportOption(option);
+                }}
+                data-testid={testId}
+                className="cursor-pointer rounded-2xl bg-gray-800 p-3.5 text-left outline-none transition-colors hover:bg-gray-700 focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <span className="block text-sm font-bold text-foreground">{label}</span>
+                <span className="mt-0.5 block text-[13px] text-gray-400">{detail}</span>
+              </button>
+            ))}
           </div>
         </div>
       )}
 
-      {/* Bottom Minimal Action Bar */}
-      <footer className="absolute bottom-0 left-0 right-0 pb-safe mb-4 sm:mb-6 px-2 flex items-center justify-center pointer-events-none z-10">
-        <nav
-          aria-label="Review Actions"
-          className="pointer-events-auto flex items-center flex-wrap justify-center gap-1.5 sm:gap-2 bg-gray-950/90 border border-gray-800 p-1.5 backdrop-blur-md shadow-scrim rounded-none"
-        >
+      <footer className="z-10 shrink-0 px-3 pb-[calc(env(safe-area-inset-bottom)+0.875rem)] pt-2">
+        <nav aria-label="Review Actions" className="mx-auto flex w-full max-w-xl flex-col gap-3">
           {isEditing ? (
-            <>
-              {/* CANCEL EDIT */}
+            <div className="flex gap-2">
               <button
                 type="button"
                 onClick={handleCancelEdit}
                 disabled={isEncoding}
                 data-testid="review-cancel-edit-btn"
                 aria-label="Cancel editing"
-                className="px-3.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase text-gray-300 hover:text-white border border-transparent hover:border-gray-800 transition-fade-120 cursor-pointer rounded-none disabled:opacity-50"
+                className={`${ACTION} bg-gray-800 px-5 text-foreground hover:bg-gray-700`}
               >
-                CANCEL
+                Cancel
               </button>
-
-              {/* RESET ADJUSTMENTS */}
-              <button
-                type="button"
-                onClick={handleResetAdjustments}
-                disabled={isEncoding}
-                data-testid="review-reset-edit-btn"
-                aria-label="Reset adjustments to defaults"
-                className="px-3.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase text-gray-300 hover:text-white border border-transparent hover:border-gray-800 transition-fade-120 cursor-pointer rounded-none disabled:opacity-50"
-              >
-                RESET
-              </button>
-
-              {/* CONFIRM EDIT */}
               <button
                 type="button"
                 onClick={handleConfirmEdit}
                 disabled={isEncoding}
                 data-testid="review-confirm-edit-btn"
                 aria-label="Confirm adjustments and re-encode photo"
-                className="px-4 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase bg-gray-100 text-gray-950 font-bold hover:bg-white border border-gray-100 transition-fade-120 cursor-pointer rounded-none disabled:opacity-50"
+                className={`${ACTION} flex-1 bg-accent-deep text-white hover:brightness-110`}
               >
-                {isEncoding ? 'APPLYING…' : 'CONFIRM'}
+                {isEncoding ? 'Applying…' : 'Done'}
               </button>
-            </>
+            </div>
           ) : (
             <>
-              {/* RETAKE */}
-              <button
-                type="button"
-                onClick={handleRetake}
-                data-testid="review-retake-btn"
-                aria-label="Retake photo"
-                className="px-3.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase text-gray-300 hover:text-white border border-transparent hover:border-gray-800 transition-fade-120 cursor-pointer rounded-none"
-              >
-                RETAKE
-              </button>
+              <div className="flex justify-around sm:justify-center sm:gap-4">
+                {rawUrl && (
+                  <Tool
+                    testId="review-compare-btn"
+                    label={isComparing ? 'Split: on' : 'Compare'}
+                    ariaLabel="Toggle raw vs processed comparison slider"
+                    icon="compare"
+                    isOn={isComparing}
+                    onClick={() => setIsComparing((prev) => !prev)}
+                  />
+                )}
+                <Tool testId="review-edit-btn" label="Edit" ariaLabel="Edit or adjust photo" icon="edit" onClick={handleEdit} />
+                <Tool
+                  testId="review-frame-btn"
+                  label="Frame"
+                  ariaLabel="Open Frame and Viewfinder selections"
+                  icon="frame"
+                  isOn={isFrameOpen}
+                  isUsed={hasFrame}
+                  onClick={() => openOnly('frame')}
+                />
+                <Tool
+                  testId="review-texture-btn"
+                  label={hasTexture ? `Texture ${grainSettings.density}` : 'Texture'}
+                  ariaLabel="Open Grain and Texture adjustments"
+                  icon="texture"
+                  isOn={isTextureOpen}
+                  isUsed={hasTexture}
+                  onClick={() => openOnly('texture')}
+                />
+                <Tool
+                  testId="review-export-btn"
+                  label="Versions"
+                  ariaLabel="Toggle export format variations menu"
+                  icon="versions"
+                  isOn={isExportMenuOpen}
+                  onClick={() => openOnly('export')}
+                />
+              </div>
 
-              {/* COMPARE (Before/After slider toggle) */}
-              {rawUrl && (
+              {(hasFrame || hasTexture || hasTreatment || hasFramedCopy) && (
+                <div className="hide-scrollbar flex gap-2 overflow-x-auto sm:justify-center">
+                  {hasFramedCopy && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleDownload(true)}
+                        disabled={isBusy}
+                        data-testid="review-export-frame-btn"
+                        aria-label="Export With Frame"
+                        className={CHIP}
+                      >
+                        With frame
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDownload(false)}
+                        disabled={isBusy}
+                        data-testid="review-export-clean-btn"
+                        aria-label="Export Without Frame"
+                        className={CHIP}
+                      >
+                        Without frame
+                      </button>
+                    </>
+                  )}
+                  {hasFrame && (
+                    <button type="button" onClick={handleResetFrame} data-testid="review-reset-frame-btn" aria-label="Reset frame style to none" className={CHIP}>
+                      Remove frame
+                    </button>
+                  )}
+                  {hasTexture && (
+                    <button type="button" onClick={handleResetTexture} data-testid="review-reset-texture-btn" aria-label="Reset grain texture to clean" className={CHIP}>
+                      Remove texture
+                    </button>
+                  )}
+                  {hasTreatment && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        useColorTreatmentStore.getState().resetColorTreatment();
+                        showFeedback('Color treatment removed');
+                      }}
+                      data-testid="review-reset-color-treatment-btn"
+                      aria-label="Reset color treatment"
+                      className={CHIP}
+                    >
+                      Remove color
+                    </button>
+                  )}
+                  {(hasFrame || hasTexture || hasTreatment) && (
+                    <button
+                      type="button"
+                      onClick={handleRestoreOriginal}
+                      data-testid="review-restore-original-btn"
+                      aria-label="Restore pristine capture without frame or grain or treatment"
+                      className={CHIP}
+                    >
+                      Start over
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <div className="flex gap-2">
                 <button
                   type="button"
-                  onClick={() => setIsComparing((prev) => !prev)}
-                  data-testid="review-compare-btn"
-                  aria-label="Toggle raw vs processed comparison slider"
-                  aria-pressed={isComparing}
-                  className={`px-3.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer rounded-none ${
-                    isComparing
-                      ? 'bg-gray-100 text-gray-950 font-bold border-gray-100'
-                      : 'text-gray-300 hover:text-white border-transparent hover:border-gray-800'
-                  }`}
+                  onClick={handleSave}
+                  disabled={isBusy}
+                  data-testid="review-save-btn"
+                  aria-label="Save photo to gallery"
+                  className={`${ACTION} flex-1 ${isSaveConfirmed ? 'bg-blush text-ink' : 'bg-gray-800 text-foreground hover:bg-gray-700'}`}
                 >
-                  {isComparing ? 'SPLIT: ON' : 'COMPARE'}
+                  {isSaving ? 'Saving…' : isSaveConfirmed ? '✓ Saved' : 'Keep in gallery'}
                 </button>
-              )}
-
-              {/* EDIT/ADJUST */}
-              <button
-                type="button"
-                onClick={handleEdit}
-                data-testid="review-edit-btn"
-                aria-label="Edit or adjust photo"
-                className="px-3.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase text-gray-300 hover:text-white border border-transparent hover:border-gray-800 transition-fade-120 cursor-pointer rounded-none"
-              >
-                EDIT
-              </button>
-
-              {/* FRAME (Post-Capture Frame System) */}
-              <button
-                type="button"
-                onClick={() => {
-                  setIsFrameOpen((prev) => !prev);
-                  setIsTextureOpen(false);
-                }}
-                data-testid="review-frame-btn"
-                aria-label="Open Frame and Viewfinder selections"
-                aria-pressed={isFrameOpen}
-                className={`px-3.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer rounded-none ${
-                  isFrameOpen
-                    ? 'bg-amber-400 text-gray-950 font-bold border-amber-400'
-                    : frameSettings.frameId !== 'none'
-                    ? 'text-amber-300 border-amber-500/40 bg-amber-500/10'
-                    : 'text-gray-300 hover:text-white border-transparent hover:border-gray-800'
-                }`}
-              >
-                FRAME{frameSettings.frameId !== 'none' ? ` [${getFrameDefinition(frameSettings.frameId).name}]` : ''}
-              </button>
-
-              {/* TEXTURE & FILM GRAIN (Post-Capture Texture System) */}
-              <button
-                type="button"
-                onClick={() => {
-                  setIsTextureOpen((prev) => !prev);
-                  setIsFrameOpen(false);
-                }}
-                data-testid="review-texture-btn"
-                aria-label="Open Grain and Texture adjustments"
-                aria-pressed={isTextureOpen}
-                className={`px-3.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer rounded-none ${
-                  isTextureOpen
-                    ? 'bg-amber-400 text-gray-950 font-bold border-amber-400'
-                    : grainSettings.density > 0
-                    ? 'text-amber-300 border-amber-500/40 bg-amber-500/10'
-                    : 'text-gray-300 hover:text-white border-transparent hover:border-gray-800'
-                }`}
-              >
-                TEXTURE{grainSettings.density > 0 ? ` [${grainSettings.density}]` : ''}
-              </button>
-
-              {/* RESET / RESTORE BUTTONS (Requirement 4) */}
-              {frameSettings.frameId !== 'none' && (
                 <button
                   type="button"
-                  onClick={handleResetFrame}
-                  data-testid="review-reset-frame-btn"
-                  aria-label="Reset frame style to none"
-                  className="px-2.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase text-gray-400 hover:text-white border border-transparent hover:border-gray-800 transition-fade-120 cursor-pointer rounded-none"
+                  onClick={() => handleDownload()}
+                  disabled={isBusy}
+                  data-testid="review-download-btn"
+                  aria-label={canShare ? 'Save photo to device' : 'Download full resolution photo'}
+                  className={`${ACTION} flex-1 bg-accent-deep text-white hover:brightness-110`}
                 >
-                  RESET FRAME
+                  {canShare ? (isExporting ? 'Saving…' : 'Save or share') : isExporting ? 'Downloading…' : 'Download'}
                 </button>
-              )}
-
-              {grainSettings.density > 0 && (
-                <button
-                  type="button"
-                  onClick={handleResetTexture}
-                  data-testid="review-reset-texture-btn"
-                  aria-label="Reset grain texture to clean"
-                  className="px-2.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase text-gray-400 hover:text-white border border-transparent hover:border-gray-800 transition-fade-120 cursor-pointer rounded-none"
-                >
-                  RESET TEXTURE
-                </button>
-              )}
-
-              {activeColorTreatment !== 'none' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    useColorTreatmentStore.getState().resetColorTreatment();
-                    showFeedback('COLOR TREATMENT RESET');
-                  }}
-                  data-testid="review-reset-color-treatment-btn"
-                  aria-label="Reset color treatment"
-                  className="px-2.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase text-gray-400 hover:text-white border border-transparent hover:border-gray-800 transition-fade-120 cursor-pointer rounded-none"
-                >
-                  RESET COLOR
-                </button>
-              )}
-
-              {(frameSettings.frameId !== 'none' || grainSettings.density > 0 || activeColorTreatment !== 'none') && (
-                <button
-                  type="button"
-                  onClick={handleRestoreOriginal}
-                  data-testid="review-restore-original-btn"
-                  aria-label="Restore pristine capture without frame or grain or treatment"
-                  className="px-2.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase text-amber-400/90 hover:text-amber-300 border border-transparent hover:border-amber-400/30 transition-fade-120 cursor-pointer rounded-none"
-                >
-                  RESTORE ORIGINAL
-                </button>
-              )}
-
-              {/* SAVE TO GALLERY */}
-              <button
-                type="button"
-                onClick={handleSave}
-                disabled={isSaving || isSaveConfirmed || isExporting}
-                data-testid="review-save-btn"
-                aria-label="Save photo to gallery"
-                className={`px-3.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase transition-fade-120 cursor-pointer rounded-none disabled:opacity-75 ${
-                  isSaveConfirmed
-                    ? 'bg-gray-200 text-gray-950 border border-gray-200 font-bold'
-                    : 'text-gray-300 hover:text-white border border-transparent hover:border-gray-800'
-                }`}
-              >
-                {isSaving ? 'SAVING…' : isSaveConfirmed ? '✓ SAVED' : canShare ? 'GALLERY' : 'SAVE'}
-              </button>
-
-              {/* EXPORT OPTIONS TOGGLE */}
-              <button
-                type="button"
-                onClick={() => setIsExportMenuOpen((prev) => !prev)}
-                data-testid="review-export-btn"
-                aria-label="Toggle export format variations menu"
-                aria-pressed={isExportMenuOpen}
-                className={`px-3 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase border transition-fade-120 cursor-pointer rounded-none ${
-                  isExportMenuOpen
-                    ? 'bg-amber-400 text-black font-bold border-amber-400'
-                    : 'text-gray-300 hover:text-white border-transparent hover:border-gray-800'
-                }`}
-              >
-                EXPORT ▾
-              </button>
-
-              {/* EXPORT OPTIONS WITH FRAME AND WITHOUT FRAME */}
-              {(result.framedBlob || dynamicFramedBlob) && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => handleDownload(true)}
-                    disabled={isExporting || isSaving || isSaveConfirmed}
-                    data-testid="review-export-frame-btn"
-                    aria-label="Export With Frame"
-                    className="px-3.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase bg-amber-400 text-gray-950 font-bold hover:bg-amber-300 border border-amber-400 transition-fade-120 cursor-pointer rounded-none disabled:opacity-75"
-                  >
-                    {isExporting ? 'EXPORTING…' : 'EXPORT WITH FRAME'}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleDownload(false)}
-                    disabled={isExporting || isSaving || isSaveConfirmed}
-                    data-testid="review-export-clean-btn"
-                    aria-label="Export Without Frame"
-                    className="px-3.5 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase text-gray-300 hover:text-white border border-gray-800 transition-fade-120 cursor-pointer rounded-none disabled:opacity-75"
-                  >
-                    {isExporting ? 'EXPORTING…' : 'EXPORT WITHOUT FRAME'}
-                  </button>
-                </>
-              )}
-
-              {/* SAVE TO DEVICE / DOWNLOAD */}
-              <button
-                type="button"
-                onClick={() => handleDownload()}
-                disabled={isExporting || isSaving || isSaveConfirmed}
-                data-testid="review-download-btn"
-                aria-label={canShare ? 'Save photo to device' : 'Download full resolution photo'}
-                className="px-4 py-2 min-h-[44px] sm:min-h-[38px] flex items-center hud-label text-xs tracking-hud uppercase bg-gray-100 text-gray-950 font-bold hover:bg-white border border-gray-100 transition-fade-120 cursor-pointer rounded-none disabled:opacity-75"
-              >
-                {isExporting ? (canShare ? 'SAVING…' : 'DOWNLOADING…') : (canShare ? 'SAVE' : 'DOWNLOAD')}
-              </button>
+              </div>
             </>
           )}
         </nav>
@@ -1248,3 +1095,21 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     </div>
   );
 };
+
+/** Sits between the picture and the buttons on a phone, beside the picture on wider screens */
+const SHEET =
+  'z-30 max-h-[44dvh] shrink-0 overflow-y-auto rounded-t-3xl bg-surface sm:absolute sm:right-4 sm:top-16 sm:max-h-[calc(100dvh-14rem)] sm:w-96 sm:rounded-3xl sm:shadow-scrim-lg';
+
+const SheetTitle: FC<{ title: string; onClose: () => void }> = ({ title, onClose }) => (
+  <div className="flex items-center justify-between py-2 pl-5 pr-2">
+    <h2 className="font-display text-base font-bold">{title}</h2>
+    <button
+      type="button"
+      onClick={onClose}
+      aria-label="Close"
+      className={`h-11 w-11 cursor-pointer rounded-full text-gray-400 hover:text-white ${FOCUS}`}
+    >
+      ✕
+    </button>
+  </div>
+);

@@ -37,7 +37,7 @@ export const AdjustPanel: FC<AdjustPanelProps> = ({
   return (
     <div
       data-testid="adjust-panel"
-      className={`flex flex-col h-full text-[#F5F5F0] select-none ${className}`}
+      className={`flex flex-col h-full text-foreground select-none ${className}`}
     >
       <div data-testid="primary-image-controls" className="flex flex-col h-full">
         {/* ── INTERNAL NAVIGATION TABS: PALETTE | TONE ── */}
@@ -53,13 +53,13 @@ export const AdjustPanel: FC<AdjustPanelProps> = ({
             aria-selected={activeTab === 'palette'}
             data-testid="adjust-tab-palette"
             onClick={() => setActiveTab('palette')}
-            className={`py-1.5 font-mono text-[10px] tracking-widest uppercase rounded transition-all cursor-pointer text-center ${
-              activeTab === 'palette'
-                ? 'bg-white/15 text-white font-bold border border-white/20 shadow-sm'
-                : 'text-gray-400 hover:text-white hover:bg-white/5 border border-transparent'
-            }`}
+            className={`py-1.5 text-[13px] rounded transition-all cursor-pointer text-center ${
+ activeTab === 'palette'
+ ? 'bg-white/15 text-white font-bold border border-white/20 shadow-sm'
+ : 'text-gray-400 hover:text-white hover:bg-white/5 border border-transparent'
+ }`}
           >
-            <span data-testid="tab-palette-btn">PALETTE</span>
+            <span data-testid="tab-palette-btn">Palette</span>
           </button>
 
           <button
@@ -69,13 +69,13 @@ export const AdjustPanel: FC<AdjustPanelProps> = ({
             aria-selected={activeTab === 'tone'}
             data-testid="adjust-tab-tone"
             onClick={() => setActiveTab('tone')}
-            className={`py-1.5 font-mono text-[10px] tracking-widest uppercase rounded transition-all cursor-pointer text-center ${
-              activeTab === 'tone'
-                ? 'bg-white/15 text-white font-bold border border-white/20 shadow-sm'
-                : 'text-gray-400 hover:text-white hover:bg-white/5 border border-transparent'
-            }`}
+            className={`py-1.5 text-[13px] rounded transition-all cursor-pointer text-center ${
+ activeTab === 'tone'
+ ? 'bg-white/15 text-white font-bold border border-white/20 shadow-sm'
+ : 'text-gray-400 hover:text-white hover:bg-white/5 border border-transparent'
+ }`}
           >
-            <span data-testid="tab-tone-btn">TONE</span>
+            <span data-testid="tab-tone-btn">Tone</span>
           </button>
         </div>
 
@@ -87,9 +87,9 @@ export const AdjustPanel: FC<AdjustPanelProps> = ({
               <div data-testid="palette-section-container" className="space-y-3">
               {/* Palette Strength Slider */}
               <div className="p-2.5 rounded bg-black/40 border border-white/5 space-y-1.5">
-                <div className="flex items-center justify-between font-mono text-[9px] uppercase tracking-wider">
-                  <span className="text-gray-400 font-semibold">PALETTE STRENGTH</span>
-                  <span className="text-[#E8492A] tabular-nums font-bold">
+                <div className="flex items-center justify-between text-[13px]">
+                  <span className="text-gray-400 font-semibold">Palette strength</span>
+                  <span className="text-accent tabular-nums font-bold">
                     {Math.round(paletteStrength * 100)}%
                   </span>
                 </div>
@@ -101,17 +101,8 @@ export const AdjustPanel: FC<AdjustPanelProps> = ({
                   step={1}
                   value={Math.round(paletteStrength * 100)}
                   onChange={(e) => setPaletteStrength(Number(e.target.value) / 100)}
-                  className="w-full h-1 bg-gray-800 rounded-none appearance-none cursor-pointer accent-[#E8492A]"
+                  className="w-full cursor-pointer h-7"
                 />
-              </div>
-
-              <div className="flex items-center justify-between border-b border-white/5 pb-2">
-                <span className="font-mono text-[9px] text-gray-400 uppercase tracking-widest">
-                  3-ZONE COLOR GRADING
-                </span>
-                <span className="font-mono text-[9px] text-[#E8492A] uppercase font-bold">
-                  {activePaletteId.toUpperCase()}
-                </span>
               </div>
 
               {/* Presets List */}
@@ -127,10 +118,10 @@ export const AdjustPanel: FC<AdjustPanelProps> = ({
                       data-testid={`palette-preset-${palette.id}`}
                       onClick={() => setActivePaletteId(palette.id)}
                       className={`w-full p-2.5 flex items-center justify-between rounded border transition-all text-left cursor-pointer ${
-                        isSelected
-                          ? 'bg-neutral-900/90 border-[#E8492A]/60 shadow-sm text-white'
-                          : 'bg-black/30 border-white/5 text-gray-300 hover:border-white/15 hover:bg-neutral-900/40'
-                      }`}
+ isSelected
+ ? 'bg-neutral-900/90 border-accent/60 shadow-sm text-white'
+ : 'bg-black/30 border-white/5 text-gray-300 hover:border-white/15 hover:bg-neutral-900/40'
+ }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         {/* 3-zone color swatch */}
@@ -145,13 +136,13 @@ export const AdjustPanel: FC<AdjustPanelProps> = ({
 
                         <div className="flex flex-col min-w-0">
                           <span
-                            className={`font-mono text-xs tracking-wider uppercase font-bold truncate ${
-                              isSelected ? 'text-white' : 'text-gray-200'
-                            }`}
+                            className={`text-xs font-bold truncate ${
+ isSelected ? 'text-white' : 'text-gray-200'
+ }`}
                           >
                             {palette.label}
                           </span>
-                          <span className="font-mono text-[8.5px] text-gray-400 truncate">
+                          <span className="text-[13px] text-gray-400 truncate">
                             {palette.description || `${palette.shadowHex} / ${palette.midtoneHex} / ${palette.highlightHex}`}
                           </span>
                         </div>
@@ -162,7 +153,7 @@ export const AdjustPanel: FC<AdjustPanelProps> = ({
                         {isSelected ? (
                           <span
                             data-testid={`palette-active-${palette.id}`}
-                            className="w-2 h-2 rounded-full bg-[#E8492A] shadow-[0_0_8px_#E8492A] block"
+                            className="w-2 h-2 rounded-full bg-accent block"
                           />
                         ) : (
                           <span className="w-1.5 h-1.5 rounded-full bg-neutral-800 block" />
@@ -175,10 +166,10 @@ export const AdjustPanel: FC<AdjustPanelProps> = ({
                 {/* Custom Palette Option */}
                 <div
                   className={`rounded border transition-all ${
-                    activePaletteId === CUSTOM_PALETTE_ID
-                      ? 'bg-neutral-900/90 border-[#E8492A]/60 shadow-sm text-white'
-                      : 'bg-black/30 border-white/5 text-gray-300 hover:border-white/15'
-                  }`}
+ activePaletteId === CUSTOM_PALETTE_ID
+ ? 'bg-neutral-900/90 border-accent/60 shadow-sm text-white'
+ : 'bg-black/30 border-white/5 text-gray-300 hover:border-white/15'
+ }`}
                 >
                   <button
                     type="button"
@@ -199,10 +190,10 @@ export const AdjustPanel: FC<AdjustPanelProps> = ({
                       </div>
 
                       <div className="flex flex-col min-w-0">
-                        <span className="font-mono text-xs tracking-wider uppercase font-bold text-white">
-                          CUSTOM PALETTE
+                        <span className="text-xs font-bold text-white">
+                          Custom palette
                         </span>
-                        <span className="font-mono text-[8.5px] text-gray-400 truncate">
+                        <span className="text-[13px] text-gray-400 truncate">
                           Custom 3-way color balance
                         </span>
                       </div>
@@ -212,7 +203,7 @@ export const AdjustPanel: FC<AdjustPanelProps> = ({
                       {activePaletteId === CUSTOM_PALETTE_ID ? (
                         <span
                           data-testid="palette-active-custom-palette"
-                          className="w-2 h-2 rounded-full bg-[#E8492A] shadow-[0_0_8px_#E8492A] block"
+                          className="w-2 h-2 rounded-full bg-accent block"
                         />
                       ) : (
                         <span className="w-1.5 h-1.5 rounded-full bg-neutral-800 block" />
@@ -224,8 +215,8 @@ export const AdjustPanel: FC<AdjustPanelProps> = ({
                   {activePaletteId === CUSTOM_PALETTE_ID && (
                     <div className="p-3 border-t border-white/10 grid grid-cols-3 gap-2 bg-black/40">
                       <div className="space-y-1">
-                        <span className="font-mono text-[8px] text-gray-400 uppercase tracking-widest block">
-                          SHADOW
+                        <span className="text-xs text-gray-400 block">
+                          Shadow
                         </span>
                         <input
                           type="color"
@@ -238,8 +229,8 @@ export const AdjustPanel: FC<AdjustPanelProps> = ({
                         />
                       </div>
                       <div className="space-y-1">
-                        <span className="font-mono text-[8px] text-gray-400 uppercase tracking-widest block">
-                          MIDTONE
+                        <span className="text-xs text-gray-400 block">
+                          Midtone
                         </span>
                         <input
                           type="color"
@@ -252,8 +243,8 @@ export const AdjustPanel: FC<AdjustPanelProps> = ({
                         />
                       </div>
                       <div className="space-y-1">
-                        <span className="font-mono text-[8px] text-gray-400 uppercase tracking-widest block">
-                          HIGHLIGHT
+                        <span className="text-xs text-gray-400 block">
+                          Highlight
                         </span>
                         <input
                           type="color"
@@ -278,16 +269,16 @@ export const AdjustPanel: FC<AdjustPanelProps> = ({
             <div data-testid="adjust-tone-section" className="space-y-3.5">
               <div data-testid="tone-section-container" className="space-y-3.5">
               <div className="flex items-center justify-between border-b border-white/5 pb-2">
-                <span className="font-mono text-[9px] text-gray-400 uppercase tracking-widest">
-                  DARKROOM TONE CONTROLS
+                <span className="text-[13px] text-gray-400">
+                  Darkroom tone controls
                 </span>
                 <button
                   type="button"
                   data-testid="reset-tone-btn"
                   onClick={resetAdjustments}
-                  className="font-mono text-[9px] text-gray-400 hover:text-white uppercase tracking-widest border border-white/10 px-2 py-0.5 rounded hover:border-white/30 transition-colors cursor-pointer"
+                  className="text-[13px] text-gray-400 hover:text-white border border-white/10 px-2 py-0.5 rounded hover:border-white/30 transition-colors cursor-pointer"
                 >
-                  RESET
+                  Reset
                 </button>
               </div>
 
@@ -295,7 +286,7 @@ export const AdjustPanel: FC<AdjustPanelProps> = ({
                 {/* 1. Exposure */}
                 <CompactToneSlider
                   id="tone-slider-exposure"
-                  label="EXPOSURE"
+                  label="Exposure"
                   value={adjustmentOverrides.exposure ?? 0}
                   min={-1.0}
                   max={1.0}
@@ -309,7 +300,7 @@ export const AdjustPanel: FC<AdjustPanelProps> = ({
                 {/* 2. Contrast */}
                 <CompactToneSlider
                   id="tone-slider-contrast"
-                  label="CONTRAST"
+                  label="Contrast"
                   value={adjustmentOverrides.contrast ?? 0}
                   min={-50}
                   max={50}
@@ -323,7 +314,7 @@ export const AdjustPanel: FC<AdjustPanelProps> = ({
                 {/* 3. Gamma */}
                 <CompactToneSlider
                   id="tone-slider-gamma"
-                  label="GAMMA"
+                  label="Gamma"
                   value={adjustmentOverrides.gamma ?? 1.0}
                   min={0.5}
                   max={1.5}
@@ -335,7 +326,7 @@ export const AdjustPanel: FC<AdjustPanelProps> = ({
                 {/* 4. Shadows */}
                 <CompactToneSlider
                   id="tone-slider-shadows"
-                  label="SHADOWS"
+                  label="Shadows"
                   value={adjustmentOverrides.shadows ?? 0}
                   min={-50}
                   max={50}
@@ -349,7 +340,7 @@ export const AdjustPanel: FC<AdjustPanelProps> = ({
                 {/* 5. Highlights */}
                 <CompactToneSlider
                   id="tone-slider-highlights"
-                  label="HIGHLIGHTS"
+                  label="Highlights"
                   value={adjustmentOverrides.highlights ?? 0}
                   min={-50}
                   max={50}
@@ -363,7 +354,7 @@ export const AdjustPanel: FC<AdjustPanelProps> = ({
                 {/* 6. Black Point */}
                 <CompactToneSlider
                   id="tone-slider-blacks"
-                  label="BLACK POINT"
+                  label="Black point"
                   value={adjustmentOverrides.blacks ?? 0}
                   min={-50}
                   max={50}
@@ -377,7 +368,7 @@ export const AdjustPanel: FC<AdjustPanelProps> = ({
                 {/* 7. White Point */}
                 <CompactToneSlider
                   id="tone-slider-whites"
-                  label="WHITE POINT"
+                  label="White point"
                   value={adjustmentOverrides.whites ?? 0}
                   min={-50}
                   max={50}
@@ -391,7 +382,7 @@ export const AdjustPanel: FC<AdjustPanelProps> = ({
                 {/* 8. Sharpness */}
                 <CompactToneSlider
                   id="tone-slider-sharpness"
-                  label="SHARPNESS"
+                  label="Sharpness"
                   value={adjustmentOverrides.sharpness ?? 0}
                   min={0}
                   max={100}
@@ -441,12 +432,12 @@ const CompactToneSlider: FC<CompactToneSliderProps> = ({
   onChange,
 }) => {
   return (
-    <div className="w-full flex flex-col gap-1 py-1 font-mono text-[10px]">
+    <div className="w-full flex flex-col gap-1 py-1 text-[13px]">
       <div className="flex items-center justify-between">
-        <label htmlFor={id} className="text-gray-300 font-bold uppercase tracking-wider text-[9.5px]">
+        <label htmlFor={id} className="text-gray-300 font-bold text-[13px]">
           {label}
         </label>
-        <span className="text-[#E8492A] font-bold tabular-nums text-[9.5px]">
+        <span className="text-accent font-bold tabular-nums text-[13px]">
           {displayValue}
         </span>
       </div>
@@ -460,7 +451,7 @@ const CompactToneSlider: FC<CompactToneSliderProps> = ({
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
         aria-label={label}
-        className="w-full h-1 bg-gray-800 rounded-none appearance-none cursor-pointer accent-[#E8492A] outline-none"
+        className="w-full cursor-pointer h-7"
       />
     </div>
   );

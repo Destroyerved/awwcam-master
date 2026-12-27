@@ -43,7 +43,7 @@ describe('PHOTO_MODE_REGISTRY', () => {
   it('correctly configures 1-BIT photo mode with shader and retro category', () => {
     const oneBit = getPhotoModeById('1-bit');
     expect(oneBit.id).toBe('1-bit');
-    expect(oneBit.name).toBe('1-BIT');
+    expect(oneBit.name).toBe('1-bit');
     expect(oneBit.category).toBe('retro');
     expect(oneBit.processingType).toBe('shader');
     expect(oneBit.fragmentShader).toBeDefined();

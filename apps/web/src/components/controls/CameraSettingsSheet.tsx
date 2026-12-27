@@ -101,15 +101,15 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
       }}
     >
       <div
-        className="w-full sm:w-96 max-h-[85vh] sm:max-h-full sm:h-full bg-[#0A0A0A] border-t sm:border-t-0 sm:border-l border-gray-800 text-[#F5F5F0] flex flex-col shadow-2xl overflow-y-auto"
+        className="w-full sm:w-96 max-h-[85vh] sm:max-h-full sm:h-full bg-background border-t sm:border-t-0 sm:border-l border-gray-800 text-foreground flex flex-col shadow-2xl overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="p-4 border-b border-gray-800 flex items-center justify-between sticky top-0 bg-[#0A0A0A] z-10">
+        <div className="p-4 border-b border-gray-800 flex items-center justify-between sticky top-0 bg-background z-10">
           <div className="flex items-center gap-2">
-            <span className="w-1.5 h-1.5 bg-[#E8492A] rounded-full" />
-            <h2 className="font-mono text-xs tracking-widest uppercase font-bold text-[#F5F5F0]">
-              {isMode ? `${mode.name} SETTINGS` : 'CAMERA ADJUSTMENTS'}
+            <span className="w-1.5 h-1.5 bg-accent rounded-full" />
+            <h2 className="text-xs font-bold text-foreground">
+              {isMode ? `${mode.name} settings` : 'Camera adjustments'}
             </h2>
           </div>
           <button
@@ -117,7 +117,7 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
             onClick={onClose}
             data-testid="close-settings-sheet-btn"
             aria-label="Close Settings"
-            className="w-7 h-7 flex items-center justify-center font-mono text-xs border border-gray-800 text-gray-400 hover:text-white hover:border-gray-600 transition-colors"
+            className="w-7 h-7 flex items-center justify-center text-xs border border-gray-800 text-gray-400 hover:text-white hover:border-gray-600 transition-colors"
           >
             ✕
           </button>
@@ -128,16 +128,16 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
           {/* ── MODE-SPECIFIC PARAMETERS ─────────────────────────────── */}
           {isMode && (
             <div className="space-y-4">
-              <div className="font-mono text-[10px] tracking-hud uppercase text-gray-400 border-b border-gray-800 pb-1">
-                SENSOR PARAMETERS
+              <div className="text-[13px] text-gray-400 border-b border-gray-800 pb-1">
+                Effect settings
               </div>
 
               {/* CRT Controls */}
               {isCrt && (
                 <div className="space-y-4">
                   <div className="space-y-1.5">
-                    <span className="font-mono text-[10px] text-gray-400 uppercase">
-                      PHOSPHOR TYPE
+                    <span className="text-[13px] text-gray-400">
+                      Phosphor type
                     </span>
                     <div className="grid grid-cols-3 gap-1.5">
                       {CRT_PHOSPHOR_OPTIONS.map((opt) => (
@@ -145,11 +145,11 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
                           key={opt.id}
                           type="button"
                           onClick={() => setCrtPhosphor(opt.id as CrtPhosphorType)}
-                          className={`py-1.5 px-2 font-mono text-[10px] uppercase border flex items-center justify-center gap-1.5 ${
-                            crtPhosphor === opt.id
-                              ? 'border-[#F5F5F0] bg-gray-900 text-[#F5F5F0] font-bold'
-                              : 'border-gray-800 text-gray-400 hover:border-gray-700'
-                          }`}
+                          className={`py-1.5 px-2 text-[13px] border flex items-center justify-center gap-1.5 ${
+ crtPhosphor === opt.id
+ ? 'border-foreground bg-gray-900 text-foreground font-bold'
+ : 'border-gray-800 text-gray-400 hover:border-gray-700'
+ } rounded-xl`}
                         >
                           <span
                             className="w-1.5 h-1.5 rounded-full"
@@ -163,7 +163,7 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
 
                   <Slider
                     id="sheet-crt-scanlines"
-                    label="SCANLINE DENSITY"
+                    label="Scanline density"
                     value={Math.round(crtScanlineDensity * 100)}
                     min={20}
                     max={200}
@@ -177,24 +177,24 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
                     <button
                       type="button"
                       onClick={() => setCrtEnableBloom(!crtEnableBloom)}
-                      className={`py-2 px-2 font-mono text-[10px] uppercase border text-center ${
-                        crtEnableBloom
-                          ? 'border-gray-400 bg-gray-900 text-white font-bold'
-                          : 'border-gray-800 text-gray-500'
-                      }`}
+                      className={`py-2 px-2 text-[13px] border text-center ${
+ crtEnableBloom
+ ? 'border-gray-400 bg-gray-900 text-white font-bold'
+ : 'border-gray-800 text-gray-500'
+ } rounded-xl`}
                     >
-                      BLOOM: {crtEnableBloom ? 'ON' : 'OFF'}
+                      Bloom: {crtEnableBloom ? 'On' : 'Off'}
                     </button>
                     <button
                       type="button"
                       onClick={() => setCrtEnableAberration(!crtEnableAberration)}
-                      className={`py-2 px-2 font-mono text-[10px] uppercase border text-center ${
-                        crtEnableAberration
-                          ? 'border-gray-400 bg-gray-900 text-white font-bold'
-                          : 'border-gray-800 text-gray-500'
-                      }`}
+                      className={`py-2 px-2 text-[13px] border text-center ${
+ crtEnableAberration
+ ? 'border-gray-400 bg-gray-900 text-white font-bold'
+ : 'border-gray-800 text-gray-500'
+ } rounded-xl`}
                     >
-                      RGB SPLIT: {crtEnableAberration ? 'ON' : 'OFF'}
+                      RGB split: {crtEnableAberration ? 'On' : 'Off'}
                     </button>
                   </div>
                 </div>
@@ -204,8 +204,8 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
               {isNightVision && (
                 <div className="space-y-4">
                   <div className="space-y-1.5">
-                    <span className="font-mono text-[10px] text-gray-400 uppercase">
-                      PHOSPHOR SPECTRUM
+                    <span className="text-[13px] text-gray-400">
+                      Phosphor spectrum
                     </span>
                     <div className="grid grid-cols-3 gap-1.5">
                       {NIGHT_VISION_PHOSPHOR_OPTIONS.map((opt) => (
@@ -213,11 +213,11 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
                           key={opt.id}
                           type="button"
                           onClick={() => setNightVisionPhosphor(opt.id as NightVisionPhosphorType)}
-                          className={`py-1.5 px-2 font-mono text-[10px] uppercase border flex items-center justify-center gap-1.5 ${
-                            nightVisionPhosphor === opt.id
-                              ? 'border-[#F5F5F0] bg-gray-900 text-[#F5F5F0] font-bold'
-                              : 'border-gray-800 text-gray-400 hover:border-gray-700'
-                          }`}
+                          className={`py-1.5 px-2 text-[13px] border flex items-center justify-center gap-1.5 ${
+ nightVisionPhosphor === opt.id
+ ? 'border-foreground bg-gray-900 text-foreground font-bold'
+ : 'border-gray-800 text-gray-400 hover:border-gray-700'
+ } rounded-xl`}
                         >
                           <span
                             className="w-1.5 h-1.5 rounded-full"
@@ -230,8 +230,8 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
                   </div>
 
                   <div className="space-y-1.5">
-                    <span className="font-mono text-[10px] text-gray-400 uppercase">
-                      OPTIC MASK
+                    <span className="text-[13px] text-gray-400">
+                      Optic mask
                     </span>
                     <div className="grid grid-cols-3 gap-1.5">
                       {NIGHT_VISION_MASK_OPTIONS.map((opt) => (
@@ -239,11 +239,11 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
                           key={opt.id}
                           type="button"
                           onClick={() => setNightVisionMask(opt.id as NightVisionMaskType)}
-                          className={`py-1.5 px-2 font-mono text-[10px] uppercase border text-center ${
-                            nightVisionMask === opt.id
-                              ? 'border-[#F5F5F0] bg-gray-900 text-[#F5F5F0] font-bold'
-                              : 'border-gray-800 text-gray-400 hover:border-gray-700'
-                          }`}
+                          className={`py-1.5 px-2 text-[13px] border text-center ${
+ nightVisionMask === opt.id
+ ? 'border-foreground bg-gray-900 text-foreground font-bold'
+ : 'border-gray-800 text-gray-400 hover:border-gray-700'
+ } rounded-xl`}
                         >
                           {opt.label}
                         </button>
@@ -253,7 +253,7 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
 
                   <Slider
                     id="sheet-nv-gain"
-                    label="AMPLIFICATION GAIN"
+                    label="Amplification gain"
                     value={Math.round(nightVisionGain * 100)}
                     min={0}
                     max={100}
@@ -265,7 +265,7 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
 
                   <Slider
                     id="sheet-nv-noise"
-                    label="TUBE NOISE / SCINTILLATION"
+                    label="Tube noise / scintillation"
                     value={Math.round((nightVisionNoise / 0.4) * 100)}
                     min={0}
                     max={100}
@@ -279,24 +279,24 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
                     <button
                       type="button"
                       onClick={() => setNightVisionBloom(!nightVisionBloom)}
-                      className={`py-2 px-2 font-mono text-[10px] uppercase border text-center ${
-                        nightVisionBloom
-                          ? 'border-gray-400 bg-gray-900 text-white font-bold'
-                          : 'border-gray-800 text-gray-500'
-                      }`}
+                      className={`py-2 px-2 text-[13px] border text-center ${
+ nightVisionBloom
+ ? 'border-gray-400 bg-gray-900 text-white font-bold'
+ : 'border-gray-800 text-gray-500'
+ } rounded-xl`}
                     >
-                      BLOOM: {nightVisionBloom ? 'ON' : 'OFF'}
+                      Bloom: {nightVisionBloom ? 'On' : 'Off'}
                     </button>
                     <button
                       type="button"
                       onClick={() => setNightVisionHexGrid(!nightVisionHexGrid)}
-                      className={`py-2 px-2 font-mono text-[10px] uppercase border text-center ${
-                        nightVisionHexGrid
-                          ? 'border-gray-400 bg-gray-900 text-white font-bold'
-                          : 'border-gray-800 text-gray-500'
-                      }`}
+                      className={`py-2 px-2 text-[13px] border text-center ${
+ nightVisionHexGrid
+ ? 'border-gray-400 bg-gray-900 text-white font-bold'
+ : 'border-gray-800 text-gray-500'
+ } rounded-xl`}
                     >
-                      MCP MESH: {nightVisionHexGrid ? 'ON' : 'OFF'}
+                      MCP mesh: {nightVisionHexGrid ? 'On' : 'Off'}
                     </button>
                   </div>
                 </div>
@@ -306,8 +306,8 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
               {isDepthMap && (
                 <div className="space-y-4">
                   <div className="space-y-1.5">
-                    <span className="font-mono text-[10px] text-gray-400 uppercase">
-                      DEPTH PALETTE RAMP
+                    <span className="text-[13px] text-gray-400">
+                      Depth palette ramp
                     </span>
                     <div className="grid grid-cols-3 gap-1.5">
                       {DEPTH_RAMP_OPTIONS.map((opt) => (
@@ -315,11 +315,11 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
                           key={opt.id}
                           type="button"
                           onClick={() => setDepthRamp(opt.id as DepthRampType)}
-                          className={`py-1.5 px-2 font-mono text-[10px] uppercase border flex items-center justify-center gap-1.5 ${
-                            depthRamp === opt.id
-                              ? 'border-[#F5F5F0] bg-gray-900 text-[#F5F5F0] font-bold'
-                              : 'border-gray-800 text-gray-400 hover:border-gray-700'
-                          }`}
+                          className={`py-1.5 px-2 text-[13px] border flex items-center justify-center gap-1.5 ${
+ depthRamp === opt.id
+ ? 'border-foreground bg-gray-900 text-foreground font-bold'
+ : 'border-gray-800 text-gray-400 hover:border-gray-700'
+ } rounded-xl`}
                         >
                           <span
                             className="w-1.5 h-1.5 rounded-full"
@@ -338,7 +338,7 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
                 <div className="space-y-4">
                   <Slider
                     id="sheet-blob-sens"
-                    label="MOTION SENSITIVITY"
+                    label="Motion sensitivity"
                     value={blobSensitivity}
                     min={10}
                     max={60}
@@ -348,8 +348,8 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
                   />
 
                   <div className="space-y-1.5">
-                    <span className="font-mono text-[10px] text-gray-400 uppercase">
-                      MAX TARGETS
+                    <span className="text-[13px] text-gray-400">
+                      Max targets
                     </span>
                     <div className="grid grid-cols-4 gap-1.5">
                       {BLOB_TARGET_LIMITS.map((limit) => (
@@ -357,11 +357,11 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
                           key={limit}
                           type="button"
                           onClick={() => setBlobMaxTargets(limit)}
-                          className={`py-1.5 px-2 font-mono text-[10px] uppercase border text-center ${
-                            blobMaxTargets === limit
-                              ? 'border-[#F5F5F0] bg-gray-900 text-[#F5F5F0] font-bold'
-                              : 'border-gray-800 text-gray-400 hover:border-gray-700'
-                          }`}
+                          className={`py-1.5 px-2 text-[13px] border text-center ${
+ blobMaxTargets === limit
+ ? 'border-foreground bg-gray-900 text-foreground font-bold'
+ : 'border-gray-800 text-gray-400 hover:border-gray-700'
+ } rounded-xl`}
                         >
                           {limit}
                         </button>
@@ -376,7 +376,7 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
                 <div className="space-y-4">
                   <Slider
                     id="sheet-datamosh-intensity"
-                    label="GLITCH CORRUPTION INTENSITY"
+                    label="Glitch corruption intensity"
                     value={Math.round(datamoshIntensity * 100)}
                     min={0}
                     max={100}
@@ -393,14 +393,14 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
           {/* ── TONAL & LOOK ADJUSTMENTS ──────────────────────────────── */}
           {(!isMode || isCrt || isNightVision) && (
             <div className="space-y-4">
-              <div className="font-mono text-[10px] tracking-hud uppercase text-gray-400 border-b border-gray-800 pb-1">
-                TONAL PROFILE
+              <div className="text-[13px] text-gray-400 border-b border-gray-800 pb-1">
+                Tonal profile
               </div>
 
               {/* Color Grading Palette */}
               <div className="space-y-1.5">
-                <span className="font-mono text-[10px] text-gray-400 uppercase">
-                  COLOR GRADING / TINT
+                <span className="text-[13px] text-gray-400">
+                  Color grading / tint
                 </span>
                 <div className="grid grid-cols-3 gap-1.5">
                   {PALETTE_REGISTRY.slice(0, 9).map((p) => {
@@ -410,11 +410,11 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
                         key={p.id}
                         type="button"
                         onClick={() => setActivePaletteId(p.id)}
-                        className={`py-1.5 px-2 font-mono text-[10px] uppercase border flex items-center justify-center gap-1.5 ${
-                          isSelected
-                            ? 'border-[#F5F5F0] bg-gray-900 text-[#F5F5F0] font-bold'
-                            : 'border-gray-800 text-gray-400 hover:border-gray-700'
-                        }`}
+                        className={`py-1.5 px-2 text-[13px] border flex items-center justify-center gap-1.5 ${
+ isSelected
+ ? 'border-foreground bg-gray-900 text-foreground font-bold'
+ : 'border-gray-800 text-gray-400 hover:border-gray-700'
+ } rounded-xl`}
                       >
                         <span
                           className="w-1.5 h-1.5 rounded-full"
@@ -430,7 +430,7 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
               {/* Sliders */}
               <Slider
                 id="sheet-exposure"
-                label="EXPOSURE"
+                label="Exposure"
                 value={Math.round(exposure * 100)}
                 min={-100}
                 max={100}
@@ -446,7 +446,7 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
 
               <Slider
                 id="sheet-contrast"
-                label="CONTRAST"
+                label="Contrast"
                 value={Math.round(contrast * 100)}
                 min={50}
                 max={200}
@@ -462,7 +462,7 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
 
               <Slider
                 id="sheet-grain"
-                label="FILM GRAIN"
+                label="Film grain"
                 value={Math.round(grain * 100)}
                 min={0}
                 max={100}
@@ -478,7 +478,7 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
 
               <Slider
                 id="sheet-vignette"
-                label="EDGE VIGNETTE"
+                label="Edge vignette"
                 value={Math.round(vignette * 100)}
                 min={0}
                 max={100}
@@ -496,14 +496,14 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
 
           {/* ── CAPTURE & HARDWARE CONTROLS ──────────────────────────── */}
           <div className="space-y-4">
-            <div className="font-mono text-[10px] tracking-hud uppercase text-gray-400 border-b border-gray-800 pb-1">
-              HARDWARE & CAPTURE
+            <div className="text-[13px] text-gray-400 border-b border-gray-800 pb-1">
+              Hardware & capture
             </div>
 
             {/* Aspect Ratio */}
             <div className="space-y-1.5">
-              <span className="font-mono text-[10px] text-gray-400 uppercase">
-                FRAME ASPECT RATIO
+              <span className="text-[13px] text-gray-400">
+                Frame aspect ratio
               </span>
               <div className="grid grid-cols-3 gap-1.5">
                 {ASPECT_RATIOS.map((ratio) => (
@@ -511,11 +511,11 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
                     key={ratio}
                     type="button"
                     onClick={() => setAspectRatio(ratio)}
-                    className={`py-1.5 px-2 font-mono text-[10px] uppercase border text-center ${
-                      aspectRatio === ratio
-                        ? 'border-[#F5F5F0] bg-gray-900 text-[#F5F5F0] font-bold'
-                        : 'border-gray-800 text-gray-400 hover:border-gray-700'
-                    }`}
+                    className={`py-1.5 px-2 text-[13px] border text-center ${
+ aspectRatio === ratio
+ ? 'border-foreground bg-gray-900 text-foreground font-bold'
+ : 'border-gray-800 text-gray-400 hover:border-gray-700'
+ } rounded-xl`}
                   >
                     {ratio}
                   </button>
@@ -525,8 +525,8 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
 
             {/* Timer Mode */}
             <div className="space-y-1.5">
-              <span className="font-mono text-[10px] text-gray-400 uppercase">
-                CAPTURE TIMER
+              <span className="text-[13px] text-gray-400">
+                Capture timer
               </span>
               <div className="grid grid-cols-3 gap-1.5">
                 {TIMER_OPTIONS.map((sec) => (
@@ -534,13 +534,13 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
                     key={sec}
                     type="button"
                     onClick={() => setTimerMode(sec)}
-                    className={`py-1.5 px-2 font-mono text-[10px] uppercase border text-center ${
-                      timerMode === sec
-                        ? 'border-[#F5F5F0] bg-gray-900 text-[#F5F5F0] font-bold'
-                        : 'border-gray-800 text-gray-400 hover:border-gray-700'
-                    }`}
+                    className={`py-1.5 px-2 text-[13px] border text-center ${
+ timerMode === sec
+ ? 'border-foreground bg-gray-900 text-foreground font-bold'
+ : 'border-gray-800 text-gray-400 hover:border-gray-700'
+ } rounded-xl`}
                   >
-                    {sec === 0 ? 'OFF' : `${sec} SEC`}
+                    {sec === 0 ? 'Off' : `${sec} sec`}
                   </button>
                 ))}
               </div>
@@ -551,26 +551,26 @@ export const CameraSettingsSheet: FC<CameraSettingsSheetProps> = ({
               <button
                 type="button"
                 onClick={toggleSound}
-                className={`py-2 px-3 font-mono text-[10px] tracking-hud uppercase border text-center ${
-                  soundEnabled
-                    ? 'border-gray-400 bg-gray-900 text-white font-bold'
-                    : 'border-gray-800 text-gray-400 hover:border-gray-700'
-                }`}
+                className={`py-2 px-3 text-[13px] border text-center ${
+ soundEnabled
+ ? 'border-gray-400 bg-gray-900 text-white font-bold'
+ : 'border-gray-800 text-gray-400 hover:border-gray-700'
+ } rounded-xl`}
               >
-                SOUND: {soundEnabled ? 'ON' : 'OFF'}
+                Sound: {soundEnabled ? 'On' : 'Off'}
               </button>
 
               {isFsSupported && (
                 <button
                   type="button"
                   onClick={toggleFullscreen}
-                  className={`py-2 px-3 font-mono text-[10px] tracking-hud uppercase border text-center ${
-                    isFullscreen
-                      ? 'border-gray-400 bg-gray-900 text-white font-bold'
-                      : 'border-gray-800 text-gray-400 hover:border-gray-700'
-                  }`}
+                  className={`py-2 px-3 text-[13px] border text-center ${
+ isFullscreen
+ ? 'border-gray-400 bg-gray-900 text-white font-bold'
+ : 'border-gray-800 text-gray-400 hover:border-gray-700'
+ } rounded-xl`}
                 >
-                  {isFullscreen ? 'EXIT FS' : 'FULLSCREEN'}
+                  {isFullscreen ? 'Exit fs' : 'Fullscreen'}
                 </button>
               )}
             </div>

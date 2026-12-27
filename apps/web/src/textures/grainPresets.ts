@@ -17,7 +17,7 @@ export const GRAIN_PRESETS: GrainPresetDefinition[] = [
   {
     id: 'clean',
     name: 'Clean',
-    shortLabel: 'CLEAN',
+    shortLabel: 'Clean',
     description: 'Pristine, texture-free photographic output without grain simulation',
     settings: {
       density: 0,
@@ -33,7 +33,7 @@ export const GRAIN_PRESETS: GrainPresetDefinition[] = [
   {
     id: 'fine',
     name: 'Fine Grain',
-    shortLabel: 'FINE',
+    shortLabel: 'Fine',
     description: 'Ultra-fine microscopic silver halide crystals with subtle luminance variation',
     settings: {
       density: 30,
@@ -97,7 +97,7 @@ export const GRAIN_PRESETS: GrainPresetDefinition[] = [
   {
     id: 'coarse',
     name: 'Coarse Grain',
-    shortLabel: 'COARSE',
+    shortLabel: 'Coarse',
     description: 'Large, bold cubic silver crystals creating prominent tactile texture across midtones',
     settings: {
       density: 75,
@@ -113,7 +113,7 @@ export const GRAIN_PRESETS: GrainPresetDefinition[] = [
   {
     id: 'heavy',
     name: 'Heavy Grain',
-    shortLabel: 'HEAVY',
+    shortLabel: 'Heavy',
     description: 'Aggressive high-ISO pushed film stock with deep shadow texture and gritty highlights',
     settings: {
       density: 95,
@@ -129,7 +129,7 @@ export const GRAIN_PRESETS: GrainPresetDefinition[] = [
   {
     id: 'digital_noise',
     name: 'Digital Noise',
-    shortLabel: 'DIGITAL',
+    shortLabel: 'Digital',
     description: 'Sharp, unclustered RGB chromatic pattern noise simulating high-ISO digital sensor artifacts',
     settings: {
       density: 65,

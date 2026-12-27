@@ -52,8 +52,8 @@ export const ExportControlsPanel: FC<ExportControlsPanelProps> = ({
 
   if (!photo) {
     return (
-      <div className="p-3 border border-white/10 bg-black/40 font-mono text-[9px] text-gray-500 uppercase text-center">
-        SELECT A PHOTO TO CONFIGURE EXPORT
+      <div className="p-3 border border-white/10 bg-black/40 text-xs text-gray-500 text-center rounded-xl">
+        Pick a photo to export it
       </div>
     );
   }
@@ -67,7 +67,7 @@ export const ExportControlsPanel: FC<ExportControlsPanelProps> = ({
       const record = await photoRepository.getPhoto(photo.id);
       const sourceBlob = record?.blob || photo.fullBlob || photo.thumbnailBlob;
       if (!sourceBlob) {
-        setFeedback('Photo binary not available.');
+        setFeedback('This photo could not be opened.');
         return;
       }
 
@@ -125,7 +125,7 @@ export const ExportControlsPanel: FC<ExportControlsPanelProps> = ({
       setFeedback(
         saveRes.success
           ? `Exported ${outFilename} (${exported.width}×${exported.height})`
-          : 'Export cancelled or failed.'
+          : 'Not saved. Try it again.'
       );
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : 'Export failed.');
@@ -137,36 +137,36 @@ export const ExportControlsPanel: FC<ExportControlsPanelProps> = ({
   return (
     <div
       data-testid="export-controls-panel"
-      className="p-3 border border-white/10 bg-black/50 space-y-3"
+      className="p-3 border border-white/10 bg-black/50 space-y-3 rounded-xl"
     >
       <div className="border-b border-white/10 pb-2">
-        <h4 className="font-mono text-[9.5px] font-bold tracking-widest uppercase text-gray-200">
-          STUDIO EXPORT
+        <h4 className="text-xs font-bold text-gray-200">
+          Export
         </h4>
-        <p className="font-mono text-[8.5px] text-gray-400">
-          JPEG / PNG / WebP · Resolution cap · GPS {stripGps ? 'stripped' : 'retained'}
+        <p className="text-xs text-gray-400">
+          {stripGps ? 'Without your location' : 'With your location, if the photo has it'}
         </p>
       </div>
 
       {/* Format */}
       <div className="space-y-1">
-        <span className="font-mono text-[8.5px] uppercase text-gray-400">Format</span>
+        <span className="text-xs text-gray-400">Format</span>
         <div className="grid grid-cols-3 gap-1">
           {([
             ['image/jpeg', 'JPEG'],
             ['image/png', 'PNG'],
-            ['image/webp', 'WEBP'],
+            ['image/webp', 'WebP'],
           ] as const).map(([fmt, label]) => (
             <button
               key={fmt}
               type="button"
               onClick={() => setFormat(fmt)}
               data-testid={`export-format-${label.toLowerCase()}`}
-              className={`py-1 font-mono text-[9px] uppercase border cursor-pointer ${
-                format === fmt
-                  ? 'bg-white text-black border-white font-bold'
-                  : 'bg-black/40 text-gray-400 border-white/10 hover:text-white'
-              }`}
+              className={`py-1 text-xs border cursor-pointer ${
+ format === fmt
+ ? 'bg-blush text-ink border-blush font-bold'
+ : 'bg-black/40 text-gray-400 border-white/10 hover:text-white'
+ } rounded-xl`}
             >
               {label}
             </button>
@@ -177,9 +177,9 @@ export const ExportControlsPanel: FC<ExportControlsPanelProps> = ({
       {/* Quality */}
       {format !== 'image/png' && (
         <div className="space-y-1">
-          <div className="flex items-center justify-between font-mono text-[9px]">
-            <span className="text-gray-400 uppercase">Quality</span>
-            <span className="text-[#E8492A] font-bold">{Math.round(quality * 100)}%</span>
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-gray-400">Quality</span>
+            <span className="text-blush font-bold">{Math.round(quality * 100)}%</span>
           </div>
           <input
             type="range"
@@ -189,25 +189,25 @@ export const ExportControlsPanel: FC<ExportControlsPanelProps> = ({
             value={quality}
             onChange={(e) => setQuality(parseFloat(e.target.value))}
             data-testid="export-quality-slider"
-            className="w-full h-1 bg-neutral-800 rounded appearance-none cursor-pointer accent-[#E8492A]"
+            className="w-full cursor-pointer h-7"
           />
         </div>
       )}
 
-      {/* Max Edge */}
+      {/* Size */}
       <div className="space-y-1">
-        <span className="font-mono text-[8.5px] uppercase text-gray-400">Max Edge</span>
+        <span className="text-xs text-gray-400">Size</span>
         <select
           value={maxEdge}
           onChange={(e) => setMaxEdge(Number(e.target.value))}
           data-testid="export-max-edge-select"
-          className="w-full bg-black border border-white/15 px-2 py-1 font-mono text-[9.5px] text-white outline-none"
+          className="w-full bg-black border border-white/15 px-2 py-1 text-xs text-white outline-none rounded-xl"
         >
-          <option value={0}>Original Native Resolution</option>
-          <option value={4096}>4096px (4K Print)</option>
-          <option value={2560}>2560px (Studio QHD)</option>
-          <option value={1920}>1920px (HD Web)</option>
-          <option value={1280}>1280px (Compact)</option>
+          <option value={0}>Full size</option>
+          <option value={4096}>4096 px, for prints</option>
+          <option value={2560}>2560 px, for big screens</option>
+          <option value={1920}>1920 px, for posting</option>
+          <option value={1280}>1280 px, small file</option>
         </select>
       </div>
 
@@ -217,17 +217,17 @@ export const ExportControlsPanel: FC<ExportControlsPanelProps> = ({
           type="button"
           onClick={() => setSourceType(sourceType === 'edited' ? 'original' : 'edited')}
           data-testid="export-source-toggle"
-          className="py-1.5 px-2 border border-white/15 bg-black/40 font-mono text-[8.5px] uppercase text-gray-200 hover:border-white/30 cursor-pointer"
+          className="py-1.5 px-2 border border-white/15 bg-black/40 text-xs text-gray-200 hover:border-white/30 cursor-pointer rounded-xl"
         >
-          SOURCE: <span className="text-amber-300 font-bold">{sourceType}</span>
+          Photo: <span className="text-blush font-bold">{sourceType === 'edited' ? 'Edited' : 'Original'}</span>
         </button>
         <button
           type="button"
           onClick={() => setIncludeFrame((v) => !v)}
           data-testid="export-frame-toggle"
-          className="py-1.5 px-2 border border-white/15 bg-black/40 font-mono text-[8.5px] uppercase text-gray-200 hover:border-white/30 cursor-pointer"
+          className="py-1.5 px-2 border border-white/15 bg-black/40 text-xs text-gray-200 hover:border-white/30 cursor-pointer rounded-xl"
         >
-          FRAME: <span className="text-cyan-300 font-bold">{includeFrame ? 'ON' : 'OFF'}</span>
+          Frame: <span className="text-blush font-bold">{includeFrame ? 'On' : 'Off'}</span>
         </button>
       </div>
 
@@ -236,13 +236,13 @@ export const ExportControlsPanel: FC<ExportControlsPanelProps> = ({
         onClick={() => void handleExport()}
         disabled={isExporting}
         data-testid="export-download-btn"
-        className="w-full py-2 bg-[#F5F5F0] text-black font-mono text-[10px] font-black uppercase tracking-widest hover:bg-white cursor-pointer disabled:opacity-50"
+        className="w-full cursor-pointer rounded-full bg-accent-deep py-2.5 text-sm font-bold text-white hover:brightness-110 disabled:opacity-50"
       >
-        {isExporting ? 'RENDERING EXPORT…' : 'EXPORT IMAGE'}
+        {isExporting ? 'Exporting…' : 'Export photo'}
       </button>
 
       {feedback && (
-        <p data-testid="export-feedback" className="font-mono text-[9px] text-emerald-300">
+        <p data-testid="export-feedback" className="text-xs text-emerald-300">
           {feedback}
         </p>
       )}

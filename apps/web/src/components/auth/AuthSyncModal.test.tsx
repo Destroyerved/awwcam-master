@@ -122,7 +122,7 @@ describe('AuthSyncModal & Authenticated Sync Integration', () => {
 
     render(<AuthSyncModal isOpen={true} onClose={() => {}} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'CREATE ACCOUNT' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
     const pwInput = screen.getByTestId('auth-password-input');
     expect(pwInput).toHaveAttribute('minlength', '10');

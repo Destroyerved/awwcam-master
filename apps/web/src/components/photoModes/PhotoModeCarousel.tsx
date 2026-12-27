@@ -224,9 +224,9 @@ export const PhotoModeCarousel: FC<PhotoModeCarouselProps> = ({
       {(hoveredMode !== null || activePhotoModeId !== 'none') && (
         <div
           data-testid="photo-mode-description-readout"
-          className="mt-1 px-2 text-[9px] font-mono text-gray-400 tracking-wider text-center truncate max-w-md animate-fade-in flex items-center justify-center space-x-1"
+          className="mt-1 px-2 text-[13px] text-gray-400 text-center truncate max-w-md animate-fade-in flex items-center justify-center space-x-1"
         >
-          <span className="text-gray-200 font-bold uppercase">{displayedMode.shortLabel || displayedMode.name || displayedMode.label}</span>
+          <span className="text-gray-200 font-bold">{displayedMode.shortLabel || displayedMode.name || displayedMode.label}</span>
           {displayedMode.microDescription && (
             <span className="text-accent font-semibold lowercase">
               &ldquo;{displayedMode.microDescription}&rdquo;

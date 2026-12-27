@@ -460,30 +460,30 @@ export const TintStrip: FC<TintStripProps> = ({
       data-testid="tint-strip-container"
     >
       {/* Sub-Switch: TONES (Duotone) vs PALETTES (3-Way Color Balance) */}
-      <div className="flex items-center space-x-1 mb-1.5 bg-black/70 backdrop-blur-md p-0.5 border border-gray-800 shadow-scrim">
+      <div className="flex items-center space-x-1 mb-1.5 bg-black/70 backdrop-blur-md p-0.5 border border-gray-800 shadow-scrim rounded-xl">
         <button
           type="button"
           onClick={() => setToneMode('tint')}
           data-testid="submode-tones-btn"
-          className={`px-2.5 py-0.5 text-[9px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
-            !isPaletteMode
-              ? 'bg-gray-200 text-gray-950 font-bold shadow-sm'
-              : 'text-gray-400 hover:text-gray-200'
-          }`}
+          className={`px-2.5 py-0.5 text-[13px] transition-fade-120 cursor-pointer ${
+ !isPaletteMode
+ ? 'bg-gray-200 text-gray-950 font-bold shadow-sm'
+ : 'text-gray-400 hover:text-gray-200'
+ }`}
         >
-          TONES (DUOTONE)
+          Tones (duotone)
         </button>
         <button
           type="button"
           onClick={() => setToneMode('palette')}
           data-testid="submode-palettes-btn"
-          className={`px-2.5 py-0.5 text-[9px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
-            isPaletteMode
-              ? 'bg-gray-200 text-gray-950 font-bold shadow-sm'
-              : 'text-gray-400 hover:text-gray-200'
-          }`}
+          className={`px-2.5 py-0.5 text-[13px] transition-fade-120 cursor-pointer ${
+ isPaletteMode
+ ? 'bg-gray-200 text-gray-950 font-bold shadow-sm'
+ : 'text-gray-400 hover:text-gray-200'
+ }`}
         >
-          PALETTES (3-WAY)
+          Palettes
         </button>
       </div>
 
@@ -533,11 +533,11 @@ export const TintStrip: FC<TintStripProps> = ({
                   selectItem(item);
                   centerItem(index, true);
                 }}
-                className={`flex-shrink-0 flex items-center gap-2 py-1.5 px-3 hud-label text-xs tracking-hud uppercase transition-fade-120 transform-gpu cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-gray-300 border ${
-                  isSelected
-                    ? 'text-gray-100 font-bold border-gray-500 bg-gray-900/80 shadow-scrim'
-                    : 'text-gray-400 font-medium border-transparent hover:text-gray-200 hover:border-gray-800'
-                }`}
+                className={`flex-shrink-0 flex items-center gap-2 py-1.5 px-3 text-xs transition-fade-120 transform-gpu cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-gray-300 border ${
+ isSelected
+ ? 'text-gray-100 font-bold border-gray-500 bg-gray-900/80 shadow-scrim'
+ : 'text-gray-400 font-medium border-transparent hover:text-gray-200 hover:border-gray-800'
+ } rounded-xl`}
                 style={{
                   transformOrigin: 'center center',
                   willChange: 'transform, opacity',
@@ -546,8 +546,8 @@ export const TintStrip: FC<TintStripProps> = ({
                 {/* 2-Color or 3-Color Swatch Dot */}
                 <span
                   className={`w-3 h-3 rounded-full border border-gray-500/50 flex-shrink-0 inline-block ${
-                    isCustom ? 'ring-1 ring-accent/60' : ''
-                  }`}
+ isCustom ? 'ring-1 ring-accent/60' : ''
+ }`}
                   style={{
                     background: isPaletteItem
                       ? `linear-gradient(135deg, ${item.shadowHex} 0%, ${item.midtoneHex} 50%, ${item.highlightHex} 100%)`

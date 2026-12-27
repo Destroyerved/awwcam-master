@@ -10,6 +10,7 @@ import { formatBytes, useDeviceStorageInfo } from '../../storage/persistence';
 import { importImageFiles } from '../../utils/photoImporter';
 import { AuthSyncModal } from '../auth/AuthSyncModal';
 import { CapabilityDiagnosticsModal } from '../diagnostics/CapabilityDiagnosticsModal';
+import { CHIP, CHIP_ON, FOCUS } from '../common/PhotoTools';
 import { EmptyState } from './EmptyState';
 import { GalleryGrid } from './GalleryGrid';
 import { GalleryViewer } from './GalleryViewer';
@@ -23,6 +24,8 @@ export interface GalleryViewProps {
 
 type GalleryCollectionTab = 'all' | 'favorites' | 'recent' | string;
 type GallerySortMode = 'newest' | 'oldest' | 'favorites';
+
+const FIELD = `h-10 rounded-full bg-gray-800 px-4 text-sm text-foreground placeholder:text-gray-400 ${FOCUS}`;
 
 export const GalleryView: FC<GalleryViewProps> = ({
   onBackToCamera,
@@ -49,6 +52,7 @@ export const GalleryView: FC<GalleryViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [sortMode, setSortMode] = useState<GallerySortMode>('newest');
   const [newAlbumName, setNewAlbumName] = useState('');
+  const [showTools, setShowTools] = useState(false);
   const [isCreatingAlbum, setIsCreatingAlbum] = useState(false);
   const [importFeedback, setImportFeedback] = useState<string | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
@@ -250,235 +254,76 @@ export const GalleryView: FC<GalleryViewProps> = ({
       aria-label="Photo Gallery"
       className={`fixed inset-0 z-30 bg-background text-foreground flex flex-col select-none transition-viewfinder h-dvh-screen min-h-dvh-screen ${className}`}
     >
-      {/* Top Header HUD Bar */}
-      <header className="flex-none p-safe pt-3 sm:pt-4 px-3 sm:px-4 pb-3 flex items-center justify-between border-b border-gray-900 bg-gray-950/80 backdrop-blur-sm z-10 gap-2">
-        <div className="flex items-center space-x-3">
-          <button
-            type="button"
-            onClick={handleReturnToCamera}
-            data-testid="gallery-camera-btn"
-            aria-label="Return to live camera"
-            className="bg-gray-950 border border-gray-800 px-3 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center backdrop-blur-sm shadow-scrim hud-label text-xs tracking-hud text-gray-200 hover:text-white transition-fade-120 cursor-pointer rounded-none"
-          >
-            ← CAMERA
-          </button>
+      <header className="z-10 flex shrink-0 items-center gap-2 px-3 pb-2 pt-[calc(env(safe-area-inset-top)+0.625rem)] sm:px-5">
+        <button
+          type="button"
+          onClick={handleReturnToCamera}
+          data-testid="gallery-camera-btn"
+          aria-label="Return to live camera"
+          className={`flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gray-800 text-foreground hover:bg-gray-700 ${FOCUS}`}
+        >
+          <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
+        </button>
+        <h1 data-testid="gallery-count-badge" className="min-w-0 flex-1 truncate pl-1 font-display text-xl font-bold">
+          Gallery <span className="font-sans text-base font-semibold text-gray-400">{photoMetadataList.length}</span>
+        </h1>
 
-          <div
-            data-testid="gallery-count-badge"
-            className="hud-label text-xs tracking-hud font-mono uppercase text-gray-300"
-          >
-            DARKROOM <span className="text-gray-100 font-bold">[{photoMetadataList.length}]</span>
-          </div>
-        </div>
-
-        {/* Import + Storage + Diagnostics + Optional Sync HUD Controls */}
-        <div className="flex items-center space-x-2">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            multiple
-            className="hidden"
-            onChange={handleImportFiles}
-            data-testid="gallery-import-input"
-          />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            data-testid="gallery-import-btn"
-            className="px-2.5 py-1 min-h-[36px] flex items-center border border-gray-800 bg-gray-950 font-mono text-[10px] tracking-hud uppercase text-gray-200 hover:text-white hover:border-gray-600 cursor-pointer"
-          >
-            + IMPORT
-          </button>
-
-          {storageInfo && (
-            <div
-              data-testid="gallery-storage-meter"
-              title={
-                storageInfo.persisted
-                  ? 'Photos are protected: the browser will not clear them when space runs low.'
-                  : 'The browser may clear photos when the device runs low on space. Add Awwcam to your home screen to protect them.'
-              }
-              className="hidden sm:flex px-2.5 py-1 min-h-[36px] items-center space-x-1.5 border border-gray-850 bg-gray-950 font-mono text-[11px] tracking-hud uppercase text-gray-400"
-            >
-              <span
-                aria-hidden="true"
-                className={`w-1.5 h-1.5 rounded-full ${storageInfo.persisted ? 'bg-emerald-400' : 'bg-amber-400'}`}
-              />
-              <span>{formatBytes(storageInfo.usage)}</span>
-              <span className="hidden md:inline text-gray-500">ON DEVICE</span>
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setIsDiagnosticsOpen(true)}
-            data-testid="gallery-diagnostics-btn"
-            aria-label="Open Capability Diagnostics"
-            className="hidden sm:flex px-2 py-1 min-h-[36px] items-center border border-gray-850 bg-gray-950 font-mono text-[10px] uppercase text-gray-400 hover:text-white cursor-pointer"
-          >
-            DIAG
-          </button>
-
-          {syncEnabled && (
-            <>
-              <button
-                type="button"
-                onClick={handleManualSync}
-                disabled={syncStatus.isSyncing}
-                data-testid="gallery-sync-btn"
-                aria-label="Synchronize photos with cloud"
-                className={`px-2.5 py-1 min-h-[36px] flex items-center space-x-1.5 border font-mono text-[11px] tracking-hud uppercase cursor-pointer transition-colors ${
-                  syncStatus.isSyncing
-                    ? 'bg-sky-950/50 border-sky-800 text-sky-300 animate-pulse'
-                    : syncStatus.failedUploads > 0
-                    ? 'bg-rose-950/40 border-rose-800 text-rose-300 hover:bg-rose-900/60'
-                    : syncStatus.pendingUploads > 0
-                    ? 'bg-amber-950/40 border-amber-800 text-amber-300 hover:bg-amber-900/60'
-                    : 'bg-gray-950 border-gray-850 text-gray-400 hover:text-gray-200 hover:border-gray-700'
-                }`}
-              >
-                <span aria-hidden="true">
-                  {syncStatus.isSyncing ? '⟳' : syncStatus.failedUploads > 0 ? '▲' : '☁'}
-                </span>
-                <span>
-                  {syncStatus.isSyncing
-                    ? 'SYNCING…'
-                    : syncStatus.failedUploads > 0
-                    ? `RETRY [${syncStatus.failedUploads}]`
-                    : syncStatus.pendingUploads > 0
-                    ? `SYNC [${syncStatus.pendingUploads}]`
-                    : 'SYNC NOW'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsAuthModalOpen(true)}
-                data-testid="gallery-account-btn"
-                className="px-2 py-1 min-h-[36px] border border-gray-850 bg-gray-950 font-mono text-[10px] uppercase text-gray-400 hover:text-white cursor-pointer"
-              >
-                ACCOUNT
-              </button>
-            </>
-          )}
-
-          <div
-            data-testid="gallery-disclosure-label"
-            className="hidden md:flex items-center space-x-1.5 px-2.5 py-1 bg-gray-900/80 border border-gray-800 text-[10px] text-gray-400 font-mono tracking-hud uppercase"
-          >
-            <span aria-hidden="true">🔒</span>
-            <span>{syncEnabled ? 'LOCAL-FIRST • OPTIONAL SYNC' : 'LOCAL-ONLY • NOTHING UPLOADED'}</span>
-          </div>
-        </div>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          className="hidden"
+          onChange={handleImportFiles}
+          data-testid="gallery-import-input"
+        />
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          data-testid="gallery-import-btn"
+          className={CHIP}
+        >
+          + Import
+        </button>
+        <button
+          type="button"
+          onClick={() => setShowTools((shown) => !shown)}
+          data-testid="gallery-tools-btn"
+          aria-label="Search, sort and more"
+          aria-expanded={showTools}
+          className={`flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full sm:hidden ${showTools ? 'bg-blush text-ink' : 'bg-gray-800 text-foreground'} ${FOCUS}`}
+        >
+          <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+            <circle cx="10.5" cy="10.5" r="6.500" />
+            <path d="M15.500 15.500L20.500 20.500" />
+          </svg>
+        </button>
       </header>
 
-      {/* Filter, Albums, Search & Sort Strip (when library has photos) */}
-      {photoMetadataList.length > 0 && (
-        <div
-          data-testid="gallery-filter-bar"
-          className="flex-none border-b border-gray-900 bg-black/70 px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2"
-        >
-          <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar">
-            <button
-              type="button"
-              onClick={() => setCollectionTab('all')}
-              data-testid="gallery-tab-all"
-              className={`px-2 py-1 font-mono text-[9px] uppercase tracking-wider border cursor-pointer ${
-                collectionTab === 'all'
-                  ? 'bg-white text-black border-white font-bold'
-                  : 'bg-gray-950 text-gray-400 border-gray-850 hover:text-white'
-              }`}
-            >
-              ALL
-            </button>
-            <button
-              type="button"
-              onClick={() => setCollectionTab('favorites')}
-              data-testid="gallery-tab-favorites"
-              className={`px-2 py-1 font-mono text-[9px] uppercase tracking-wider border cursor-pointer ${
-                collectionTab === 'favorites'
-                  ? 'bg-amber-400 text-black border-amber-400 font-bold'
-                  : 'bg-gray-950 text-gray-400 border-gray-850 hover:text-white'
-              }`}
-            >
-              ★ FAVORITES
-            </button>
-            <button
-              type="button"
-              onClick={() => setCollectionTab('recent')}
-              data-testid="gallery-tab-recent"
-              className={`px-2 py-1 font-mono text-[9px] uppercase tracking-wider border cursor-pointer ${
-                collectionTab === 'recent'
-                  ? 'bg-white text-black border-white font-bold'
-                  : 'bg-gray-950 text-gray-400 border-gray-850 hover:text-white'
-              }`}
-            >
-              RECENT
-            </button>
-            {albums.map((album) => (
-              <button
-                key={album.id}
-                type="button"
-                onClick={() => setCollectionTab(album.id)}
-                className={`px-2 py-1 font-mono text-[9px] uppercase tracking-wider border cursor-pointer whitespace-nowrap ${
-                  collectionTab === album.id
-                    ? 'bg-[#E8492A] text-white border-[#E8492A] font-bold'
-                    : 'bg-gray-950 text-gray-400 border-gray-850 hover:text-white'
-                }`}
-              >
-                {album.name}
-              </button>
-            ))}
-            {isCreatingAlbum ? (
-              <div className="flex items-center gap-1">
-                <input
-                  type="text"
-                  value={newAlbumName}
-                  onChange={(e) => setNewAlbumName(e.target.value)}
-                  placeholder="Album..."
-                  className="w-24 bg-black border border-white/20 px-1.5 py-0.5 font-mono text-[9px] text-white outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={handleCreateAlbum}
-                  className="px-1.5 py-0.5 bg-[#E8492A] text-white font-mono text-[8.5px] uppercase cursor-pointer"
-                >
-                  ADD
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setIsCreatingAlbum(true)}
-                data-testid="gallery-new-album-btn"
-                className="px-2 py-1 font-mono text-[9px] uppercase tracking-wider border border-dashed border-gray-800 text-gray-500 hover:text-white cursor-pointer"
-              >
-                + ALBUM
-              </button>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
+      {/* Search, sorting and backup: one tap away on a phone, always there on wider screens */}
+      <div className={`shrink-0 flex-wrap items-center gap-2 px-3 pb-2 sm:flex sm:px-5 ${showTools ? 'flex' : 'hidden'}`}>
+        {photoMetadataList.length > 0 && (
+          <>
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search title, tag, stock..."
+              placeholder="Search names, tags or looks"
               data-testid="gallery-search-input"
               aria-label="Search gallery"
-              className="w-36 sm:w-44 bg-gray-950 border border-gray-850 px-2 py-1 font-mono text-[10px] text-white outline-none focus:border-white/30"
+              className={`${FIELD} w-full sm:w-64`}
             />
-
             {availableProfiles.length > 0 && (
               <select
                 value={profileFilter}
                 onChange={(e) => setProfileFilter(e.target.value)}
                 aria-label="Filter by profile"
                 data-testid="gallery-profile-filter"
-                className="bg-gray-950 border border-gray-850 px-2 py-1 font-mono text-[9px] text-gray-300 uppercase outline-none"
+                className={`${FIELD} basis-[calc(50%-0.25rem)] sm:basis-auto`}
               >
-                <option value="all">ALL PROFILES</option>
+                <option value="all">All looks</option>
                 {availableProfiles.map(([key, label]) => (
                   <option key={key} value={key}>
                     {label}
@@ -486,24 +331,140 @@ export const GalleryView: FC<GalleryViewProps> = ({
                 ))}
               </select>
             )}
-
             <select
               value={sortMode}
               onChange={(e) => setSortMode(e.target.value as GallerySortMode)}
               aria-label="Sort gallery"
               data-testid="gallery-sort-select"
-              className="bg-gray-950 border border-gray-850 px-2 py-1 font-mono text-[9px] text-gray-300 uppercase outline-none"
+              className={`${FIELD} basis-[calc(50%-0.25rem)] sm:basis-auto`}
             >
-              <option value="newest">NEWEST</option>
-              <option value="oldest">OLDEST</option>
-              <option value="favorites">FAVORITES FIRST</option>
+              <option value="newest">Newest</option>
+              <option value="oldest">Oldest</option>
+              <option value="favorites">Favorites first</option>
             </select>
-          </div>
+          </>
+        )}
+
+        {syncEnabled && (
+          <>
+            <button
+              type="button"
+              onClick={handleManualSync}
+              disabled={syncStatus.isSyncing}
+              data-testid="gallery-sync-btn"
+              aria-label="Synchronize photos with cloud"
+              className={`${CHIP} ${syncStatus.failedUploads > 0 ? '!text-rose-300' : ''}`}
+            >
+              {syncStatus.isSyncing
+                ? 'Backing up…'
+                : syncStatus.failedUploads > 0
+                ? `Try backup again (${syncStatus.failedUploads})`
+                : syncStatus.pendingUploads > 0
+                ? `Back up ${syncStatus.pendingUploads}`
+                : 'Back up'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsAuthModalOpen(true)}
+              data-testid="gallery-account-btn"
+              className={CHIP}
+            >
+              Account
+            </button>
+          </>
+        )}
+        <button
+          type="button"
+          onClick={() => setIsDiagnosticsOpen(true)}
+          data-testid="gallery-diagnostics-btn"
+          aria-label="Open Capability Diagnostics"
+          className={CHIP}
+        >
+          Device check
+        </button>
+
+        <p className="flex items-center gap-2 px-1 text-[13px] text-gray-400 sm:ml-auto">
+          <span data-testid="gallery-disclosure-label">
+            {syncEnabled ? 'On this device, backup is optional' : 'Only on this device'}
+          </span>
+          {storageInfo && (
+            <span
+              data-testid="gallery-storage-meter"
+              title={
+                storageInfo.persisted
+                  ? 'Photos are protected: the browser will not clear them when space runs low.'
+                  : 'The browser may clear photos when the device runs low on space. Add Awwcam to your home screen to protect them.'
+              }
+              className="flex items-center gap-1.5"
+            >
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 rounded-full ${storageInfo.persisted ? 'bg-emerald-400' : 'bg-amber-400'}`}
+              />
+              {formatBytes(storageInfo.usage)}
+            </span>
+          )}
+        </p>
+      </div>
+
+      {photoMetadataList.length > 0 && (
+        <div
+          data-testid="gallery-filter-bar"
+          className="hide-scrollbar flex shrink-0 items-center gap-2 overflow-x-auto px-3 pb-3 pt-1 sm:px-5"
+        >
+          {[
+            { id: 'all', testId: 'gallery-tab-all', name: 'All' },
+            { id: 'favorites', testId: 'gallery-tab-favorites', name: '★ Faves' },
+            { id: 'recent', testId: 'gallery-tab-recent', name: 'Recent' },
+            ...albums.map((album) => ({ id: album.id, testId: `gallery-tab-${album.id}`, name: album.name })),
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setCollectionTab(tab.id)}
+              data-testid={tab.testId}
+              aria-pressed={collectionTab === tab.id}
+              className={`${CHIP} ${collectionTab === tab.id ? CHIP_ON : ''}`}
+            >
+              {tab.name}
+            </button>
+          ))}
+          {isCreatingAlbum ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleCreateAlbum();
+              }}
+              className="flex shrink-0 gap-2"
+            >
+              <input
+                type="text"
+                value={newAlbumName}
+                onChange={(e) => setNewAlbumName(e.target.value)}
+                placeholder="Album name"
+                aria-label="Album name"
+                autoFocus
+                className={`${FIELD} w-36`}
+              />
+              <button type="submit" className={`${CHIP} !bg-accent-deep !text-white`}>
+                Add
+              </button>
+            </form>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setIsCreatingAlbum(true)}
+              data-testid="gallery-new-album-btn"
+              className={`${CHIP} !bg-transparent !text-gray-400 hover:!text-white`}
+            >
+              + Album
+            </button>
+          )}
         </div>
       )}
 
       {importFeedback && (
-        <div className="flex-none px-4 py-1.5 bg-amber-950/40 border-b border-amber-700/40 font-mono text-[10px] text-amber-200">
+        <div role="status" className="mx-3 mb-2 shrink-0 rounded-2xl bg-gray-800 px-4 py-3 text-sm text-foreground sm:mx-5">
           {importFeedback}
         </div>
       )}
@@ -513,17 +474,15 @@ export const GalleryView: FC<GalleryViewProps> = ({
         {loading && photoMetadataList.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center">
             <div className="w-8 h-8 border-2 border-gray-600 border-t-gray-100 rounded-full animate-spin mb-3" />
-            <span className="hud-label text-xs tracking-hud text-gray-400 font-mono">
-              DEVELOPING GALLERY…
+            <span className="text-xs text-gray-400">
+              Loading your photos…
             </span>
           </div>
         ) : photoMetadataList.length === 0 ? (
           <EmptyState onCapture={handleReturnToCamera} />
         ) : filteredPhotos.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-3">
-            <p className="font-mono text-xs text-gray-400 uppercase tracking-widest">
-              NO MATCHING PHOTOS IN THIS VIEW
-            </p>
+            <p className="text-base text-gray-300">Nothing here yet</p>
             <button
               type="button"
               onClick={() => {
@@ -531,9 +490,9 @@ export const GalleryView: FC<GalleryViewProps> = ({
                 setProfileFilter('all');
                 setSearchQuery('');
               }}
-              className="px-4 py-1.5 border border-gray-700 font-mono text-[10px] uppercase text-gray-200 hover:bg-white/10 cursor-pointer"
+              className={CHIP}
             >
-              RESET FILTERS
+              Show all photos
             </button>
           </div>
         ) : (

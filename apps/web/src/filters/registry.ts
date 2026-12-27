@@ -7,7 +7,7 @@ export type { FilterDefinition };
 export const FILTER_REGISTRY: readonly FilterDefinition[] = [
   {
     id: 'none',
-    label: 'ORIGINAL',
+    label: 'Original',
     monochrome: false,
     blackPoint: 0.0,
     whitePoint: 1.0,
@@ -27,7 +27,7 @@ export const FILTER_REGISTRY: readonly FilterDefinition[] = [
   },
   {
     id: 'classic',
-    label: 'CLASSIC',
+    label: 'Classic',
     monochrome: true,
     blackPoint: 0.03,
     whitePoint: 0.97,
@@ -47,7 +47,7 @@ export const FILTER_REGISTRY: readonly FilterDefinition[] = [
   },
   {
     id: 'soft-mono',
-    label: 'SOFT MONO',
+    label: 'Soft mono',
     monochrome: true,
     blackPoint: 0.08,
     whitePoint: 0.92,
@@ -67,7 +67,7 @@ export const FILTER_REGISTRY: readonly FilterDefinition[] = [
   },
   {
     id: 'noir',
-    label: 'NOIR',
+    label: 'Noir',
     monochrome: true,
     blackPoint: 0.0,
     whitePoint: 1.0,
@@ -87,7 +87,7 @@ export const FILTER_REGISTRY: readonly FilterDefinition[] = [
   },
   {
     id: 'silver',
-    label: 'SILVER',
+    label: 'Silver',
     monochrome: true,
     blackPoint: 0.05,
     whitePoint: 1.0,
@@ -107,7 +107,7 @@ export const FILTER_REGISTRY: readonly FilterDefinition[] = [
   },
   {
     id: 'high-contrast',
-    label: 'HIGH CONTRAST',
+    label: 'High contrast',
     monochrome: true,
     blackPoint: 0.0,
     whitePoint: 1.0,
@@ -127,7 +127,7 @@ export const FILTER_REGISTRY: readonly FilterDefinition[] = [
   },
   {
     id: 'dither-1bit',
-    label: '1-BIT DITHER',
+    label: '1-bit dither',
     monochrome: true,
     ditherMode: 'bayer4x4',
     blackPoint: 0.0,
@@ -148,7 +148,7 @@ export const FILTER_REGISTRY: readonly FilterDefinition[] = [
   },
   {
     id: 'faded',
-    label: 'FADED',
+    label: 'Faded',
     monochrome: true,
     blackPoint: 0.15,
     whitePoint: 0.85,
@@ -168,7 +168,7 @@ export const FILTER_REGISTRY: readonly FilterDefinition[] = [
   },
   {
     id: 'deep-black',
-    label: 'DEEP BLACK',
+    label: 'Deep black',
     monochrome: true,
     blackPoint: 0.0,
     whitePoint: 0.95,

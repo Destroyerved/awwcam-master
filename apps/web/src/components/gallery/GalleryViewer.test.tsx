@@ -107,7 +107,8 @@ describe('GalleryViewer Component', () => {
     expect(screen.getByTestId('viewer-index-counter')).toHaveTextContent('2/3');
     expect(screen.getByTestId('viewer-metadata')).toHaveTextContent('1920×1080');
     expect(screen.getByTestId('viewer-metadata')).toHaveTextContent('16:9');
-    expect(screen.getByTestId('viewer-metadata')).toHaveTextContent('VINTAGE WARM');
+    fireEvent.click(screen.getByTestId('viewer-exif-btn'));
+    expect(screen.getByTestId('viewer-photo-metadata')).toHaveTextContent('vintage warm');
   });
 
   it('navigates to next photo on next button click', async () => {
@@ -225,7 +226,7 @@ describe('GalleryViewer Component', () => {
     });
 
     const downloadBtn = screen.getByTestId('viewer-download-btn');
-    expect(downloadBtn).toHaveTextContent('DOWNLOAD');
+    expect(downloadBtn).toHaveTextContent('Download');
 
     let clickedAnchor: HTMLAnchorElement | null = null;
     const origCreateElement = document.createElement.bind(document);
@@ -243,7 +244,7 @@ describe('GalleryViewer Component', () => {
     });
 
     expect(clickedAnchor).not.toBeNull();
-    expect(screen.getByTestId('viewer-feedback')).toHaveTextContent('IMAGE DOWNLOADED');
+    expect(screen.getByTestId('viewer-feedback')).toHaveTextContent('Image downloaded');
   });
 
   it('labels button as SAVE and invokes navigator.share when Web Share API is supported', async () => {
@@ -275,7 +276,7 @@ describe('GalleryViewer Component', () => {
     });
 
     const exportBtn = screen.getByTestId('viewer-download-btn');
-    expect(exportBtn).toHaveTextContent('SAVE');
+    expect(exportBtn).toHaveTextContent('Save');
 
     await act(async () => {
       fireEvent.click(exportBtn);
@@ -286,7 +287,7 @@ describe('GalleryViewer Component', () => {
     expect(shareArg.files[0]).toBeInstanceOf(File);
 
     await waitFor(() => {
-      expect(screen.getByTestId('viewer-feedback')).toHaveTextContent('PHOTO SAVED');
+      expect(screen.getByTestId('viewer-feedback')).toHaveTextContent('Photo saved');
     });
   });
 
@@ -326,7 +327,7 @@ describe('GalleryViewer Component', () => {
 
     // First click initiates share
     fireEvent.click(exportBtn);
-    expect(exportBtn).toHaveTextContent('SAVING…');
+    expect(exportBtn).toHaveTextContent('Saving…');
     expect(exportBtn).toBeDisabled();
 
     // Second click during pending state should be blocked
@@ -340,7 +341,7 @@ describe('GalleryViewer Component', () => {
 
     await waitFor(() => {
       expect(exportBtn).not.toBeDisabled();
-      expect(exportBtn).toHaveTextContent('SAVE');
+      expect(exportBtn).toHaveTextContent('Save');
     });
   });
 
@@ -357,8 +358,9 @@ describe('GalleryViewer Component', () => {
       />
     );
 
-    const deleteBtn = screen.getByTestId('viewer-delete-btn');
-    fireEvent.click(deleteBtn);
+    fireEvent.click(screen.getByTestId('viewer-delete-btn'));
+    expect(photoRepository.deletePhoto).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('viewer-delete-confirm-btn'));
 
     await waitFor(() => {
       expect(useGalleryStore.getState().photoMetadataList.map((p) => p.id)).toEqual(['photo-1', 'photo-3']);
@@ -381,8 +383,9 @@ describe('GalleryViewer Component', () => {
       />
     );
 
-    const deleteBtn = screen.getByTestId('viewer-delete-btn');
-    fireEvent.click(deleteBtn);
+    fireEvent.click(screen.getByTestId('viewer-delete-btn'));
+    expect(photoRepository.deletePhoto).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('viewer-delete-confirm-btn'));
 
     await waitFor(() => {
       expect(useGalleryStore.getState().photoMetadataList).toEqual([]);

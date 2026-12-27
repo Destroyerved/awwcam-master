@@ -7,6 +7,7 @@ import { getFilterById } from '../../filters/registry';
 import { getTintById, getPaletteById } from '../../filters/tints';
 import { applyAdjustments } from '../../filters/applyAdjustments';
 import { reprocessFrame } from '../../capture/capturePipeline';
+import { lookTitle } from '../../digicams/looks';
 import { photoRepository } from '../../storage/photoRepository';
 
 export interface BatchEditPanelProps {
@@ -166,40 +167,40 @@ export const BatchEditPanel: FC<BatchEditPanelProps> = ({
     }
 
     setIsApplying(false);
-    setMessage(`Applied ${activeDigicam.name} + current recipe to ${updatedCount} photo(s).`);
+    setMessage(`Changed ${updatedCount} ${updatedCount === 1 ? 'photo' : 'photos'}.`);
     onBatchComplete?.(updatedCount);
   };
 
   return (
     <div
       data-testid="batch-edit-panel"
-      className="p-3 border border-white/10 bg-black/50 space-y-3"
+      className="p-3 border border-white/10 bg-black/50 space-y-3 rounded-xl"
     >
       <div className="flex items-center justify-between border-b border-white/10 pb-2">
         <div>
-          <h4 className="font-mono text-[9.5px] font-bold tracking-widest uppercase text-gray-200">
-            BATCH RECIPE APPLY
+          <h4 className="text-xs font-bold text-gray-200">
+            Edit several photos
           </h4>
-          <p className="font-mono text-[8.5px] text-gray-400">
-            Non-destructive: raw originals stay preserved
+          <p className="text-xs text-gray-400">
+            Your originals are always kept
           </p>
         </div>
-        <span className="font-mono text-[10px] font-bold text-[#E8492A]">
-          {selectedPhotoIds.length} SELECTED
+        <span className="text-xs font-bold text-accent">
+          {selectedPhotoIds.length} selected
         </span>
       </div>
 
-      <div className="p-2 border border-white/5 bg-black/40 font-mono text-[9px] text-gray-300 space-y-1">
+      <div className="p-2 border border-white/5 bg-black/40 text-xs text-gray-300 space-y-1 rounded-xl">
         <div>
-          <span className="text-gray-500">ACTIVE STOCK:</span>{' '}
-          <span className="text-white font-bold">{activeDigicam.name}</span>
+          <span className="text-gray-500">Look:</span>{' '}
+          <span className="text-white font-bold">{lookTitle(activeDigicam.name)}</span>
         </div>
         <div>
-          <span className="text-gray-500">LOOK:</span>{' '}
-          <span className="text-gray-200 uppercase">{activeFilterId}</span>
+          <span className="text-gray-500">Filter:</span>{' '}
+          <span className="text-gray-200">{getFilterById(activeFilterId).label}</span>
           {' · '}
-          <span className="text-gray-500">STRENGTH:</span>{' '}
-          <span className="text-amber-300">
+          <span className="text-gray-500">Strength:</span>{' '}
+          <span className="text-blush">
             {Math.round((digicamSettings.filmStrength ?? activeDigicam.defaultStrength ?? 1) * 100)}%
           </span>
         </div>
@@ -209,18 +210,18 @@ export const BatchEditPanel: FC<BatchEditPanelProps> = ({
         <div className="space-y-1">
           <div className="w-full h-1.5 bg-neutral-900 overflow-hidden">
             <div
-              className="h-full bg-[#E8492A] transition-all"
+              className="h-full bg-accent transition-all"
               style={{ width: `${Math.round((progress.done / progress.total) * 100)}%` }}
             />
           </div>
-          <p className="font-mono text-[8.5px] text-gray-400 uppercase">
-            PROCESSING {progress.done} / {progress.total}…
+          <p className="text-xs text-gray-400">
+            {progress.done} of {progress.total}
           </p>
         </div>
       )}
 
       {message && (
-        <p data-testid="batch-edit-status" className="font-mono text-[9px] text-emerald-300">
+        <p data-testid="batch-edit-status" className="text-xs text-emerald-300">
           {message}
         </p>
       )}
@@ -231,9 +232,9 @@ export const BatchEditPanel: FC<BatchEditPanelProps> = ({
           onClick={() => void handleBatchApply()}
           disabled={selectedPhotoIds.length === 0 || isApplying}
           data-testid="batch-apply-btn"
-          className="flex-1 py-2 bg-[#E8492A] hover:bg-[#f05638] text-white font-mono text-[9.5px] font-bold uppercase tracking-wider cursor-pointer disabled:opacity-40"
+          className="flex-1 cursor-pointer rounded-full bg-accent-deep py-2.5 text-sm font-bold text-white hover:brightness-110 disabled:opacity-40"
         >
-          {isApplying ? 'APPLYING RECIPE…' : `APPLY TO ${selectedPhotoIds.length} PHOTO(S)`}
+          {isApplying ? 'Applying…' : `Apply to ${selectedPhotoIds.length} ${selectedPhotoIds.length === 1 ? 'photo' : 'photos'}`}
         </button>
 
         {selectedPhotoIds.length > 0 && (
@@ -241,9 +242,9 @@ export const BatchEditPanel: FC<BatchEditPanelProps> = ({
             type="button"
             onClick={onClearSelection}
             disabled={isApplying}
-            className="px-2.5 py-2 border border-white/15 font-mono text-[9px] uppercase text-gray-300 hover:text-white cursor-pointer"
+            className="px-2.5 py-2 border border-white/15 text-xs text-gray-300 hover:text-white cursor-pointer rounded-xl"
           >
-            CLEAR
+            Clear
           </button>
         )}
       </div>

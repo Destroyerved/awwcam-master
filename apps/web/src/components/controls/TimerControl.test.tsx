@@ -8,13 +8,13 @@ describe('TimerControl Component', () => {
     useCaptureStore.setState({ timerMode: 0 });
   });
 
-  it('renders all timer options (OFF, 3S, 5S, 10S)', () => {
+  it('renders all timer options (Off, 3s, 5s, 10s)', () => {
     render(<TimerControl />);
 
-    expect(screen.getByTestId('timer-btn-0')).toHaveTextContent('OFF');
-    expect(screen.getByTestId('timer-btn-3')).toHaveTextContent('3S');
-    expect(screen.getByTestId('timer-btn-5')).toHaveTextContent('5S');
-    expect(screen.getByTestId('timer-btn-10')).toHaveTextContent('10S');
+    expect(screen.getByTestId('timer-btn-0')).toHaveTextContent('Off');
+    expect(screen.getByTestId('timer-btn-3')).toHaveTextContent('3s');
+    expect(screen.getByTestId('timer-btn-5')).toHaveTextContent('5s');
+    expect(screen.getByTestId('timer-btn-10')).toHaveTextContent('10s');
   });
 
   it('marks default 0 as active', () => {

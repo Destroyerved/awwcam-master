@@ -18,7 +18,7 @@ describe('ColorTreatmentSection Component', () => {
 
   it('renders section header and segmented switcher', () => {
     render(<ColorTreatmentSection />);
-    expect(screen.getByText('COLOR TREATMENT')).toBeInTheDocument();
+    expect(screen.getByText('Color treatment')).toBeInTheDocument();
     expect(screen.getByTestId('treatment-mode-none')).toBeInTheDocument();
     expect(screen.getByTestId('treatment-mode-monochrome')).toBeInTheDocument();
     expect(screen.getByTestId('treatment-mode-duotone')).toBeInTheDocument();
@@ -31,14 +31,14 @@ describe('ColorTreatmentSection Component', () => {
     fireEvent.click(screen.getByTestId('treatment-mode-monochrome'));
 
     expect(screen.getByTestId('monochrome-controls-container')).toBeInTheDocument();
-    expect(screen.getByText('SELECTED COLOR')).toBeInTheDocument();
+    expect(screen.getByText('Selected color')).toBeInTheDocument();
     expect(screen.getByTestId('selected-color-swatch-large')).toBeInTheDocument();
-    expect(screen.getByText('PALETTE')).toBeInTheDocument();
+    expect(screen.getByText('Palette')).toBeInTheDocument();
     expect(screen.getByTestId('monochrome-palette-grid')).toBeInTheDocument();
     expect(screen.getByTestId('monochrome-choose-color-btn')).toBeInTheDocument();
-    expect(screen.getByText('STRENGTH')).toBeInTheDocument();
+    expect(screen.getByText('Strength')).toBeInTheDocument();
     expect(screen.getByTestId('monochrome-strength-slider')).toBeInTheDocument();
-    expect(screen.getByText('CONTRAST')).toBeInTheDocument();
+    expect(screen.getByText('Contrast')).toBeInTheDocument();
     expect(screen.getByTestId('monochrome-contrast-slider')).toBeInTheDocument();
     expect(screen.getByTestId('monochrome-reset-btn')).toBeInTheDocument();
   });
@@ -136,9 +136,9 @@ describe('ColorTreatmentSection Component', () => {
       fireEvent.click(screen.getByTestId('treatment-mode-duotone'));
 
       expect(screen.getByTestId('duotone-controls-container')).toBeInTheDocument();
-      expect(screen.getByText('SHADOW COLOR')).toBeInTheDocument();
+      expect(screen.getByText('Shadow color')).toBeInTheDocument();
       expect(screen.getByTestId('duotone-shadow-swatch')).toBeInTheDocument();
-      expect(screen.getByText('HIGHLIGHT COLOR')).toBeInTheDocument();
+      expect(screen.getByText('Highlight color')).toBeInTheDocument();
       expect(screen.getByTestId('duotone-highlight-swatch')).toBeInTheDocument();
       expect(screen.getByTestId('duotone-swap-colors-btn')).toBeInTheDocument();
       expect(screen.getByTestId('duotone-choose-color-btn')).toBeInTheDocument();

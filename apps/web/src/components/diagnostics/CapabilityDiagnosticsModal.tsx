@@ -99,15 +99,15 @@ export const CapabilityDiagnosticsModal: FC<CapabilityDiagnosticsModalProps> = (
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl bg-[#0A0A0A] border border-white/15 text-[#F5F5F0] shadow-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto"
+        className="w-full max-w-2xl bg-background border border-white/15 text-foreground shadow-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto rounded-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-white/10 pb-3">
           <div>
-            <h3 className="font-mono text-xs font-black tracking-widest uppercase">
-              BROWSER CAPABILITY DIAGNOSTICS
+            <h3 className="text-xs font-black">
+              What this device can do
             </h3>
-            <p className="font-mono text-[9px] text-gray-400 mt-0.5">
+            <p className="text-[13px] text-gray-400 mt-0.5">
               Honest hardware, WebGL2/WebGPU, storage, and MediaStreamTrack inspection.
             </p>
           </div>
@@ -116,16 +116,16 @@ export const CapabilityDiagnosticsModal: FC<CapabilityDiagnosticsModalProps> = (
               type="button"
               onClick={handleCopy}
               data-testid="copy-capability-report-btn"
-              className="px-2.5 py-1 font-mono text-[9px] uppercase tracking-wider bg-[#E8492A] text-white font-bold cursor-pointer"
+              className="px-2.5 py-1 text-[13px] bg-accent-deep text-white font-bold cursor-pointer"
             >
-              {copied ? 'COPIED JSON' : 'COPY REPORT JSON'}
+              {copied ? 'Copied JSON' : 'Copy report JSON'}
             </button>
             <button
               type="button"
               onClick={onClose}
               data-testid="close-diagnostics-modal-btn"
               aria-label="Close Diagnostics"
-              className="w-7 h-7 flex items-center justify-center border border-white/10 font-mono text-xs text-gray-400 hover:text-white cursor-pointer"
+              className="w-7 h-7 flex items-center justify-center border border-white/10 text-xs text-gray-400 hover:text-white cursor-pointer"
             >
               ✕
             </button>
@@ -133,8 +133,8 @@ export const CapabilityDiagnosticsModal: FC<CapabilityDiagnosticsModalProps> = (
         </div>
 
         {!summary ? (
-          <div className="py-8 text-center font-mono text-xs text-gray-400 uppercase">
-            PROBING HARDWARE &amp; GRAPHICS CAPABILITIES…
+          <div className="py-8 text-center text-xs text-gray-400">
+            Probing hardware &amp; graphics capabilities…
           </div>
         ) : (
           <div className="space-y-4">
@@ -142,15 +142,15 @@ export const CapabilityDiagnosticsModal: FC<CapabilityDiagnosticsModalProps> = (
               {rows.map(([label, value, ok]) => (
                 <div
                   key={label}
-                  className="p-2.5 border border-white/10 bg-black/50 flex flex-col gap-0.5"
+                  className="p-2.5 border border-white/10 bg-black/50 flex flex-col gap-0.5 rounded-xl"
                 >
-                  <span className="font-mono text-[8.5px] uppercase tracking-wider text-gray-400">
+                  <span className="text-[13px] text-gray-400">
                     {label}
                   </span>
                   <span
-                    className={`font-mono text-[10px] font-bold ${
-                      ok ? 'text-emerald-300' : 'text-gray-300'
-                    }`}
+                    className={`text-[13px] font-bold ${
+ ok ? 'text-emerald-300' : 'text-gray-300'
+ }`}
                   >
                     {value}
                   </span>
@@ -159,12 +159,12 @@ export const CapabilityDiagnosticsModal: FC<CapabilityDiagnosticsModalProps> = (
             </div>
 
             {summary.report.notes.length > 0 && (
-              <div className="p-3 border border-white/10 bg-black/40 space-y-1">
-                <div className="font-mono text-[9px] uppercase tracking-wider text-amber-300 font-bold">
-                  ENVIRONMENT NOTES
+              <div className="p-3 border border-white/10 bg-black/40 space-y-1 rounded-xl">
+                <div className="text-[13px] text-amber-300 font-bold">
+                  Environment notes
                 </div>
                 {summary.report.notes.map((note, idx) => (
-                  <p key={idx} className="font-mono text-[9px] text-gray-300 leading-relaxed">
+                  <p key={idx} className="text-[13px] text-gray-300 leading-relaxed">
                     • {note}
                   </p>
                 ))}
@@ -172,12 +172,12 @@ export const CapabilityDiagnosticsModal: FC<CapabilityDiagnosticsModalProps> = (
             )}
 
             <div className="space-y-1">
-              <span className="font-mono text-[9px] uppercase tracking-wider text-gray-400">
-                STRUCTURED DEVICE CAPABILITY REPORT (JSON)
+              <span className="text-[13px] text-gray-400">
+                Full report (JSON)
               </span>
               <pre
                 data-testid="capability-report-json"
-                className="p-3 bg-black border border-white/10 font-mono text-[9px] text-gray-300 overflow-x-auto max-h-48"
+                className="p-3 bg-black border border-white/10 text-[13px] text-gray-300 overflow-x-auto max-h-48 rounded-xl"
               >
                 {reportJson}
               </pre>

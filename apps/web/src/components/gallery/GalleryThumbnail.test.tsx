@@ -66,7 +66,7 @@ describe('GalleryThumbnail Component', () => {
     render(<GalleryThumbnail photo={mockPhoto} onClick={() => {}} />);
 
     expect(mockCreateObjectURL).toHaveBeenCalledWith(mockPhoto.thumbnailBlob);
-    const img = screen.getByRole('img');
+    const img = screen.getByRole('img', { name: /Thumbnail/ });
     expect(img).toHaveAttribute('src', 'blob:awwcam/thumb-123');
   });
 

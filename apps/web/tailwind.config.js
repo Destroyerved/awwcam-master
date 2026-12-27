@@ -1,3 +1,26 @@
+import { readFileSync } from 'node:fs';
+import plugin from 'tailwindcss/plugin.js';
+
+// The colors of both apps come from one file.
+const { color: colors } = JSON.parse(
+  readFileSync(new URL('../../packages/design-tokens/tokens.json', import.meta.url), 'utf8')
+);
+
+// Greys with a hint of cherry, from light text to dark surfaces
+const plum = {
+  50: colors.textPrimary,
+  100: '#F6E6ED',
+  200: '#E9D5DE',
+  300: colors.textSecondary,
+  400: '#BDA1AE',
+  500: colors.textMuted,
+  600: colors.borderStrong,
+  700: colors.borderSubtle,
+  800: colors.bgSurfaceElevated,
+  900: colors.bgSurface,
+  950: colors.bgCanvas,
+};
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: [
@@ -5,15 +28,16 @@ export default {
     "./src/**/*.{js,ts,jsx,tsx}",
   ],
   theme: {
+    // Soft shapes, like the Android app
     borderRadius: {
       none: '0px',
-      sm: '1px',
-      DEFAULT: '2px',
-      md: '2px',
-      lg: '2px',
-      xl: '2px',
-      '2xl': '2px',
-      '3xl': '2px',
+      sm: '6px',
+      DEFAULT: '10px',
+      md: '12px',
+      lg: '16px',
+      xl: '20px',
+      '2xl': '24px',
+      '3xl': '28px',
       full: '9999px',
     },
     boxShadow: {
@@ -31,36 +55,43 @@ export default {
     },
     extend: {
       colors: {
-        background: '#0A0A0A',
-        foreground: '#F5F5F0',
+        black: colors.bgCanvas,
+        background: colors.bgCanvas,
+        surface: colors.bgSurface,
+        foreground: colors.textPrimary,
         accent: {
-          DEFAULT: '#E8492A', // Reserved strictly for record/timer indicators
-          muted: '#E8492A26', // 15% opacity tint for indicator halos
+          DEFAULT: colors.accentPink,
+          deep: colors.accentPinkDeep, // behind white text
+          muted: `${colors.accentPink}26`, // 15% opacity tint for halos
         },
-        gray: {
-          50: '#F5F5F0',
-          100: '#E6E6E1',
-          200: '#D5D5CE',
-          300: '#B0B0A8',
-          400: '#8A8A82',
-          500: '#666660',
-          600: '#474742',
-          700: '#2E2E2A',
-          800: '#1E1E1C',
-          900: '#141412',
-          950: '#0A0A0A',
+        blush: colors.accentBlush,
+        ink: colors.ink, // text on blush, butter and white
+        // Butter yellow for things that are switched on
+        amber: {
+          50: '#FFFBEB',
+          100: '#FFF6D6',
+          200: '#FFEDB0',
+          300: colors.accentButter,
+          400: colors.accentButter,
+          500: '#F5C94F',
+          600: '#C9992B',
+          700: '#8F6B1E',
+          800: '#5C4417',
+          900: '#3A2B12',
+          950: '#241A0B',
         },
+        gray: plum,
+        neutral: plum,
+        neutral: plum,
       },
       fontFamily: {
-        hud: ['"Barlow Condensed"', '"DIN Alternate"', 'Impact', 'sans-serif'],
-        sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
-        body: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
-        mono: ['Inter', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+        display: ['"Unbounded Variable"', 'system-ui', 'sans-serif'],
+        sans: ['"Figtree Variable"', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
       },
-      letterSpacing: {
-        hud: '0.15em',
-        'hud-wide': '0.22em',
-        'hud-widest': '0.3em',
+      // The camera's shiny parts: the chrome ring and the pink shutter
+      backgroundImage: {
+        chrome: 'linear-gradient(160deg, #FFFFFF 0%, #B9AEB4 32%, #FFFFFF 52%, #8E8289 76%, #EDE6EA 100%)',
+        gloss: `radial-gradient(90% 55% at 50% 12%, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0) 70%), linear-gradient(180deg, #FF6FA8 0%, ${colors.accentPink} 45%, ${colors.accentPinkDeep} 100%)`,
       },
       transitionDuration: {
         120: '120ms',
@@ -94,5 +125,8 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // A phone on its side: hardly any height, so the controls move to the right edge
+    plugin(({ addVariant }) => addVariant('short', '@media (orientation: landscape) and (max-height: 520px)')),
+  ],
 }

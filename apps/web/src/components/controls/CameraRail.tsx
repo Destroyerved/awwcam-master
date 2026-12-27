@@ -47,7 +47,7 @@ export const CameraRail: FC<CameraRailProps> = ({ className = '' }) => {
     <div className={`w-full flex flex-col items-center select-none ${className}`}>
       {/* Current Camera Name Display */}
       {activeCamera && (
-        <div className="mb-2 font-mono text-[10px] sm:text-xs tracking-widest uppercase text-[#F5F5F0] font-bold drop-shadow-md">
+        <div className="mb-2 text-[13px] sm:text-xs text-foreground font-bold drop-shadow-md">
           {activeCamera.name}
         </div>
       )}
@@ -77,11 +77,11 @@ export const CameraRail: FC<CameraRailProps> = ({ className = '' }) => {
                 aria-selected={isSelected}
                 type="button"
                 onClick={() => handleSelectCamera(camera.id)}
-                className={`snap-center shrink-0 px-2 sm:px-3 py-1.5 transition-all duration-200 font-mono text-[10px] tracking-hud uppercase flex items-center justify-center cursor-pointer ${
-                  isSelected
-                    ? 'text-[#F5F5F0] font-black scale-110 drop-shadow-md bg-white/10 rounded-sm'
-                    : 'text-gray-400 hover:text-gray-200'
-                }`}
+                className={`snap-center shrink-0 px-2 sm:px-3 py-1.5 transition-all duration-200 text-[13px] flex items-center justify-center cursor-pointer ${
+ isSelected
+ ? 'text-foreground font-black scale-110 drop-shadow-md bg-white/10 rounded-lg'
+ : 'text-gray-400 hover:text-gray-200'
+ }`}
               >
                 {camera.shortLabel}
               </button>

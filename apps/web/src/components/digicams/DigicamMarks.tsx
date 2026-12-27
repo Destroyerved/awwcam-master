@@ -7,8 +7,8 @@ export interface DigicamMarkProps {
 }
 
 export const DigicamMark: FC<DigicamMarkProps> = ({ id, className = '', isSelected = false }) => {
-  const strokeColor = isSelected ? '#E8492A' : 'currentColor';
-  const fillColor = isSelected ? '#E8492A' : 'currentColor';
+  const strokeColor = isSelected ? '#FF2E7E' : 'currentColor';
+  const fillColor = isSelected ? '#FF2E7E' : 'currentColor';
 
   switch (id) {
     case 'ccd-01': // 01 — COOL CCD
@@ -47,7 +47,7 @@ export const DigicamMark: FC<DigicamMarkProps> = ({ id, className = '', isSelect
           <circle cx="12" cy="12" r="8" strokeWidth="1.25" strokeDasharray="2 2" />
           <polygon
             points="13,3 6,13 12,13 11,21 18,11 12,11"
-            fill={isSelected ? '#E8492A' : 'none'}
+            fill={isSelected ? '#FF2E7E' : 'none'}
             stroke={strokeColor}
             strokeWidth="1.5"
           />
@@ -69,7 +69,7 @@ export const DigicamMark: FC<DigicamMarkProps> = ({ id, className = '', isSelect
           {/* Multi-element compact pocket lens */}
           <rect x="3" y="5" width="18" height="14" rx="2.5" />
           <circle cx="12" cy="12" r="4.5" />
-          <circle cx="12" cy="12" r="2" fill={isSelected ? '#E8492A' : 'none'} />
+          <circle cx="12" cy="12" r="2" fill={isSelected ? '#FF2E7E' : 'none'} />
           <circle cx="17.5" cy="8.5" r="1" fill={fillColor} />
         </svg>
       );
@@ -90,7 +90,7 @@ export const DigicamMark: FC<DigicamMarkProps> = ({ id, className = '', isSelect
           <circle cx="12" cy="12" r="8" />
           <path
             d="M12 4a8 8 0 0 1 0 16z"
-            fill={isSelected ? '#E8492A' : 'currentColor'}
+            fill={isSelected ? '#FF2E7E' : 'currentColor'}
             opacity={isSelected ? 1 : 0.6}
           />
           <circle cx="7" cy="9" r="0.75" fill={fillColor} />
@@ -111,7 +111,7 @@ export const DigicamMark: FC<DigicamMarkProps> = ({ id, className = '', isSelect
           strokeLinejoin="round"
         >
           {/* Sunlight optic lens */}
-          <circle cx="12" cy="12" r="4" fill={isSelected ? '#E8492A' : 'none'} />
+          <circle cx="12" cy="12" r="4" fill={isSelected ? '#FF2E7E' : 'none'} />
           <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12" />
         </svg>
       );
@@ -134,7 +134,7 @@ export const DigicamMark: FC<DigicamMarkProps> = ({ id, className = '', isSelect
           <line x1="4" y1="14.67" x2="20" y2="14.67" />
           <line x1="9.33" y1="4" x2="9.33" y2="20" />
           <line x1="14.67" y1="4" x2="14.67" y2="20" />
-          {isSelected && <rect x="9.33" y="9.33" width="5.34" height="5.34" fill="#E8492A" />}
+          {isSelected && <rect x="9.33" y="9.33" width="5.34" height="5.34" fill="#FF2E7E" />}
         </svg>
       );
 

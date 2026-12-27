@@ -52,7 +52,7 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
   onClose,
   onConfirm,
   onCancel,
-  title = 'TONAL ADJUSTMENTS',
+  title = 'Tonal adjustments',
   isApplying = false,
   className = '',
   context = 'live',
@@ -357,11 +357,11 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
     <section
       aria-label={title}
       data-testid="adjustment-panel"
-      className={`bg-gray-950/95 border border-gray-800 p-3.5 sm:p-4 backdrop-blur-md max-w-[calc(100vw-2rem)] sm:max-w-sm w-full flex flex-col space-y-3.5 sm:space-y-4 shadow-scrim-lg text-foreground ${className}`}
+      className={`flex w-full flex-col gap-4 p-4 text-foreground ${className}`}
     >
       {/* Header with Title and Reset Action */}
       <div className="flex items-center justify-between border-b border-gray-800 pb-2">
-        <h3 className="hud-label text-xs tracking-hud-wide text-gray-100 font-bold uppercase">
+        <h3 className="text-xs text-gray-100 font-bold">
           {title}
         </h3>
         <div className="flex items-center space-x-2">
@@ -371,9 +371,9 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
             data-testid="reset-adjustments-btn"
             title="Reset all adjustments, tones, and palettes to defaults"
             disabled={isApplying}
-            className="hud-label text-[10px] sm:text-xs tracking-hud uppercase text-gray-400 hover:text-gray-100 px-2.5 py-1.5 bg-gray-900 border border-gray-800 hover:border-gray-700 active:bg-gray-800 transition-fade-120 cursor-pointer disabled:opacity-50"
+            className="text-[13px] sm:text-xs text-gray-400 hover:text-gray-100 px-2.5 py-1.5 bg-gray-900 border border-gray-800 hover:border-gray-700 active:bg-gray-800 transition-fade-120 cursor-pointer disabled:opacity-50 rounded-xl"
           >
-            RESET
+            Reset
           </button>
           {onClose && (
             <button
@@ -382,7 +382,7 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
               data-testid="close-adjustments-btn"
               aria-label="Close adjustment panel"
               disabled={isApplying}
-              className="hud-label text-sm text-gray-400 hover:text-gray-100 px-2 py-1 hover:bg-gray-800 transition-fade-120 cursor-pointer disabled:opacity-50"
+              className="text-sm text-gray-400 hover:text-gray-100 px-2 py-1 hover:bg-gray-800 transition-fade-120 cursor-pointer disabled:opacity-50"
             >
               ✕
             </button>
@@ -392,7 +392,7 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
 
       {/* Sliders Container with Two-Tier Visual Architecture */}
       <div
-        className="flex flex-col space-y-3.5 max-h-[44dvh] sm:max-h-[60vh] overflow-y-auto pr-1 no-scrollbar touch-pan-y"
+        className="flex flex-col space-y-3.5 pr-1 no-scrollbar touch-pan-y"
         style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
       >
         {/* ── TIER 1: BASIC CONTROLS (Always one tap away) ───────────────── */}
@@ -400,33 +400,33 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
           {/* Tone / Palette Mode Selector */}
           <div className="space-y-2 pb-2.5 border-b border-gray-800/80">
             <div className="flex items-center justify-between">
-              <span className="hud-label text-xs tracking-hud uppercase text-gray-300">
-                {isPaletteMode ? 'COLOR PALETTE (3-WAY)' : 'DARKROOM TONE (DUOTONE)'}
+              <span className="text-xs text-gray-300">
+                {isPaletteMode ? 'Color palette' : 'Two-color tone'}
               </span>
               <div className="flex items-center space-x-1">
                 <button
                   type="button"
                   onClick={() => setToneMode('tint')}
                   data-testid="panel-mode-tint-btn"
-                  className={`px-2 py-0.5 text-[9px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
-                    !isPaletteMode
-                      ? 'bg-gray-200 text-gray-950 font-bold'
-                      : 'text-gray-400 hover:text-gray-200 bg-gray-900 border border-gray-800'
-                  }`}
+                  className={`px-2 py-0.5 text-[13px] transition-fade-120 cursor-pointer ${
+ !isPaletteMode
+ ? 'bg-gray-200 text-gray-950 font-bold'
+ : 'text-gray-400 hover:text-gray-200 bg-gray-900 border border-gray-800'
+ } rounded-xl`}
                 >
-                  TONE
+                  Tone
                 </button>
                 <button
                   type="button"
                   onClick={() => setToneMode('palette')}
                   data-testid="panel-mode-palette-btn"
-                  className={`px-2 py-0.5 text-[9px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
-                    isPaletteMode
-                      ? 'bg-gray-200 text-gray-950 font-bold'
-                      : 'text-gray-400 hover:text-gray-200 bg-gray-900 border border-gray-800'
-                  }`}
+                  className={`px-2 py-0.5 text-[13px] transition-fade-120 cursor-pointer ${
+ isPaletteMode
+ ? 'bg-gray-200 text-gray-950 font-bold'
+ : 'text-gray-400 hover:text-gray-200 bg-gray-900 border border-gray-800'
+ } rounded-xl`}
                 >
-                  PALETTE
+                  Palette
                 </button>
               </div>
             </div>
@@ -463,11 +463,11 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
                       }
                     }}
                     data-testid={`tone-chip-${item.id}`}
-                    className={`flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-hud uppercase tracking-hud transition-fade-120 whitespace-nowrap cursor-pointer border ${
-                      isSelected
-                        ? 'bg-gray-800 text-white border-gray-400 font-semibold shadow-sm'
-                        : 'bg-gray-950/70 text-gray-400 border-gray-800 hover:text-gray-200 hover:border-gray-700'
-                    }`}
+                    className={`flex items-center gap-1.5 px-2.5 py-1 text-xs transition-fade-120 whitespace-nowrap cursor-pointer border ${
+ isSelected
+ ? 'bg-gray-800 text-white border-gray-400 font-semibold shadow-sm'
+ : 'bg-gray-950/70 text-gray-400 border-gray-800 hover:text-gray-200 hover:border-gray-700'
+ } rounded-xl`}
                     title={item.description || item.label}
                   >
                     <span
@@ -483,7 +483,7 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
             {/* Tint / Palette Intensity Slider */}
             <Slider
               id="adj-tint-intensity"
-              label={isPaletteMode ? 'PALETTE INTENSITY' : 'TINT INTENSITY'}
+              label={isPaletteMode ? 'Palette intensity' : 'Tint intensity'}
               value={Math.round((isPaletteMode ? paletteStrength : tintIntensity) * 100)}
               min={0}
               max={100}
@@ -504,7 +504,7 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
           {/* Filter Intensity */}
           <Slider
             id="adj-intensity"
-            label="FILTER INTENSITY"
+            label="Filter intensity"
             value={currentValues.intensity}
             min={0}
             max={100}
@@ -518,7 +518,7 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
           {/* Exposure */}
           <Slider
             id="adj-exposure"
-            label="EXPOSURE"
+            label="Exposure"
             value={currentValues.exposure}
             min={-1.0}
             max={1.0}
@@ -543,11 +543,11 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
             data-testid="toggle-advanced-btn"
             aria-expanded={advancedAdjustmentsExpanded}
             aria-controls="advanced-adjustments-content"
-            className="w-full flex items-center justify-between py-2 px-2.5 bg-gray-900/90 hover:bg-gray-900 border border-gray-800 hover:border-gray-700 transition-fade-120 cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-gray-300"
+            className="w-full flex items-center justify-between py-2 px-2.5 bg-gray-900/90 hover:bg-gray-900 border border-gray-800 hover:border-gray-700 transition-fade-120 cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-gray-300 rounded-xl"
           >
             <div className="flex items-center space-x-2">
-              <span className="hud-label text-xs tracking-hud uppercase text-gray-200 font-bold">
-                ADVANCED ADJUSTMENTS
+              <span className="text-xs text-gray-200 font-bold">
+                More adjustments
               </span>
               {hasAdvancedModifications && (
                 <span
@@ -557,8 +557,8 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
                 />
               )}
             </div>
-            <span className="text-gray-400 font-mono text-xs transition-transform duration-150">
-              {advancedAdjustmentsExpanded ? '▲ HIDE' : '▼ ADJUST'}
+            <span className="text-gray-400 text-xs transition-transform duration-150">
+              {advancedAdjustmentsExpanded ? 'Hide' : 'Show'}
             </span>
           </button>
         </div>
@@ -574,19 +574,16 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
             {isCustomPaletteActive && (
               <div
                 data-testid="custom-palette-controls"
-                className="p-3 bg-gray-900/70 border border-gray-800 space-y-3.5 rounded-none"
+                className="p-3 bg-gray-900/70 border border-gray-800 space-y-3.5 rounded-xl"
               >
                 <div className="flex items-center justify-between pb-1.5 border-b border-gray-800">
-                  <span className="hud-label text-[10px] tracking-hud uppercase text-gray-200 font-bold">
-                    CUSTOM 3-WAY COLOR PALETTE
-                  </span>
-                  <span className="font-mono text-[9px] text-gray-500">
-                    LIFT / GAMMA / GAIN
+                  <span className="text-[13px] text-gray-200 font-bold">
+                    Custom color palette
                   </span>
                 </div>
 
                 {/* 1. SHADOWS PICKER */}
-                <div className="space-y-2 p-2 bg-gray-950/60 border border-gray-800/80">
+                <div className="space-y-2 p-2 rounded-2xl bg-gray-900">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-1.5">
                       <span
@@ -599,8 +596,8 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
                           ),
                         }}
                       />
-                      <span className="hud-label text-[10px] tracking-hud uppercase text-gray-300 font-semibold">
-                        SHADOWS (LIFT)
+                      <span className="text-[13px] text-gray-300 font-semibold">
+                        Shadows
                       </span>
                     </div>
                     <input
@@ -612,13 +609,13 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
                       data-testid="shadow-hex-input"
                       aria-label="Shadows Hex Color"
                       maxLength={7}
-                      className="w-20 px-1.5 py-0.5 bg-gray-900 border border-gray-700 text-gray-200 font-mono text-[10px] uppercase text-center outline-none focus:border-accent"
+                      className="w-20 px-1.5 py-0.5 bg-gray-900 border border-gray-700 text-gray-200 text-[13px] text-center outline-none focus:border-accent rounded-xl"
                     />
                   </div>
 
                   <Slider
                     id="adj-shadow-hue"
-                    label="SHADOW HUE"
+                    label="Shadow hue"
                     value={customPalette.shadow.hue}
                     min={0}
                     max={360}
@@ -631,7 +628,7 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
                   />
                   <Slider
                     id="adj-shadow-sat"
-                    label="SHADOW SATURATION"
+                    label="Shadow saturation"
                     value={customPalette.shadow.saturation}
                     min={0}
                     max={100}
@@ -644,7 +641,7 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
                   />
                   <Slider
                     id="adj-shadow-light"
-                    label="SHADOW LIGHTNESS"
+                    label="Shadow lightness"
                     value={customPalette.shadow.lightness}
                     min={0}
                     max={100}
@@ -658,7 +655,7 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
                 </div>
 
                 {/* 2. MIDTONES PICKER */}
-                <div className="space-y-2 p-2 bg-gray-950/60 border border-gray-800/80">
+                <div className="space-y-2 p-2 rounded-2xl bg-gray-900">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-1.5">
                       <span
@@ -671,8 +668,8 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
                           ),
                         }}
                       />
-                      <span className="hud-label text-[10px] tracking-hud uppercase text-gray-300 font-semibold">
-                        MIDTONES (GAMMA)
+                      <span className="text-[13px] text-gray-300 font-semibold">
+                        Midtones
                       </span>
                     </div>
                     <input
@@ -684,13 +681,13 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
                       data-testid="midtone-hex-input"
                       aria-label="Midtones Hex Color"
                       maxLength={7}
-                      className="w-20 px-1.5 py-0.5 bg-gray-900 border border-gray-700 text-gray-200 font-mono text-[10px] uppercase text-center outline-none focus:border-accent"
+                      className="w-20 px-1.5 py-0.5 bg-gray-900 border border-gray-700 text-gray-200 text-[13px] text-center outline-none focus:border-accent rounded-xl"
                     />
                   </div>
 
                   <Slider
                     id="adj-mid-hue"
-                    label="MIDTONE HUE"
+                    label="Midtone hue"
                     value={customPalette.midtone.hue}
                     min={0}
                     max={360}
@@ -703,7 +700,7 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
                   />
                   <Slider
                     id="adj-mid-sat"
-                    label="MIDTONE SATURATION"
+                    label="Midtone saturation"
                     value={customPalette.midtone.saturation}
                     min={0}
                     max={100}
@@ -716,7 +713,7 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
                   />
                   <Slider
                     id="adj-mid-light"
-                    label="MIDTONE LIGHTNESS"
+                    label="Midtone lightness"
                     value={customPalette.midtone.lightness}
                     min={0}
                     max={100}
@@ -730,7 +727,7 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
                 </div>
 
                 {/* 3. HIGHLIGHTS PICKER */}
-                <div className="space-y-2 p-2 bg-gray-950/60 border border-gray-800/80">
+                <div className="space-y-2 p-2 rounded-2xl bg-gray-900">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-1.5">
                       <span
@@ -743,8 +740,8 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
                           ),
                         }}
                       />
-                      <span className="hud-label text-[10px] tracking-hud uppercase text-gray-300 font-semibold">
-                        HIGHLIGHTS (GAIN)
+                      <span className="text-[13px] text-gray-300 font-semibold">
+                        Highlights
                       </span>
                     </div>
                     <input
@@ -756,13 +753,13 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
                       data-testid="highlight-hex-input"
                       aria-label="Highlights Hex Color"
                       maxLength={7}
-                      className="w-20 px-1.5 py-0.5 bg-gray-900 border border-gray-700 text-gray-200 font-mono text-[10px] uppercase text-center outline-none focus:border-accent"
+                      className="w-20 px-1.5 py-0.5 bg-gray-900 border border-gray-700 text-gray-200 text-[13px] text-center outline-none focus:border-accent rounded-xl"
                     />
                   </div>
 
                   <Slider
                     id="adj-high-hue"
-                    label="HIGHLIGHT HUE"
+                    label="Highlight hue"
                     value={customPalette.highlight.hue}
                     min={0}
                     max={360}
@@ -775,7 +772,7 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
                   />
                   <Slider
                     id="adj-high-sat"
-                    label="HIGHLIGHT SATURATION"
+                    label="Highlight saturation"
                     value={customPalette.highlight.saturation}
                     min={0}
                     max={100}
@@ -788,7 +785,7 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
                   />
                   <Slider
                     id="adj-high-light"
-                    label="HIGHLIGHT LIGHTNESS"
+                    label="Highlight lightness"
                     value={customPalette.highlight.lightness}
                     min={0}
                     max={100}
@@ -807,21 +804,18 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
             {isCustomTintActive && (
               <div
                 data-testid="custom-tone-controls"
-                className="p-2.5 bg-gray-900/60 border border-gray-800 space-y-2.5 rounded-none"
+                className="p-2.5 bg-gray-900/60 border border-gray-800 space-y-2.5 rounded-xl"
               >
                 <div className="flex items-center justify-between pb-1 border-b border-gray-800/80">
-                  <span className="hud-label text-[10px] tracking-hud uppercase text-gray-300 font-semibold">
-                    CUSTOM TONE COLOR & DEPTH
-                  </span>
-                  <span className="font-mono text-[9px] text-gray-500">
-                    H:{Math.round(customTint.hue)}° D:{Math.round(customTint.depth)}% W:{Math.round(customTint.warmth)}%
+                  <span className="text-[13px] text-gray-300 font-semibold">
+                    Custom tone color & depth
                   </span>
                 </div>
 
                 {/* Custom Hue (0–360°) */}
                 <Slider
                   id="adj-custom-hue"
-                  label="HUE"
+                  label="Hue"
                   value={customTint.hue}
                   min={0}
                   max={360}
@@ -836,7 +830,7 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
                 {/* Custom Depth (0–100%) */}
                 <Slider
                   id="adj-custom-depth"
-                  label="SHADOW DEPTH"
+                  label="Shadow depth"
                   value={customTint.depth}
                   min={0}
                   max={100}
@@ -851,7 +845,7 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
                 {/* Custom Warmth / Saturation (0–100%) */}
                 <Slider
                   id="adj-custom-warmth"
-                  label="WARMTH / SATURATION"
+                  label="Warmth / saturation"
                   value={customTint.warmth}
                   min={0}
                   max={100}
@@ -867,14 +861,14 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
 
             {/* Section: Tone Curve Fine-Tuning */}
             <div className="space-y-3 pt-1 border-t border-gray-900">
-              <div className="hud-label text-[10px] tracking-hud uppercase text-gray-400 font-semibold px-0.5">
-                TONE CURVE & DYNAMICS
+              <div className="text-[13px] text-gray-400 font-semibold px-0.5">
+                Light
               </div>
 
               {/* Contrast */}
               <Slider
                 id="adj-contrast"
-                label="CONTRAST"
+                label="Contrast"
                 value={currentValues.contrast}
                 min={-50}
                 max={50}
@@ -887,7 +881,7 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
               {/* Highlights */}
               <Slider
                 id="adj-highlights"
-                label="HIGHLIGHTS"
+                label="Highlights"
                 value={currentValues.highlights}
                 min={-50}
                 max={50}
@@ -900,7 +894,7 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
               {/* Shadows */}
               <Slider
                 id="adj-shadows"
-                label="SHADOWS"
+                label="Shadows"
                 value={currentValues.shadows}
                 min={-50}
                 max={50}
@@ -913,7 +907,7 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
               {/* Blacks */}
               <Slider
                 id="adj-blacks"
-                label="BLACKS TRIM"
+                label="Blacks trim"
                 value={currentValues.blacks}
                 min={-50}
                 max={50}
@@ -926,7 +920,7 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
               {/* Whites */}
               <Slider
                 id="adj-whites"
-                label="WHITES TRIM"
+                label="Whites trim"
                 value={currentValues.whites}
                 min={-50}
                 max={50}
@@ -939,15 +933,15 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
 
             {/* Section: Film Texture & Optics */}
             <div className="space-y-3 pt-2 border-t border-gray-900">
-              <div className="hud-label text-[10px] tracking-hud uppercase text-gray-400 font-semibold px-0.5">
-                TEXTURE & OPTICS
+              <div className="text-[13px] text-gray-400 font-semibold px-0.5">
+                Texture & optics
               </div>
 
               {/* Grain (Review / Post-Capture Only) */}
               {context === 'review' && (
                 <Slider
                   id="adj-grain"
-                  label="GRAIN AMOUNT"
+                  label="Grain amount"
                   value={currentValues.grain}
                   min={0}
                   max={100}
@@ -962,7 +956,7 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
               {/* Vignette */}
               <Slider
                 id="adj-vignette"
-                label="VIGNETTE"
+                label="Vignette"
                 value={currentValues.vignette}
                 min={0}
                 max={100}
@@ -976,7 +970,7 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
               {/* Sharpness */}
               <Slider
                 id="adj-sharpness"
-                label="SHARPNESS"
+                label="Sharpness"
                 value={currentValues.sharpness}
                 min={0}
                 max={100}
@@ -1000,9 +994,9 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
               onClick={onCancel}
               data-testid="cancel-adjustments-btn"
               disabled={isApplying}
-              className="hud-label text-xs tracking-hud uppercase text-gray-300 hover:text-white px-3 py-1.5 bg-gray-900 border border-gray-800 hover:border-gray-700 active:bg-gray-800 transition-fade-120 cursor-pointer disabled:opacity-50"
+              className="text-xs text-gray-300 hover:text-white px-3 py-1.5 bg-gray-900 border border-gray-800 hover:border-gray-700 active:bg-gray-800 transition-fade-120 cursor-pointer disabled:opacity-50 rounded-xl"
             >
-              CANCEL
+              Cancel
             </button>
           )}
           {onConfirm && (
@@ -1011,9 +1005,9 @@ export const AdjustmentPanel: FC<AdjustmentPanelProps> = ({
               onClick={onConfirm}
               data-testid="confirm-adjustments-btn"
               disabled={isApplying}
-              className="hud-label text-xs tracking-hud uppercase font-bold text-gray-950 bg-gray-100 hover:bg-white px-3.5 py-1.5 border border-gray-100 transition-fade-120 cursor-pointer disabled:opacity-50"
+              className="text-xs font-bold text-gray-950 bg-gray-100 hover:bg-white px-3.5 py-1.5 border border-gray-100 transition-fade-120 cursor-pointer disabled:opacity-50 rounded-xl"
             >
-              {isApplying ? 'APPLYING…' : 'CONFIRM'}
+              {isApplying ? 'Applying…' : 'Confirm'}
             </button>
           )}
         </div>

@@ -222,21 +222,12 @@ export class WebPermissionManager {
    * Returns user-facing guidance tailored to Safari vs Chromium/Firefox permission behavior.
    */
   public getGuidanceText(flowState: PermissionFlowState = this.getFlowState()): string {
-    const safari = isIosSafari();
-    if (flowState === 'revoked') {
-      return safari
-        ? 'Camera access was reset or turned off. Safari manages permissions per session or site — tap Try Again or check Settings → Safari → Camera.'
-        : 'Camera access was revoked in your browser settings. Re-enable camera access in the address bar lock icon, then click Try Again.';
+    if (flowState === 'revoked' || flowState === 'denied') {
+      return isIosSafari()
+        ? 'The camera is switched off for this page. Turn it on in Settings › Apps › Safari › Camera, then try again.'
+        : 'The camera is switched off for this page. Click the icon next to the web address, allow the camera, then try again.';
     }
-    if (flowState === 'denied') {
-      return safari
-        ? 'Camera access was declined. Safari controls camera permission persistence; tap Try Again to re-prompt, or allow Camera in Settings → Safari, or use Import Photo / Demo Sensor.'
-        : 'Camera access was denied. Click the camera or lock icon in your address bar to allow access, then tap Try Again, or use Demo Sensor / Import Photo.';
-    }
-    if (safari) {
-      return 'Safari controls browser camera permissions per session or website. Awwcam processes photos locally on your device.';
-    }
-    return 'Awwcam processes camera frames locally in your browser with WebGL — nothing is uploaded unless you enable optional sync.';
+    return 'Your browser will ask once. Your photos stay on this device.';
   }
 }
 

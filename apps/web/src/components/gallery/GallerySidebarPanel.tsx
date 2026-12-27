@@ -3,6 +3,7 @@ import { useGalleryStore } from '../../stores/galleryStore';
 import { useUIStore } from '../../stores/uiStore';
 import { syncEngine, SyncEngineStatus } from '../../services/api/syncEngine';
 import { isCloudSyncEnabled } from '../../services/api/syncConfig';
+import { CHIP, FOCUS } from '../common/PhotoTools';
 import { photoRepository } from '../../storage/photoRepository';
 import { PhotoMetadata } from '../../types/gallery';
 
@@ -113,75 +114,40 @@ export const GallerySidebarPanel: FC<GallerySidebarPanelProps> = ({
   return (
     <div
       data-testid="gallery-sidebar-panel"
-      className={`flex flex-col h-full text-[#F5F5F0] select-none ${className}`}
+      className={`flex flex-col h-full text-foreground select-none ${className}`}
     >
-      {/* ── TOP ARCHIVE HEADER & ACTIONS ── */}
-      <div className="flex items-center justify-between border-b border-white/10 pb-2 mb-3">
-        <div className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-widest text-gray-400">
-          <span>CAPTURES</span>
-          <span className="text-[#E8492A] font-bold">[{photoMetadataList.length}]</span>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          {/* Cloud Sync Status (only when a sync backend is configured) */}
-          {isCloudSyncEnabled() && (
+      <div className="mb-3 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={handleOpenFullscreen}
+          data-testid="gallery-sidebar-fullscreen-btn"
+          aria-label="Expand to full screen gallery"
+          className={`${CHIP} flex-1`}
+        >
+          Open gallery
+        </button>
+        {isCloudSyncEnabled() && (
           <button
             type="button"
             onClick={handleManualSync}
             disabled={syncStatus.isSyncing}
             data-testid="gallery-sidebar-sync-btn"
             aria-label="Cloud sync"
-            className={`font-mono text-[8.5px] uppercase tracking-wider px-1.5 py-0.5 rounded border transition-colors ${
-              syncStatus.isSyncing
-                ? 'border-sky-800 text-sky-400 animate-pulse'
-                : syncStatus.failedUploads > 0
-                ? 'border-rose-800 text-rose-400'
-                : 'border-white/10 text-gray-400 hover:text-white hover:border-white/30'
-            }`}
+            className={`${CHIP} ${syncStatus.failedUploads > 0 ? '!text-rose-300' : ''}`}
           >
-            {syncStatus.isSyncing ? 'SYNCING…' : 'SYNC'}
+            {syncStatus.isSyncing ? 'Backing up…' : 'Back up'}
           </button>
-          )}
-
-          {/* View Full Darkroom */}
-          <button
-            type="button"
-            onClick={handleOpenFullscreen}
-            data-testid="gallery-sidebar-fullscreen-btn"
-            aria-label="Expand to full screen gallery"
-            className="font-mono text-[8.5px] uppercase tracking-wider px-1.5 py-0.5 rounded border border-white/10 text-gray-300 hover:text-white hover:border-white/30 transition-colors"
-          >
-            EXPAND
-          </button>
-        </div>
+        )}
       </div>
 
-      {/* ── PHOTO GRID OR EMPTY STATE ── */}
-      <div className="flex-1 overflow-y-auto hide-scrollbar">
+      <div className="hide-scrollbar flex-1 overflow-y-auto">
         {photoMetadataList.length === 0 ? (
-          <div
-            data-testid="gallery-sidebar-empty"
-            className="flex flex-col items-center justify-center py-12 px-4 text-center space-y-2.5 border border-white/5 rounded bg-black/40"
-          >
-            <div className="w-8 h-8 rounded-full border border-white/10 flex items-center justify-center text-gray-500">
-              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                <rect x="3" y="3" width="18" height="18" rx="2" />
-                <circle cx="8.5" cy="8.5" r="1.5" />
-                <path d="M21 15l-5-5L5 21" />
-              </svg>
-            </div>
-            <p className="font-mono text-[10px] uppercase tracking-wider text-gray-400 font-bold">
-              DARKROOM ARCHIVE EMPTY
-            </p>
-            <p className="font-mono text-[8.5px] text-gray-500 leading-relaxed max-w-[200px]">
-              Shoot photos with Digicam, Filters, or Photo Modes. Captures will be archived here.
-            </p>
-          </div>
+          <p data-testid="gallery-sidebar-empty" className="px-6 py-16 text-center text-sm text-gray-400">
+            <span className="mb-1 block font-display text-lg font-bold text-foreground">No photos yet</span>
+            Everything you keep shows up here.
+          </p>
         ) : (
-          <div
-            data-testid="gallery-sidebar-grid"
-            className="grid grid-cols-2 gap-2"
-          >
+          <div data-testid="gallery-sidebar-grid" className="grid grid-cols-2 gap-2">
             {photoMetadataList.map((photo) => (
               <button
                 key={photo.id}
@@ -189,24 +155,15 @@ export const GallerySidebarPanel: FC<GallerySidebarPanelProps> = ({
                 onClick={() => setSelectedPhotoId(photo.id)}
                 data-testid={`gallery-sidebar-thumbnail-${photo.id}`}
                 aria-label={`View photo captured on ${new Date(photo.timestamp).toLocaleDateString()}`}
-                className="group relative aspect-4/3 rounded-sm overflow-hidden border border-white/10 bg-neutral-900/80 hover:border-[#E8492A] transition-all text-left cursor-pointer"
+                className={`group aspect-square cursor-pointer overflow-hidden rounded-2xl bg-gray-900 ${FOCUS}`}
               >
-                {photo.thumbnailUrl ? (
+                {photo.thumbnailUrl && (
                   <img
                     src={photo.thumbnailUrl}
                     alt="Capture thumbnail"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-150"
+                    className="h-full w-full object-cover transition-transform duration-150 group-hover:scale-105"
                   />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-black/60 font-mono text-[9px] text-gray-500">
-                    RAW
-                  </div>
                 )}
-
-                {/* Aspect Ratio Badge */}
-                <span className="absolute bottom-1 right-1 font-mono text-[7px] bg-black/75 px-1 py-0.2 rounded text-gray-300">
-                  {photo.aspectRatio || '4:3'}
-                </span>
               </button>
             ))}
           </div>

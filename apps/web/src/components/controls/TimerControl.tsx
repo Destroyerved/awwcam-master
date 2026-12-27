@@ -8,10 +8,10 @@ interface TimerControlProps {
 }
 
 const TIMER_OPTIONS: { label: string; value: TimerMode }[] = [
-  { label: 'OFF', value: 0 },
-  { label: '3S', value: 3 },
-  { label: '5S', value: 5 },
-  { label: '10S', value: 10 },
+  { label: 'Off', value: 0 },
+  { label: '3s', value: 3 },
+  { label: '5s', value: 5 },
+  { label: '10s', value: 10 },
 ];
 
 export const TimerControl: FC<TimerControlProps> = ({ onClose, className = '' }) => {
@@ -41,13 +41,13 @@ export const TimerControl: FC<TimerControlProps> = ({ onClose, className = '' })
       onKeyDown={handleKeyDown}
       data-testid="timer-control"
       className={`
-        inline-flex items-center
-        bg-gray-950/90 border border-gray-800
-        p-1 backdrop-blur-sm shadow-scrim
-        outline-none focus-visible:ring-1 focus-visible:ring-gray-400
-        select-none rounded-none
-        ${className}
-      `}
+ inline-flex items-center
+ bg-gray-950/90 border border-gray-800
+ p-1 backdrop-blur-sm shadow-scrim
+ outline-none focus-visible:ring-1 focus-visible:ring-gray-400
+ select-none 
+ ${className}
+ rounded-xl`}
     >
       <div className="flex items-center space-x-1">
         {TIMER_OPTIONS.map((option) => {
@@ -64,16 +64,16 @@ export const TimerControl: FC<TimerControlProps> = ({ onClose, className = '' })
                 onClose?.();
               }}
               className={`
-                px-3 py-2 sm:px-2.5 sm:py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center justify-center
-                hud-label text-xs tracking-hud uppercase
-                border transition-fade-120
-                cursor-pointer rounded-none
-                ${
-                  isActive
-                    ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold'
-                    : 'bg-transparent text-gray-400 hover:text-gray-200 border-transparent hover:border-gray-800'
-                }
-              `}
+ px-3 py-2 sm:px-2.5 sm:py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center justify-center
+ text-xs 
+ border transition-fade-120
+ cursor-pointer 
+ ${
+ isActive
+ ? 'bg-blush text-ink border-blush font-bold'
+ : 'bg-transparent text-gray-400 hover:text-gray-200 border-transparent hover:border-gray-800'
+ }
+ rounded-xl`}
             >
               {option.label}
             </button>
@@ -86,7 +86,7 @@ export const TimerControl: FC<TimerControlProps> = ({ onClose, className = '' })
           type="button"
           onClick={onClose}
           aria-label="Close timer selector"
-          className="ml-2 px-1.5 py-1 text-gray-400 hover:text-gray-200 text-xs border border-transparent hover:border-gray-800 transition-fade-120 cursor-pointer rounded-none"
+          className="ml-2 px-1.5 py-1 text-gray-400 hover:text-gray-200 text-xs border border-transparent hover:border-gray-800 transition-fade-120 cursor-pointer rounded-xl"
         >
           ✕
         </button>

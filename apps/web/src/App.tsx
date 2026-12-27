@@ -7,7 +7,9 @@ import { usePreferencesSync } from './hooks/usePreferencesSync';
 import { usePlatformExperience } from './hooks/usePlatformExperience';
 import { useUIStore } from './stores/uiStore';
 import { useDigicamStore } from './stores/digicamStore';
+import { useCameraStore } from './stores/cameraStore';
 import { useCaptureStore } from './stores/captureStore';
+import { isDemoCamera } from './capture/demoCamera';
 import { CameraControlsProvider, type CameraControls } from './camera/CameraControlsContext';
 
 const IDLE_TIMEOUT_MS = 3500;
@@ -26,7 +28,7 @@ export default function App() {
     status,
     errorMessage,
     retry,
-    useVirtualCamera,
+    startDemoCamera,
     facingMode,
     toggleFacing,
     switchDevice,
@@ -40,9 +42,9 @@ export default function App() {
       toggleFacing,
       switchDevice,
       retry,
-      useDemoSensor: () => useVirtualCamera(),
+      useDemoSensor: () => startDemoCamera(),
     }),
-    [stream, toggleFacing, switchDevice, retry, useVirtualCamera]
+    [stream, toggleFacing, switchDevice, retry, startDemoCamera]
   );
 
   const {
@@ -57,6 +59,7 @@ export default function App() {
   } = useUIStore();
   const isDigicamSidebarOpen = useDigicamStore((state) => state.isDigicamSidebarOpen);
 
+  const activeDeviceId = useCameraStore((state) => state.activeDeviceId);
   const { flowState, lastCapturedResult } = useCaptureStore();
 
   const isGalleryOpen = activePanel === 'gallery';
@@ -75,6 +78,7 @@ export default function App() {
     if (currentScreen !== 'camera' || isStudioMode) return;
 
     const hasOverlay =
+      isDemoCamera(activeDeviceId) ||
       (typeof window !== 'undefined' && window.location.search.includes('hud=always')) ||
       activePanel !== 'none' ||
       activeSidebar !== 'none' ||
@@ -103,6 +107,7 @@ export default function App() {
   }, [
     currentScreen,
     isStudioMode,
+    activeDeviceId,
     activePanel,
     activeSidebar,
     isDigicamSidebarOpen,
@@ -154,10 +159,10 @@ export default function App() {
     setCurrentScreen,
   ]);
 
-  // 1. Top-Level Entry Screen: Art-Directed Camera Cabinet
+  // 1. Browse all effects
   if (currentScreen === 'landing') {
     return (
-      <main className="fixed inset-0 w-full h-full h-dvh-screen min-h-dvh-screen overflow-y-auto bg-[#0A0A0A] select-none">
+      <main className="fixed inset-0 w-full h-full h-dvh-screen min-h-dvh-screen overflow-y-auto bg-background select-none">
         <LandingView
           onEnterCamera={({ dontShowAgain } = {}) => {
             if (dontShowAgain) {
@@ -173,7 +178,7 @@ export default function App() {
   // 2. Desktop Studio Mode (3-pane dedicated desktop photography workspace)
   if (isStudioMode) {
     return (
-      <main className="fixed inset-0 w-full h-full bg-[#080808] text-foreground select-none overflow-hidden">
+      <main className="fixed inset-0 w-full h-full bg-background text-foreground select-none overflow-hidden">
         <DesktopStudioWorkspace />
       </main>
     );
@@ -196,7 +201,7 @@ export default function App() {
           status={status}
           errorMessage={errorMessage}
           onRetry={retry}
-          onUseDemoSensor={() => useVirtualCamera()}
+          onUseDemoSensor={() => startDemoCamera()}
         >
           <CameraExperienceShell
             stream={stream}

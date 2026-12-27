@@ -324,7 +324,7 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
   return (
     <div
       data-testid="dynamic-palette-matrix"
-      className={`flex flex-col space-y-2.5 text-[#F5F5F0] font-mono select-none bg-[#0D0D0D] border border-white/10 rounded-sm p-2 ${className}`}
+      className={`flex flex-col space-y-2.5 text-foreground select-none bg-surface border border-white/10 rounded-lg p-2 ${className}`}
     >
       {/* ── 1. TOP BROWSING TABS (ALL COLORS, RECENT, FAVORITES, CUSTOM) ── */}
       <div className="flex items-center justify-between border-b border-white/10 pb-1.5 gap-1">
@@ -333,27 +333,27 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
             type="button"
             data-testid="palette-tab-all"
             onClick={() => setActiveTab('all')}
-            className={`px-2 py-0.5 rounded-xs text-[9px] uppercase tracking-wider font-bold transition-colors cursor-pointer border ${
-              activeTab === 'all'
-                ? 'bg-white/20 text-white border-white/40 shadow-xs'
-                : 'text-neutral-400 hover:text-white bg-black/40 border-transparent hover:border-white/10'
-            }`}
+            className={`px-2 py-0.5 rounded-xs text-[13px] font-bold transition-colors cursor-pointer border ${
+ activeTab === 'all'
+ ? 'bg-white/20 text-white border-white/40 shadow-xs'
+ : 'text-neutral-400 hover:text-white bg-black/40 border-transparent hover:border-white/10'
+ }`}
           >
-            ALL COLORS
+            All colors
           </button>
           <button
             type="button"
             data-testid="palette-tab-recent"
             onClick={() => setActiveTab('recent')}
-            className={`flex items-center gap-1 px-2 py-0.5 rounded-xs text-[9px] uppercase tracking-wider font-bold transition-colors cursor-pointer border ${
-              activeTab === 'recent'
-                ? 'bg-white/20 text-white border-white/40 shadow-xs'
-                : 'text-neutral-400 hover:text-white bg-black/40 border-transparent hover:border-white/10'
-            }`}
+            className={`flex items-center gap-1 px-2 py-0.5 rounded-xs text-[13px] font-bold transition-colors cursor-pointer border ${
+ activeTab === 'recent'
+ ? 'bg-white/20 text-white border-white/40 shadow-xs'
+ : 'text-neutral-400 hover:text-white bg-black/40 border-transparent hover:border-white/10'
+ }`}
           >
-            <span>RECENT</span>
+            <span>Recent</span>
             {recentColors.length > 0 && (
-              <span className="text-[7.5px] px-1 rounded-full bg-white/20 text-white/90">
+              <span className="text-xs px-1 rounded-full bg-white/20 text-white/90">
                 {recentColors.length}
               </span>
             )}
@@ -362,15 +362,15 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
             type="button"
             data-testid="palette-tab-favorites"
             onClick={() => setActiveTab('favorites')}
-            className={`flex items-center gap-1 px-2 py-0.5 rounded-xs text-[9px] uppercase tracking-wider font-bold transition-colors cursor-pointer border ${
-              activeTab === 'favorites'
-                ? 'bg-white/20 text-white border-white/40 shadow-xs'
-                : 'text-neutral-400 hover:text-white bg-black/40 border-transparent hover:border-white/10'
-            }`}
+            className={`flex items-center gap-1 px-2 py-0.5 rounded-xs text-[13px] font-bold transition-colors cursor-pointer border ${
+ activeTab === 'favorites'
+ ? 'bg-white/20 text-white border-white/40 shadow-xs'
+ : 'text-neutral-400 hover:text-white bg-black/40 border-transparent hover:border-white/10'
+ }`}
           >
-            <span>FAVORITES</span>
+            <span>Favorites</span>
             {favoriteColors.length > 0 && (
-              <span className="text-[7.5px] px-1 rounded-full bg-amber-500/30 text-amber-300 font-bold">
+              <span className="text-xs px-1 rounded-full bg-accent/30 text-blush font-bold">
                 {favoriteColors.length}
               </span>
             )}
@@ -379,15 +379,15 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
             type="button"
             data-testid="palette-tab-custom"
             onClick={() => setActiveTab('custom')}
-            className={`flex items-center gap-1 px-2 py-0.5 rounded-xs text-[9px] uppercase tracking-wider font-bold transition-colors cursor-pointer border ${
-              activeTab === 'custom'
-                ? 'bg-white/20 text-white border-white/40 shadow-xs'
-                : 'text-neutral-400 hover:text-white bg-black/40 border-transparent hover:border-white/10'
-            }`}
+            className={`flex items-center gap-1 px-2 py-0.5 rounded-xs text-[13px] font-bold transition-colors cursor-pointer border ${
+ activeTab === 'custom'
+ ? 'bg-white/20 text-white border-white/40 shadow-xs'
+ : 'text-neutral-400 hover:text-white bg-black/40 border-transparent hover:border-white/10'
+ }`}
           >
-            <span>CUSTOM</span>
+            <span>Custom</span>
             {savedSwatches.length > 0 && (
-              <span className="text-[7.5px] px-1 rounded-full bg-white/20 text-white/90">
+              <span className="text-xs px-1 rounded-full bg-white/20 text-white/90">
                 {savedSwatches.length}
               </span>
             )}
@@ -401,39 +401,39 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
             data-testid="density-compact"
             title="Compact Density (More Swatches)"
             onClick={() => setViewingDensity('compact')}
-            className={`px-1.5 py-0.5 text-[8px] uppercase tracking-wider font-bold rounded-xs border transition-colors cursor-pointer ${
-              viewingDensity === 'compact'
-                ? 'bg-white/25 text-white border-white/40'
-                : 'text-neutral-500 hover:text-neutral-300 border-white/10 bg-black/40'
-            }`}
+            className={`px-1.5 py-0.5 text-xs font-bold rounded-xs border transition-colors cursor-pointer ${
+ viewingDensity === 'compact'
+ ? 'bg-white/25 text-white border-white/40'
+ : 'text-neutral-500 hover:text-neutral-300 border-white/10 bg-black/40'
+ }`}
           >
-            CMP
+            Cmp
           </button>
           <button
             type="button"
             data-testid="density-comfortable"
             title="Comfortable Density"
             onClick={() => setViewingDensity('comfortable')}
-            className={`px-1.5 py-0.5 text-[8px] uppercase tracking-wider font-bold rounded-xs border transition-colors cursor-pointer ${
-              viewingDensity === 'comfortable'
-                ? 'bg-white/25 text-white border-white/40'
-                : 'text-neutral-500 hover:text-neutral-300 border-white/10 bg-black/40'
-            }`}
+            className={`px-1.5 py-0.5 text-xs font-bold rounded-xs border transition-colors cursor-pointer ${
+ viewingDensity === 'comfortable'
+ ? 'bg-white/25 text-white border-white/40'
+ : 'text-neutral-500 hover:text-neutral-300 border-white/10 bg-black/40'
+ }`}
           >
-            COMF
+            Comf
           </button>
           <button
             type="button"
             data-testid="density-detailed"
             title="Detailed Density (Larger Swatches)"
             onClick={() => setViewingDensity('detailed')}
-            className={`px-1.5 py-0.5 text-[8px] uppercase tracking-wider font-bold rounded-xs border transition-colors cursor-pointer ${
-              viewingDensity === 'detailed'
-                ? 'bg-white/25 text-white border-white/40'
-                : 'text-neutral-500 hover:text-neutral-300 border-white/10 bg-black/40'
-            }`}
+            className={`px-1.5 py-0.5 text-xs font-bold rounded-xs border transition-colors cursor-pointer ${
+ viewingDensity === 'detailed'
+ ? 'bg-white/25 text-white border-white/40'
+ : 'text-neutral-500 hover:text-neutral-300 border-white/10 bg-black/40'
+ }`}
           >
-            DET
+            Det
           </button>
         </div>
       </div>
@@ -442,12 +442,12 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
       <div className="flex items-center gap-1.5">
         <div
           className={`flex-1 flex items-center bg-black/80 border rounded-xs px-2 py-1 transition-colors ${
-            directInputError
-              ? 'border-red-500/80'
-              : 'border-white/15 focus-within:border-white/40'
-          }`}
+ directInputError
+ ? 'border-red-500/80'
+ : 'border-white/15 focus-within:border-white/40'
+ }`}
         >
-          <span className="text-neutral-500 text-[10px] mr-1.5 uppercase font-bold">IN:</span>
+          <span className="text-neutral-500 text-[13px] mr-1.5 font-bold">In:</span>
           <input
             type="text"
             data-testid="palette-direct-input"
@@ -456,7 +456,7 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
             value={directInputVal}
             onChange={handleDirectInputChange}
             onKeyDown={handleDirectInputKeyDown}
-            className="w-full bg-transparent text-white font-mono text-[10px] uppercase tracking-wider focus:outline-none placeholder:text-neutral-600"
+            className="w-full bg-transparent text-white text-[13px] focus:outline-none placeholder:text-neutral-600"
           />
           {cleanSelected && (
             <span
@@ -476,10 +476,10 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
             title={isFavCurrent ? 'Remove from favorites' : 'Add to favorites'}
             onClick={() => toggleFavoriteColor(cleanSelected)}
             className={`w-7 h-7 flex items-center justify-center rounded-xs border transition-colors cursor-pointer shrink-0 ${
-              isFavCurrent
-                ? 'bg-amber-500/20 border-amber-500/60 text-amber-400 hover:bg-amber-500/30'
-                : 'bg-black/60 border-white/15 text-neutral-400 hover:text-amber-300 hover:border-white/30'
-            }`}
+ isFavCurrent
+ ? 'bg-accent/20 border-accent text-blush hover:bg-accent/30'
+ : 'bg-black/60 border-white/15 text-neutral-400 hover:text-blush hover:border-white/30'
+ }`}
           >
             <span className="text-xs">{isFavCurrent ? '★' : '☆'}</span>
           </button>
@@ -491,13 +491,13 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
           data-testid="palette-info-toggle"
           title={showInfoBar ? 'Hide Color Info' : 'Show Color Info'}
           onClick={() => setShowInfoBar((v) => !v)}
-          className={`w-7 h-7 flex items-center justify-center rounded-xs border text-[8px] font-bold transition-colors cursor-pointer shrink-0 ${
-            showInfoBar
-              ? 'bg-white/20 border-white/40 text-white'
-              : 'bg-black/60 border-white/15 text-neutral-500 hover:text-white'
-          }`}
+          className={`w-7 h-7 flex items-center justify-center rounded-xs border text-xs font-bold transition-colors cursor-pointer shrink-0 ${
+ showInfoBar
+ ? 'bg-white/20 border-white/40 text-white'
+ : 'bg-black/60 border-white/15 text-neutral-500 hover:text-white'
+ }`}
         >
-          INFO
+          Info
         </button>
       </div>
 
@@ -505,7 +505,7 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
       {showInfoBar && inspectedParsed && (
         <div
           data-testid="palette-color-info-bar"
-          className="flex items-center justify-between bg-black/90 border border-white/10 rounded-xs px-2 py-1 text-[8.5px] uppercase tracking-wider text-neutral-300"
+          className="flex items-center justify-between bg-black/90 border border-white/10 rounded-xs px-2 py-1 text-[13px] text-neutral-300"
         >
           <div className="flex items-center gap-2 overflow-x-auto hide-scrollbar">
             <span
@@ -528,9 +528,9 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
             data-testid="palette-copy-hex-btn"
             title="Copy HEX"
             onClick={() => handleCopyHex(inspectedParsed.hex)}
-            className="text-[8px] text-neutral-400 hover:text-white ml-2 transition-colors cursor-pointer shrink-0 underline"
+            className="text-xs text-neutral-400 hover:text-white ml-2 transition-colors cursor-pointer shrink-0 underline"
           >
-            {copiedNotification ? 'COPIED!' : 'COPY'}
+            {copiedNotification ? 'Copied!' : 'Copy'}
           </button>
         </div>
       )}
@@ -579,7 +579,7 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
             {/* Visual Hue Family Selector Chips (Not Named Presets) */}
             <div
               data-testid="palette-family-selector"
-              className="flex items-center gap-1 overflow-x-auto py-0.5 hide-scrollbar text-[8.5px] uppercase tracking-wider"
+              className="flex items-center gap-1 overflow-x-auto py-0.5 hide-scrollbar text-[13px]"
             >
               <button
                 type="button"
@@ -589,12 +589,12 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
                   setSearchQuery('');
                 }}
                 className={`px-2 py-0.5 rounded-xs font-bold transition-colors cursor-pointer shrink-0 border ${
-                  selectedFamilyId === 'all' && !searchQuery
-                    ? 'bg-white/25 text-white border-white/40 shadow-xs'
-                    : 'text-neutral-400 hover:text-white bg-black/40 border-white/10'
-                }`}
+ selectedFamilyId === 'all' && !searchQuery
+ ? 'bg-white/25 text-white border-white/40 shadow-xs'
+ : 'text-neutral-400 hover:text-white bg-black/40 border-white/10'
+ }`}
               >
-                ALL
+                All
               </button>
               {DYNAMIC_COLOR_FAMILIES.map((fam) => {
                 const isSelected = selectedFamilyId === fam.id && !searchQuery;
@@ -609,10 +609,10 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
                       setSearchQuery('');
                     }}
                     className={`flex items-center gap-1 px-1.5 py-0.5 rounded-xs font-semibold transition-colors cursor-pointer shrink-0 border ${
-                      isSelected
-                        ? 'bg-white/20 text-white border-white/40'
-                        : 'text-neutral-400 hover:text-white bg-black/40 border-white/10'
-                    }`}
+ isSelected
+ ? 'bg-white/20 text-white border-white/40'
+ : 'text-neutral-400 hover:text-white bg-black/40 border-white/10'
+ }`}
                   >
                     <span
                       className="w-2 h-2 rounded-full shrink-0 shadow-xs border border-white/20"
@@ -628,17 +628,17 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
           {/* Visual Lightness & Saturation Filter Controls */}
           <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-1.5">
             {/* Visual Lightness Filters (Tonal Grayscale Ramp) */}
-            <div className="flex items-center gap-1 text-[8px] uppercase tracking-wider text-neutral-400">
-              <span className="font-semibold text-neutral-400">LUM:</span>
+            <div className="flex items-center gap-1 text-xs text-neutral-400">
+              <span className="font-semibold text-neutral-400">Lum:</span>
               <div className="flex items-center gap-0.5">
                 {(
                   [
-                    { id: 'all', label: 'ALL', bg: '#888' },
-                    { id: 'very-light', label: 'VL', bg: '#F5F5F5' },
+                    { id: 'all', label: 'All', bg: '#888' },
+                    { id: 'very-light', label: 'Vl', bg: '#F5F5F5' },
                     { id: 'light', label: 'L', bg: '#D1D5DB' },
                     { id: 'medium', label: 'M', bg: '#6B7280' },
                     { id: 'dark', label: 'D', bg: '#374151' },
-                    { id: 'deep', label: 'DP', bg: '#111827' },
+                    { id: 'deep', label: 'Dp', bg: '#111827' },
                   ] as const
                 ).map((tier) => (
                   <button
@@ -648,10 +648,10 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
                     title={`Lightness: ${tier.label}`}
                     onClick={() => setLightnessFilter(tier.id)}
                     className={`flex items-center justify-center px-1 py-0.5 rounded-xs border transition-colors cursor-pointer ${
-                      lightnessFilter === tier.id
-                        ? 'border-white text-white bg-white/20 font-bold'
-                        : 'border-white/10 text-neutral-400 hover:text-white bg-black/40'
-                    }`}
+ lightnessFilter === tier.id
+ ? 'border-white text-white bg-white/20 font-bold'
+ : 'border-white/10 text-neutral-400 hover:text-white bg-black/40'
+ }`}
                   >
                     <span
                       className="w-2 h-2 rounded-full border border-black/40 shadow-xs"
@@ -663,15 +663,15 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
             </div>
 
             {/* Visual Saturation Filters (Chroma Ramp) */}
-            <div className="flex items-center gap-1 text-[8px] uppercase tracking-wider text-neutral-400">
-              <span className="font-semibold text-neutral-400">SAT:</span>
+            <div className="flex items-center gap-1 text-xs text-neutral-400">
+              <span className="font-semibold text-neutral-400">Sat:</span>
               <div className="flex items-center gap-0.5">
                 {(
                   [
-                    { id: 'all', label: 'ALL', bg: '#888' },
-                    { id: 'muted', label: 'MUTED', bg: '#71717A' },
-                    { id: 'medium', label: 'MED', bg: '#38BDF8' },
-                    { id: 'vibrant', label: 'VIB', bg: '#2563EB' },
+                    { id: 'all', label: 'All', bg: '#888' },
+                    { id: 'muted', label: 'Muted', bg: '#71717A' },
+                    { id: 'medium', label: 'Med', bg: '#38BDF8' },
+                    { id: 'vibrant', label: 'Vib', bg: '#2563EB' },
                   ] as const
                 ).map((tier) => (
                   <button
@@ -681,10 +681,10 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
                     title={`Saturation: ${tier.label}`}
                     onClick={() => setSaturationFilter(tier.id)}
                     className={`flex items-center justify-center px-1 py-0.5 rounded-xs border transition-colors cursor-pointer ${
-                      saturationFilter === tier.id
-                        ? 'border-white text-white bg-white/20 font-bold'
-                        : 'border-white/10 text-neutral-400 hover:text-white bg-black/40'
-                    }`}
+ saturationFilter === tier.id
+ ? 'border-white text-white bg-white/20 font-bold'
+ : 'border-white/10 text-neutral-400 hover:text-white bg-black/40'
+ }`}
                   >
                     <span
                       className="w-2 h-2 rounded-full border border-black/40 shadow-xs"
@@ -706,9 +706,9 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
                   setSaturationFilter('all');
                   setSearchQuery('');
                 }}
-                className="text-[7.5px] uppercase tracking-wider text-neutral-400 hover:text-white underline cursor-pointer shrink-0"
+                className="text-xs text-neutral-400 hover:text-white underline cursor-pointer shrink-0"
               >
-                RESET
+                Reset
               </button>
             )}
           </div>
@@ -721,7 +721,7 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
             aria-label="Color Palette Grid"
             data-testid={gridTestId}
             onKeyDown={handleGridKeyDown}
-            className={`grid ${gridColsClass} gap-1.5 p-2 bg-black/70 border border-white/10 rounded-sm max-h-48 overflow-y-auto hide-scrollbar touch-pan-y focus:outline-none focus:ring-1 focus:ring-white/30`}
+            className={`grid ${gridColsClass} gap-1.5 p-2 bg-black/70 border border-white/10 rounded-lg max-h-48 overflow-y-auto hide-scrollbar touch-pan-y focus:outline-none focus:ring-1 focus:ring-white/30`}
           >
             {/* Neutral Grayscale Clear Chip (for Monochrome mode) */}
             {mode === 'monochrome' && onSelectNeutral && (
@@ -733,16 +733,16 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
                 onMouseEnter={() => setHoveredHex('')}
                 onMouseLeave={() => setHoveredHex(null)}
                 className={`${swatchSizeClass} rounded-xs border transition-all cursor-pointer flex items-center justify-center shrink-0 ${
-                  isNeutralSelected
-                    ? 'border-[#E8492A] ring-2 ring-[#E8492A]/50 scale-105'
-                    : 'border-white/20 hover:border-white/60'
-                }`}
+ isNeutralSelected
+ ? 'border-accent ring-2 ring-accent/50 scale-105'
+ : 'border-white/20 hover:border-white/60'
+ }`}
                 style={{
                   background: 'linear-gradient(135deg, #111 0%, #888 100%)',
                 }}
               >
                 {isNeutralSelected && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#E8492A]" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-accent" />
                 )}
               </button>
             )}
@@ -767,12 +767,12 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
                   onMouseEnter={() => setHoveredHex(swatchHex)}
                   onMouseLeave={() => setHoveredHex(null)}
                   className={`${swatchSizeClass} rounded-xs border transition-all cursor-pointer flex items-center justify-center shrink-0 ${
-                    isSelected
-                      ? 'border-[#E8492A] ring-2 ring-[#E8492A]/50 scale-105'
-                      : isFocused
-                      ? 'border-white/80 ring-1 ring-white/40'
-                      : 'border-white/15 hover:border-white/60 hover:scale-105'
-                  }`}
+ isSelected
+ ? 'border-accent ring-2 ring-accent/50 scale-105'
+ : isFocused
+ ? 'border-white/80 ring-1 ring-white/40'
+ : 'border-white/15 hover:border-white/60 hover:scale-105'
+ }`}
                   style={{ backgroundColor: swatchHex }}
                 >
                   {isSelected && (
@@ -786,15 +786,15 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
           {/* Quick Recents & Favorites sections on ALL COLORS tab when present */}
           {recentColors.length > 0 && (
             <div data-testid="palette-recent-section" className="space-y-1 pt-1 border-t border-white/10">
-              <div className="flex items-center justify-between text-[8.5px] uppercase tracking-wider text-neutral-400">
-                <span className="font-semibold">RECENT COLORS</span>
+              <div className="flex items-center justify-between text-[13px] text-neutral-400">
+                <span className="font-semibold">Recent colors</span>
                 <button
                   type="button"
                   data-testid="palette-clear-recents-btn"
                   onClick={clearRecentColors}
-                  className="text-[8px] text-neutral-500 hover:text-white transition-colors cursor-pointer uppercase"
+                  className="text-xs text-neutral-500 hover:text-white transition-colors cursor-pointer"
                 >
-                  CLEAR
+                  Clear
                 </button>
               </div>
               <div
@@ -814,10 +814,10 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
                         onMouseEnter={() => setHoveredHex(clean)}
                         onMouseLeave={() => setHoveredHex(null)}
                         className={`w-5 h-5 rounded-xs border transition-transform cursor-pointer shadow-xs ${
-                          isSelected
-                            ? 'border-[#E8492A] ring-1 ring-[#E8492A]'
-                            : 'border-white/20 hover:scale-110 hover:border-white'
-                        }`}
+ isSelected
+ ? 'border-accent ring-1 ring-accent'
+ : 'border-white/20 hover:scale-110 hover:border-white'
+ }`}
                         style={{ backgroundColor: clean }}
                       />
                       <button
@@ -828,7 +828,7 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
                           e.stopPropagation();
                           removeRecentColor(clean);
                         }}
-                        className="absolute -top-1 -right-1 w-3 h-3 bg-black/90 text-neutral-400 hover:text-white rounded-full flex items-center justify-center text-[7px] leading-none opacity-0 group-hover:opacity-100 transition-opacity border border-white/30 cursor-pointer"
+                        className="absolute -top-1 -right-1 w-3 h-3 bg-black/90 text-neutral-400 hover:text-white rounded-full flex items-center justify-center text-xs leading-none opacity-0 group-hover:opacity-100 transition-opacity border border-white/30 cursor-pointer"
                       >
                         ✕
                       </button>
@@ -841,8 +841,8 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
 
           {favoriteColors.length > 0 && (
             <div data-testid="palette-favorites-section" className="space-y-1">
-              <span className="text-[8.5px] uppercase tracking-wider text-neutral-400 font-semibold">
-                FAVORITES
+              <span className="text-[13px] text-neutral-400 font-semibold">
+                Favorites
               </span>
               <div
                 data-testid="palette-favorite-swatches"
@@ -861,10 +861,10 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
                         onMouseEnter={() => setHoveredHex(clean)}
                         onMouseLeave={() => setHoveredHex(null)}
                         className={`w-5 h-5 rounded-xs border transition-transform cursor-pointer shadow-xs ${
-                          isSelected
-                            ? 'border-[#E8492A] ring-1 ring-[#E8492A]'
-                            : 'border-white/20 hover:scale-110 hover:border-white'
-                        }`}
+ isSelected
+ ? 'border-accent ring-1 ring-accent'
+ : 'border-white/20 hover:scale-110 hover:border-white'
+ }`}
                         style={{ backgroundColor: clean }}
                       />
                       <button
@@ -875,7 +875,7 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
                           e.stopPropagation();
                           removeFavoriteColor(clean);
                         }}
-                        className="absolute -top-1 -right-1 w-3 h-3 bg-black/90 text-neutral-400 hover:text-white rounded-full flex items-center justify-center text-[7px] leading-none opacity-0 group-hover:opacity-100 transition-opacity border border-white/30 cursor-pointer"
+                        className="absolute -top-1 -right-1 w-3 h-3 bg-black/90 text-neutral-400 hover:text-white rounded-full flex items-center justify-center text-xs leading-none opacity-0 group-hover:opacity-100 transition-opacity border border-white/30 cursor-pointer"
                       >
                         ✕
                       </button>
@@ -891,28 +891,28 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
       {/* ── TAB 2: RECENT COLORS ── */}
       {activeTab === 'recent' && (
         <div data-testid="palette-recent-section" className="space-y-2">
-          <div className="flex items-center justify-between text-[9px] uppercase tracking-wider text-neutral-400 border-b border-white/10 pb-1">
-            <span className="font-semibold">RECENT SELECTIONS ({recentColors.length})</span>
+          <div className="flex items-center justify-between text-[13px] text-neutral-400 border-b border-white/10 pb-1">
+            <span className="font-semibold">Recent selections ({recentColors.length})</span>
             {recentColors.length > 0 && (
               <button
                 type="button"
                 data-testid="palette-clear-recents-btn"
                 onClick={clearRecentColors}
-                className="text-[8px] text-neutral-500 hover:text-white transition-colors cursor-pointer uppercase underline"
+                className="text-xs text-neutral-500 hover:text-white transition-colors cursor-pointer underline"
               >
-                CLEAR ALL
+                Clear all
               </button>
             )}
           </div>
 
           {recentColors.length === 0 ? (
-            <div className="p-4 text-center text-neutral-500 text-[9px] uppercase tracking-wider bg-black/40 border border-white/5 rounded-xs">
+            <div className="p-4 text-center text-neutral-500 text-[13px] bg-black/40 border border-white/5 rounded-xs">
               No recent colors yet
             </div>
           ) : (
             <div
               data-testid="palette-recent-swatches"
-              className={`grid ${gridColsClass} gap-2 p-2 bg-black/70 border border-white/10 rounded-sm max-h-48 overflow-y-auto hide-scrollbar`}
+              className={`grid ${gridColsClass} gap-2 p-2 bg-black/70 border border-white/10 rounded-lg max-h-48 overflow-y-auto hide-scrollbar`}
             >
               {recentColors.map((hex) => {
                 const clean = hex.toUpperCase();
@@ -927,10 +927,10 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
                       onMouseEnter={() => setHoveredHex(clean)}
                       onMouseLeave={() => setHoveredHex(null)}
                       className={`${swatchSizeClass} rounded-xs border transition-transform cursor-pointer shadow-xs ${
-                        isSelected
-                          ? 'border-[#E8492A] ring-2 ring-[#E8492A]/50 scale-105'
-                          : 'border-white/20 hover:scale-105 hover:border-white'
-                      }`}
+ isSelected
+ ? 'border-accent ring-2 ring-accent/50 scale-105'
+ : 'border-white/20 hover:scale-105 hover:border-white'
+ }`}
                       style={{ backgroundColor: clean }}
                     />
                     <button
@@ -941,7 +941,7 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
                         e.stopPropagation();
                         removeRecentColor(clean);
                       }}
-                      className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-black/90 text-neutral-400 hover:text-white rounded-full flex items-center justify-center text-[7.5px] leading-none opacity-0 group-hover:opacity-100 transition-opacity border border-white/30 cursor-pointer shadow-xs"
+                      className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-black/90 text-neutral-400 hover:text-white rounded-full flex items-center justify-center text-xs leading-none opacity-0 group-hover:opacity-100 transition-opacity border border-white/30 cursor-pointer shadow-xs"
                     >
                       ✕
                     </button>
@@ -956,27 +956,27 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
       {/* ── TAB 3: FAVORITES ── */}
       {activeTab === 'favorites' && (
         <div data-testid="palette-favorites-section" className="space-y-2">
-          <div className="flex items-center justify-between text-[9px] uppercase tracking-wider text-neutral-400 border-b border-white/10 pb-1">
-            <span className="font-semibold">SAVED FAVORITES ({favoriteColors.length})</span>
+          <div className="flex items-center justify-between text-[13px] text-neutral-400 border-b border-white/10 pb-1">
+            <span className="font-semibold">Saved favorites ({favoriteColors.length})</span>
             {cleanSelected && !isFavCurrent && (
               <button
                 type="button"
                 onClick={() => toggleFavoriteColor(cleanSelected)}
-                className="text-[8px] text-amber-300 hover:text-amber-200 transition-colors cursor-pointer uppercase"
+                className="text-xs text-blush hover:text-blush transition-colors cursor-pointer"
               >
-                + ADD CURRENT
+                + Add current
               </button>
             )}
           </div>
 
           {favoriteColors.length === 0 ? (
-            <div className="p-4 text-center text-neutral-500 text-[9px] uppercase tracking-wider bg-black/40 border border-white/5 rounded-xs">
+            <div className="p-4 text-center text-neutral-500 text-[13px] bg-black/40 border border-white/5 rounded-xs">
               No favorites saved yet. Tap ★ on any color to save.
             </div>
           ) : (
             <div
               data-testid="palette-favorite-swatches"
-              className={`grid ${gridColsClass} gap-2 p-2 bg-black/70 border border-white/10 rounded-sm max-h-48 overflow-y-auto hide-scrollbar`}
+              className={`grid ${gridColsClass} gap-2 p-2 bg-black/70 border border-white/10 rounded-lg max-h-48 overflow-y-auto hide-scrollbar`}
             >
               {favoriteColors.map((hex) => {
                 const clean = hex.toUpperCase();
@@ -991,10 +991,10 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
                       onMouseEnter={() => setHoveredHex(clean)}
                       onMouseLeave={() => setHoveredHex(null)}
                       className={`${swatchSizeClass} rounded-xs border transition-transform cursor-pointer shadow-xs ${
-                        isSelected
-                          ? 'border-[#E8492A] ring-2 ring-[#E8492A]/50 scale-105'
-                          : 'border-white/20 hover:scale-105 hover:border-white'
-                      }`}
+ isSelected
+ ? 'border-accent ring-2 ring-accent/50 scale-105'
+ : 'border-white/20 hover:scale-105 hover:border-white'
+ }`}
                       style={{ backgroundColor: clean }}
                     />
                     <button
@@ -1005,7 +1005,7 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
                         e.stopPropagation();
                         removeFavoriteColor(clean);
                       }}
-                      className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-black/90 text-neutral-400 hover:text-white rounded-full flex items-center justify-center text-[7.5px] leading-none opacity-0 group-hover:opacity-100 transition-opacity border border-white/30 cursor-pointer shadow-xs"
+                      className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-black/90 text-neutral-400 hover:text-white rounded-full flex items-center justify-center text-xs leading-none opacity-0 group-hover:opacity-100 transition-opacity border border-white/30 cursor-pointer shadow-xs"
                     >
                       ✕
                     </button>
@@ -1022,8 +1022,8 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
         <div data-testid="palette-custom-section" className="space-y-3">
           {/* Section A: Save Current Color as Custom Swatch */}
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[9px] uppercase tracking-wider text-neutral-400">
-              <span className="font-semibold">SAVE CURRENT COLOR</span>
+            <div className="flex items-center justify-between text-[13px] text-neutral-400">
+              <span className="font-semibold">Save current color</span>
             </div>
 
             <div className="flex items-center gap-1.5">
@@ -1036,7 +1036,7 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
                 placeholder="Optional Label (e.g. Muted Slate)"
                 value={customColorLabel}
                 onChange={(e) => setCustomColorLabel(e.target.value)}
-                className="flex-1 bg-black/60 border border-white/15 focus:border-white/40 rounded-xs px-2 py-1 text-[9px] text-white font-mono uppercase tracking-wider focus:outline-none placeholder:text-neutral-600"
+                className="flex-1 bg-black/60 border border-white/15 focus:border-white/40 rounded-xs px-2 py-1 text-[13px] text-white focus:outline-none placeholder:text-neutral-600"
               />
               <button
                 type="button"
@@ -1048,21 +1048,21 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
                     setCustomColorLabel('');
                   }
                 }}
-                className="px-2 py-1 bg-white/20 hover:bg-white/30 disabled:opacity-40 border border-white/30 text-white text-[9px] font-bold uppercase tracking-wider rounded-xs transition-colors cursor-pointer shrink-0"
+                className="px-2 py-1 bg-white/20 hover:bg-white/30 disabled:opacity-40 border border-white/30 text-white text-[13px] font-bold rounded-xs transition-colors cursor-pointer shrink-0"
               >
-                + SAVE
+                + Save
               </button>
             </div>
           </div>
 
           {/* Section B: User Saved Custom Swatches */}
           <div className="space-y-1">
-            <span className="text-[9px] uppercase tracking-wider text-neutral-400 font-semibold">
-              SAVED COLORS ({savedSwatches.length})
+            <span className="text-[13px] text-neutral-400 font-semibold">
+              Saved colors ({savedSwatches.length})
             </span>
             <div
               data-testid="palette-custom-swatches-grid"
-              className={`grid ${gridColsClass} gap-2 p-2 bg-black/70 border border-white/10 rounded-sm max-h-36 overflow-y-auto hide-scrollbar`}
+              className={`grid ${gridColsClass} gap-2 p-2 bg-black/70 border border-white/10 rounded-lg max-h-36 overflow-y-auto hide-scrollbar`}
             >
               {savedSwatches.map((swatch) => {
                 const clean = swatch.hex.toUpperCase();
@@ -1078,10 +1078,10 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
                       onMouseEnter={() => setHoveredHex(clean)}
                       onMouseLeave={() => setHoveredHex(null)}
                       className={`${swatchSizeClass} rounded-xs border transition-transform cursor-pointer shadow-xs ${
-                        isSelected
-                          ? 'border-[#E8492A] ring-2 ring-[#E8492A]/50 scale-105'
-                          : 'border-white/20 hover:scale-105 hover:border-white'
-                      }`}
+ isSelected
+ ? 'border-accent ring-2 ring-accent/50 scale-105'
+ : 'border-white/20 hover:scale-105 hover:border-white'
+ }`}
                       style={{ backgroundColor: clean }}
                     />
                     <button
@@ -1092,7 +1092,7 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
                         e.stopPropagation();
                         removeSwatch(swatch.id);
                       }}
-                      className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-black/90 text-neutral-400 hover:text-white rounded-full flex items-center justify-center text-[7.5px] leading-none opacity-0 group-hover:opacity-100 transition-opacity border border-white/30 cursor-pointer shadow-xs"
+                      className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-black/90 text-neutral-400 hover:text-white rounded-full flex items-center justify-center text-xs leading-none opacity-0 group-hover:opacity-100 transition-opacity border border-white/30 cursor-pointer shadow-xs"
                     >
                       ✕
                     </button>
@@ -1104,8 +1104,8 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
 
           {/* Section C: Saved Paired Duotone Combinations */}
           <div className="space-y-1.5 border-t border-white/10 pt-2">
-            <div className="flex items-center justify-between text-[9px] uppercase tracking-wider text-neutral-400">
-              <span className="font-semibold">SAVE DUOTONE PAIR</span>
+            <div className="flex items-center justify-between text-[13px] text-neutral-400">
+              <span className="font-semibold">Save duotone pair</span>
             </div>
 
             <div className="flex items-center gap-1.5">
@@ -1127,7 +1127,7 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
                 placeholder="Pair Label (e.g. Cobalt & Archival)"
                 value={customPairLabel}
                 onChange={(e) => setCustomPairLabel(e.target.value)}
-                className="flex-1 bg-black/60 border border-white/15 focus:border-white/40 rounded-xs px-2 py-1 text-[9px] text-white font-mono uppercase tracking-wider focus:outline-none placeholder:text-neutral-600"
+                className="flex-1 bg-black/60 border border-white/15 focus:border-white/40 rounded-xs px-2 py-1 text-[13px] text-white focus:outline-none placeholder:text-neutral-600"
               />
 
               <button
@@ -1141,17 +1141,17 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
                   );
                   setCustomPairLabel('');
                 }}
-                className="px-2 py-1 bg-white/20 hover:bg-white/30 border border-white/30 text-white text-[9px] font-bold uppercase tracking-wider rounded-xs transition-colors cursor-pointer shrink-0"
+                className="px-2 py-1 bg-white/20 hover:bg-white/30 border border-white/30 text-white text-[13px] font-bold rounded-xs transition-colors cursor-pointer shrink-0"
               >
-                + SAVE PAIR
+                + Save pair
               </button>
             </div>
 
             {/* List of Saved Duotone Pairs */}
             {savedDuotonePairs.length > 0 && (
               <div className="space-y-1 pt-1">
-                <span className="text-[8.5px] uppercase tracking-wider text-neutral-400 font-semibold">
-                  SAVED PAIRS ({savedDuotonePairs.length})
+                <span className="text-[13px] text-neutral-400 font-semibold">
+                  Saved pairs ({savedDuotonePairs.length})
                 </span>
                 <div
                   data-testid="palette-saved-duotone-pairs-grid"
@@ -1181,7 +1181,7 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
                             style={{ backgroundColor: pair.highlightColor }}
                           />
                         </div>
-                        <span className="text-[8px] uppercase tracking-wider truncate text-neutral-300">
+                        <span className="text-xs truncate text-neutral-300">
                           {pair.label || `${pair.shadowColor}/${pair.highlightColor}`}
                         </span>
                       </div>
@@ -1194,7 +1194,7 @@ export const DynamicPaletteMatrix: FC<DynamicPaletteMatrixProps> = ({
                           e.stopPropagation();
                           removeDuotonePair(pair.id);
                         }}
-                        className="text-neutral-500 hover:text-white p-0.5 text-[8px] cursor-pointer"
+                        className="text-neutral-500 hover:text-white p-0.5 text-xs cursor-pointer"
                       >
                         ✕
                       </button>

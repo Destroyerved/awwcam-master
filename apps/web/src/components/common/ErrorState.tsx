@@ -14,67 +14,44 @@ export interface ErrorStateProps {
 interface StateConfig {
   title: string;
   description: string;
-  actionLabel?: string;
-  iconText: string;
-  showAction: boolean;
+  actionLabel: string;
 }
 
-const ERROR_CONFIGS: Record<ErrorStateVariant, StateConfig> = {
+const CONFIGS: Record<ErrorStateVariant, StateConfig> = {
   denied: {
-    title: 'CAMERA PERMISSION NEEDED',
-    description:
-      'Awwcam needs camera access to capture and preview monochrome photographs with real-time darkroom processing. Click the lock or camera icon in your address bar to allow access, or use the Demo Sensor below.',
-    actionLabel: 'TRY AGAIN',
-    iconText: '✕',
-    showAction: true,
+    title: 'Let Awwcam use your camera',
+    description: 'The camera is switched off for this page. Tap the icon next to the web address and allow it.',
+    actionLabel: 'Try again',
   },
   pending: {
-    title: 'CAMERA ACCESS NEEDED',
-    description:
-      'Awwcam needs camera access to capture and preview monochrome photographs with real-time darkroom processing.',
-    actionLabel: 'ENABLE CAMERA',
-    iconText: '●',
-    showAction: true,
+    title: 'Let Awwcam use your camera',
+    description: 'Your browser will ask once. Your photos stay on this device.',
+    actionLabel: 'Turn on the camera',
   },
   'no-camera': {
-    title: 'NO CAMERA DETECTED',
-    description:
-      'We couldn’t find an available camera sensor on this device. Please connect a camera or verify system drivers.',
-    actionLabel: 'RESCAN SENSORS',
-    iconText: 'Ø',
-    showAction: true,
+    title: 'No camera found',
+    description: 'Plug one in, or try the demo to see what the looks do.',
+    actionLabel: 'Look again',
   },
   unavailable: {
-    title: 'CAMERA CURRENTLY IN USE',
-    description:
-      'Another application or browser tab might be using your camera sensor. Close other camera apps and reconnect.',
-    actionLabel: 'RECONNECT CAMERA',
-    iconText: '!',
-    showAction: true,
+    title: 'Another app is using the camera',
+    description: 'Close the other app or tab, then come back here.',
+    actionLabel: 'Reconnect camera',
   },
   unsupported: {
-    title: 'CAMERA NOT SUPPORTED',
-    description:
-      'Your browser does not support standard WebRTC camera video capture. Try opening Awwcam in Chrome, Safari, or Edge.',
-    actionLabel: 'RETRY CONNECTION',
-    iconText: '—',
-    showAction: true,
+    title: 'This browser can’t use the camera',
+    description: 'Open Awwcam in Chrome, Safari or Edge.',
+    actionLabel: 'Try again',
   },
   'switch-failure': {
-    title: 'UNABLE TO SWITCH CAMERA',
-    description:
-      'We couldn’t connect to the requested camera sensor. It might be unplugged, busy, or unsupported.',
-    actionLabel: 'REVERT TO DEFAULT CAMERA',
-    iconText: '⟳',
-    showAction: true,
+    title: 'Couldn’t switch camera',
+    description: 'That camera is unplugged or busy.',
+    actionLabel: 'Use the main camera',
   },
   error: {
-    title: 'CAMERA ENCOUNTERED AN ISSUE',
-    description:
-      'An unexpected problem occurred while streaming from your camera. Try initializing again.',
-    actionLabel: 'TRY AGAIN',
-    iconText: '!',
-    showAction: true,
+    title: 'The camera stopped working',
+    description: 'Try turning it on again.',
+    actionLabel: 'Try again',
   },
 };
 
@@ -87,60 +64,38 @@ export const ErrorState: FC<ErrorStateProps> = ({
   secondaryActionLabel,
   className = '',
 }) => {
-  const config = ERROR_CONFIGS[variant] || ERROR_CONFIGS.error;
+  const config = CONFIGS[variant] ?? CONFIGS.error;
   const isPending = variant === 'pending';
 
   return (
     <div
-      className={`flex flex-col items-center justify-center p-8 text-center space-y-6 max-w-md ${className}`}
+      className={`flex w-full max-w-sm flex-col items-center text-center ${className}`}
       role={isPending ? 'status' : 'alert'}
       aria-live="polite"
     >
-      {/* Visual Badge Indicator */}
-      <div className="relative flex items-center justify-center w-12 h-12 border border-gray-800 bg-gray-950">
-        {isPending ? (
-          <>
-            <div className="absolute inset-0 border border-gray-700 animate-ping opacity-30" />
-            <div className="w-3 h-3 bg-gray-100" />
-          </>
-        ) : (
-          <span className="font-hud text-lg text-gray-300 select-none">
-            {config.iconText}
-          </span>
-        )}
-      </div>
+      <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" className="h-24 w-24 rounded-[28px]" />
+      <h2 className="mt-7 font-display text-2xl font-bold leading-tight text-foreground">{config.title}</h2>
+      <p className="mt-3 text-base leading-relaxed text-gray-300">{customMessage || config.description}</p>
 
-      {/* Human-worded Title and Guidance */}
-      <div className="space-y-2">
-        <h2 className="hud-label text-xl tracking-hud-wide text-gray-100 uppercase">
-          {config.title}
-        </h2>
-        <p className="text-xs text-gray-400 font-sans leading-relaxed">
-          {customMessage || config.description}
-        </p>
-      </div>
-
-      {/* Action Buttons */}
-      <div className="flex flex-col sm:flex-row items-center gap-2.5">
-        {config.showAction && onAction && (
+      <div className="mt-7 flex w-full flex-col gap-3">
+        {onAction && (
           <button
             type="button"
             onClick={onAction}
             data-testid="error-action-btn"
-            className="px-6 py-2.5 bg-gray-100 text-gray-950 font-hud text-sm tracking-hud uppercase font-semibold hover:bg-gray-50 active:bg-gray-200 transition-fade-120 cursor-pointer"
+            className="h-14 w-full cursor-pointer rounded-full bg-accent-deep text-base font-bold text-white outline-none transition-[filter] hover:brightness-110 focus-visible:ring-2 focus-visible:ring-blush focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             {actionLabel || config.actionLabel}
           </button>
         )}
-
         {onSecondaryAction && (
           <button
             type="button"
             onClick={onSecondaryAction}
             data-testid="error-secondary-btn"
-            className="px-5 py-2.5 bg-gray-900 border border-gray-700 text-gray-200 font-hud text-xs tracking-hud uppercase hover:bg-gray-800 hover:text-white transition-fade-120 cursor-pointer"
+            className="h-14 w-full cursor-pointer rounded-full bg-gray-800 text-base font-bold text-foreground outline-none transition-colors hover:bg-gray-700 focus-visible:ring-2 focus-visible:ring-accent"
           >
-            {secondaryActionLabel || 'USE DEMO SENSOR'}
+            {secondaryActionLabel || 'Try the demo'}
           </button>
         )}
       </div>

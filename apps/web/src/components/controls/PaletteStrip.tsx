@@ -480,11 +480,11 @@ export const PaletteStrip: FC<PaletteStripProps> = ({
                   selectPalette(item);
                   centerItem(index, true);
                 }}
-                className={`flex-shrink-0 flex items-center gap-2 py-1.5 px-3 hud-label text-xs tracking-hud uppercase transition-fade-120 transform-gpu cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-gray-300 border ${
-                  isSelected
-                    ? 'text-gray-100 font-bold border-gray-500 bg-gray-900/80 shadow-scrim'
-                    : 'text-gray-400 font-medium border-transparent hover:text-gray-200 hover:border-gray-800'
-                }`}
+                className={`flex-shrink-0 flex items-center gap-2 py-1.5 px-3 text-xs transition-fade-120 transform-gpu cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-gray-300 border ${
+ isSelected
+ ? 'text-gray-100 font-bold border-gray-500 bg-gray-900/80 shadow-scrim'
+ : 'text-gray-400 font-medium border-transparent hover:text-gray-200 hover:border-gray-800'
+ } rounded-xl`}
                 style={{
                   transformOrigin: 'center center',
                   willChange: 'transform, opacity',
@@ -493,8 +493,8 @@ export const PaletteStrip: FC<PaletteStripProps> = ({
                 {/* 3-Stop Live Gradient Swatch */}
                 <span
                   className={`w-4 h-3 rounded-[2px] border border-gray-500/60 flex-shrink-0 inline-block overflow-hidden shadow-inner ${
-                    isCustom ? 'ring-1 ring-accent/80' : ''
-                  }`}
+ isCustom ? 'ring-1 ring-accent/80' : ''
+ }`}
                   style={{
                     background: `linear-gradient(90deg, ${item.shadowHex} 0%, ${item.midtoneHex} 50%, ${item.highlightHex} 100%)`,
                   }}

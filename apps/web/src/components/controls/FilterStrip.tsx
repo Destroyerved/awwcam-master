@@ -457,33 +457,33 @@ export const FilterStrip: FC<FilterStripProps> = ({
       {/* Compact Look Sub-Navigation: PRESETS | PALETTES */}
       <div
         data-testid="look-subnav"
-        className="flex items-center justify-center space-x-1 mb-1 bg-gray-950/80 backdrop-blur-md p-0.5 border border-gray-800 shadow-sm"
+        className="flex items-center justify-center space-x-1 mb-1 bg-gray-950/80 backdrop-blur-md p-0.5 border border-gray-800 shadow-sm rounded-xl"
       >
         <button
           type="button"
           onClick={() => setLookSubTab('presets')}
           data-testid="look-subnav-presets"
           aria-pressed={lookSubTab === 'presets'}
-          className={`px-3 py-0.5 text-[9px] font-mono tracking-hud uppercase transition-colors cursor-pointer ${
-            lookSubTab === 'presets'
-              ? 'bg-gray-100 text-gray-950 font-bold shadow-sm'
-              : 'text-gray-400 hover:text-gray-200'
-          }`}
+          className={`px-3 py-0.5 text-[13px] transition-colors cursor-pointer ${
+ lookSubTab === 'presets'
+ ? 'bg-gray-100 text-gray-950 font-bold shadow-sm'
+ : 'text-gray-400 hover:text-gray-200'
+ }`}
         >
-          LOOKS
+          Looks
         </button>
         <button
           type="button"
           onClick={() => setLookSubTab('palettes')}
           data-testid="look-subnav-palettes"
           aria-pressed={lookSubTab === 'palettes'}
-          className={`px-3 py-0.5 text-[9px] font-mono tracking-hud uppercase transition-colors cursor-pointer ${
-            lookSubTab === 'palettes'
-              ? 'bg-gray-100 text-gray-950 font-bold shadow-sm'
-              : 'text-gray-400 hover:text-gray-200'
-          }`}
+          className={`px-3 py-0.5 text-[13px] transition-colors cursor-pointer ${
+ lookSubTab === 'palettes'
+ ? 'bg-gray-100 text-gray-950 font-bold shadow-sm'
+ : 'text-gray-400 hover:text-gray-200'
+ }`}
         >
-          PALETTES
+          Palettes
         </button>
       </div>
 
@@ -529,15 +529,15 @@ export const FilterStrip: FC<FilterStripProps> = ({
                   data-active={isActive ? 'true' : 'false'}
                   aria-pressed={isActive}
                   className={`relative flex-shrink-0 px-2.5 py-1.5 transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
-                    isActive
-                      ? 'text-gray-50 font-bold'
-                      : 'text-gray-400 hover:text-gray-200 font-medium'
-                  }`}
+ isActive
+ ? 'text-gray-50 font-bold'
+ : 'text-gray-400 hover:text-gray-200 font-medium'
+ }`}
                   style={{
                     willChange: 'transform, opacity',
                   }}
                 >
-                  <span className="hud-label text-sm tracking-hud uppercase">
+                  <span className="text-sm">
                     {filter.label}
                   </span>
 

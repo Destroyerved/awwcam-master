@@ -22,11 +22,9 @@ export const PhotoModeItem: FC<PhotoModeItemProps> = ({
       role="radio"
       aria-checked={isSelected}
       aria-label={`${mode.name}: ${mode.description}`}
-      className={`w-full py-2.5 px-2 flex items-center justify-between border-b transition-all duration-150 cursor-pointer text-left outline-none ${
-        isSelected
-          ? 'bg-neutral-900/90 border-[#E8492A]/60 shadow-sm'
-          : 'border-white/5 bg-black/20 text-gray-400 hover:text-gray-200 hover:border-white/10 hover:bg-neutral-900/30'
-      }`}
+      className={`flex w-full cursor-pointer items-center justify-between rounded-2xl p-2 text-left outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent ${
+ isSelected ? 'bg-gray-800' : 'hover:bg-gray-800/50'
+ }`}
     >
       <div className="flex items-center gap-3 min-w-0 flex-1">
         <PhotoModePreview modeId={mode.id} size="sm" />
@@ -34,20 +32,15 @@ export const PhotoModeItem: FC<PhotoModeItemProps> = ({
         <div className="flex flex-col min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <span
-              className={`font-mono text-[11px] tracking-wider uppercase font-bold truncate ${
-                isSelected ? 'text-[#F5F5F0]' : 'text-gray-300'
-              }`}
+              className={`text-sm font-bold truncate ${
+ isSelected ? 'text-foreground' : 'text-gray-300'
+ }`}
             >
               {mode.name}
             </span>
-            {mode.id === 'none' && (
-              <span className="font-mono text-[8px] text-gray-500 tracking-widest uppercase">
-                (OFF)
-              </span>
-            )}
           </div>
 
-          <p className="font-mono text-[8.5px] text-gray-400 truncate leading-snug">
+          <p className="text-[13px] text-gray-400 leading-snug">
             {mode.description}
           </p>
         </div>
@@ -58,7 +51,7 @@ export const PhotoModeItem: FC<PhotoModeItemProps> = ({
         {isSelected ? (
           <span
             data-testid={`photo-mode-active-${mode.id}`}
-            className="w-2 h-2 rounded-full bg-[#E8492A] shadow-[0_0_8px_#E8492A]"
+            className="w-2 h-2 rounded-full bg-accent"
           />
         ) : (
           <span className="w-1.5 h-1.5 rounded-full bg-neutral-800" />

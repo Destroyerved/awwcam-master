@@ -63,7 +63,7 @@ export const GlobalNav: FC<GlobalNavProps> = ({
       aria-label="Global Navigation"
       className={`fixed top-0 left-0 right-0 z-40 transition-all duration-300 ease-out select-none ${
         isScrolled
-          ? 'py-2 px-3 sm:px-6 bg-[#0A0A0A]/90 backdrop-blur-md border-b border-gray-800/80 shadow-scrim'
+          ? 'py-2 px-3 sm:px-6 bg-background/90 backdrop-blur-md border-b border-gray-800/80 shadow-scrim'
           : 'py-4 sm:py-6 px-4 sm:px-8 bg-transparent'
       } ${className}`}
     >
@@ -80,11 +80,11 @@ export const GlobalNav: FC<GlobalNavProps> = ({
             aria-label="Awwcam Home"
             className="group flex items-center space-x-2 text-left cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-gray-300 py-1"
           >
-            <span className="font-mono text-base sm:text-lg font-black tracking-widest text-[#F5F5F0] group-hover:text-white transition-colors duration-150">
+            <span className="font-mono text-base sm:text-lg font-black tracking-widest text-foreground group-hover:text-white transition-colors duration-150">
               AWWCAM
             </span>
             <span
-              className="inline-block w-1.5 h-1.5 rounded-full bg-[#E8492A] shadow-sm group-hover:scale-125 transition-transform duration-150"
+              className="inline-block w-1.5 h-1.5 rounded-full bg-accent shadow-sm group-hover:scale-125 transition-transform duration-150"
               aria-hidden="true"
             />
           </button>
@@ -130,7 +130,7 @@ export const GlobalNav: FC<GlobalNavProps> = ({
                   {isActive && (
                     <span
                       data-testid={`nav-active-dot-${sec.id}`}
-                      className="w-1.5 h-1.5 rounded-full bg-[#E8492A] animate-pulse"
+                      className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse"
                       aria-hidden="true"
                     />
                   )}
@@ -163,12 +163,12 @@ export const GlobalNav: FC<GlobalNavProps> = ({
             aria-label="Enter Live Camera"
             className={`group px-3 sm:px-4 py-1.5 sm:py-2 min-h-[44px] sm:min-h-[38px] flex items-center space-x-2 font-mono text-xs tracking-hud uppercase border transition-all duration-150 cursor-pointer shadow-scrim outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
               isScrolled
-                ? 'bg-[#F5F5F0] text-[#0A0A0A] border-[#F5F5F0] font-bold hover:bg-white'
-                : 'bg-[#0A0A0A]/85 border-gray-700 text-[#F5F5F0] hover:bg-[#F5F5F0] hover:text-[#0A0A0A] hover:border-[#F5F5F0]'
+                ? 'bg-foreground text-background border-foreground font-bold hover:bg-white'
+                : 'bg-background/85 border-gray-700 text-foreground hover:bg-foreground hover:text-background hover:border-foreground'
             }`}
           >
             <span
-              className="w-2 h-2 rounded-full bg-[#E8492A] group-hover:scale-125 transition-transform duration-150"
+              className="w-2 h-2 rounded-full bg-accent group-hover:scale-125 transition-transform duration-150"
               aria-hidden="true"
             />
             <span className="font-semibold">ENTER CAMERA</span>
@@ -180,7 +180,7 @@ export const GlobalNav: FC<GlobalNavProps> = ({
       {isMobileMenuOpen && (
         <div
           data-testid="mobile-nav-drawer"
-          className="sm:hidden mt-2 pt-2 pb-3 px-3 border-t border-gray-800 bg-[#0A0A0A]/95 backdrop-blur-lg flex flex-col space-y-1.5 animate-fadeIn"
+          className="sm:hidden mt-2 pt-2 pb-3 px-3 border-t border-gray-800 bg-background/95 backdrop-blur-lg flex flex-col space-y-1.5 animate-fadeIn"
         >
           {sections.map((sec) => {
             const isActive = activeSection === sec.id;
@@ -201,7 +201,7 @@ export const GlobalNav: FC<GlobalNavProps> = ({
               >
                 <span className="flex items-center space-x-2">
                   {isActive && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#E8492A]" aria-hidden="true" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-accent" aria-hidden="true" />
                   )}
                   <span>{sec.label}</span>
                 </span>

@@ -91,12 +91,12 @@ describe('ReviewScreen Component', () => {
 
     // Click COMPARE
     const compareBtn = screen.getByTestId('review-compare-btn');
-    expect(compareBtn).toHaveTextContent('COMPARE');
+    expect(compareBtn).toHaveTextContent('Compare');
     fireEvent.click(compareBtn);
 
     // Now BeforeAfterSlider is visible
     expect(screen.getByTestId('before-after-slider')).toBeInTheDocument();
-    expect(compareBtn).toHaveTextContent('SPLIT: ON');
+    expect(compareBtn).toHaveTextContent('Split: on');
 
     // Click COMPARE again to toggle off
     fireEvent.click(compareBtn);
@@ -107,7 +107,7 @@ describe('ReviewScreen Component', () => {
   it('handles RETAKE action: discards image and returns captureStore to idle', () => {
     render(<ReviewScreen />);
 
-    const retakeBtn = screen.getByTestId('review-retake-btn');
+    const retakeBtn = screen.getByTestId('review-top-retake-btn');
     fireEvent.click(retakeBtn);
 
     expect(useCaptureStore.getState().flowState).toBe('idle');
@@ -128,7 +128,7 @@ describe('ReviewScreen Component', () => {
     const onRetake = vi.fn();
     render(<ReviewScreen onRetake={onRetake} />);
 
-    fireEvent.click(screen.getByTestId('review-retake-btn'));
+    fireEvent.click(screen.getByTestId('review-top-retake-btn'));
     expect(onRetake).toHaveBeenCalledTimes(1);
   });
 
@@ -138,7 +138,7 @@ describe('ReviewScreen Component', () => {
     render(<ReviewScreen />);
 
     const downloadBtn = screen.getByTestId('review-download-btn');
-    expect(downloadBtn).toHaveTextContent('DOWNLOAD');
+    expect(downloadBtn).toHaveTextContent('Download');
 
     let clickedAnchor: HTMLAnchorElement | null = null;
     const originalCreateElement = document.createElement.bind(document);
@@ -160,7 +160,7 @@ describe('ReviewScreen Component', () => {
     expect(appendChildSpy).toHaveBeenCalledWith(clickedAnchor);
 
     await waitFor(() => {
-      expect(screen.getByTestId('review-feedback')).toHaveTextContent('IMAGE DOWNLOADED');
+      expect(screen.getByTestId('review-feedback')).toHaveTextContent('Image downloaded');
     });
   });
 
@@ -182,10 +182,10 @@ describe('ReviewScreen Component', () => {
     render(<ReviewScreen />);
 
     const exportBtn = screen.getByTestId('review-download-btn');
-    expect(exportBtn).toHaveTextContent('SAVE');
+    expect(exportBtn).toHaveTextContent('Save');
 
     const galleryBtn = screen.getByTestId('review-save-btn');
-    expect(galleryBtn).toHaveTextContent('GALLERY');
+    expect(galleryBtn).toHaveTextContent('Keep in gallery');
 
     await act(async () => {
       fireEvent.click(exportBtn);
@@ -197,7 +197,7 @@ describe('ReviewScreen Component', () => {
     expect(shareArg.files[0].name).toBe(mockResult.filename);
 
     await waitFor(() => {
-      expect(screen.getByTestId('review-feedback')).toHaveTextContent('PHOTO SAVED');
+      expect(screen.getByTestId('review-feedback')).toHaveTextContent('Photo saved');
     });
   });
 
@@ -226,7 +226,7 @@ describe('ReviewScreen Component', () => {
 
     // First click initiates share
     fireEvent.click(exportBtn);
-    expect(exportBtn).toHaveTextContent('SAVING…');
+    expect(exportBtn).toHaveTextContent('Saving…');
     expect(exportBtn).toBeDisabled();
 
     // Second click during pending state should be blocked
@@ -240,7 +240,7 @@ describe('ReviewScreen Component', () => {
 
     await waitFor(() => {
       expect(exportBtn).not.toBeDisabled();
-      expect(exportBtn).toHaveTextContent('SAVE');
+      expect(exportBtn).toHaveTextContent('Save');
     });
   });
 
@@ -269,7 +269,7 @@ describe('ReviewScreen Component', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByTestId('review-feedback')).toHaveTextContent('SAVED TO GALLERY');
+      expect(screen.getByTestId('review-feedback')).toHaveTextContent('Saved to gallery');
     });
 
     // Verify stored in IndexedDB
@@ -298,7 +298,7 @@ describe('ReviewScreen Component', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByTestId('review-feedback')).toHaveTextContent('STORAGE FULL');
+      expect(screen.getByTestId('review-feedback')).toHaveTextContent('Storage full');
     });
   });
 
@@ -315,7 +315,7 @@ describe('ReviewScreen Component', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByTestId('review-feedback')).toHaveTextContent('SAVE FAILED - TRY AGAIN');
+      expect(screen.getByTestId('review-feedback')).toHaveTextContent('Couldn’t save, try again');
     });
 
     // Capture result is retained on screen
@@ -341,7 +341,7 @@ describe('ReviewScreen Component', () => {
 
     expect(screen.getByTestId('adjustment-panel')).toBeInTheDocument();
     expect(screen.getByTestId('review-edit-canvas')).toBeInTheDocument();
-    expect(screen.getByTestId('review-edit-badge')).toHaveTextContent('EDIT MODE');
+    expect(screen.getByTestId('review-edit-badge')).toHaveTextContent('Edit mode');
     expect(screen.getByTestId('review-confirm-edit-btn')).toBeInTheDocument();
     expect(screen.getByTestId('review-cancel-edit-btn')).toBeInTheDocument();
   });
@@ -362,11 +362,11 @@ describe('ReviewScreen Component', () => {
     render(<ReviewScreen />);
 
     fireEvent.click(screen.getByTestId('review-edit-btn'));
-    expect(screen.getByTestId('review-top-retake-btn')).toHaveTextContent('✕ CANCEL');
+    expect(screen.getByTestId('review-top-retake-btn')).toHaveTextContent('✕ Cancel');
 
     fireEvent.click(screen.getByTestId('review-top-retake-btn'));
     expect(screen.queryByTestId('adjustment-panel')).not.toBeInTheDocument();
-    expect(screen.getByTestId('review-top-retake-btn')).toHaveTextContent('← RETAKE');
+    expect(screen.getByTestId('review-top-retake-btn')).toHaveTextContent('← Retake');
   });
 
   it('re-encodes via toBlob on CONFIRM, updates capture store with new blob, keeps raw frame, and updates reviewed image', async () => {
@@ -391,7 +391,7 @@ describe('ReviewScreen Component', () => {
 
     // Should display feedback and exit edit mode
     await waitFor(() => {
-      expect(screen.getByTestId('review-feedback')).toHaveTextContent('ADJUSTMENTS APPLIED');
+      expect(screen.getByTestId('review-feedback')).toHaveTextContent('Adjustments applied');
     });
     expect(screen.queryByTestId('adjustment-panel')).not.toBeInTheDocument();
     expect(screen.getByTestId('review-image')).toBeInTheDocument();
@@ -434,7 +434,7 @@ describe('ReviewScreen Component', () => {
 
     await waitFor(() => {
       expect(downloadedBlob).toBe(updatedResult!.blob);
-      expect(screen.getByTestId('review-feedback')).toHaveTextContent('IMAGE DOWNLOADED');
+      expect(screen.getByTestId('review-feedback')).toHaveTextContent('Image downloaded');
     });
   });
 
@@ -480,12 +480,12 @@ describe('ReviewScreen Component', () => {
       expect(screen.getByTestId('review-export-frame-btn')).toBeInTheDocument();
       expect(screen.getByTestId('review-export-clean-btn')).toBeInTheDocument();
       expect(screen.getByTestId('review-frame-toggle-btn')).toBeInTheDocument();
-      expect(screen.getByTestId('review-frame-toggle-btn')).toHaveTextContent('FRAME: ON');
+      expect(screen.getByTestId('review-frame-toggle-btn')).toHaveTextContent('Frame: on');
 
       // Toggling frame changes badge and preview src
       const toggleBtn = screen.getByTestId('review-frame-toggle-btn');
       fireEvent.click(toggleBtn);
-      expect(toggleBtn).toHaveTextContent('FRAME: OFF');
+      expect(toggleBtn).toHaveTextContent('Frame: off');
     });
 
     it('downloads framedBlob when clicking Export With Frame and clean blob when clicking Export Without Frame', async () => {
@@ -533,7 +533,7 @@ describe('ReviewScreen Component', () => {
 
       const textureBtn = screen.getByTestId('review-texture-btn');
       expect(textureBtn).toBeInTheDocument();
-      expect(textureBtn).toHaveTextContent('TEXTURE');
+      expect(textureBtn).toHaveTextContent('Texture');
 
       // Click TEXTURE
       fireEvent.click(textureBtn);
@@ -554,11 +554,11 @@ describe('ReviewScreen Component', () => {
       fireEvent.click(screen.getByTestId('preset-grain_35mm'));
 
       const textureBtn = screen.getByTestId('review-texture-btn');
-      expect(textureBtn).toHaveTextContent('TEXTURE [52]');
+      expect(textureBtn).toHaveTextContent('Texture 52');
 
       // Click RESET TEXTURE
       fireEvent.click(screen.getByTestId('texture-reset-btn'));
-      expect(textureBtn).toHaveTextContent('TEXTURE');
+      expect(textureBtn).toHaveTextContent('Texture');
     });
   });
 });

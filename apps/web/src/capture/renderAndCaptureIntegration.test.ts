@@ -234,7 +234,7 @@ describe('Phase 07 — Renderer and Capture Integration', () => {
       expect(result.width).toBe(1920);
       expect(result.height).toBe(1440);
       expect(result.filename).toMatch(/\.jpg$/);
-      expect(result.filename.startsWith('mono-')).toBe(true);
+      expect(result.filename.startsWith('awwcam-')).toBe(true);
     });
 
     it('Combination 2: COOL CCD + NOIR', async () => {

@@ -24,9 +24,9 @@ describe('PermissionGate Component', () => {
     );
 
     expect(screen.queryByTestId('camera-feed')).not.toBeInTheDocument();
-    expect(screen.getByText('CAMERA ACCESS NEEDED')).toBeInTheDocument();
+    expect(screen.getByText('Let Awwcam use your camera')).toBeInTheDocument();
     expect(
-      screen.getByText(/Awwcam needs camera access to capture and preview monochrome photographs/i)
+      screen.getByText(/Your photos stay on this device/i)
     ).toBeInTheDocument();
   });
 
@@ -38,7 +38,7 @@ describe('PermissionGate Component', () => {
     );
 
     expect(screen.queryByTestId('camera-feed')).not.toBeInTheDocument();
-    expect(screen.getByText('CAMERA PERMISSION NEEDED')).toBeInTheDocument();
+    expect(screen.getByText('Let Awwcam use your camera')).toBeInTheDocument();
 
     const retryBtn = screen.getByRole('button', { name: /TRY AGAIN/i });
     expect(retryBtn).toBeInTheDocument();
@@ -53,8 +53,8 @@ describe('PermissionGate Component', () => {
       </PermissionGate>
     );
 
-    expect(screen.getByText('NO CAMERA DETECTED')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /RESCAN SENSORS/i })).toBeInTheDocument();
+    expect(screen.getByText('No camera found')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Look again/i })).toBeInTheDocument();
   });
 
   it('renders camera unavailable UI on unavailable state', () => {
@@ -64,7 +64,7 @@ describe('PermissionGate Component', () => {
       </PermissionGate>
     );
 
-    expect(screen.getByText('CAMERA CURRENTLY IN USE')).toBeInTheDocument();
+    expect(screen.getByText('Another app is using the camera')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /RECONNECT CAMERA/i })).toBeInTheDocument();
   });
 
@@ -75,7 +75,7 @@ describe('PermissionGate Component', () => {
       </PermissionGate>
     );
 
-    expect(screen.getByText('CAMERA NOT SUPPORTED')).toBeInTheDocument();
+    expect(screen.getByText('This browser can’t use the camera')).toBeInTheDocument();
     expect(screen.getByText('WebRTC not supported')).toBeInTheDocument();
   });
 
@@ -86,7 +86,7 @@ describe('PermissionGate Component', () => {
       </PermissionGate>
     );
 
-    expect(screen.getByText('UNABLE TO SWITCH CAMERA')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /REVERT TO DEFAULT CAMERA/i })).toBeInTheDocument();
+    expect(screen.getByText('Couldn’t switch camera')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Use the main camera/i })).toBeInTheDocument();
   });
 });

@@ -25,7 +25,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
     name: 'Square',
     category: 'photo',
     numericRatio: 1.0,
-    description: 'Medium format 6x6 / Hasselblad square proportion',
+    description: 'Works everywhere'
   },
   {
     id: '4:3',
@@ -33,7 +33,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
     name: 'Classic Digicam',
     category: 'photo',
     numericRatio: 4 / 3,
-    description: 'CCD sensor & Four Thirds authentic ratio',
+    description: 'How the first digicams saw the world'
   },
   {
     id: '5:4',
@@ -41,7 +41,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
     name: 'Fine Art',
     category: 'photo',
     numericRatio: 5 / 4,
-    description: 'Large format 8x10 & 4x5 sheet film',
+    description: 'A calm, slightly wide classic'
   },
   {
     id: '3:2',
@@ -49,7 +49,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
     name: 'Photography',
     category: 'photo',
     numericRatio: 3 / 2,
-    description: 'Standard 35mm film & full-frame DSLR capture',
+    description: 'Real 35mm film proportions'
   },
   {
     id: '16:9',
@@ -57,7 +57,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
     name: 'Modern Widescreen',
     category: 'photo',
     numericRatio: 16 / 9,
-    description: '1.78:1 High-definition display & video framing',
+    description: 'Like a TV or laptop screen'
   },
 
   // ── PORTRAIT ──
@@ -67,7 +67,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
     name: 'Portrait Classic',
     category: 'portrait',
     numericRatio: 3 / 4,
-    description: 'Vertical Digicam / Four Thirds portrait framing',
+    description: 'The digicam format, upright'
   },
   {
     id: '2:3',
@@ -75,7 +75,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
     name: 'Vertical Photo',
     category: 'portrait',
     numericRatio: 2 / 3,
-    description: 'Vertical 35mm photography standard',
+    description: 'Real 35mm film, upright'
   },
   {
     id: '4:5',
@@ -83,7 +83,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
     name: 'Social',
     category: 'portrait',
     numericRatio: 4 / 5,
-    description: 'Instagram standard vertical feed crop',
+    description: 'The tall format for feeds'
   },
   {
     id: '9:16',
@@ -91,7 +91,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
     name: 'Full Vertical',
     category: 'portrait',
     numericRatio: 9 / 16,
-    description: 'Modern smartphone screen vertical framing',
+    description: 'Fills a phone screen, made for stories'
   },
 
   // ── CLASSIC CINEMA ──
@@ -101,7 +101,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
     name: 'Academy TV',
     category: 'classic_cinema',
     numericRatio: 1.33,
-    description: 'Standard definition 4:3 broadcast television',
+    description: 'Old TV proportions'
   },
   {
     id: '1.37:1',
@@ -109,7 +109,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
     name: 'Academy',
     category: 'classic_cinema',
     numericRatio: 1.37,
-    description: 'Academy Ratio established by AMPAS in 1932',
+    description: 'The shape of films from 1932'
   },
   {
     id: '1.66:1',
@@ -117,7 +117,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
     name: 'European Widescreen',
     category: 'classic_cinema',
     numericRatio: 1.66,
-    description: 'European theatrical widescreen standard',
+    description: 'Slightly wider European cinema'
   },
   {
     id: '1.85:1',
@@ -125,7 +125,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
     name: 'Flat Cinema',
     category: 'classic_cinema',
     numericRatio: 1.85,
-    description: 'US theatrical standard flat widescreen',
+    description: 'The usual cinema screen'
   },
   {
     id: '2:1',
@@ -133,7 +133,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
     name: 'Univisium',
     category: 'classic_cinema',
     numericRatio: 2.0,
-    description: 'Vittorio Storaro Univisium cinema format',
+    description: 'A quiet, modern cinema shape'
   },
 
   // ── IMAX ──
@@ -144,7 +144,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
     category: 'imax',
     numericRatio: 1.43,
     subtitle: 'Framing preset only',
-    description: '15/70mm IMAX dual-laser full frame framing preset',
+    description: 'The giant IMAX film frame'
   },
   {
     id: '1.90:1',
@@ -153,7 +153,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
     category: 'imax',
     numericRatio: 1.90,
     subtitle: 'Framing preset only',
-    description: 'IMAX Digital xenon & single-laser theatrical framing preset',
+    description: 'The IMAX shape in most cinemas'
   },
 
   // ── WIDE CINEMA ──
@@ -163,7 +163,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
     name: '70mm',
     category: 'wide_cinema',
     numericRatio: 2.20,
-    description: 'Super Panavision 70 & Todd-AO cinema standard',
+    description: 'Big, bright 70mm epics'
   },
   {
     id: '2.35:1',
@@ -171,7 +171,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
     name: 'CinemaScope',
     category: 'wide_cinema',
     numericRatio: 2.35,
-    description: 'Classic 1950s-1970s anamorphic theatrical widescreen',
+    description: 'Wide 1950s cinema'
   },
   {
     id: '2.39:1',
@@ -179,7 +179,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
     name: 'Anamorphic',
     category: 'wide_cinema',
     numericRatio: 2.39,
-    description: 'Modern SMPTE theatrical anamorphic scope',
+    description: 'The wide shape of today’s films'
   },
   {
     id: '2.55:1',
@@ -187,7 +187,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
     name: 'Historical CinemaScope',
     category: 'wide_cinema',
     numericRatio: 2.55,
-    description: 'Original 1953 CinemaScope 4-track magnetic sound ratio',
+    description: 'The first wide cinema format, from 1953'
   },
   {
     id: '2.76:1',
@@ -195,7 +195,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
     name: 'Ultra Panavision',
     category: 'wide_cinema',
     numericRatio: 2.76,
-    description: 'Ultra Panavision 70 (The Hateful Eight / Ben-Hur)',
+    description: 'As wide as cinema ever got'
   },
   {
     id: '3:1',
@@ -203,7 +203,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
     name: 'Panorama',
     category: 'wide_cinema',
     numericRatio: 3.0,
-    description: 'Ultra-wide panoramic strip format',
+    description: 'A long strip for landscapes'
   },
 
   // ── OTHER ──
@@ -212,33 +212,33 @@ export const FORMAT_PRESETS: FormatPreset[] = [
     ratio: 'Original',
     name: 'Camera Feed (Native)',
     category: 'other',
-    description: 'Uncropped camera sensor native field of view',
+    description: 'Everything your camera sees'
   },
   {
     id: 'custom',
     ratio: 'Custom',
     name: 'Custom Dimensions',
     category: 'other',
-    description: 'User-specified width × height pixel frame',
+    description: 'Type your own width and height'
   },
 ];
 
 export const FORMAT_CATEGORIES: FormatCategoryGroup[] = [
   {
     id: 'photo',
-    title: 'PHOTO',
+    title: 'Photo',
     description: 'Classic photographic aspect ratios',
     presets: FORMAT_PRESETS.filter((p) => p.category === 'photo'),
   },
   {
     id: 'portrait',
-    title: 'PORTRAIT',
+    title: 'Portrait',
     description: 'Vertical still and social formats',
     presets: FORMAT_PRESETS.filter((p) => p.category === 'portrait'),
   },
   {
     id: 'classic_cinema',
-    title: 'CLASSIC CINEMA',
+    title: 'Classic cinema',
     description: 'Academy and golden age motion picture standards',
     presets: FORMAT_PRESETS.filter((p) => p.category === 'classic_cinema'),
   },
@@ -250,13 +250,13 @@ export const FORMAT_CATEGORIES: FormatCategoryGroup[] = [
   },
   {
     id: 'wide_cinema',
-    title: 'WIDE CINEMA',
+    title: 'Wide cinema',
     description: 'Anamorphic and ultra-wide cinematic ratios',
     presets: FORMAT_PRESETS.filter((p) => p.category === 'wide_cinema'),
   },
   {
     id: 'other',
-    title: 'OTHER',
+    title: 'Other',
     description: 'Native camera sensor & custom framing',
     presets: FORMAT_PRESETS.filter((p) => p.category === 'other'),
   },
@@ -326,6 +326,16 @@ export function validateCustomDimensions(width: number, height: number): Validat
     numericRatio,
     formattedRatio,
   };
+}
+
+/** The upright twin of the everyday formats, for a phone held upright */
+const UPRIGHT_TWINS: Record<string, string> = { '4:3': '3:4', '3:2': '2:3', '5:4': '4:5', '16:9': '9:16' };
+const LYING_TWINS = Object.fromEntries(Object.entries(UPRIGHT_TWINS).map(([lying, upright]) => [upright, lying]));
+
+/** Turns a format the way the screen is held: 4:3 becomes 3:4 on an upright phone, and back. */
+export function formatForScreen(format: AspectRatio, screen: { width: number; height: number }): AspectRatio {
+  const twins = screen.height > screen.width ? UPRIGHT_TWINS : LYING_TWINS;
+  return twins[format] ?? format;
 }
 
 /**

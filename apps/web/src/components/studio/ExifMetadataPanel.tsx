@@ -1,6 +1,7 @@
 import { useEffect, useState, type FC } from 'react';
 import type { ExifMetadata } from '@awwcam/shared-types';
 import type { PhotoMetadata } from '../../types/gallery';
+import { lookTitle } from '../../digicams/looks';
 import { photoRepository } from '../../storage/photoRepository';
 import { useGalleryStore } from '../../stores/galleryStore';
 
@@ -31,8 +32,8 @@ export const ExifMetadataPanel: FC<ExifMetadataPanelProps> = ({
 
   if (!photo) {
     return (
-      <div className="p-3 border border-white/10 bg-black/40 font-mono text-[9px] text-gray-500 uppercase text-center">
-        SELECT A PHOTO TO VIEW OR EDIT EXIF METADATA
+      <div className="p-3 border border-white/10 bg-black/40 text-xs text-gray-500 text-center rounded-xl">
+        Pick a photo to see its details
       </div>
     );
   }
@@ -59,7 +60,7 @@ export const ExifMetadataPanel: FC<ExifMetadataPanelProps> = ({
     try {
       await photoRepository.updatePhotoMetadata(photo.id, nextExif);
       useGalleryStore.getState().updatePhotoExifInStore(photo.id, nextExif);
-      setSavedMsg('Metadata saved to IndexedDB.');
+      setSavedMsg('Saved');
     } finally {
       setSaving(false);
     }
@@ -68,32 +69,32 @@ export const ExifMetadataPanel: FC<ExifMetadataPanelProps> = ({
   return (
     <div
       data-testid="exif-metadata-panel"
-      className="p-3 border border-white/10 bg-black/50 space-y-3"
+      className="p-3 border border-white/10 bg-black/50 space-y-3 rounded-xl"
     >
       <div className="flex items-center justify-between border-b border-white/10 pb-2">
-        <h4 className="font-mono text-[9.5px] font-bold tracking-widest uppercase text-gray-200">
-          EXIF &amp; METADATA EDITOR
+        <h4 className="text-xs font-bold text-gray-200">
+          About this photo
         </h4>
-        <span className="font-mono text-[8px] text-gray-400">
+        <span className="text-[11px] text-gray-400">
           {photo.width}×{photo.height}
         </span>
       </div>
 
       {/* Camera / Exposure Telemetry */}
-      <div className="grid grid-cols-2 gap-1.5 font-mono text-[8.5px]">
-        <div className="p-1.5 bg-black/40 border border-white/5">
-          <div className="text-gray-500 uppercase">Camera</div>
+      <div className="grid grid-cols-2 gap-1.5 text-xs">
+        <div className="p-1.5 bg-black/40 border border-white/5 rounded-xl">
+          <div className="text-gray-500">Camera</div>
           <div className="text-gray-200 truncate">
-            {[exif.make, exif.model].filter(Boolean).join(' ') || photo.digicamProfile || 'Awwcam'}
+            {[exif.make, exif.model].filter(Boolean).join(' ') || (photo.digicamProfile ? lookTitle(photo.digicamProfile) : 'Awwcam')}
           </div>
         </div>
-        <div className="p-1.5 bg-black/40 border border-white/5">
-          <div className="text-gray-500 uppercase">Lens</div>
-          <div className="text-gray-200 truncate">{exif.lensModel || 'Fixed / Browser'}</div>
+        <div className="p-1.5 bg-black/40 border border-white/5 rounded-xl">
+          <div className="text-gray-500">Lens</div>
+          <div className="text-gray-200 truncate">{exif.lensModel || 'Built in'}</div>
         </div>
-        <div className="p-1.5 bg-black/40 border border-white/5">
-          <div className="text-gray-500 uppercase">Exposure</div>
-          <div className="text-amber-300 truncate">
+        <div className="p-1.5 bg-black/40 border border-white/5 rounded-xl">
+          <div className="text-gray-500">Exposure</div>
+          <div className="text-blush truncate">
             {[
               exif.shutterSpeedDisplay,
               exif.apertureFNumber ? `f/${exif.apertureFNumber}` : null,
@@ -103,8 +104,8 @@ export const ExifMetadataPanel: FC<ExifMetadataPanelProps> = ({
               .join(' · ') || 'Auto'}
           </div>
         </div>
-        <div className="p-1.5 bg-black/40 border border-white/5">
-          <div className="text-gray-500 uppercase">Focal Length</div>
+        <div className="p-1.5 bg-black/40 border border-white/5 rounded-xl">
+          <div className="text-gray-500">Zoom</div>
           <div className="text-gray-200 truncate">
             {exif.focalLengthMm ? `${exif.focalLengthMm}mm` : photo.aspectRatio}
           </div>
@@ -112,15 +113,15 @@ export const ExifMetadataPanel: FC<ExifMetadataPanelProps> = ({
       </div>
 
       {/* GPS Privacy Strip Toggle */}
-      <div className="flex items-center justify-between p-2 border border-white/10 bg-black/40">
+      <div className="flex items-center justify-between p-2 border border-white/10 bg-black/40 rounded-xl">
         <div>
-          <div className="font-mono text-[9px] text-gray-200 font-bold uppercase">
-            GPS PRIVACY STRIP
+          <div className="text-xs text-gray-200 font-bold">
+            Hide my location
           </div>
-          <div className="font-mono text-[8px] text-gray-400">
+          <div className="text-[11px] text-gray-400">
             {exif.hasGpsData
-              ? 'Original contains GPS EXIF — strip before export/sync'
-              : 'Strip location & camera EXIF headers on export'}
+              ? 'This photo knows where it was taken'
+              : 'Removes place and camera details when you export'}
           </div>
         </div>
         <button
@@ -129,53 +130,53 @@ export const ExifMetadataPanel: FC<ExifMetadataPanelProps> = ({
           aria-checked={stripGps}
           onClick={() => onToggleStripGps(!stripGps)}
           data-testid="exif-strip-gps-toggle"
-          className={`px-2 py-1 font-mono text-[8.5px] uppercase font-bold border cursor-pointer ${
-            stripGps
-              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50'
-              : 'bg-neutral-900 text-gray-400 border-white/10'
-          }`}
+          className={`px-2 py-1 text-xs font-bold border cursor-pointer ${
+ stripGps
+ ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50'
+ : 'bg-neutral-900 text-gray-400 border-white/10'
+ } rounded-xl`}
         >
-          {stripGps ? 'STRIP ON' : 'KEEP EXIF'}
+          {stripGps ? 'On' : 'Off'}
         </button>
       </div>
 
       {/* Editable Title, Caption, Tags */}
       <div className="space-y-2">
         <div className="space-y-1">
-          <label className="font-mono text-[8.5px] uppercase text-gray-400">Title</label>
+          <label className="text-xs text-gray-400">Title</label>
           <input
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Untitled frame..."
+            placeholder="Give it a name"
             data-testid="exif-title-input"
-            className="w-full bg-black border border-white/15 px-2 py-1 font-mono text-[10px] text-white outline-none focus:border-[#E8492A]"
+            className="w-full border border-transparent bg-gray-900 px-3 py-2 text-sm text-white outline-none focus:border-accent rounded-xl"
           />
         </div>
 
         <div className="space-y-1">
-          <label className="font-mono text-[8.5px] uppercase text-gray-400">Caption</label>
+          <label className="text-xs text-gray-400">Caption</label>
           <textarea
             rows={2}
             value={caption}
             onChange={(e) => setCaption(e.target.value)}
-            placeholder="Field notes, film stock, lighting..."
+            placeholder="Say something about it"
             data-testid="exif-caption-input"
-            className="w-full bg-black border border-white/15 px-2 py-1 font-mono text-[10px] text-white outline-none focus:border-[#E8492A] resize-none"
+            className="w-full border border-transparent bg-gray-900 px-3 py-2 text-sm text-white outline-none focus:border-accent resize-none rounded-xl"
           />
         </div>
 
         <div className="space-y-1">
-          <label className="font-mono text-[8.5px] uppercase text-gray-400">
-            Tags (comma separated)
+          <label className="text-xs text-gray-400">
+            Tags, with commas between them
           </label>
           <input
             type="text"
             value={tagsText}
             onChange={(e) => setTagsText(e.target.value)}
-            placeholder="street, 35mm, dusk"
+            placeholder="friends, beach, party"
             data-testid="exif-tags-input"
-            className="w-full bg-black border border-white/15 px-2 py-1 font-mono text-[10px] text-white outline-none focus:border-[#E8492A]"
+            className="w-full border border-transparent bg-gray-900 px-3 py-2 text-sm text-white outline-none focus:border-accent rounded-xl"
           />
         </div>
 
@@ -184,13 +185,13 @@ export const ExifMetadataPanel: FC<ExifMetadataPanelProps> = ({
           onClick={() => void handleSaveMetadata()}
           disabled={saving}
           data-testid="exif-save-btn"
-          className="w-full py-1.5 bg-white text-black font-mono text-[9.5px] font-bold uppercase tracking-wider hover:bg-gray-200 cursor-pointer disabled:opacity-50"
+          className="w-full cursor-pointer rounded-full bg-accent-deep py-2.5 text-sm font-bold text-white hover:brightness-110 disabled:opacity-50"
         >
-          {saving ? 'SAVING…' : 'SAVE METADATA'}
+          {saving ? 'Saving…' : 'Save'}
         </button>
 
         {savedMsg && (
-          <p className="font-mono text-[9px] text-emerald-300 text-center">{savedMsg}</p>
+          <p className="text-xs text-emerald-300 text-center">{savedMsg}</p>
         )}
       </div>
     </div>

@@ -214,5 +214,5 @@ export function generateFilename(): string {
   const minutes = pad(now.getMinutes());
   const seconds = pad(now.getSeconds());
 
-  return `mono-${year}-${month}-${day}-${hours}-${minutes}-${seconds}.jpg`;
+  return `awwcam-${year}-${month}-${day}-${hours}-${minutes}-${seconds}.jpg`;
 }

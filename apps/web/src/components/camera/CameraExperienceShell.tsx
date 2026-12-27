@@ -5,12 +5,14 @@ import type { CameraViewHandle } from './CameraView';
 import { CameraTopBar } from '../controls/CameraTopBar';
 import { CameraNavigationRail, type SidebarSection } from '../controls/CameraNavigationRail';
 import { CameraBottomDock } from '../controls/CameraBottomDock';
+import { LookStrip } from '../controls/LookStrip';
 import { CameraSidebarContainer } from '../controls/CameraSidebarContainer';
 import { ZoomControl } from '../controls/ZoomControl';
 import { CaptureModeSwitch } from '../controls/CaptureModeSwitch';
 import { RecordingIndicator } from './RecordingIndicator';
 import { VideoReadySheet } from './VideoReadySheet';
 import { CameraNotice } from './CameraNotice';
+import { DemoNotice } from './DemoNotice';
 import { CameraSettingsSheet } from './CameraSettingsSheet';
 import { stopRecording } from '../../capture/recordingController';
 import { AspectRatioControl, TimerControl, PrimaryImageControls } from '../controls';
@@ -23,7 +25,10 @@ import { AuthSyncModal } from '../auth/AuthSyncModal';
 import { useUIStore, type ActiveSidebar } from '../../stores/uiStore';
 import { useCaptureStore } from '../../stores/captureStore';
 import { useDigicamStore } from '../../stores/digicamStore';
+import { useViewfinderStore } from '../../stores/viewfinderStore';
 import { usePlatformExperience } from '../../hooks/usePlatformExperience';
+import { useViewfinderInsets } from '../../hooks/useViewfinderInsets';
+import { useFormatFollowsScreen } from '../../hooks/useFormatFollowsScreen';
 import { useStudioShortcuts } from '../../hooks/useStudioShortcuts';
 import { CameraFacingMode } from '../../types/camera';
 
@@ -41,6 +46,9 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
   className = '',
 }) => {
   const cameraViewRef = useRef<CameraViewHandle>(null);
+  const deckRef = useRef<HTMLDivElement>(null);
+  const picture = useViewfinderStore((state) => state.picture);
+  useFormatFollowsScreen();
 
   const {
     activePanel,
@@ -65,6 +73,7 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
   const { isDesktopStudio } = usePlatformExperience();
 
   const isGalleryOpen = activePanel === 'gallery';
+  useViewfinderInsets(deckRef, activeSidebar !== 'none');
 
   // Support URL query parameters for direct sidebar QA testing
   useEffect(() => {
@@ -150,9 +159,10 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
 
       <RecordingIndicator />
       <CameraNotice />
+      {hudVisible && activePanel === 'none' && <DemoNotice />}
 
       {/* ── A. TOP HEADER ── */}
-      <CameraTopBar onToggleFacing={onToggleFacing} />
+      <CameraTopBar />
 
       {/* ── B. LEFT VERTICAL NAVIGATION RAIL ── */}
       <CameraNavigationRail
@@ -169,26 +179,36 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
         }}
       />
 
-      {/* ── HARDWARE TRACK CONTROLS + ZOOM + PHOTO/VIDEO SWITCH ── */}
-      <div
-        className="fixed bottom-28 sm:bottom-32 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-1.5 pointer-events-none select-none transition-opacity duration-200"
-        style={{ opacity: hudVisible ? 1 : 0 }}
-      >
-        <HardwareCameraControls stream={stream} />
-        <ZoomControl className="relative pointer-events-auto" />
-        <CaptureModeSwitch className="pointer-events-auto" />
-      </div>
+      {/* ── ZOOM (AND WHAT ELSE THE CAMERA CAN DO), ON THE PICTURE'S LOWER EDGE ── */}
+      {activeSidebar === 'none' && (
+        <div
+          className="fixed z-20 flex -translate-x-1/2 -translate-y-full flex-col items-center gap-2 pb-3 pointer-events-none select-none"
+          style={
+            picture
+              ? { left: picture.left + picture.width / 2, top: picture.top + picture.height }
+              : { left: '50%', top: '70%' }
+          }
+        >
+          <HardwareCameraControls stream={stream} />
+          <ZoomControl className="relative pointer-events-auto" />
+        </div>
+      )}
 
-      {/* ── E. BOTTOM SHOOTING CONTROLS DOCK ── */}
-      <CameraBottomDock
-        videoRef={cameraViewRef}
-        onToggleFacing={onToggleFacing}
-      />
+      {/* ── LOOKS, PHOTO/VIDEO AND THE SHUTTER ── */}
+      <div
+        ref={deckRef}
+        data-testid="camera-deck"
+        className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-3xl flex-col items-center gap-2 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] select-none short:inset-x-auto short:inset-y-0 short:right-0 short:flex-row short:pb-0 short:pt-0 short:pl-2 short:pr-[max(0.75rem,env(safe-area-inset-right))]"
+      >
+        <LookStrip className="short:hidden" />
+        <CaptureModeSwitch className="short:flex-col" />
+        <CameraBottomDock videoRef={cameraViewRef} onToggleFacing={onToggleFacing} />
+      </div>
 
       {/* ── FIRST TIME / DATAMOSH HINTS ── */}
       <div
-        className="fixed bottom-20 sm:bottom-28 left-4 sm:left-12 pointer-events-none z-20 transition-opacity duration-200 max-h-[500px]:hidden"
-        style={{ opacity: hudVisible ? 1 : 0 }}
+        className="fixed inset-x-4 z-20 pointer-events-none transition-opacity duration-200 short:hidden"
+        style={{ opacity: hudVisible ? 1 : 0, top: (picture?.top ?? 64) + 12 }}
       >
         <FirstTimeHint className="mb-2 pointer-events-auto" />
         <DatamoshHint className="pointer-events-auto" />

@@ -58,18 +58,18 @@ export const AdjustSidebar: FC<AdjustSidebarProps> = ({
         aria-label="Image Adjustments"
         data-testid="adjust-sidebar"
         onClick={(e) => e.stopPropagation()}
-        className={`absolute right-0 w-[85vw] max-w-[360px] sm:w-[320px] md:w-[360px] h-full bg-[#0A0A0A]/95 backdrop-blur-2xl border-l border-white/10 text-[#F5F5F0] flex flex-col shadow-2xl z-50 overflow-hidden select-none animate-in slide-in-from-right duration-250 ${className}`}
+        className={`absolute right-0 w-[85vw] max-w-[360px] sm:w-[320px] md:w-[360px] h-full bg-background/95 backdrop-blur-2xl border-l border-white/10 text-foreground flex flex-col shadow-2xl z-50 overflow-hidden select-none animate-in slide-in-from-right duration-250 ${className}`}
       >
         {/* Header */}
         <div className="p-4 border-b border-white/10 flex items-center justify-between shrink-0 bg-black/60">
           <div className="flex items-center gap-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#E8492A]" />
+            <span className="w-1.5 h-1.5 rounded-full bg-accent" />
             <div>
-              <h2 className="font-mono text-xs tracking-widest uppercase font-bold text-[#F5F5F0]">
-                ADJUST
+              <h2 className="text-xs font-bold text-foreground">
+                Adjust
               </h2>
-              <span className="font-mono text-[8px] tracking-widest text-gray-400 uppercase">
-                IMAGE ENGINE
+              <span className="text-xs text-gray-400">
+                Light, color and texture
               </span>
             </div>
           </div>
@@ -79,7 +79,7 @@ export const AdjustSidebar: FC<AdjustSidebarProps> = ({
             onClick={handleClose}
             data-testid="close-adjust-sidebar-btn"
             aria-label="Close Adjustment Sidebar"
-            className="w-7 h-7 flex items-center justify-center font-mono text-xs border border-white/10 rounded-md text-gray-400 hover:text-white hover:border-white/30 hover:bg-white/5 transition-colors cursor-pointer"
+            className="w-7 h-7 flex items-center justify-center text-xs border border-white/10 rounded-lg text-gray-400 hover:text-white hover:border-white/30 hover:bg-white/5 transition-colors cursor-pointer"
           >
             ✕
           </button>

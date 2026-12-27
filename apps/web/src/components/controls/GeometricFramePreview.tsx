@@ -53,10 +53,10 @@ export const GeometricFramePreview: FC<GeometricFramePreviewProps> = ({
       {/* Exact Proportional Geometric Frame */}
       <div
         className={`relative transition-all duration-150 rounded-[1.5px] ${
-          isSelected
-            ? 'border-[1.5px] border-amber-400 bg-amber-400/20 shadow-[0_0_6px_rgba(251,191,36,0.35)]'
-            : 'border border-gray-400/70 bg-white/5 group-hover:border-gray-200 group-hover:bg-white/10'
-        }`}
+ isSelected
+ ? 'border-[1.5px] border-accent bg-accent/20 shadow-[0_0_6px_rgba(251,191,36,0.35)]'
+ : 'border border-gray-400/70 bg-white/5 group-hover:border-gray-200 group-hover:bg-white/10'
+ }`}
         style={{
           width: `${frameW}px`,
           height: `${frameH}px`,
@@ -66,10 +66,10 @@ export const GeometricFramePreview: FC<GeometricFramePreviewProps> = ({
         {frameW >= 18 && frameH >= 12 && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-40">
             <span
-              className={`w-1 h-[1px] ${isSelected ? 'bg-amber-300' : 'bg-gray-400'}`}
+              className={`w-1 h-[1px] ${isSelected ? 'bg-accent' : 'bg-gray-400'}`}
             />
             <span
-              className={`h-1 w-[1px] absolute ${isSelected ? 'bg-amber-300' : 'bg-gray-400'}`}
+              className={`h-1 w-[1px] absolute ${isSelected ? 'bg-accent' : 'bg-gray-400'}`}
             />
           </div>
         )}

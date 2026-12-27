@@ -37,18 +37,18 @@ export const PhotoModeCard: FC<PhotoModeCardProps> = ({
         return (
           <span
             className={`w-2.5 h-2.5 rounded-full border border-dashed flex-shrink-0 ${
-              isActive ? 'border-gray-950' : 'border-gray-500'
-            }`}
+ isActive ? 'border-gray-950' : 'border-gray-500'
+ }`}
           />
         );
       case 'crt':
         return (
           <span
             className={`w-2.5 h-2.5 flex flex-col justify-between p-[1px] border flex-shrink-0 ${
-              isActive ? 'border-gray-950 bg-gray-200' : 'border-gray-700 bg-gray-900'
-            }`}
+ isActive ? 'border-gray-950 bg-gray-200' : 'border-gray-700 bg-gray-900'
+ }`}
           >
-            <span className="w-full h-[1px] bg-cyan-400" />
+            <span className="w-full h-[1px] bg-accent" />
             <span className="w-full h-[1px] bg-magenta-400" />
           </span>
         );
@@ -56,8 +56,8 @@ export const PhotoModeCard: FC<PhotoModeCardProps> = ({
         return (
           <span
             className={`w-2.5 h-2.5 grid grid-cols-2 gap-[1px] p-[1px] border flex-shrink-0 ${
-              isActive ? 'border-gray-950 bg-gray-200' : 'border-gray-700 bg-gray-900'
-            }`}
+ isActive ? 'border-gray-950 bg-gray-200' : 'border-gray-700 bg-gray-900'
+ }`}
           >
             <span className={isActive ? 'bg-black' : 'bg-white'} />
             <span className={isActive ? 'bg-white' : 'bg-black'} />
@@ -73,8 +73,8 @@ export const PhotoModeCard: FC<PhotoModeCardProps> = ({
         return (
           <span
             className={`w-2.5 h-2.5 flex flex-col justify-between p-[1px] border flex-shrink-0 ${
-              isActive ? 'border-gray-950 bg-[#F5F2EB]' : 'border-gray-700 bg-[#E8E4D9]'
-            }`}
+ isActive ? 'border-gray-950 bg-[#F5F2EB]' : 'border-gray-700 bg-[#E8E4D9]'
+ }`}
           >
             <span className="w-full h-[1px] bg-gray-900" />
             <span className="w-2/3 h-[1px] bg-gray-900" />
@@ -88,8 +88,8 @@ export const PhotoModeCard: FC<PhotoModeCardProps> = ({
         return (
           <span
             className={`w-2.5 h-2.5 flex items-center justify-center border flex-shrink-0 ${
-              isActive ? 'border-gray-950' : 'border-accent'
-            }`}
+ isActive ? 'border-gray-950' : 'border-accent'
+ }`}
           >
             <span className={`w-1 h-1 ${isActive ? 'bg-gray-950' : 'bg-accent'}`} />
           </span>
@@ -98,15 +98,15 @@ export const PhotoModeCard: FC<PhotoModeCardProps> = ({
         return (
           <span className="w-2.5 h-2.5 flex flex-col justify-center space-y-[1px] border border-gray-700 flex-shrink-0">
             <span className="w-full h-[1px] bg-purple-500" />
-            <span className="w-full h-[1px] bg-cyan-400" />
+            <span className="w-full h-[1px] bg-accent" />
           </span>
         );
       default:
         return (
           <span
             className={`w-2.5 h-2.5 border flex-shrink-0 ${
-              isActive ? 'border-gray-950' : 'border-gray-700'
-            }`}
+ isActive ? 'border-gray-950' : 'border-gray-700'
+ }`}
           />
         );
     }
@@ -129,19 +129,19 @@ export const PhotoModeCard: FC<PhotoModeCardProps> = ({
       onFocus={() => onFocus?.(mode)}
       onBlur={() => onBlur?.()}
       className={`group relative flex items-center space-x-1.5 px-2.5 sm:px-3 py-1.5 min-h-[34px] sm:min-h-[36px] select-none border transition-all duration-150 cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-gray-300 whitespace-nowrap ${
-        isActive
-          ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold shadow-sm'
-          : 'bg-gray-950/85 text-gray-400 border-gray-800 hover:text-gray-100 hover:border-gray-600 hover:bg-gray-900/90'
-      } ${className}`}
+ isActive
+ ? 'bg-gray-100 text-gray-950 border-gray-100 font-bold shadow-sm'
+ : 'bg-gray-950/85 text-gray-400 border-gray-800 hover:text-gray-100 hover:border-gray-600 hover:bg-gray-900/90'
+ } ${className} rounded-xl`}
     >
       {/* Micro Visual Preview Motif */}
       {renderVisualMotif()}
 
       {/* Mode Label with Sharp Bracket Treatment for Active State */}
-      <span className="hud-label text-[10px] sm:text-[11px] tracking-hud uppercase font-bold flex items-center">
-        {isActive && <span className="opacity-40 font-mono text-[9px] mr-0.5" aria-hidden="true">[</span>}
+      <span className="text-[13px] sm:text-xs font-bold flex items-center">
+        {isActive && <span className="opacity-40 text-[13px] mr-0.5" aria-hidden="true">[</span>}
         <span>{displayLabel}</span>
-        {isActive && <span className="opacity-40 font-mono text-[9px] ml-0.5" aria-hidden="true">]</span>}
+        {isActive && <span className="opacity-40 text-[13px] ml-0.5" aria-hidden="true">]</span>}
       </span>
 
       {/* Active Dot / Indicator */}

@@ -37,7 +37,7 @@ describe('Darkroom Tints Registry', () => {
   it('configures NEUTRAL tone with shadowColor #0A0A0A and highlightColor #F5F5F0', () => {
     const neutral = getTintById('neutral');
     expect(neutral.id).toBe('neutral');
-    expect(neutral.label).toBe('NEUTRAL');
+    expect(neutral.label).toBe('Neutral');
     expect(neutral.shadowHex).toBe('#0A0A0A');
     expect(neutral.highlightHex).toBe('#F5F5F0');
     expect(neutral.shadowColor).toEqual(hexToRgbNormalized('#0A0A0A'));
@@ -114,7 +114,7 @@ describe('Darkroom Tints Registry', () => {
   it('procedurally derives sensible shadow and highlight HSL for Custom tint defaults', () => {
     const custom = createCustomTintDefinition(DEFAULT_CUSTOM_TINT); // hue 35, depth 50, warmth 50
     expect(custom.id).toBe('custom');
-    expect(custom.label).toBe('CUSTOM');
+    expect(custom.label).toBe('Custom');
     expect(custom.shadowHex).toMatch(/^#[0-9A-F]{6}$/);
     expect(custom.highlightHex).toMatch(/^#[0-9A-F]{6}$/);
 
@@ -169,13 +169,13 @@ describe('Darkroom Tints Registry', () => {
 
   it('resolves tint by id, including custom tint with provided custom parameters', () => {
     expect(getTintById('SEPIA').id).toBe('sepia');
-    expect(getTintById('van-dyke').label).toBe('VAN DYKE');
-    expect(getTintById('cyanotype').label).toBe('CYANOTYPE');
+    expect(getTintById('van-dyke').label).toBe('Van Dyke');
+    expect(getTintById('cyanotype').label).toBe('Cyanotype');
     expect(getTintById('non-existent-id').id).toBe(DEFAULT_TINT_ID);
 
     const customRes = getTintById('custom', { hue: 180, depth: 60, warmth: 40 });
     expect(customRes.id).toBe('custom');
-    expect(customRes.label).toBe('CUSTOM');
+    expect(customRes.label).toBe('Custom');
   });
 
   it('renders genuine single-hue duotone colors at black point (L=0) and white point (L=1)', () => {
@@ -239,7 +239,7 @@ describe('3-Way Color Balance Palette Registry', () => {
   it('configures NONE with neutral pass-through colors', () => {
     const none = getPaletteById('none');
     expect(none.id).toBe('none');
-    expect(none.label).toBe('NONE');
+    expect(none.label).toBe('None');
     expect(none.shadowHex).toBe('#000000');
     expect(none.midtoneHex).toBe('#808080');
     expect(none.highlightHex).toBe('#FFFFFF');
@@ -251,7 +251,7 @@ describe('3-Way Color Balance Palette Registry', () => {
   it('configures CYBERPUNK with teal shadows, magenta mids, and cyan highlights', () => {
     const cp = getPaletteById('cyberpunk');
     expect(cp.id).toBe('cyberpunk');
-    expect(cp.label).toBe('CYBERPUNK');
+    expect(cp.label).toBe('Cyberpunk');
     expect(cp.shadowHex).toBe('#003B46');
     expect(cp.midtoneHex).toBe('#8C1D6B');
     expect(cp.highlightHex).toBe('#00F0FF');
@@ -322,7 +322,7 @@ describe('3-Way Color Balance Palette Registry', () => {
     });
 
     expect(custom.id).toBe(CUSTOM_PALETTE_ID);
-    expect(custom.label).toBe('CUSTOM PALETTE');
+    expect(custom.label).toBe('Custom palette');
     expect(custom.shadowHex).toMatch(/^#[0-9A-F]{6}$/);
     expect(custom.midtoneHex).toMatch(/^#[0-9A-F]{6}$/);
     expect(custom.highlightHex).toMatch(/^#[0-9A-F]{6}$/);
@@ -337,8 +337,8 @@ describe('3-Way Color Balance Palette Registry', () => {
   });
 
   it('resolves palettes by id and falls back safely to default', () => {
-    expect(getPaletteById('golden-hour').label).toBe('GOLDEN HOUR');
-    expect(getPaletteById('TEAL-AND-ORANGE').label).toBe('TEAL & ORANGE');
+    expect(getPaletteById('golden-hour').label).toBe('Golden hour');
+    expect(getPaletteById('TEAL-AND-ORANGE').label).toBe('Teal & orange');
     expect(getPaletteById('invalid-palette').id).toBe(DEFAULT_PALETTE_ID);
 
     const customRes = getPaletteById('custom-palette', {

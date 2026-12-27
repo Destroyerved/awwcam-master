@@ -22,11 +22,11 @@ export const PhotoModeStatus: FC<PhotoModeStatusProps> = ({ className = '', onCl
       onClick={onClick}
       data-testid="active-mode-indicator"
       aria-label={`Active Photo Mode: ${mode.name}`}
-      className={`px-2.5 py-1 bg-black/80 border border-[#E8492A]/50 hover:border-[#E8492A] text-[#F5F5F0] font-mono text-[9px] sm:text-[10px] tracking-hud uppercase flex items-center gap-1.5 shadow-sm transition-all cursor-pointer ${className}`}
+      className={`px-2.5 py-1 bg-black/80 border border-accent/50 hover:border-accent text-foreground text-[13px] sm:text-[13px] flex items-center gap-1.5 shadow-sm transition-all cursor-pointer ${className} rounded-xl`}
     >
-      <span className="w-1.5 h-1.5 rounded-full bg-[#E8492A] animate-pulse" />
-      <span className="text-gray-400">MODE ·</span>
-      <span className="font-bold text-[#F5F5F0]">{mode.shortLabel || mode.name}</span>
+      <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
+      <span className="text-gray-400">Mode ·</span>
+      <span className="font-bold text-foreground">{mode.shortLabel || mode.name}</span>
     </button>
   );
 };

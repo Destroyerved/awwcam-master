@@ -48,26 +48,26 @@ export const CameraSidebarContainer: FC<CameraSidebarContainerProps> = ({
 
   if (activeSidebar === 'none') return null;
 
-  let title = 'CAMERA CONTROLS';
+  let title = 'Camera controls';
   let badge = '';
   if (activeSidebar === 'digicam') {
-    title = 'DIGICAM';
-    badge = 'CAMERA COLLECTION';
+    title = 'Looks';
+    badge = 'Digicams and film';
   } else if (activeSidebar === 'filters') {
-    title = 'FILTERS';
-    badge = 'PREDEFINED LOOKS';
+    title = 'Filters';
+    badge = 'Black and white, tints and duotones';
   } else if (activeSidebar === 'photo-mode') {
-    title = 'PHOTO MODE';
-    badge = isModeActive ? `[${activeMode?.shortLabel || activeMode?.name}]` : 'OPTICAL SENSORS';
+    title = 'Effects';
+    badge = activeMode ? `${activeMode.name} is on` : 'Night vision, CRT and more';
   } else if (activeSidebar === 'adjust') {
-    title = 'ADJUST';
-    badge = 'IMAGE ENGINE';
+    title = 'Adjust';
+    badge = 'Light, color and texture';
   } else if (activeSidebar === 'frames') {
-    title = 'FRAMES & GUIDES';
-    badge = 'VIEWFINDER SYSTEM';
+    title = 'Frames & guides';
+    badge = 'Borders, grids and guides';
   } else if (activeSidebar === 'gallery') {
-    title = 'GALLERY';
-    badge = 'DARKROOM ARCHIVE';
+    title = 'Gallery';
+    badge = 'Your photos';
   }
 
   return (
@@ -91,23 +91,16 @@ export const CameraSidebarContainer: FC<CameraSidebarContainerProps> = ({
           ? 'gallery-sidebar'
           : 'camera-sidebar-container'
       }
-      className={`fixed z-40 bg-black/85 backdrop-blur-2xl text-[#F5F5F0] flex flex-col shadow-2xl pointer-events-auto select-none max-sm:bottom-0 max-sm:inset-x-0 max-sm:top-auto max-sm:w-full max-sm:max-w-none max-sm:max-h-[58vh] max-sm:rounded-t-2xl max-sm:border-t max-sm:border-l-0 max-sm:border-white/15 max-sm:animate-in max-sm:slide-in-from-bottom max-sm:landscape:top-0 max-sm:landscape:bottom-0 max-sm:landscape:right-0 max-sm:landscape:left-auto max-sm:landscape:w-[280px] max-sm:landscape:max-h-none max-sm:landscape:rounded-none max-sm:landscape:border-l max-sm:landscape:border-t-0 max-sm:landscape:slide-in-from-right sm:top-0 sm:bottom-0 sm:right-0 sm:left-auto sm:w-[320px] md:w-[340px] lg:w-[360px] sm:max-h-none sm:rounded-none sm:border-l sm:border-t-0 sm:border-white/10 sm:animate-in sm:slide-in-from-right duration-250 ${className}`}
+      className={`fixed z-40 bg-surface text-foreground flex flex-col shadow-2xl pointer-events-auto select-none max-sm:bottom-0 max-sm:inset-x-0 max-sm:top-auto max-sm:w-full max-sm:max-w-none max-sm:max-h-[58vh] max-sm:rounded-t-3xl max-sm:animate-in max-sm:slide-in-from-bottom max-sm:landscape:top-0 max-sm:landscape:bottom-0 max-sm:landscape:right-0 max-sm:landscape:left-auto max-sm:landscape:w-[280px] max-sm:landscape:max-h-none max-sm:landscape: max-sm:landscape:slide-in-from-right sm:top-0 sm:bottom-0 sm:right-0 sm:left-auto sm:w-[320px] md:w-[340px] lg:w-[360px] sm:max-h-none sm: sm:animate-in sm:slide-in-from-right duration-250 ${className}`}
     >
       {/* Mobile Sheet Grab Handle */}
       <div className="sm:hidden landscape:hidden w-10 h-1 bg-white/25 rounded-full mx-auto mt-2 -mb-1 shrink-0" aria-hidden="true" />
 
       {/* ── SIDEBAR HEADER ── */}
-      <div className="p-4 border-b border-white/10 flex items-center justify-between shrink-0 bg-black/40">
-        <div className="flex items-center gap-2">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#E8492A]" />
-          <div>
-            <h2 className="font-mono text-xs tracking-widest uppercase font-bold text-[#F5F5F0]">
-              {title}
-            </h2>
-            <span className="font-mono text-[8px] tracking-widest text-gray-400 uppercase">
-              {badge}
-            </span>
-          </div>
+      <div className="flex shrink-0 items-center justify-between py-3 pl-5 pr-3">
+        <div>
+          <h2 className="font-display text-lg font-bold leading-tight text-foreground">{title}</h2>
+          <p className="mt-0.5 text-[13px] text-gray-400">{badge}</p>
         </div>
 
         <button
@@ -124,8 +117,8 @@ export const CameraSidebarContainer: FC<CameraSidebarContainerProps> = ({
               ? 'close-adjust-sidebar-btn'
               : 'close-gallery-sidebar-btn'
           }
-          aria-label="Close Sidebar"
-          className="w-7 h-7 flex items-center justify-center font-mono text-xs border border-white/10 rounded-md text-gray-400 hover:text-white hover:border-white/30 hover:bg-white/5 transition-colors cursor-pointer"
+          aria-label="Close"
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-800 text-sm text-gray-300 outline-none transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
         >
           ✕
         </button>
@@ -136,10 +129,6 @@ export const CameraSidebarContainer: FC<CameraSidebarContainerProps> = ({
         {/* ── SECTION 1: DIGICAM PROFILES ── */}
         {activeSidebar === 'digicam' && (
           <div data-testid="sidebar-digicam-view" className="space-y-3">
-            <p className="font-mono text-[9px] text-gray-400 leading-relaxed border-b border-white/5 pb-2">
-              Early-2000s CCD color science &amp; 18 film stocks with halation, bloom, fade and light leaks.
-            </p>
-
             <DigicamCollectionList />
           </div>
         )}
@@ -154,10 +143,6 @@ export const CameraSidebarContainer: FC<CameraSidebarContainerProps> = ({
         {/* ── SECTION 2: PHOTO MODES ── */}
         {activeSidebar === 'photo-mode' && (
           <div data-testid="sidebar-photo-mode-view" className="space-y-4">
-            <p className="font-mono text-[9px] text-gray-400 leading-relaxed border-b border-white/5 pb-2">
-              Optical engine simulation and computer vision processing. Operates independently from Digicam, Look, Palette, and Tone.
-            </p>
-
             {/* Mode Selector Carousel/List */}
             <PhotoModeList />
 

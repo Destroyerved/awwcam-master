@@ -24,8 +24,8 @@ export const FilmSimulationPanel: FC<FilmSimulationPanelProps> = ({ onRecipeChan
     <div data-testid="studio-film-simulation-panel" className="space-y-4">
       {/* 1. Film & CCD Catalog (All 18 profiles, 8 categories, favorites, custom variations) */}
       <div className="space-y-2">
-        <h4 className="font-mono text-[9.5px] font-bold tracking-widest uppercase text-gray-300 border-b border-white/10 pb-1.5">
-          FILM &amp; CCD STOCKS
+        <h4 className="text-xs font-bold text-gray-300 border-b border-white/10 pb-1.5">
+          Film &amp; CCD stocks
         </h4>
         <DigicamCollectionList compact />
       </div>
@@ -33,8 +33,8 @@ export const FilmSimulationPanel: FC<FilmSimulationPanelProps> = ({ onRecipeChan
       {/* 2. Exposure & Color Grading Sliders */}
       <div className="space-y-2.5 border-t border-white/10 pt-3">
         <div className="flex items-center justify-between">
-          <h4 className="font-mono text-[9.5px] font-bold tracking-widest uppercase text-gray-300">
-            EXPOSURE &amp; TONE GRADING
+          <h4 className="text-xs font-bold text-gray-300">
+            Exposure &amp; tone grading
           </h4>
           <button
             type="button"
@@ -42,9 +42,9 @@ export const FilmSimulationPanel: FC<FilmSimulationPanelProps> = ({ onRecipeChan
               resetAdjustments();
               onRecipeChanged?.();
             }}
-            className="font-mono text-[8.5px] uppercase text-gray-400 hover:text-white border border-white/10 px-1.5 py-0.5 cursor-pointer"
+            className="text-xs text-gray-400 hover:text-white border border-white/10 px-1.5 py-0.5 cursor-pointer rounded-xl"
           >
-            RESET
+            Reset
           </button>
         </div>
 
@@ -58,11 +58,11 @@ export const FilmSimulationPanel: FC<FilmSimulationPanelProps> = ({ onRecipeChan
                 setActiveFilterId(f.id, true);
                 onRecipeChanged?.();
               }}
-              className={`px-2 py-0.5 font-mono text-[8px] uppercase border whitespace-nowrap cursor-pointer ${
-                activeFilterId === f.id
-                  ? 'bg-white text-black border-white font-bold'
-                  : 'bg-black/40 text-gray-400 border-white/10 hover:text-white'
-              }`}
+              className={`px-2 py-0.5 text-[11px] border whitespace-nowrap cursor-pointer ${
+ activeFilterId === f.id
+ ? 'bg-white text-black border-white font-bold'
+ : 'bg-black/40 text-gray-400 border-white/10 hover:text-white'
+ } rounded-xl`}
             >
               {f.label}
             </button>
@@ -167,8 +167,8 @@ export const FilmSimulationPanel: FC<FilmSimulationPanelProps> = ({ onRecipeChan
         />
 
         {/* Quick Color Treatment Switch */}
-        <div className="pt-1 flex items-center justify-between gap-2 font-mono text-[9px]">
-          <span className="text-gray-400 uppercase">COLOR TREATMENT</span>
+        <div className="pt-1 flex items-center justify-between gap-2 text-xs">
+          <span className="text-gray-400">Color treatment</span>
           <div className="flex items-center gap-1">
             {(['none', 'monochrome', 'duotone'] as const).map((t) => (
               <button
@@ -178,11 +178,11 @@ export const FilmSimulationPanel: FC<FilmSimulationPanelProps> = ({ onRecipeChan
                   setActiveColorTreatment(t);
                   onRecipeChanged?.();
                 }}
-                className={`px-1.5 py-0.5 uppercase border cursor-pointer text-[8px] ${
-                  activeColorTreatment === t
-                    ? 'bg-[#E8492A] text-white border-[#E8492A] font-bold'
-                    : 'border-white/10 text-gray-400 hover:text-white'
-                }`}
+                className={`px-1.5 py-0.5 border cursor-pointer text-[11px] ${
+ activeColorTreatment === t
+ ? 'bg-accent-deep text-white border-accent-deep font-bold'
+ : 'border-white/10 text-gray-400 hover:text-white'
+ } rounded-xl`}
               >
                 {t}
               </button>
@@ -214,9 +214,9 @@ const StudioSlider: FC<StudioSliderProps> = ({
   onChange,
 }) => (
   <div className="space-y-1">
-    <div className="flex items-center justify-between font-mono text-[9px]">
-      <span className="text-gray-400 uppercase tracking-wider">{label}</span>
-      <span className="text-[#E8492A] tabular-nums font-bold">{display}</span>
+    <div className="flex items-center justify-between text-xs">
+      <span className="text-gray-400">{label}</span>
+      <span className="text-accent tabular-nums font-bold">{display}</span>
     </div>
     <input
       type="range"
@@ -226,7 +226,7 @@ const StudioSlider: FC<StudioSliderProps> = ({
       value={value}
       onChange={(e) => onChange(parseFloat(e.target.value))}
       aria-label={label}
-      className="w-full h-1 bg-neutral-800 rounded appearance-none cursor-pointer accent-[#E8492A]"
+      className="w-full cursor-pointer h-7"
     />
   </div>
 );

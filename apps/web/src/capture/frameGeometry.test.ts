@@ -15,6 +15,23 @@ const SCREENS = [
 ];
 
 describe('computeViewfinderLayout', () => {
+  it('keeps every format clear of the controls', () => {
+    const insets = { top: 60, right: 0, bottom: 250, left: 0 };
+    for (const format of FORMATS) {
+      const { feed, frame } = computeViewfinderLayout(PHONE, PORTRAIT_FEED, format, undefined, insets)!;
+      for (const box of [feed, frame!]) {
+        expect(box.top, format).toBeGreaterThanOrEqual(insets.top);
+        expect(box.top + box.height, format).toBeLessThanOrEqual(PHONE.height - insets.bottom);
+      }
+      expect(frame!.top + frame!.height + frame!.bottom, format).toBe(PHONE.height);
+    }
+  });
+
+  it('shows nothing when the controls leave no room', () => {
+    const insets = { top: 400, right: 0, bottom: 500, left: 0 };
+    expect(computeViewfinderLayout(PHONE, PORTRAIT_FEED, '1:1', undefined, insets)).toBeNull();
+  });
+
   for (const { name, viewport, video } of SCREENS) {
     it(`shows every format whole and in the shape of the photo on a ${name}`, () => {
       for (const format of FORMATS) {

@@ -19,6 +19,8 @@ import {
 import { CameraFacingMode } from '../../types/camera';
 import { useCaptureStore } from '../../stores/captureStore';
 import { useDigicamStore } from '../../stores/digicamStore';
+import { useViewfinderStore } from '../../stores/viewfinderStore';
+import { favoritesFirst, lookName } from '../../digicams/looks';
 import { useUIStore } from '../../stores/uiStore';
 import { ALL_FILM_PROFILES } from '../../digicams/registry';
 import {
@@ -46,6 +48,7 @@ export const CameraViewport = forwardRef<CameraViewHandle, CameraViewportProps>(
     const activeDigicamId = useDigicamStore((state) => state.activeDigicamId);
     const setActiveDigicamId = useDigicamStore((state) => state.setActiveDigicamId);
     const customProfiles = useDigicamStore((state) => state.customProfiles);
+    const favoriteIds = useDigicamStore((state) => state.favoriteProfileIds);
     const activeSidebar = useUIStore((state) => state.activeSidebar);
     const activePanel = useUIStore((state) => state.activePanel);
     const mirrorSelfies = useCameraStore((state) => state.mirrorSelfies);
@@ -65,7 +68,10 @@ export const CameraViewport = forwardRef<CameraViewHandle, CameraViewportProps>(
     // The video element exists from the first render on, but refs are only set after it.
     const [videoElement, setVideoElement] = useState<HTMLVideoElement | null>(null);
     useEffect(() => setVideoElement(localRef.current?.getVideoElement?.() ?? null), []);
-    const feed = useViewfinderLayout(videoElement)?.feed;
+    const layout = useViewfinderLayout(videoElement);
+    const feed = layout?.feed;
+    const setPicture = useViewfinderStore((state) => state.setPicture);
+    useEffect(() => setPicture(layout?.frame ?? layout?.feed ?? null), [layout, setPicture]);
 
     useEffect(() => {
       return () => {
@@ -81,14 +87,15 @@ export const CameraViewport = forwardRef<CameraViewHandle, CameraViewportProps>(
     };
 
     const cycleFilmProfile = (delta: 1 | -1) => {
-      const list = [...ALL_FILM_PROFILES, ...customProfiles];
+      // The same order as the strip of looks below the picture
+      const list = favoritesFirst([...ALL_FILM_PROFILES, ...customProfiles], favoriteIds);
       if (list.length === 0) return;
       const idx = list.findIndex((p) => p.id === activeDigicamId);
       const nextIdx =
         idx < 0 ? 0 : (idx + delta + list.length) % list.length;
       const next = list[nextIdx];
       setActiveDigicamId(next.id);
-      showBadgeToast(next.title || next.name);
+      showBadgeToast(lookName(next));
     };
 
     const handleTouchStart = (e: ReactTouchEvent<HTMLDivElement>) => {
@@ -204,7 +211,7 @@ export const CameraViewport = forwardRef<CameraViewHandle, CameraViewportProps>(
 
     return (
       <div
-        className={`camera-viewport-fullscreen w-full h-full pointer-events-auto select-none z-0 ${className}`}
+        className={`camera-viewport-fullscreen w-full h-full pointer-events-auto select-none z-0 bg-background ${className}`}
         style={{
           position: 'fixed',
           inset: 0,
@@ -213,7 +220,6 @@ export const CameraViewport = forwardRef<CameraViewHandle, CameraViewportProps>(
           margin: 0,
           padding: 0,
           overflow: 'hidden',
-          backgroundColor: '#0A0A0A',
         }}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
@@ -245,24 +251,26 @@ export const CameraViewport = forwardRef<CameraViewHandle, CameraViewportProps>(
         {focusReticle && (
           <div
             data-testid="tap-focus-reticle"
-            className="absolute w-14 h-14 -translate-x-1/2 -translate-y-1/2 pointer-events-none border border-amber-400/90 shadow-[0_0_12px_rgba(251,191,36,0.35)] animate-in zoom-in-75 duration-150 z-20"
+            className="absolute w-14 h-14 -translate-x-1/2 -translate-y-1/2 pointer-events-none border border-accent shadow-[0_0_12px_rgba(251,191,36,0.35)] animate-in zoom-in-75 duration-150 z-20"
             style={{ left: focusReticle.x, top: focusReticle.y }}
             aria-hidden="true"
           >
-            <span className="absolute -top-0.5 -left-0.5 w-2 h-2 border-t-2 border-l-2 border-amber-300" />
-            <span className="absolute -top-0.5 -right-0.5 w-2 h-2 border-t-2 border-r-2 border-amber-300" />
-            <span className="absolute -bottom-0.5 -left-0.5 w-2 h-2 border-b-2 border-l-2 border-amber-300" />
-            <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 border-b-2 border-r-2 border-amber-300" />
+            <span className="absolute -top-0.5 -left-0.5 w-2 h-2 border-t-2 border-l-2 border-accent" />
+            <span className="absolute -top-0.5 -right-0.5 w-2 h-2 border-t-2 border-r-2 border-accent" />
+            <span className="absolute -bottom-0.5 -left-0.5 w-2 h-2 border-b-2 border-l-2 border-accent" />
+            <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 border-b-2 border-r-2 border-accent" />
           </div>
         )}
 
-        {/* Touch swipe profile / pinch-zoom feedback toast */}
+        {/* Name of the look you swiped to, or how far you zoomed in */}
         {(swipeBadge || zoomFeedback) && (
           <div
             data-testid="viewport-gesture-badge"
-            className="fixed top-20 left-1/2 -translate-x-1/2 px-3 py-1 bg-black/80 border border-white/15 backdrop-blur-md font-mono text-[10px] tracking-widest uppercase text-[#F5F5F0] z-20 pointer-events-none"
+            role="status"
+            className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap font-display text-2xl font-bold text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]"
+            style={{ left: feed ? feed.left + feed.width / 2 : '50%', top: feed ? feed.top + feed.height / 2 : '40%' }}
           >
-            {zoomFeedback ? `OPTICAL ZOOM · ${zoomFeedback}` : swipeBadge}
+            {zoomFeedback ?? swipeBadge}
           </div>
         )}
       </div>

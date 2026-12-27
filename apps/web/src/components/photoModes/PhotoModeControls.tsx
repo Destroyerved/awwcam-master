@@ -188,34 +188,34 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
       className={`space-y-4 pt-3 border-t border-gray-800 ${className}`}
     >
       <div className="flex items-center justify-between border-b border-gray-800/80 pb-2">
-        <span className="font-mono text-[10px] tracking-hud uppercase text-[#E8492A] font-bold">
+        <span className="text-[13px] text-accent font-bold">
           {mode.name} PARAMETERS
         </span>
         <button
           type="button"
           onClick={handleReset}
           data-testid="reset-photo-mode-params-btn"
-          className="font-mono text-[9px] text-gray-400 hover:text-white uppercase tracking-widest border border-gray-800 px-2 py-0.5 hover:border-gray-600 transition-colors cursor-pointer"
+          className="text-[13px] text-gray-400 hover:text-white border border-gray-800 px-2 py-0.5 hover:border-gray-600 transition-colors cursor-pointer rounded-xl"
         >
-          <span data-testid="mode-reset-btn">RESET</span>
+          <span data-testid="mode-reset-btn">Reset</span>
         </button>
       </div>
 
       {/* ── 1. CRT CONTROLS ────────────────────────────────────────── */}
       {activePhotoModeId === 'crt' && (
         <div data-testid="crt-controls" className="space-y-3">
-          <PhotoModeOptionGroup label="PHOSPHOR EMISSION">
+          <PhotoModeOptionGroup label="Phosphor emission">
             {CRT_PHOSPHOR_OPTIONS.map((opt) => (
               <button
                 key={opt.id}
                 type="button"
                 data-testid={`crt-phosphor-${opt.id}`}
                 onClick={() => setCrtPhosphor(opt.id as CrtPhosphorType)}
-                className={`py-1 px-2.5 font-mono text-[9px] uppercase border flex items-center gap-1.5 transition-all ${
-                  crtPhosphor === opt.id
-                    ? 'border-[#F5F5F0] bg-gray-900 text-[#F5F5F0] font-bold'
-                    : 'border-gray-800 text-gray-400 hover:border-gray-700'
-                }`}
+                className={`py-1 px-2.5 text-[13px] border flex items-center gap-1.5 transition-all ${
+ crtPhosphor === opt.id
+ ? 'border-foreground bg-gray-900 text-foreground font-bold'
+ : 'border-gray-800 text-gray-400 hover:border-gray-700'
+ } rounded-xl`}
               >
                 <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: opt.dotColor }} />
                 <span>{opt.label}</span>
@@ -225,7 +225,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
           <PhotoModeSlider
             id="opt-crt-intensity"
-            label="INTENSITY"
+            label="Intensity"
             value={Math.round(crtIntensity * 100)}
             min={0}
             max={100}
@@ -236,7 +236,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
           <PhotoModeSlider
             id="opt-crt-barrel"
-            label="BARREL"
+            label="Barrel"
             value={Math.round(crtBarrelDistortion * 500)}
             min={0}
             max={100}
@@ -247,7 +247,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
           <PhotoModeSlider
             id="opt-crt-scanlines"
-            label="SCANLINES"
+            label="Scanlines"
             value={Math.round(crtScanlineDensity * 100)}
             min={20}
             max={200}
@@ -259,7 +259,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
           <PhotoModeSlider
             id="opt-crt-chroma"
-            label="CHROMA"
+            label="Chroma"
             value={Math.round(crtAberration * 5000)}
             min={0}
             max={100}
@@ -270,7 +270,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
           <PhotoModeSlider
             id="opt-crt-bloom"
-            label="BLOOM"
+            label="Bloom"
             value={Math.round(crtBloom * 100)}
             min={0}
             max={100}
@@ -281,7 +281,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
           <PhotoModeSlider
             id="opt-crt-jitter"
-            label="JITTER"
+            label="Jitter"
             value={Math.round(crtJitter * 2000)}
             min={0}
             max={100}
@@ -294,14 +294,14 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
             <PhotoModeToggle
               id="toggle-crt-bloom"
               testId="crt-toggle-bloom"
-              label="PHOSPHOR GLOW"
+              label="Phosphor glow"
               enabled={crtEnableBloom}
               onToggle={() => setCrtEnableBloom(!crtEnableBloom)}
             />
             <PhotoModeToggle
               id="toggle-crt-aberration"
               testId="crt-toggle-aberration"
-              label="RGB SPLIT"
+              label="RGB split"
               enabled={crtEnableAberration}
               onToggle={() => setCrtEnableAberration(!crtEnableAberration)}
             />
@@ -312,36 +312,36 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
       {/* ── 2. 1-BIT CONTROLS ──────────────────────────────────────── */}
       {activePhotoModeId === '1-bit' && (
         <div data-testid="onebit-controls" className="space-y-3">
-          <PhotoModeOptionGroup label="PATTERN">
+          <PhotoModeOptionGroup label="Pattern">
             {ONE_BIT_MATRIX_OPTIONS.map((opt) => (
               <button
                 key={opt.id}
                 type="button"
                 data-testid={`onebit-matrix-${opt.id}`}
                 onClick={() => setOneBitMatrix(opt.id as OneBitMatrixType)}
-                className={`py-1 px-3 font-mono text-[9px] uppercase border transition-all ${
-                  oneBitMatrix === opt.id
-                    ? 'border-[#F5F5F0] bg-gray-900 text-[#F5F5F0] font-bold'
-                    : 'border-gray-800 text-gray-400 hover:border-gray-700'
-                }`}
+                className={`py-1 px-3 text-[13px] border transition-all ${
+ oneBitMatrix === opt.id
+ ? 'border-foreground bg-gray-900 text-foreground font-bold'
+ : 'border-gray-800 text-gray-400 hover:border-gray-700'
+ } rounded-xl`}
               >
-                BAYER {opt.label}
+                Bayer {opt.label}
               </button>
             ))}
           </PhotoModeOptionGroup>
 
-          <PhotoModeOptionGroup label="PALETTE TONE">
+          <PhotoModeOptionGroup label="Palette tone">
             {ONE_BIT_PALETTE_OPTIONS.map((opt) => (
               <button
                 key={opt.id}
                 type="button"
                 data-testid={`onebit-palette-${opt.id}`}
                 onClick={() => setOneBitPalette(opt.id as OneBitPaletteType)}
-                className={`py-1 px-2.5 font-mono text-[9px] uppercase border flex items-center gap-1.5 transition-all ${
-                  oneBitPalette === opt.id
-                    ? 'border-[#F5F5F0] bg-gray-900 text-[#F5F5F0] font-bold'
-                    : 'border-gray-800 text-gray-400 hover:border-gray-700'
-                }`}
+                className={`py-1 px-2.5 text-[13px] border flex items-center gap-1.5 transition-all ${
+ oneBitPalette === opt.id
+ ? 'border-foreground bg-gray-900 text-foreground font-bold'
+ : 'border-gray-800 text-gray-400 hover:border-gray-700'
+ } rounded-xl`}
               >
                 <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: opt.paperHex }} />
                 <span>{opt.label}</span>
@@ -351,7 +351,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
           <PhotoModeSlider
             id="opt-1bit-threshold"
-            label="THRESHOLD"
+            label="Threshold"
             value={Math.round(oneBitThreshold * 100)}
             min={10}
             max={90}
@@ -362,7 +362,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
           <PhotoModeSlider
             id="opt-1bit-size"
-            label="DITHER"
+            label="Dither"
             value={oneBitDitherSize}
             min={1}
             max={6}
@@ -373,7 +373,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
           <PhotoModeSlider
             id="opt-1bit-contrast"
-            label="CONTRAST"
+            label="Contrast"
             value={Math.round(oneBitContrast * 50)}
             min={25}
             max={100}
@@ -384,7 +384,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
           <PhotoModeSlider
             id="opt-1bit-intensity"
-            label="INTENSITY"
+            label="Intensity"
             value={Math.round(oneBitIntensity * 100)}
             min={0}
             max={100}
@@ -399,18 +399,18 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
       {activePhotoModeId === 'night-vision' && (
         <div data-testid="night-vision-controls" className="space-y-3">
           <div data-testid="nv-controls" className="space-y-3">
-            <PhotoModeOptionGroup label="PHOSPHOR SPECTRUM">
+            <PhotoModeOptionGroup label="Phosphor spectrum">
               {NIGHT_VISION_PHOSPHOR_OPTIONS.map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
                   data-testid={`nv-phosphor-${opt.id}`}
                   onClick={() => setNightVisionPhosphor(opt.id as NightVisionPhosphorType)}
-                  className={`py-1 px-2.5 font-mono text-[9px] uppercase border flex items-center gap-1.5 transition-all ${
-                    nightVisionPhosphor === opt.id
-                      ? 'border-[#F5F5F0] bg-gray-900 text-[#F5F5F0] font-bold'
-                      : 'border-gray-800 text-gray-400 hover:border-gray-700'
-                  }`}
+                  className={`py-1 px-2.5 text-[13px] border flex items-center gap-1.5 transition-all ${
+ nightVisionPhosphor === opt.id
+ ? 'border-foreground bg-gray-900 text-foreground font-bold'
+ : 'border-gray-800 text-gray-400 hover:border-gray-700'
+ } rounded-xl`}
                 >
                   <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: opt.dotColor }} />
                   <span>{opt.label}</span>
@@ -418,18 +418,18 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
               ))}
             </PhotoModeOptionGroup>
 
-            <PhotoModeOptionGroup label="MASK">
+            <PhotoModeOptionGroup label="Mask">
               {NIGHT_VISION_MASK_OPTIONS.map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
                   data-testid={`nv-mask-${opt.id}`}
                   onClick={() => setNightVisionMask(opt.id as NightVisionMaskType)}
-                  className={`py-1 px-3 font-mono text-[9px] uppercase border transition-all ${
-                    nightVisionMask === opt.id
-                      ? 'border-[#F5F5F0] bg-gray-900 text-[#F5F5F0] font-bold'
-                      : 'border-gray-800 text-gray-400 hover:border-gray-700'
-                  }`}
+                  className={`py-1 px-3 text-[13px] border transition-all ${
+ nightVisionMask === opt.id
+ ? 'border-foreground bg-gray-900 text-foreground font-bold'
+ : 'border-gray-800 text-gray-400 hover:border-gray-700'
+ } rounded-xl`}
                 >
                   {opt.label}
                 </button>
@@ -438,7 +438,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
             <PhotoModeSlider
               id="opt-nv-gain"
-              label="GAIN"
+              label="Gain"
               value={Math.round(nightVisionGain * 100)}
               min={0}
               max={100}
@@ -449,7 +449,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
             <PhotoModeSlider
               id="opt-nv-noise"
-              label="GRAIN"
+              label="Grain"
               value={Math.round((nightVisionNoise / 0.4) * 100)}
               min={0}
               max={100}
@@ -461,7 +461,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
             <div className="grid grid-cols-2 gap-2 pt-1">
               <PhotoModeToggle
                 id="toggle-nv-bloom"
-                label="BLOOM"
+                label="Bloom"
                 enabled={nightVisionBloom}
                 onToggle={() => setNightVisionBloom(!nightVisionBloom)}
               />
@@ -479,19 +479,19 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
       {/* ── 4. RECEIPT PAPER CONTROLS ──────────────────────────────── */}
       {activePhotoModeId === 'receipt' && (
         <div data-testid="receipt-controls" className="space-y-3">
-          <span className="sr-only">3:7 TALL PRINT</span>
-          <PhotoModeOptionGroup label="PAPER">
+          <span className="sr-only">3:7 Tall print</span>
+          <PhotoModeOptionGroup label="Paper">
             {RECEIPT_PAPER_OPTIONS.map((opt) => (
               <button
                 key={opt.id}
                 type="button"
                 data-testid={`receipt-tone-${opt.id}`}
                 onClick={() => setReceiptPaperTone(opt.id as ReceiptPaperTone)}
-                className={`py-1 px-2.5 font-mono text-[9px] uppercase border flex items-center gap-1.5 transition-all ${
-                  receiptPaperTone === opt.id
-                    ? 'border-[#F5F5F0] bg-gray-900 text-[#F5F5F0] font-bold'
-                    : 'border-gray-800 text-gray-400 hover:border-gray-700'
-                }`}
+                className={`py-1 px-2.5 text-[13px] border flex items-center gap-1.5 transition-all ${
+ receiptPaperTone === opt.id
+ ? 'border-foreground bg-gray-900 text-foreground font-bold'
+ : 'border-gray-800 text-gray-400 hover:border-gray-700'
+ } rounded-xl`}
               >
                 <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: opt.hex }} />
                 <span>{opt.label}</span>
@@ -501,7 +501,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
           <PhotoModeSlider
             id="opt-receipt-contrast"
-            label="INK"
+            label="Ink"
             value={Math.round(receiptContrast * 50)}
             min={25}
             max={100}
@@ -512,7 +512,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
           <PhotoModeSlider
             id="opt-receipt-dither"
-            label="DITHER"
+            label="Dither"
             value={receiptDither}
             min={1}
             max={4}
@@ -523,7 +523,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
           <PhotoModeSlider
             id="opt-receipt-tear"
-            label="TEAR"
+            label="Tear"
             value={Math.round(receiptTearAmount * 100)}
             min={0}
             max={100}
@@ -535,7 +535,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
           <div className="pt-1">
             <PhotoModeToggle
               id="toggle-receipt-stamp"
-              label="STAMP"
+              label="Stamp"
               enabled={receiptStamp}
               onToggle={() => setReceiptStamp(!receiptStamp)}
             />
@@ -547,18 +547,18 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
       {activePhotoModeId === 'depth-map' && (
         <div data-testid="depth-map-controls" className="space-y-3">
           <div data-testid="depth-controls" className="space-y-3">
-            <PhotoModeOptionGroup label="RAMP">
+            <PhotoModeOptionGroup label="Ramp">
               {DEPTH_RAMP_OPTIONS.map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
                   data-testid={`depth-ramp-${opt.id}`}
                   onClick={() => setDepthRamp(opt.id as DepthRampType)}
-                  className={`py-1 px-2.5 font-mono text-[9px] uppercase border flex items-center gap-1.5 transition-all ${
-                    depthRamp === opt.id
-                      ? 'border-[#F5F5F0] bg-gray-900 text-[#F5F5F0] font-bold'
-                      : 'border-gray-800 text-gray-400 hover:border-gray-700'
-                  }`}
+                  className={`py-1 px-2.5 text-[13px] border flex items-center gap-1.5 transition-all ${
+ depthRamp === opt.id
+ ? 'border-foreground bg-gray-900 text-foreground font-bold'
+ : 'border-gray-800 text-gray-400 hover:border-gray-700'
+ } rounded-xl`}
                 >
                   <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: opt.dotColor }} />
                   <span>{opt.label}</span>
@@ -568,7 +568,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
             <PhotoModeSlider
               id="opt-depth-strength"
-              label="DEPTH"
+              label="Depth"
               value={Math.round(depthStrength * 100)}
               min={0}
               max={100}
@@ -579,7 +579,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
             <PhotoModeSlider
               id="opt-depth-edge"
-              label="EDGE"
+              label="Edge"
               value={Math.round(depthEdge * 100)}
               min={0}
               max={100}
@@ -590,7 +590,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
             <PhotoModeToggle
               id="toggle-depth-invert"
-              label="INVERT"
+              label="Invert"
               enabled={depthInvert}
               onToggle={() => setDepthInvert(!depthInvert)}
             />
@@ -604,7 +604,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
           <div data-testid="blob-controls" className="space-y-3">
             <PhotoModeSlider
               id="opt-blob-sens"
-              label="SENSITIVITY"
+              label="Sensitivity"
               value={blobSensitivity}
               min={10}
               max={60}
@@ -613,18 +613,18 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
               onChange={(val) => setBlobSensitivity(val)}
             />
 
-            <PhotoModeOptionGroup label="TRACKING">
+            <PhotoModeOptionGroup label="Tracking">
               {BLOB_TARGET_LIMITS.map((limit) => (
                 <button
                   key={limit}
                   type="button"
                   data-testid={`blob-targets-${limit}`}
                   onClick={() => setBlobMaxTargets(limit)}
-                  className={`py-1 px-3 font-mono text-[9px] uppercase border transition-all ${
-                    blobMaxTargets === limit
-                      ? 'border-[#F5F5F0] bg-gray-900 text-[#F5F5F0] font-bold'
-                      : 'border-gray-800 text-gray-400 hover:border-gray-700'
-                  }`}
+                  className={`py-1 px-3 text-[13px] border transition-all ${
+ blobMaxTargets === limit
+ ? 'border-foreground bg-gray-900 text-foreground font-bold'
+ : 'border-gray-800 text-gray-400 hover:border-gray-700'
+ } rounded-xl`}
                 >
                   {limit} TARGETS
                 </button>
@@ -634,13 +634,13 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
             <div className="grid grid-cols-2 gap-2 pt-1">
               <PhotoModeToggle
                 id="toggle-blob-reticle"
-                label="RETICLE"
+                label="Reticle"
                 enabled={blobShowReticle}
                 onToggle={() => setBlobShowReticle(!blobShowReticle)}
               />
               <PhotoModeToggle
                 id="toggle-blob-trails"
-                label="TRAILS"
+                label="Trails"
                 enabled={blobShowTrails}
                 onToggle={() => setBlobShowTrails(!blobShowTrails)}
               />
@@ -654,7 +654,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
         <div data-testid="datamosh-controls" className="space-y-3">
           <PhotoModeSlider
             id="opt-datamosh-intensity"
-            label="DISTORTION"
+            label="Distortion"
             value={Math.round(datamoshIntensity * 100)}
             min={0}
             max={100}
@@ -665,7 +665,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
           <PhotoModeSlider
             id="opt-datamosh-motion"
-            label="MOTION"
+            label="Motion"
             value={Math.round(datamoshMotion * 100)}
             min={0}
             max={100}
@@ -676,7 +676,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
           <PhotoModeSlider
             id="opt-datamosh-bands"
-            label="BANDS"
+            label="Bands"
             value={Math.round(datamoshBands * 100)}
             min={0}
             max={100}
@@ -687,7 +687,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
           <PhotoModeSlider
             id="opt-datamosh-persistence"
-            label="PERSISTENCE"
+            label="Persistence"
             value={Math.round(datamoshPersistence * 100)}
             min={0}
             max={100}
@@ -698,7 +698,7 @@ export const PhotoModeControls: FC<PhotoModeControlsProps> = ({ className = '' }
 
           <PhotoModeToggle
             id="toggle-datamosh-channels"
-            label="CHANNELS"
+            label="Channels"
             enabled={datamoshChannels}
             onToggle={() => setDatamoshChannels(!datamoshChannels)}
           />

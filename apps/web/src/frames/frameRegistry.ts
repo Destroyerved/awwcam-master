@@ -23,7 +23,7 @@ export const FRAME_REGISTRY: FrameDefinition[] = [
   {
     id: 'clean_border',
     name: 'Clean Border',
-    shortLabel: 'BORDER',
+    shortLabel: 'Border',
     category: 'border',
     description: 'Crisp solid photographic border with customizable thickness and tone',
     aspectRelationship: 'outer_wrap',
@@ -44,7 +44,7 @@ export const FRAME_REGISTRY: FrameDefinition[] = [
   {
     id: 'instant_print',
     name: 'Instant Print',
-    shortLabel: 'INSTANT',
+    shortLabel: 'Instant',
     category: 'vintage',
     description: 'Classic Polaroid-style archival print card with wide bottom chin and handwriting area',
     aspectRelationship: 'outer_wrap',
@@ -65,7 +65,7 @@ export const FRAME_REGISTRY: FrameDefinition[] = [
   {
     id: 'digicam_date',
     name: 'Digicam Date',
-    shortLabel: 'DIGICAM',
+    shortLabel: 'Date',
     category: 'vintage',
     description: 'Authentic 2000s amber LCD digital date/time stamp and Awwcam camera badge',
     aspectRelationship: 'inner_overlay',
@@ -107,7 +107,7 @@ export const FRAME_REGISTRY: FrameDefinition[] = [
   {
     id: 'medium_format_120',
     name: '120 Medium Format',
-    shortLabel: '120 FILM',
+    shortLabel: '120 Film',
     category: 'film',
     description: 'Professional 120/220 medium format roll film rebate with registration crosshairs and frame numbering',
     aspectRelationship: 'outer_wrap',
@@ -126,7 +126,7 @@ export const FRAME_REGISTRY: FrameDefinition[] = [
   {
     id: 'cinema_matte',
     name: 'Cinema Matte',
-    shortLabel: 'CINEMA',
+    shortLabel: 'Cinema',
     category: 'cinema',
     description: 'Theatrical aperture matte with gently rounded film corners, scope letterboxing, and optical soundtrack margin',
     aspectRelationship: 'inner_overlay',
@@ -147,7 +147,7 @@ export const FRAME_REGISTRY: FrameDefinition[] = [
   {
     id: 'gallery_print',
     name: 'Gallery Print',
-    shortLabel: 'GALLERY',
+    shortLabel: 'Gallery',
     category: 'border',
     description: 'Museum-grade archival mat board (passe-partout) with bevel relief line and centered caption title plate',
     aspectRelationship: 'outer_wrap',
@@ -170,7 +170,7 @@ export const FRAME_REGISTRY: FrameDefinition[] = [
   {
     id: 'contact_sheet',
     name: 'Contact Sheet',
-    shortLabel: 'CONTACT',
+    shortLabel: 'Contact',
     category: 'film',
     description: 'Darkroom contact proof with grease pencil red crop marks, negative roll index, and exposure indices',
     aspectRelationship: 'outer_wrap',
@@ -189,7 +189,7 @@ export const FRAME_REGISTRY: FrameDefinition[] = [
   {
     id: 'viewfinder_corners',
     name: 'Viewfinder Corners',
-    shortLabel: 'CORNERS',
+    shortLabel: 'Corners',
     category: 'viewfinder',
     description: 'Precision rangefinder framing brackets, focal reticles, and tactical HUD coordinate indices',
     aspectRelationship: 'inner_overlay',
@@ -207,7 +207,7 @@ export const FRAME_REGISTRY: FrameDefinition[] = [
   {
     id: 'minimal_white',
     name: 'Minimal White Border',
-    shortLabel: 'WHITE',
+    shortLabel: 'White',
     category: 'clean',
     description: 'Crisp architectural hairline white framing border',
     aspectRelationship: 'outer_wrap',
@@ -225,7 +225,7 @@ export const FRAME_REGISTRY: FrameDefinition[] = [
   {
     id: 'minimal_black',
     name: 'Minimal Black Border',
-    shortLabel: 'BLACK',
+    shortLabel: 'Black',
     category: 'clean',
     description: 'Deep obsidian minimalist border isolating photo contrast',
     aspectRelationship: 'outer_wrap',
@@ -259,61 +259,61 @@ export const GUIDES_REGISTRY: GuideDefinition[] = [
   {
     id: 'rule_of_thirds',
     name: 'Rule of Thirds',
-    shortLabel: 'THIRDS',
+    shortLabel: 'Thirds',
     description: 'Classical 3×3 golden composition grid with four power-point intersections',
   },
   {
     id: 'golden_ratio',
     name: 'Golden Ratio',
-    shortLabel: 'PHI (1:1.618)',
+    shortLabel: 'Golden ratio',
     description: 'Harmonic Phi grid based on the divine proportion (1 : 0.618 : 1)',
   },
   {
     id: 'golden_spiral',
     name: 'Golden Spiral',
-    shortLabel: 'SPIRAL',
+    shortLabel: 'Spiral',
     description: 'Fibonacci logarithmic spiral guiding visual flow toward dynamic focal center',
   },
   {
     id: 'center_crosshair',
     name: 'Center Crosshair',
-    shortLabel: 'CROSSHAIR',
+    shortLabel: 'Crosshair',
     description: 'Precision central targeting reticle with graduated focal sub-ticks',
   },
   {
     id: 'horizon_level',
     name: 'Horizon Level',
-    shortLabel: 'HORIZON',
+    shortLabel: 'Horizon',
     description: 'Roll and pitch leveling crossbeam for architectural and landscape alignment',
   },
   {
     id: 'portrait_safe_zone',
     name: 'Portrait Safe Zone',
-    shortLabel: 'PORTRAIT',
+    shortLabel: 'Portrait',
     description: 'Head-and-shoulders composition boundary for balanced portraiture',
   },
   {
     id: 'cinema_safe_area',
     name: 'Cinema Safe Area',
-    shortLabel: 'SAFE AREA',
+    shortLabel: 'Safe area',
     description: 'SMPTE standard 90% Action Safe and 80% Title Safe broadcast rectangles',
   },
   {
     id: 'focus_brackets',
     name: 'Focus Brackets',
-    shortLabel: 'AF BRACKETS',
+    shortLabel: 'AF brackets',
     description: 'Central autofocus zone brackets with peripheral subject acquisition marks',
   },
   {
     id: 'anamorphic_guides',
     name: 'Anamorphic Guides',
-    shortLabel: 'ANAMORPHIC',
+    shortLabel: 'Anamorphic',
     description: '2.39:1 Scope and 2.0:1 Univisium cinema framing lines',
   },
   {
     id: 'none',
     name: 'Guides Off',
-    shortLabel: 'OFF',
+    shortLabel: 'Off',
     description: 'Clear viewfinder free of composition lines',
   },
 ];

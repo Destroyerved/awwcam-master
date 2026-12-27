@@ -21,7 +21,7 @@ describe('FILTER_REGISTRY', () => {
   it('verifies 0. ORIGINAL (none) raw feed values', () => {
     const original = FILTER_REGISTRY[0];
     expect(original.id).toBe('none');
-    expect(original.label).toBe('ORIGINAL');
+    expect(original.label).toBe('Original');
     expect(original.monochrome).toBe(false);
     expect(original.blackPoint).toBe(0.0);
     expect(original.whitePoint).toBe(1.0);
@@ -36,7 +36,7 @@ describe('FILTER_REGISTRY', () => {
   it('verifies 1. CLASSIC values', () => {
     const classic = FILTER_REGISTRY[1];
     expect(classic.id).toBe('classic');
-    expect(classic.label).toBe('CLASSIC');
+    expect(classic.label).toBe('Classic');
     expect(classic.monochrome).toBe(true);
     expect(classic.blackPoint).toBe(0.03);
     expect(classic.whitePoint).toBe(0.97);
@@ -48,7 +48,7 @@ describe('FILTER_REGISTRY', () => {
 
   it('verifies 2. SOFT MONO values', () => {
     const filter = FILTER_REGISTRY[2];
-    expect(filter.label).toBe('SOFT MONO');
+    expect(filter.label).toBe('Soft mono');
     expect(filter.monochrome).toBe(true);
     expect(filter.blackPoint).toBe(0.08);
     expect(filter.whitePoint).toBe(0.92);
@@ -60,7 +60,7 @@ describe('FILTER_REGISTRY', () => {
 
   it('verifies 3. NOIR values', () => {
     const filter = FILTER_REGISTRY[3];
-    expect(filter.label).toBe('NOIR');
+    expect(filter.label).toBe('Noir');
     expect(filter.monochrome).toBe(true);
     expect(filter.blackPoint).toBe(0.0);
     expect(filter.whitePoint).toBe(1.0);
@@ -72,7 +72,7 @@ describe('FILTER_REGISTRY', () => {
 
   it('verifies 4. SILVER values', () => {
     const filter = FILTER_REGISTRY[4];
-    expect(filter.label).toBe('SILVER');
+    expect(filter.label).toBe('Silver');
     expect(filter.monochrome).toBe(true);
     expect(filter.blackPoint).toBe(0.05);
     expect(filter.whitePoint).toBe(1.0);
@@ -85,7 +85,7 @@ describe('FILTER_REGISTRY', () => {
 
   it('verifies 5. HIGH CONTRAST values', () => {
     const filter = FILTER_REGISTRY[5];
-    expect(filter.label).toBe('HIGH CONTRAST');
+    expect(filter.label).toBe('High contrast');
     expect(filter.monochrome).toBe(true);
     expect(filter.blackPoint).toBe(0.0);
     expect(filter.whitePoint).toBe(1.0);
@@ -98,7 +98,7 @@ describe('FILTER_REGISTRY', () => {
   it('verifies 6. 1-BIT DITHER values', () => {
     const filter = FILTER_REGISTRY[6];
     expect(filter.id).toBe('dither-1bit');
-    expect(filter.label).toBe('1-BIT DITHER');
+    expect(filter.label).toBe('1-bit dither');
     expect(filter.monochrome).toBe(true);
     expect(filter.ditherMode).toBe('bayer4x4');
     expect(filter.blackPoint).toBe(0.0);
@@ -109,7 +109,7 @@ describe('FILTER_REGISTRY', () => {
 
   it('verifies 7. FADED values', () => {
     const filter = FILTER_REGISTRY[7];
-    expect(filter.label).toBe('FADED');
+    expect(filter.label).toBe('Faded');
     expect(filter.monochrome).toBe(true);
     expect(filter.blackPoint).toBe(0.15);
     expect(filter.whitePoint).toBe(0.85);
@@ -121,7 +121,7 @@ describe('FILTER_REGISTRY', () => {
 
   it('verifies 8. DEEP BLACK values', () => {
     const filter = FILTER_REGISTRY[8];
-    expect(filter.label).toBe('DEEP BLACK');
+    expect(filter.label).toBe('Deep black');
     expect(filter.monochrome).toBe(true);
     expect(filter.blackPoint).toBe(0.0);
     expect(filter.whitePoint).toBe(0.95);

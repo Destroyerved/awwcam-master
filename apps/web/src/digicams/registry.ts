@@ -124,7 +124,7 @@ export function createCustomProfileVariation(params: {
   } = params;
 
   const id = `custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-  const cleanName = name.trim().toUpperCase().slice(0, 40) || `${baseProfile.name} CUSTOM`;
+  const cleanName = name.trim().slice(0, 40) || 'My look';
 
   const baseFilm = baseProfile.film ?? {};
   const nextBloom = bloomStrength ?? baseFilm.bloom ?? baseProfile.bloom?.strength ?? 0;
@@ -137,9 +137,9 @@ export function createCustomProfileVariation(params: {
     id,
     code: 'CU',
     name: cleanName,
-    title: `CUSTOM — ${cleanName}`,
+    title: cleanName,
     mark: `custom-${baseProfile.mark || baseProfile.id}`,
-    description: description?.trim() || `Custom variation based on ${baseProfile.name}.`,
+    description: description?.trim() || 'Your own version of a look.',
     icon: 'CUSTOM',
     saturation: Number((baseProfile.saturation * saturationMultiplier).toFixed(3)),
     contrast: Number((baseProfile.contrast * contrastMultiplier).toFixed(3)),
@@ -180,7 +180,7 @@ export function createCustomProfileVariation(params: {
     swatch: baseProfile.swatch
       ? { ...baseProfile.swatch, label: cleanName.slice(0, 8) }
       : {
-          background: 'linear-gradient(135deg, #27272A 0%, #E8492A 100%)',
+          background: 'linear-gradient(135deg, #2B0716 0%, #FF2E7E 100%)',
           label: cleanName.slice(0, 8),
           ink: '#F5F5F0',
         },

@@ -45,14 +45,14 @@ export const AdjustmentSheet: FC<AdjustmentSheetProps> = ({ className = '', rend
         aria-label="Image Adjustments"
         data-testid="adjustment-sheet"
         onClick={(e) => e.stopPropagation()}
-        className={`w-[85vw] max-w-[360px] sm:w-[320px] md:w-[360px] h-full bg-[#0A0A0A] border-r border-gray-800 text-[#F5F5F0] flex flex-col shadow-2xl z-50 overflow-hidden select-none animate-in slide-in-from-left duration-250 ${className}`}
+        className={`w-[85vw] max-w-[360px] sm:w-[320px] md:w-[360px] h-full bg-background border-r border-gray-800 text-foreground flex flex-col shadow-2xl z-50 overflow-hidden select-none animate-in slide-in-from-left duration-250 ${className}`}
       >
         {/* Header */}
-        <div className="p-4 border-b border-gray-800 flex items-center justify-between shrink-0 bg-[#0A0A0A]">
+        <div className="p-4 border-b border-gray-800 flex items-center justify-between shrink-0 bg-background">
           <div className="flex items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-gray-400" />
-            <h2 className="font-mono text-xs tracking-widest uppercase font-bold text-[#F5F5F0]">
-              ADJUSTMENTS
+            <h2 className="text-xs font-bold text-foreground">
+              Adjustments
             </h2>
           </div>
 
@@ -61,7 +61,7 @@ export const AdjustmentSheet: FC<AdjustmentSheetProps> = ({ className = '', rend
             onClick={() => setAdjustOpen(false)}
             data-testid="close-adjustment-sheet-btn"
             aria-label="Close Adjustments Sheet"
-            className="w-7 h-7 flex items-center justify-center font-mono text-xs border border-gray-800 text-gray-400 hover:text-white hover:border-gray-600 transition-colors cursor-pointer"
+            className="w-7 h-7 flex items-center justify-center text-xs border border-gray-800 text-gray-400 hover:text-white hover:border-gray-600 transition-colors cursor-pointer"
           >
             ✕
           </button>
@@ -69,7 +69,7 @@ export const AdjustmentSheet: FC<AdjustmentSheetProps> = ({ className = '', rend
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4 hide-scrollbar">
-          <p className="font-mono text-[10px] text-gray-400 leading-relaxed">
+          <p className="text-[13px] text-gray-400 leading-relaxed">
             Modify the foundational Look, Tone, and Palette mapping.
           </p>
           

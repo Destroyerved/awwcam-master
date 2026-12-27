@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { within, render, screen, fireEvent, act } from '@testing-library/react';
 import { DigicamSidebar } from './DigicamSidebar';
 import { useDigicamStore } from '../../stores/digicamStore';
 import { useFilterStore } from '../../stores/filterStore';
@@ -24,8 +24,8 @@ describe('PHASE 04 — Dedicated Digicam Sidebar System', () => {
     expect(sidebar).toHaveClass('max-w-[360px]');
 
     // Header inspection
-    expect(screen.getByRole('heading', { name: /DIGICAM/i })).toBeInTheDocument();
-    expect(screen.getByText(/CAMERA COLLECTION/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Looks' })).toBeInTheDocument();
+    expect(screen.getByText('Digicams and film')).toBeInTheDocument();
   });
 
   it('2. Camera Profiles: registers all 6 required profiles with marks, descriptions, and previews', () => {
@@ -35,12 +35,12 @@ describe('PHASE 04 — Dedicated Digicam Sidebar System', () => {
     expect(profileList).toBeInTheDocument();
 
     const expectedProfiles = [
-      { id: 'ccd-01', title: '01 — COOL CCD' },
-      { id: 'ccd-02', title: '02 — DIRECT FLASH' },
-      { id: 'ccd-03', title: '03 — POCKET COLOR' },
-      { id: 'ccd-04', title: '04 — LOW LIGHT' },
-      { id: 'ccd-05', title: '05 — SUNNY COMPACT' },
-      { id: 'ccd-06', title: '06 — SNAP JPEG' },
+      { id: 'ccd-01', title: 'Cool CCD' },
+      { id: 'ccd-02', title: 'Direct Flash' },
+      { id: 'ccd-03', title: 'Pocket Color' },
+      { id: 'ccd-04', title: 'Low Light' },
+      { id: 'ccd-05', title: 'Sunny Compact' },
+      { id: 'ccd-06', title: 'Snap JPEG' },
     ];
 
     expectedProfiles.forEach(({ id, title }) => {
@@ -49,19 +49,11 @@ describe('PHASE 04 — Dedicated Digicam Sidebar System', () => {
       expect(container).toBeInTheDocument();
 
       // 2. Profile title
-      expect(screen.getByText(new RegExp(title, 'i'))).toBeInTheDocument();
+      expect(within(container).getByText(title)).toBeInTheDocument();
 
-      // 3. Representative image preview
-      expect(screen.getByTestId(`digicam-preview-${id}`)).toBeInTheDocument();
+      // 3. A picture taken with the look
+      expect(container.querySelector('img')).toHaveAttribute('src', expect.stringContaining(`${id}.webp`));
     });
-
-    // Original Awwcam camera marks (no Sony/Canon trademarks)
-    expect(screen.getByTestId('mark-cool-ccd')).toBeInTheDocument();
-    expect(screen.getByTestId('mark-direct-flash')).toBeInTheDocument();
-    expect(screen.getByTestId('mark-pocket-color')).toBeInTheDocument();
-    expect(screen.getByTestId('mark-low-light')).toBeInTheDocument();
-    expect(screen.getByTestId('mark-sunny-compact')).toBeInTheDocument();
-    expect(screen.getByTestId('mark-snap-jpeg')).toBeInTheDocument();
   });
 
   it('3. Profile Selection: selecting COOL CCD or DIRECT FLASH updates activeDigicam immediately', () => {

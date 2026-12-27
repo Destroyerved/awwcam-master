@@ -26,7 +26,7 @@ describe('PHASE 06 — DEDICATED ADJUSTMENT PANEL', () => {
 
     const railAdjustBtn = screen.getByTestId('adjustment-trigger-btn');
     expect(railAdjustBtn).toBeInTheDocument();
-    expect(railAdjustBtn).toHaveTextContent('ADJUST');
+    expect(railAdjustBtn).toHaveTextContent('Adjust');
 
     fireEvent.click(railAdjustBtn);
     expect(onToggleSidebar).toHaveBeenCalledWith('adjust');
@@ -37,7 +37,7 @@ describe('PHASE 06 — DEDICATED ADJUSTMENT PANEL', () => {
     render(<AdjustSidebar />);
 
     expect(screen.getByTestId('adjust-sidebar')).toBeInTheDocument();
-    expect(screen.getByText('ADJUST')).toBeInTheDocument();
+    expect(screen.getByText('Adjust')).toBeInTheDocument();
 
     const paletteTab = screen.getByTestId('adjust-tab-palette');
     const toneTab = screen.getByTestId('adjust-tab-tone');
@@ -117,18 +117,18 @@ describe('PHASE 06 — DEDICATED ADJUSTMENT PANEL', () => {
     expect(screen.getByTestId('tone-slider-sharpness')).toBeInTheDocument();
 
     // Labels are present
-    expect(screen.getByText('EXPOSURE')).toBeInTheDocument();
-    expect(screen.getByText('CONTRAST')).toBeInTheDocument();
-    expect(screen.getByText('GAMMA')).toBeInTheDocument();
-    expect(screen.getByText('SHADOWS')).toBeInTheDocument();
-    expect(screen.getByText('HIGHLIGHTS')).toBeInTheDocument();
-    expect(screen.getByText('BLACK POINT')).toBeInTheDocument();
-    expect(screen.getByText('WHITE POINT')).toBeInTheDocument();
-    expect(screen.getByText('SHARPNESS')).toBeInTheDocument();
+    expect(screen.getByText('Exposure')).toBeInTheDocument();
+    expect(screen.getByText('Contrast')).toBeInTheDocument();
+    expect(screen.getByText('Gamma')).toBeInTheDocument();
+    expect(screen.getByText('Shadows')).toBeInTheDocument();
+    expect(screen.getByText('Highlights')).toBeInTheDocument();
+    expect(screen.getByText('Black point')).toBeInTheDocument();
+    expect(screen.getByText('White point')).toBeInTheDocument();
+    expect(screen.getByText('Sharpness')).toBeInTheDocument();
 
     // Grain adjustment is NOT in live adjust panel
     expect(screen.queryByTestId('tone-slider-grain')).not.toBeInTheDocument();
-    expect(screen.queryByText('FILM GRAIN')).not.toBeInTheDocument();
+    expect(screen.queryByText('Film grain')).not.toBeInTheDocument();
 
     // Changing sliders updates adjustmentOverrides
     fireEvent.change(screen.getByTestId('tone-slider-exposure'), { target: { value: '0.35' } });

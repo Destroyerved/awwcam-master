@@ -50,7 +50,7 @@ describe('DeviceSwitcher Component', () => {
 
     const flipBtn = screen.getByTestId('flip-lens-button');
     expect(flipBtn).toBeInTheDocument();
-    expect(screen.getByText('FRONT LENS')).toBeInTheDocument();
+    expect(screen.getByText('Front lens')).toBeInTheDocument();
 
     fireEvent.click(flipBtn);
     expect(onToggleFacingMock).toHaveBeenCalledTimes(1);

@@ -60,8 +60,8 @@ export const ZoomControl: FC<ZoomControlProps> = ({ className = '' }) => {
                   if (!selected) void controls?.switchDevice(lens.deviceId);
                 }}
                 className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-xs font-medium transition-colors ${
-                  selected ? 'bg-white/15 text-amber-300' : 'text-white/85 hover:bg-white/10'
-                }`}
+ selected ? 'bg-white/15 text-blush' : 'text-white/85 hover:bg-white/10'
+ }`}
               >
                 {lens.name}
                 {selected && <span aria-hidden="true">●</span>}
@@ -100,11 +100,11 @@ export const ZoomControl: FC<ZoomControlProps> = ({ className = '' }) => {
               aria-label={`Zoom ${formatZoom(preset)}`}
               aria-pressed={isActive}
               onClick={() => setZoom(preset)}
-              className={`flex items-center justify-center rounded-full font-mono font-bold transition-all ${
-                isActive
-                  ? 'h-9 min-w-[2.25rem] bg-black/60 px-1.5 text-[11px] text-amber-300'
-                  : 'h-8 w-8 text-[10px] text-white/80 hover:bg-white/10'
-              }`}
+              className={`flex items-center justify-center rounded-full font-bold transition-all ${
+ isActive
+ ? 'h-9 min-w-[2.25rem] bg-black/60 px-1.5 text-xs text-blush'
+ : 'h-8 w-8 text-[13px] text-white/80 hover:bg-white/10'
+ }`}
             >
               {isActive ? formatZoom(zoom) : formatZoom(preset).replace('×', '')}
             </button>

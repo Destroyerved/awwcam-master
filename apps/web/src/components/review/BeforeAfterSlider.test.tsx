@@ -19,10 +19,10 @@ describe('BeforeAfterSlider Component', () => {
     const procImg = screen.getByTestId('slider-processed-image');
     expect(procImg).toBeInTheDocument();
     expect(procImg).toHaveAttribute('src', defaultProps.processedSrc);
-    expect(procImg.style.clipPath).toBe('inset(0 50.00% 0 0)');
+    expect(procImg.style.clipPath).toBe('inset(0 0 0 50.00%)');
 
-    expect(screen.getByTestId('badge-raw')).toHaveTextContent('RAW');
-    expect(screen.getByTestId('badge-processed')).toHaveTextContent('PROCESSED');
+    expect(screen.getByTestId('badge-raw')).toHaveTextContent('Before');
+    expect(screen.getByTestId('badge-processed')).toHaveTextContent('After');
   });
 
   it('renders divider and handle at initial split position', () => {
@@ -61,12 +61,12 @@ describe('BeforeAfterSlider Component', () => {
     const procImg = screen.getByTestId('slider-processed-image');
 
     expect(divider.style.left).toBe('30%');
-    expect(procImg.style.clipPath).toBe('inset(0 70.00% 0 0)');
+    expect(procImg.style.clipPath).toBe('inset(0 0 0 30.00%)');
 
     // Pointer move to 750px (75%)
     fireEvent.pointerMove(container, { clientX: 750, pointerId: 1 });
     expect(divider.style.left).toBe('75%');
-    expect(procImg.style.clipPath).toBe('inset(0 25.00% 0 0)');
+    expect(procImg.style.clipPath).toBe('inset(0 0 0 75.00%)');
 
     // Pointer up
     fireEvent.pointerUp(container, { pointerId: 1 });

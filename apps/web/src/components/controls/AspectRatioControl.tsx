@@ -111,30 +111,30 @@ export const AspectRatioControl: FC<AspectRatioControlProps> = ({ onClose, class
       {/* ── HEADER ── */}
       <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between bg-black/40 shrink-0">
         <div className="flex items-center gap-2">
-          <svg className="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <svg className="w-4 h-4 text-blush" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <rect x="3" y="3" width="18" height="18" rx="2" />
             <path d="M3 9h18M9 21V9" />
           </svg>
-          <span className="font-mono text-xs font-bold tracking-widest uppercase text-white">
-            FORMAT SELECTOR
+          <span className="text-xs font-bold text-white">
+            Format
           </span>
         </div>
 
         <div className="flex items-center gap-2">
           {isReceiptMode ? (
-            <span className="font-mono text-[9px] tracking-widest uppercase text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded border border-amber-400/30">
-              [MODE LOCKED]
+            <span className="text-[13px] text-blush bg-accent/10 px-2 py-0.5 rounded border border-accent">
+              Set by the effect
             </span>
           ) : isFormatLocked ? (
             <span
               title="Manual framing lock active. Digicam profile switching will not override your choice."
-              className="font-mono text-[8px] tracking-widest uppercase text-amber-300 bg-amber-500/15 px-1.5 py-0.5 rounded border border-amber-400/30 flex items-center gap-1"
+              className="text-xs text-blush bg-accent/15 px-1.5 py-0.5 rounded border border-accent flex items-center gap-1"
             >
               <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                 <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
                 <path d="M7 11V7a5 5 0 0 1 10 0v4" />
               </svg>
-              LOCKED
+              Locked
             </span>
           ) : null}
 
@@ -143,7 +143,7 @@ export const AspectRatioControl: FC<AspectRatioControlProps> = ({ onClose, class
               type="button"
               onClick={onClose}
               aria-label="Close format selector"
-              className="text-gray-400 hover:text-white p-1 rounded-md hover:bg-white/10 transition-colors"
+              className="text-gray-400 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors"
             >
               <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M18 6L6 18M6 6l12 12" />
@@ -156,15 +156,15 @@ export const AspectRatioControl: FC<AspectRatioControlProps> = ({ onClose, class
       {/* ── OUTPUT RESOLUTION SELECTOR ── */}
       <div className="px-4 py-2 bg-white/5 border-b border-white/10 shrink-0">
         <div className="flex items-center justify-between mb-1.5">
-          <span className="font-mono text-[9px] tracking-widest text-gray-400 uppercase">
-            OUTPUT RESOLUTION
+          <span className="text-[13px] text-gray-400">
+            Photo size
           </span>
-          <span className="font-mono text-[8px] text-gray-400">
+          <span className="text-xs text-gray-400">
             {outputResolution === 'maximum'
-              ? 'Sensor Native (No Upscale)'
+              ? 'Everything the camera has'
               : outputResolution === 'high'
-              ? 'Max 1920px (Scaled)'
-              : 'Max 1280px (Standard)'}
+              ? '1920 px'
+              : '1280 px'}
           </span>
         </div>
         <div className="grid grid-cols-3 gap-1 bg-black/40 p-0.5 rounded-lg border border-white/10">
@@ -176,13 +176,13 @@ export const AspectRatioControl: FC<AspectRatioControlProps> = ({ onClose, class
                 type="button"
                 data-testid={`res-${res}`}
                 onClick={() => setOutputResolution(res)}
-                className={`py-1 px-1.5 rounded font-mono text-[9px] font-bold tracking-wider uppercase transition-all duration-150 ${
-                  isResActive
-                    ? 'bg-amber-400 text-black shadow-sm'
-                    : 'text-gray-400 hover:text-white hover:bg-white/5'
-                }`}
+                className={`py-1 px-1.5 rounded text-[13px] font-bold transition-all duration-150 ${
+ isResActive
+ ? 'bg-blush text-ink shadow-sm'
+ : 'text-gray-400 hover:text-white hover:bg-white/5'
+ }`}
               >
-                {res === 'maximum' ? 'MAX' : res}
+                {{ standard: 'Small', high: 'Medium', maximum: 'Full' }[res]}
               </button>
             );
           })}
@@ -192,14 +192,14 @@ export const AspectRatioControl: FC<AspectRatioControlProps> = ({ onClose, class
       {/* ── SCROLLABLE FORMAT CATEGORIES ── */}
       <div className="flex-1 overflow-y-auto divide-y divide-white/5 py-1 px-2 space-y-2">
         {isReceiptMode ? (
-          <div className="p-3 bg-amber-400/10 border border-amber-400/30 rounded-xl my-2">
+          <div className="p-3 bg-accent/10 border border-accent rounded-xl my-2">
             <div className="flex items-center gap-3">
               <GeometricFramePreview ratio={3 / 7} isSelected />
               <div className="flex-1">
-                <div className="font-mono text-xs font-bold text-amber-300">
-                  RECEIPT PAPER FORMAT
+                <div className="text-xs font-bold text-blush">
+                  Receipt paper format
                 </div>
-                <div className="text-[10px] text-gray-300 mt-0.5">
+                <div className="text-[13px] text-gray-300 mt-0.5">
                   Locked by Receipt Paper optical mode. Exit mode to choose other formats.
                 </div>
               </div>
@@ -208,9 +208,9 @@ export const AspectRatioControl: FC<AspectRatioControlProps> = ({ onClose, class
               type="button"
               disabled
               data-testid="ratio-3-7"
-              className="w-full mt-3 py-1.5 bg-amber-400/20 text-amber-300 font-mono text-[10px] tracking-wider uppercase rounded font-bold cursor-not-allowed border border-amber-400/40"
+              className="w-full mt-3 py-1.5 bg-accent/20 text-blush text-[13px] rounded font-bold cursor-not-allowed border border-accent"
             >
-              3:7 (RECEIPT ROLL)
+              3:7 (Receipt roll)
             </button>
           </div>
         ) : (
@@ -229,21 +229,21 @@ export const AspectRatioControl: FC<AspectRatioControlProps> = ({ onClose, class
                   className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left hover:bg-white/5 transition-colors group cursor-pointer"
                 >
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-[10px] font-bold tracking-widest text-gray-300 group-hover:text-white uppercase">
+                    <span className="text-[13px] font-bold text-gray-300 group-hover:text-white">
                       {category.title}
                     </span>
-                    <span className="font-mono text-[9px] text-gray-400">
+                    <span className="text-[13px] text-gray-400">
                       ({category.presets.length})
                     </span>
                     {hasActivePreset && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
                     )}
                   </div>
 
                   <svg
                     className={`w-3.5 h-3.5 text-gray-400 group-hover:text-white transition-transform duration-200 ${
-                      isCollapsed ? '-rotate-90' : 'rotate-0'
-                    }`}
+ isCollapsed ? '-rotate-90' : 'rotate-0'
+ }`}
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
@@ -266,10 +266,10 @@ export const AspectRatioControl: FC<AspectRatioControlProps> = ({ onClose, class
                           <div
                             key="custom"
                             className={`p-2.5 rounded-xl border transition-all duration-150 ${
-                              isActive
-                                ? 'bg-white/10 border-amber-400/60 shadow-inner'
-                                : 'bg-black/30 border-white/10 hover:border-white/20'
-                            }`}
+ isActive
+ ? 'bg-white/10 border-accent shadow-inner'
+ : 'bg-black/30 border-white/10 hover:border-white/20'
+ }`}
                           >
                             <div className="flex items-center justify-between mb-2">
                               <div className="flex items-center gap-2.5">
@@ -278,21 +278,21 @@ export const AspectRatioControl: FC<AspectRatioControlProps> = ({ onClose, class
                                   isSelected={isActive}
                                 />
                                 <div>
-                                  <div className="font-mono text-xs font-bold text-white flex items-center gap-1.5">
+                                  <div className="text-xs font-bold text-white flex items-center gap-1.5">
                                     <span>Custom Ratio</span>
-                                    <span className="text-[10px] text-amber-300 font-normal">
+                                    <span className="text-[13px] text-blush font-normal">
                                       ({customValidation.formattedRatio})
                                     </span>
                                   </div>
-                                  <div className="text-[9px] text-gray-400">
+                                  <div className="text-[13px] text-gray-400">
                                     Width × Height pixel frame
                                   </div>
                                 </div>
                               </div>
 
                               {isActive && (
-                                <span className="text-amber-400 font-mono text-[10px] font-bold">
-                                  ✓ ACTIVE
+                                <span className="text-blush text-[13px] font-bold">
+                                  ✓ Active
                                 </span>
                               )}
                             </div>
@@ -300,7 +300,7 @@ export const AspectRatioControl: FC<AspectRatioControlProps> = ({ onClose, class
                             {/* Dimensions Inputs */}
                             <div className="grid grid-cols-2 gap-2 mt-2">
                               <div>
-                                <label className="block font-mono text-[8px] text-gray-400 uppercase tracking-wider mb-0.5">
+                                <label className="block text-xs text-gray-400 mb-0.5">
                                   Width (px)
                                 </label>
                                 <input
@@ -310,12 +310,12 @@ export const AspectRatioControl: FC<AspectRatioControlProps> = ({ onClose, class
                                   value={customW}
                                   onChange={(e) => setCustomW(e.target.value)}
                                   data-testid="custom-width-input"
-                                  className="w-full bg-black/60 border border-white/20 rounded px-2 py-1 font-mono text-xs text-white focus:border-amber-400 focus:outline-none"
+                                  className="w-full bg-black/60 border border-white/20 rounded px-2 py-1 text-xs text-white focus:border-accent focus:outline-none"
                                   placeholder="1920"
                                 />
                               </div>
                               <div>
-                                <label className="block font-mono text-[8px] text-gray-400 uppercase tracking-wider mb-0.5">
+                                <label className="block text-xs text-gray-400 mb-0.5">
                                   Height (px)
                                 </label>
                                 <input
@@ -325,7 +325,7 @@ export const AspectRatioControl: FC<AspectRatioControlProps> = ({ onClose, class
                                   value={customH}
                                   onChange={(e) => setCustomH(e.target.value)}
                                   data-testid="custom-height-input"
-                                  className="w-full bg-black/60 border border-white/20 rounded px-2 py-1 font-mono text-xs text-white focus:border-amber-400 focus:outline-none"
+                                  className="w-full bg-black/60 border border-white/20 rounded px-2 py-1 text-xs text-white focus:border-accent focus:outline-none"
                                   placeholder="1080"
                                 />
                               </div>
@@ -333,7 +333,7 @@ export const AspectRatioControl: FC<AspectRatioControlProps> = ({ onClose, class
 
                             {/* Validation warning */}
                             {!customValidation.valid && (
-                              <div className="text-[9px] text-red-400 mt-1.5 font-mono">
+                              <div className="text-[13px] text-red-400 mt-1.5">
                                 ⚠ {customValidation.error}
                               </div>
                             )}
@@ -344,11 +344,11 @@ export const AspectRatioControl: FC<AspectRatioControlProps> = ({ onClose, class
                               onClick={handleApplyCustom}
                               disabled={!customValidation.valid}
                               data-testid="custom-apply-btn"
-                              className={`w-full mt-2 py-1.5 rounded font-mono text-[10px] font-bold tracking-wider uppercase transition-all duration-150 cursor-pointer ${
-                                customValidation.valid
-                                  ? 'bg-amber-400 hover:bg-amber-300 text-black shadow-md'
-                                  : 'bg-white/10 text-gray-400 cursor-not-allowed'
-                              }`}
+                              className={`w-full mt-2 py-1.5 rounded text-[13px] font-bold transition-all duration-150 cursor-pointer ${
+ customValidation.valid
+ ? 'bg-accent hover:bg-blush text-ink shadow-md'
+ : 'bg-white/10 text-gray-400 cursor-not-allowed'
+ }`}
                             >
                               Apply Custom Frame ({customValidation.formattedRatio})
                             </button>
@@ -365,10 +365,10 @@ export const AspectRatioControl: FC<AspectRatioControlProps> = ({ onClose, class
                           onClick={() => handleSelectPreset(preset.id)}
                           data-testid={`ratio-${preset.id.replace(/[:.]/g, '-')}`}
                           className={`w-full group flex items-center justify-between p-2 rounded-xl border text-left transition-all duration-150 cursor-pointer min-h-[44px] ${
-                            isActive
-                              ? 'bg-white/15 border-amber-400 text-white shadow-[0_0_12px_rgba(251,191,36,0.15)]'
-                              : 'bg-white/[0.03] border-white/5 hover:bg-white/[0.08] hover:border-white/20 text-gray-300 hover:text-white'
-                          }`}
+ isActive
+ ? 'bg-white/15 border-accent text-white shadow-[0_0_12px_rgba(251,191,36,0.15)]'
+ : 'bg-white/[0.03] border-white/5 hover:bg-white/[0.08] hover:border-white/20 text-gray-300 hover:text-white'
+ }`}
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             {/* Miniature geometric frame preview */}
@@ -379,21 +379,21 @@ export const AspectRatioControl: FC<AspectRatioControlProps> = ({ onClose, class
 
                             <div className="min-w-0">
                               <div className="flex items-center gap-2">
-                                <span className="font-mono text-xs font-bold text-white tracking-wider">
+                                <span className="text-xs font-bold text-white">
                                   {preset.ratio}
                                 </span>
-                                <span className="text-[11px] font-medium text-gray-300 group-hover:text-white truncate">
+                                <span className="text-xs font-medium text-gray-300 group-hover:text-white truncate">
                                   {preset.name}
                                 </span>
                               </div>
 
                               {preset.subtitle && (
-                                <div className="text-[9px] text-amber-300/90 font-mono tracking-tight mt-0.5">
+                                <div className="text-[13px] text-blush tracking-tight mt-0.5">
                                   {preset.subtitle}
                                 </div>
                               )}
                               {!preset.subtitle && preset.description && (
-                                <div className="text-[9px] text-gray-400 truncate mt-0.5">
+                                <div className="text-[13px] text-gray-400 truncate mt-0.5">
                                   {preset.description}
                                 </div>
                               )}
@@ -403,7 +403,7 @@ export const AspectRatioControl: FC<AspectRatioControlProps> = ({ onClose, class
                           {/* Selected Indicator */}
                           <div className="shrink-0 pl-2">
                             {isActive ? (
-                              <div className="w-5 h-5 rounded-full bg-amber-400 text-black flex items-center justify-center font-bold text-[10px] shadow-sm">
+                              <div className="w-5 h-5 rounded-full bg-blush text-ink flex items-center justify-center font-bold text-[13px] shadow-sm">
                                 ✓
                               </div>
                             ) : (
@@ -422,15 +422,15 @@ export const AspectRatioControl: FC<AspectRatioControlProps> = ({ onClose, class
       </div>
 
       {/* ── FOOTER DIGICAM COMPATIBILITY NOTE ── */}
-      <div className="p-2.5 bg-black/60 border-t border-white/10 shrink-0 flex items-center justify-between text-[9px] font-mono text-gray-400">
-        <span>Framing Guide · Real Center Crop</span>
+      <div className="p-2.5 bg-black/60 border-t border-white/10 shrink-0 flex items-center justify-between text-[13px] text-gray-400">
+        <span>You see exactly what gets saved</span>
         {isFormatLocked && (
           <button
             type="button"
             onClick={unlockFormat}
-            className="text-amber-300 hover:text-amber-200 underline cursor-pointer"
+            className="text-blush hover:text-blush underline cursor-pointer"
           >
-            Reset to Digicam Default
+            Use the look's own format
           </button>
         )}
       </div>

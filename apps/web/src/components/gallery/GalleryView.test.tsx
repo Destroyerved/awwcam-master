@@ -54,7 +54,7 @@ describe('GalleryView Component', () => {
     });
 
     expect(photoRepository.getAllPhotoMetadata).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('gallery-count-badge')).toHaveTextContent('DARKROOM [2]');
+    expect(screen.getByTestId('gallery-count-badge')).toHaveTextContent('Gallery 2');
     expect(screen.getByTestId('gallery-thumbnail-stored-1')).toBeInTheDocument();
     expect(screen.getByTestId('gallery-thumbnail-stored-2')).toBeInTheDocument();
   });
@@ -68,9 +68,9 @@ describe('GalleryView Component', () => {
       expect(screen.getByTestId('gallery-empty-state')).toBeInTheDocument();
     });
 
-    expect(screen.getByText('DARKROOM IS EMPTY')).toBeInTheDocument();
+    expect(screen.getByText('No photos yet')).toBeInTheDocument();
     expect(screen.getByTestId('storage-disclosure-badge')).toHaveTextContent(
-      'ON-DEVICE STORAGE • ZERO CLOUD SYNC'
+      'Your photos stay on this device'
     );
   });
 

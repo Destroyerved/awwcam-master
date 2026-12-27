@@ -84,17 +84,17 @@ export const CameraSelector: FC<CameraSelectorProps> = ({
               data-testid={`camera-select-btn-${camera.id}`}
               type="button"
               onClick={() => handleSelectCamera(camera.id)}
-              className={`snap-center shrink-0 px-3 sm:px-4 py-1.5 transition-all duration-150 cursor-pointer font-mono text-[10px] sm:text-xs tracking-hud uppercase flex flex-col items-center gap-1 outline-none ${
-                isSelected 
-                  ? 'text-[#F5F5F0] font-black scale-110' 
-                  : 'text-gray-500 hover:text-gray-300'
-              }`}
+              className={`snap-center shrink-0 px-3 sm:px-4 py-1.5 transition-all duration-150 cursor-pointer text-[13px] sm:text-xs flex flex-col items-center gap-1 outline-none ${
+ isSelected 
+ ? 'text-foreground font-black scale-110' 
+ : 'text-gray-500 hover:text-gray-300'
+ }`}
             >
               <div className="flex items-center justify-center h-3">
                 <span
                   className={`w-1.5 h-1.5 rounded-full transition-all duration-150 ${
-                    isSelected ? 'bg-[#E8492A] opacity-100 scale-100' : 'opacity-0 scale-0'
-                  }`}
+ isSelected ? 'bg-accent opacity-100 scale-100' : 'opacity-0 scale-0'
+ }`}
                 />
               </div>
               <span className="whitespace-nowrap">{camera.shortLabel}</span>

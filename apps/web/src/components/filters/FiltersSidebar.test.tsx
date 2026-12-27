@@ -35,17 +35,17 @@ describe('DEDICATED FILTERS SIDEBAR', () => {
     const labels = buttons.map((b) => b.textContent?.trim());
 
     // Verify all 5 primary tools are present in order
-    expect(labels.some((l) => l?.includes('DIGICAM'))).toBe(true);
-    expect(labels.some((l) => l?.includes('FILTERS'))).toBe(true);
-    expect(labels.some((l) => l?.includes('PHOTO MODE'))).toBe(true);
-    expect(labels.some((l) => l?.includes('ADJUST'))).toBe(true);
-    expect(labels.some((l) => l?.includes('GALLERY'))).toBe(true);
+    expect(labels.some((l) => l?.includes('Looks'))).toBe(true);
+    expect(labels.some((l) => l?.includes('Filters'))).toBe(true);
+    expect(labels.some((l) => l?.includes('Effects'))).toBe(true);
+    expect(labels.some((l) => l?.includes('Adjust'))).toBe(true);
+    expect(labels.some((l) => l?.includes('Gallery'))).toBe(true);
 
-    const digicamIdx = labels.findIndex((l) => l?.includes('DIGICAM'));
-    const filtersIdx = labels.findIndex((l) => l?.includes('FILTERS'));
-    const photoModeIdx = labels.findIndex((l) => l?.includes('PHOTO MODE'));
-    const adjustIdx = labels.findIndex((l) => l?.includes('ADJUST'));
-    const galleryIdx = labels.findIndex((l) => l?.includes('GALLERY'));
+    const digicamIdx = labels.findIndex((l) => l?.includes('Looks'));
+    const filtersIdx = labels.findIndex((l) => l?.includes('Filters'));
+    const photoModeIdx = labels.findIndex((l) => l?.includes('Effects'));
+    const adjustIdx = labels.findIndex((l) => l?.includes('Adjust'));
+    const galleryIdx = labels.findIndex((l) => l?.includes('Gallery'));
 
     expect(digicamIdx).toBeLessThan(filtersIdx);
     expect(filtersIdx).toBeLessThan(photoModeIdx);
@@ -70,8 +70,8 @@ describe('DEDICATED FILTERS SIDEBAR', () => {
     render(<FiltersSidebar />);
 
     expect(screen.getByTestId('filters-sidebar')).toBeInTheDocument();
-    expect(screen.getByText('FILTERS')).toBeInTheDocument();
-    expect(screen.getByText('PREDEFINED LOOKS')).toBeInTheDocument();
+    expect(screen.getByText('Filters')).toBeInTheDocument();
+    expect(screen.getByText('Color filters')).toBeInTheDocument();
 
     const expectedPresetIds = [
       'classic',
@@ -90,8 +90,8 @@ describe('DEDICATED FILTERS SIDEBAR', () => {
       expect(screen.getByTestId(`filter-preview-${id}`)).toBeInTheDocument();
     });
 
-    // Ensure raw 'none' and 'dither-1bit' are excluded
-    expect(screen.queryByTestId('filter-item-none')).not.toBeInTheDocument();
+    // The list starts with a way to switch the filter off; 1-bit is an effect
+    expect(screen.getByTestId('filter-name-none')).toHaveTextContent('No filter');
     expect(screen.queryByTestId('filter-item-dither-1bit')).not.toBeInTheDocument();
   });
 
@@ -102,9 +102,9 @@ describe('DEDICATED FILTERS SIDEBAR', () => {
 
     // Classic is selected initially
     expect(screen.getByTestId('filter-selected-classic')).toBeInTheDocument();
-    expect(screen.getByTestId('filter-name-classic')).toHaveTextContent('CLASSIC');
+    expect(screen.getByTestId('filter-name-classic')).toHaveTextContent('Classic');
     expect(screen.getByTestId('filter-description-classic')).toHaveTextContent(
-      'Balanced tonal range & fine grain'
+      'Clean and balanced'
     );
     expect(screen.getByTestId('filter-preview-classic')).toBeInTheDocument();
 
@@ -115,13 +115,13 @@ describe('DEDICATED FILTERS SIDEBAR', () => {
 
     const previewImg = screen.getByTestId('filter-preview-thumbnail-classic');
     expect(previewImg).toBeInTheDocument();
-    expect(previewImg).toHaveAttribute('alt', 'CLASSIC preview');
+    expect(previewImg).toHaveAttribute('alt', 'Classic preview');
 
     // Noir is not selected
     expect(screen.queryByTestId('filter-selected-noir')).not.toBeInTheDocument();
-    expect(screen.getByTestId('filter-name-noir')).toHaveTextContent('NOIR');
+    expect(screen.getByTestId('filter-name-noir')).toHaveTextContent('Noir');
     expect(screen.getByTestId('filter-description-noir')).toHaveTextContent(
-      'High contrast cinematic shadows'
+      'Dark and dramatic'
     );
   });
 
@@ -234,7 +234,7 @@ describe('DEDICATED FILTERS SIDEBAR', () => {
     expect(PREVIEW_THUMBNAIL_HEIGHT).toBe(48);
   });
 
-  it('9. Subtle RESET Action: restores default LOOK preset (Classic) without altering other camera systems', () => {
+  it('9. No filter: gives back the colors of the look without altering other camera systems', () => {
     // Set up active systems
     act(() => {
       useDigicamStore.getState().setActiveDigicamId('ccd-03');
@@ -246,26 +246,14 @@ describe('DEDICATED FILTERS SIDEBAR', () => {
 
     render(<FiltersPanel />);
 
-    const resetBtn = screen.getByTestId('filters-reset-btn');
-    expect(resetBtn).toBeInTheDocument();
-    expect(resetBtn).not.toBeDisabled();
-
-    // Click RESET
-    act(() => {
-      fireEvent.click(resetBtn);
-    });
-
-    // LOOK restored to default ('classic')
-    expect(useFilterStore.getState().activeFilterId).toBe('classic');
+    fireEvent.click(screen.getByTestId('filter-item-none'));
+    expect(useFilterStore.getState().activeFilterId).toBe('none');
 
     // All other camera systems are completely unaltered
     expect(useDigicamStore.getState().activeDigicamId).toBe('ccd-03');
     expect(useFilterStore.getState().activePhotoModeId).toBe('depth-map');
     expect(useFilterStore.getState().activePaletteId).toBe('cyberpunk');
     expect(useFilterStore.getState().adjustmentOverrides.exposure).toBe(0.25);
-
-    // RESET button is now disabled when already on default
-    expect(resetBtn).toBeDisabled();
   });
 
   it('10. Bi-directional Independence: Digicam, Photo Mode, Palette, and Tone do not reset active filter', () => {
@@ -324,9 +312,9 @@ describe('DEDICATED FILTERS SIDEBAR', () => {
     fireEvent.keyDown(list, { key: 'End' });
     expect(useFilterStore.getState().activeFilterId).toBe('deep-black');
 
-    // Press Home: jumps to classic
+    // Press Home: jumps to no filter
     fireEvent.keyDown(list, { key: 'Home' });
-    expect(useFilterStore.getState().activeFilterId).toBe('classic');
+    expect(useFilterStore.getState().activeFilterId).toBe('none');
   });
 
   it('12. Final Captured Image: selected filter is applied in tone parameters for capture pipeline', () => {
@@ -370,7 +358,7 @@ describe('DEDICATED FILTERS SIDEBAR', () => {
     render(<FiltersSidebar />);
 
     // Verify COLOR TREATMENT section exists
-    expect(screen.getByText('COLOR TREATMENT')).toBeInTheDocument();
+    expect(screen.getByText('Color treatment')).toBeInTheDocument();
     expect(screen.getByTestId('treatment-mode-monochrome')).toBeInTheDocument();
     expect(screen.getByTestId('treatment-mode-duotone')).toBeInTheDocument();
 
@@ -378,14 +366,14 @@ describe('DEDICATED FILTERS SIDEBAR', () => {
     fireEvent.click(screen.getByTestId('treatment-mode-monochrome'));
 
     // Check all required Monochrome UI elements
-    expect(screen.getByText('SELECTED COLOR')).toBeInTheDocument();
+    expect(screen.getByText('Selected color')).toBeInTheDocument();
     expect(screen.getByTestId('selected-color-swatch-large')).toBeInTheDocument();
-    expect(screen.getByText('PALETTE')).toBeInTheDocument();
+    expect(screen.getByText('Palette')).toBeInTheDocument();
     expect(screen.getByTestId('monochrome-palette-grid')).toBeInTheDocument();
     expect(screen.getByTestId('monochrome-choose-color-btn')).toBeInTheDocument();
-    expect(screen.getByText('STRENGTH')).toBeInTheDocument();
+    expect(screen.getByText('Strength')).toBeInTheDocument();
     expect(screen.getByTestId('monochrome-strength-slider')).toBeInTheDocument();
-    expect(screen.getByText('CONTRAST')).toBeInTheDocument();
+    expect(screen.getByText('Contrast')).toBeInTheDocument();
     expect(screen.getByTestId('monochrome-contrast-slider')).toBeInTheDocument();
     expect(screen.getByTestId('monochrome-reset-btn')).toBeInTheDocument();
   });

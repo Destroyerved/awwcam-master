@@ -9,20 +9,31 @@ import { useRecordingStore } from '../../stores/recordingStore';
 import { useFullscreen } from '../../hooks/useFullscreen';
 import { usePlatformExperience } from '../../hooks/usePlatformExperience';
 import { getDigicamById } from '../../digicams/registry';
+import { lookName } from '../../digicams/looks';
+import { FlashIcon, TimerIcon } from '../icons/CameraIcons';
 import { getPhotoModeById } from '../../photoModes';
 import { isCloudSyncEnabled } from '../../services/api/syncConfig';
 
+const WORKSPACES = [
+  { id: 'camera', label: 'Camera' },
+  { id: 'studio', label: 'Studio' },
+  { id: 'gallery', label: 'Gallery' },
+] as const;
+
+const ICON_BUTTON =
+  'flex h-11 min-w-[44px] items-center justify-center gap-0.5 rounded-full outline-none transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-35 cursor-pointer';
+const TEXT_BUTTON =
+  'h-10 items-center rounded-full px-3 text-[13px] font-semibold text-gray-300 outline-none transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-accent cursor-pointer';
+
 export interface CameraTopBarProps {
   className?: string;
-  onToggleFacing?: () => void | Promise<void>;
 }
 
-export const CameraTopBar: FC<CameraTopBarProps> = ({ className = '', onToggleFacing }) => {
+export const CameraTopBar: FC<CameraTopBarProps> = ({ className = '' }) => {
   const {
     togglePanel,
     activePanel,
     activeSidebar,
-    hudVisible,
     setCurrentScreen,
     isPhotoModeSidebarOpen,
     isAdjustOpen,
@@ -33,8 +44,8 @@ export const CameraTopBar: FC<CameraTopBarProps> = ({ className = '', onToggleFa
     setDiagnosticsOpen,
     setAuthModalOpen,
   } = useUIStore();
-  const { timerMode, setTimerMode, flashMode, cycleFlashMode } = useCaptureStore();
-  const { facingMode, toggleFacingMode, capabilities, torchOn, setTorchOn } = useCameraStore();
+  const { timerMode, flashMode, cycleFlashMode, aspectRatio } = useCaptureStore();
+  const { capabilities, torchOn, setTorchOn } = useCameraStore();
   const { activeDigicamId, isDigicamSidebarOpen, customProfiles } = useDigicamStore();
   const { activePhotoModeId } = useFilterStore();
   const captureMode = useSettingsStore((state) => state.captureMode);
@@ -48,20 +59,9 @@ export const CameraTopBar: FC<CameraTopBarProps> = ({ className = '', onToggleFa
     isFiltersSidebarOpen ||
     isPhotoModeSidebarOpen ||
     isAdjustOpen;
-  const activeDigicam = activeDigicamId ? getDigicamById(activeDigicamId, customProfiles) : null;
-  const isPhotoModeActive = Boolean(activePhotoModeId && activePhotoModeId !== 'none');
-  const activePhotoMode = isPhotoModeActive ? getPhotoModeById(activePhotoModeId) : null;
-
-  const modeBadge = isPhotoModeActive
-    ? `MODE · ${activePhotoMode?.shortLabel || activePhotoMode?.name || 'CUSTOM'}`
-    : `CAMERA · ${activeDigicam?.icon || 'CCD 01'}`;
-
-  const handleCycleTimer = () => {
-    if (timerMode === 0) setTimerMode(3);
-    else if (timerMode === 3) setTimerMode(10);
-    else setTimerMode(0);
-    togglePanel('timer');
-  };
+  const activeLook = getDigicamById(activeDigicamId, customProfiles);
+  const activeEffect = activePhotoModeId && activePhotoModeId !== 'none' ? getPhotoModeById(activePhotoModeId) : null;
+  const inUse = activeEffect ? activeEffect.name : lookName(activeLook);
 
   const handleCycleFlash = () => {
     if (captureMode === 'video') {
@@ -71,107 +71,61 @@ export const CameraTopBar: FC<CameraTopBarProps> = ({ className = '', onToggleFa
     }
   };
 
-  const handleToggleLens = () => {
-    if (onToggleFacing) {
-      void onToggleFacing();
-    } else {
-      toggleFacingMode();
-    }
-  };
-
   const isGalleryOpen = activePanel === 'gallery';
   const isSettingsOpen = activePanel === 'settings';
-  const isFront = facingMode === 'user';
+
+  const flashOn = captureMode === 'video' ? torchOn : flashMode === 'on';
+  const flashAuto = captureMode === 'photo' && flashMode === 'auto';
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 z-30 pt-[max(0.6rem,env(safe-area-inset-top))] px-3 sm:px-6 pb-2.5 flex items-center justify-between pointer-events-none transition-all duration-200 select-none ${
+      className={`fixed top-0 left-0 right-0 z-30 pt-[max(0.5rem,env(safe-area-inset-top))] px-2 sm:px-5 pb-2 flex items-center justify-between pointer-events-none select-none transition-[margin] duration-200 ${
         isSidebarOpen ? 'sm:mr-[320px] md:mr-[340px] lg:mr-[360px]' : ''
       } ${className}`}
-      style={{
-        opacity: hudVisible ? 1 : 0.15,
-      }}
     >
-      {/* ── LEFT CLUSTER: Brand & Optical Profile Readout ── */}
-      <div className="flex items-center gap-2 sm:gap-3 pointer-events-auto">
+      <div className="flex items-center gap-2 sm:gap-4 pointer-events-auto">
         <button
           type="button"
           onClick={() => setCurrentScreen('landing')}
           data-testid="back-to-world-btn"
-          aria-label="Back to cameras collection"
-          className="flex items-center gap-2 px-2 py-1 -ml-2 rounded-lg hover:bg-white/10 transition-colors group cursor-pointer text-left"
+          aria-label="Awwcam start screen"
+          className="flex short:hidden min-h-[44px] flex-col justify-center rounded-xl px-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
         >
-          <span className="w-1.5 h-1.5 rounded-full bg-[#E8492A] animate-pulse" aria-hidden="true" />
-          <div className="flex flex-col">
-            <h1 className="font-mono text-xs sm:text-base font-black tracking-[0.2em] sm:tracking-[0.25em] text-[#F5F5F0] uppercase group-hover:text-amber-300 transition-colors">
-              AWWCAM
-            </h1>
-            <span
-              data-testid="camera-state-summary"
-              className="font-mono text-[8px] sm:text-[10px] tracking-widest text-gray-400 uppercase mt-0.5"
-            >
-              {modeBadge}
-            </span>
-          </div>
+          <h1 className="font-display text-[15px] sm:text-base font-bold leading-none text-foreground">awwcam</h1>
+          <span data-testid="camera-state-summary" className="mt-1 text-[11px] leading-none text-gray-400 max-sm:sr-only">
+            {inUse}
+          </span>
         </button>
 
-        {/* Desktop Mode Switcher: CAMERA | STUDIO | GALLERY */}
+        {/* Workspaces on a computer */}
         {isDesktopStudio && (
           <div
             data-testid="desktop-mode-switcher"
             role="tablist"
             aria-label="Workspace Mode"
-            className="hidden lg:flex items-center bg-black/75 backdrop-blur-xl border border-white/15 p-0.5 rounded-full"
+            className="hidden lg:flex items-center gap-1 rounded-full bg-surface p-1"
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={desktopWorkspaceMode === 'camera'}
-              data-testid="mode-switch-camera"
-              onClick={() => setDesktopWorkspaceMode('camera')}
-              className={`px-2.5 py-1 rounded-full font-mono text-[9px] uppercase tracking-wider cursor-pointer ${
-                desktopWorkspaceMode === 'camera'
-                  ? 'bg-[#F5F5F0] text-black font-bold'
-                  : 'text-gray-300 hover:text-white'
-              }`}
-            >
-              CAMERA
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={desktopWorkspaceMode === 'studio'}
-              data-testid="mode-switch-studio"
-              onClick={() => setDesktopWorkspaceMode('studio')}
-              className={`px-2.5 py-1 rounded-full font-mono text-[9px] uppercase tracking-wider cursor-pointer ${
-                desktopWorkspaceMode === 'studio'
-                  ? 'bg-[#E8492A] text-white font-bold'
-                  : 'text-gray-300 hover:text-white'
-              }`}
-            >
-              STUDIO
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={desktopWorkspaceMode === 'gallery'}
-              data-testid="mode-switch-gallery"
-              onClick={() => setDesktopWorkspaceMode('gallery')}
-              className={`px-2.5 py-1 rounded-full font-mono text-[9px] uppercase tracking-wider cursor-pointer ${
-                desktopWorkspaceMode === 'gallery'
-                  ? 'bg-[#F5F5F0] text-black font-bold'
-                  : 'text-gray-300 hover:text-white'
-              }`}
-            >
-              GALLERY
-            </button>
+            {WORKSPACES.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={desktopWorkspaceMode === id}
+                data-testid={`mode-switch-${id}`}
+                onClick={() => setDesktopWorkspaceMode(id)}
+                className={`rounded-full px-3.5 py-1.5 text-[13px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent cursor-pointer ${
+                  desktopWorkspaceMode === id ? 'bg-blush text-ink' : 'text-gray-300 hover:text-white'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         )}
       </div>
 
-      {/* ── RIGHT CLUSTER: Minimal Camera Function Controls ── */}
-      <div className="flex items-center gap-1 sm:gap-2 pointer-events-auto">
-        {/* Flash / Video Light Toggle */}
+      <div className="flex items-center gap-0.5 sm:gap-1.5 pointer-events-auto">
+        {/* On a phone these three are up here; on a wider screen the shutter row has room for them */}
         <button
           type="button"
           onClick={handleCycleFlash}
@@ -182,148 +136,108 @@ export const CameraTopBar: FC<CameraTopBarProps> = ({ className = '', onToggleFa
               ? capabilities.torch
                 ? `Video light: ${torchOn ? 'on' : 'off'}`
                 : 'Light unavailable'
-              : `Flash mode: ${flashMode.toUpperCase()}`
+              : `Flash mode: ${flashMode}`
           }
-          className={`flex items-center justify-center gap-1 w-9 h-9 sm:w-auto sm:px-2.5 sm:py-1.5 rounded-full font-mono text-[10px] tracking-widest uppercase transition-all duration-150 border cursor-pointer min-h-[38px] disabled:opacity-35 ${
-            (captureMode === 'video' ? torchOn : flashMode === 'on')
-              ? 'bg-[#E8492A] text-white border-[#E8492A] shadow-md shadow-[#E8492A]/20'
-              : flashMode === 'auto' && captureMode === 'photo'
-              ? 'bg-black/50 text-amber-300 border-amber-400/40 hover:bg-black/80'
-              : 'bg-black/40 text-gray-400 border-white/10 hover:text-gray-200 hover:border-white/20'
-          }`}
+          className={`${ICON_BUTTON} sm:hidden short:!flex ${flashOn || flashAuto ? 'text-amber-300' : 'text-white'}`}
         >
-          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M7 2v11h3v9l7-12h-4l4-8z" />
-          </svg>
-          <span className="hidden sm:inline text-[9px]">
-            {captureMode === 'video' ? (torchOn ? 'ON' : 'OFF') : flashMode}
+          <FlashIcon state={flashOn ? 'on' : flashAuto ? 'auto' : 'off'} className="h-[22px] w-[22px]" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => togglePanel('timer')}
+          disabled={recording || captureMode === 'video'}
+          data-testid="top-timer-btn"
+          aria-label={`Timer mode: ${timerMode > 0 ? `${timerMode} seconds` : 'off'}`}
+          aria-expanded={activePanel === 'timer'}
+          className={`${ICON_BUTTON} sm:hidden short:!flex ${timerMode > 0 ? 'text-amber-300' : 'text-white'}`}
+        >
+          <TimerIcon className="h-[22px] w-[22px]" />
+          {timerMode > 0 && <span className="text-[13px] font-bold tabular-nums">{timerMode}</span>}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => togglePanel('aspect_ratio')}
+          disabled={recording}
+          data-testid="top-ratio-btn"
+          aria-label={`Format: ${aspectRatio}. Choose another`}
+          aria-expanded={activePanel === 'aspect_ratio'}
+          className={`${ICON_BUTTON} sm:hidden short:!flex text-white`}
+        >
+          <span className="rounded-lg border-[1.5px] border-current px-1.5 py-0.5 text-[12px] font-bold leading-tight">
+            {aspectRatio === 'original' ? 'Full' : aspectRatio === 'custom' ? 'Custom' : aspectRatio}
           </span>
         </button>
 
-        {/* Timer Toggle */}
-        <button
-          type="button"
-          onClick={handleCycleTimer}
-          disabled={recording || captureMode === 'video'}
-          data-testid="top-timer-btn"
-          aria-label={`Timer mode: ${timerMode > 0 ? `${timerMode} seconds` : 'OFF'}`}
-          className={`flex items-center justify-center gap-1 w-9 h-9 sm:w-auto sm:px-2.5 sm:py-1.5 rounded-full font-mono text-[10px] tracking-widest uppercase transition-all duration-150 border cursor-pointer min-h-[38px] disabled:opacity-35 ${
-            timerMode > 0
-              ? 'bg-[#F5F5F0] text-black border-[#F5F5F0] font-bold shadow-md'
-              : 'bg-black/40 text-gray-400 border-white/10 hover:text-gray-200 hover:border-white/20'
-          }`}
-        >
-          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="12" cy="13" r="8" />
-            <path d="M12 9v4l2.5 2.5M12 2v3M9 2h6" />
-          </svg>
-          {timerMode > 0 ? (
-            <span className="text-[9px] font-bold">{timerMode}S</span>
-          ) : (
-            <span className="hidden sm:inline text-[9px]">TIMER</span>
-          )}
-        </button>
-
-        {/* Lens Switcher */}
-        <button
-          type="button"
-          onClick={handleToggleLens}
-          disabled={recording}
-          data-testid="top-lens-btn"
-          aria-label={`Switch camera. Currently ${isFront ? 'Front' : 'Rear'}`}
-          className="flex items-center justify-center gap-1 w-9 h-9 sm:w-auto sm:px-2.5 sm:py-1.5 rounded-full font-mono text-[10px] tracking-widest uppercase bg-black/40 text-gray-300 border border-white/10 hover:text-white hover:border-white/20 hover:bg-black/60 transition-all duration-150 cursor-pointer min-h-[38px] disabled:opacity-35"
-        >
-          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M20 16v4h-4M4 8V4h4" />
-            <path d="M4 16c1.5 2.5 4.5 4 8 4 4.5 0 8-3.5 8-8M20 8c-1.5-2.5-4.5-4-8-4-4.5 0-8 3.5-8 8" />
-          </svg>
-          <span className="hidden sm:inline text-[9px]">{isFront ? 'FRONT' : 'REAR'}</span>
-        </button>
-
-        {/* Diagnostics Button */}
         <button
           type="button"
           onClick={() => setDiagnosticsOpen(true)}
           data-testid="top-diagnostics-btn"
-          aria-label="Open Device Capabilities & Diagnostics"
-          className="hidden md:flex items-center gap-1 px-2.5 py-1.5 rounded-full font-mono text-[10px] tracking-widest uppercase bg-black/40 text-gray-300 border border-white/10 hover:text-white hover:border-white/20 transition-all cursor-pointer min-h-[38px]"
+          aria-label="Device check: what this device can do"
+          className={`${TEXT_BUTTON} hidden md:flex short:!hidden`}
         >
-          <span>DIAG</span>
+          Device check
         </button>
 
-        {/* Optional Sync / Account Button */}
         {isCloudSyncEnabled() && (
           <button
             type="button"
             onClick={() => setAuthModalOpen(true)}
             data-testid="top-sync-btn"
-            aria-label="Open Optional Account & Sync"
-            className="hidden md:flex items-center gap-1 px-2.5 py-1.5 rounded-full font-mono text-[10px] tracking-widest uppercase bg-black/40 text-gray-300 border border-white/10 hover:text-white hover:border-white/20 transition-all cursor-pointer min-h-[38px]"
+            aria-label="Sync: optional account and backup"
+            className={`${TEXT_BUTTON} hidden md:flex short:!hidden`}
           >
-            <span>SYNC</span>
+            Sync
           </button>
         )}
 
-        {/* Keyboard Shortcuts Help (Desktop) */}
         {isDesktopStudio && (
           <button
             type="button"
             onClick={toggleShortcutHelp}
             data-testid="top-shortcuts-btn"
-            aria-label="Open Keyboard Shortcuts"
-            className="hidden lg:flex items-center justify-center w-9 h-9 rounded-full font-mono text-xs bg-black/40 text-gray-300 border border-white/10 hover:text-white hover:border-white/20 cursor-pointer"
+            aria-label="Keyboard shortcuts"
+            className={`${TEXT_BUTTON} hidden lg:flex`}
           >
-            ?
+            Shortcuts
           </button>
         )}
 
-        {/* Fullscreen Button */}
         <button
           type="button"
           onClick={toggleFullscreen}
           data-testid="toggle-fullscreen-btn"
-          aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
-          className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-full font-mono text-[10px] tracking-widest uppercase bg-black/40 text-gray-300 border border-white/10 hover:text-white hover:border-white/20 hover:bg-black/60 transition-all duration-150 cursor-pointer min-h-[38px]"
+          aria-label={isFullscreen ? 'Exit full screen' : 'Full screen'}
+          className={`${TEXT_BUTTON} hidden sm:flex short:!hidden`}
         >
-          <span>{isFullscreen ? 'EXIT' : 'FS'}</span>
+          {isFullscreen ? 'Exit full screen' : 'Full screen'}
         </button>
 
-        {/* Settings Sheet Button */}
-        <button
-          type="button"
-          onClick={() => togglePanel('settings')}
-          data-testid="open-settings-btn"
-          aria-label="Open camera settings"
-          className={`flex items-center justify-center w-9 h-9 min-h-[38px] rounded-full font-mono transition-all duration-150 border cursor-pointer ${
-            isSettingsOpen
-              ? 'bg-[#F5F5F0] text-black border-[#F5F5F0]'
-              : 'bg-black/40 text-gray-300 border-white/10 hover:text-white hover:border-white/20 hover:bg-black/60'
-          }`}
-        >
-          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-            <circle cx="12" cy="12" r="3" />
-            <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
-          </svg>
-        </button>
-
-        {/* Gallery Button */}
         <button
           type="button"
           onClick={() => togglePanel('gallery')}
           data-testid="toggle-gallery-btn"
-          aria-label="Open photo gallery"
-          className={`flex items-center justify-center gap-1.5 w-9 h-9 sm:w-auto sm:px-3 sm:py-1.5 min-h-[38px] rounded-full font-mono text-[10px] sm:text-xs tracking-widest uppercase transition-all duration-150 border cursor-pointer ${
-            isGalleryOpen
-              ? 'bg-[#F5F5F0] text-black border-[#F5F5F0] font-bold shadow-md'
-              : 'bg-black/50 text-[#F5F5F0] border-white/15 hover:border-white/30 hover:bg-black/80'
-          }`}
+          aria-label="Gallery: open your photos"
+          aria-expanded={isGalleryOpen}
+          className={`${TEXT_BUTTON} min-h-[38px] hidden sm:flex short:!hidden`}
         >
-          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <rect x="3" y="3" width="18" height="18" rx="2" />
-            <circle cx="8.5" cy="8.5" r="1.5" />
-            <path d="M21 15l-5-5L5 21" />
+          Gallery
+        </button>
+
+        <button
+          type="button"
+          onClick={() => togglePanel('settings')}
+          data-testid="open-settings-btn"
+          aria-label="Camera settings"
+          aria-expanded={isSettingsOpen}
+          className={`${ICON_BUTTON} ${isSettingsOpen ? 'text-accent' : 'text-white'}`}
+        >
+          <svg className="h-[22px] w-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M4 7h9M18 7h2M4 17h2M11 17h9" />
+            <circle cx="15.5" cy="7" r="2.4" />
+            <circle cx="8.5" cy="17" r="2.4" />
           </svg>
-          <span className="hidden sm:inline">GALLERY</span>
         </button>
       </div>
     </header>

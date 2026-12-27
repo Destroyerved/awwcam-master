@@ -60,7 +60,7 @@ export const PhotoModeOptionsPanel: FC<PhotoModeOptionsPanelProps> = ({
   } = useFilterStore();
 
   const mode = getPhotoModeById(activePhotoModeId);
-  const title = `${mode.label} OPTIONS`;
+  const title = `${mode.label} options`;
 
   const isNightVision = activePhotoModeId === 'night-vision' || activePhotoModeId === 'night_vision';
   const isCrt = activePhotoModeId === 'crt';
@@ -72,13 +72,13 @@ export const PhotoModeOptionsPanel: FC<PhotoModeOptionsPanelProps> = ({
     <section
       aria-label={title}
       data-testid="photo-mode-options-panel"
-      className={`bg-gray-950/95 border border-gray-800 p-3.5 sm:p-4 backdrop-blur-md max-w-[calc(100vw-2rem)] sm:max-w-sm w-full flex flex-col space-y-3.5 sm:space-y-4 shadow-scrim-lg text-foreground ${className}`}
+      className={`bg-gray-950/95 border border-gray-800 p-3.5 sm:p-4 backdrop-blur-md max-w-[calc(100vw-2rem)] sm:max-w-sm w-full flex flex-col space-y-3.5 sm:space-y-4 shadow-scrim-lg text-foreground ${className} rounded-xl`}
     >
       {/* Header with Title and Close Action */}
       <div className="flex items-center justify-between border-b border-gray-800 pb-2">
         <div className="flex items-center space-x-2">
           <span className="w-2 h-2 rounded-full bg-accent inline-block" />
-          <h3 className="hud-label text-xs tracking-hud-wide text-gray-100 font-bold uppercase">
+          <h3 className="text-xs text-gray-100 font-bold">
             {title}
           </h3>
         </div>
@@ -88,7 +88,7 @@ export const PhotoModeOptionsPanel: FC<PhotoModeOptionsPanelProps> = ({
             onClick={onClose}
             data-testid="close-photo-mode-options-btn"
             aria-label="Close photo mode options"
-            className="text-gray-400 hover:text-white text-xs px-1.5 py-0.5 border border-transparent hover:border-gray-700 transition-fade-120 cursor-pointer"
+            className="text-gray-400 hover:text-white text-xs px-1.5 py-0.5 border border-transparent hover:border-gray-700 transition-fade-120 cursor-pointer rounded-xl"
           >
             ✕
           </button>
@@ -96,7 +96,7 @@ export const PhotoModeOptionsPanel: FC<PhotoModeOptionsPanelProps> = ({
       </div>
 
       {/* Description */}
-      <p className="text-[11px] font-mono text-gray-400 leading-relaxed">
+      <p className="text-xs text-gray-400 leading-relaxed">
         {mode.description}
       </p>
 
@@ -105,8 +105,8 @@ export const PhotoModeOptionsPanel: FC<PhotoModeOptionsPanelProps> = ({
         <div data-testid="nv-options-section" className="space-y-3.5">
           {/* Phosphor Swatches */}
           <div className="space-y-1.5">
-            <span className="hud-label text-[10px] tracking-hud uppercase text-gray-300 font-bold">
-              PHOSPHOR SPECTRUM
+            <span className="text-[13px] text-gray-300 font-bold">
+              Phosphor spectrum
             </span>
             <div className="flex items-center space-x-2">
               {NIGHT_VISION_PHOSPHOR_OPTIONS.map((opt) => {
@@ -118,11 +118,11 @@ export const PhotoModeOptionsPanel: FC<PhotoModeOptionsPanelProps> = ({
                     onClick={() => setNightVisionPhosphor(opt.id as NightVisionPhosphorType)}
                     data-testid={`panel-nv-phosphor-${opt.id}`}
                     aria-pressed={isSelected}
-                    className={`flex items-center space-x-1.5 px-2.5 py-1.5 text-[10px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer flex-1 justify-center ${
-                      isSelected
-                        ? 'bg-gray-200 text-gray-950 font-bold border-gray-200'
-                        : 'bg-gray-900/80 border-gray-800 text-gray-300 hover:border-gray-700'
-                    }`}
+                    className={`flex items-center space-x-1.5 px-2.5 py-1.5 text-[13px] border transition-fade-120 cursor-pointer flex-1 justify-center ${
+ isSelected
+ ? 'bg-gray-200 text-gray-950 font-bold border-gray-200'
+ : 'bg-gray-900/80 border-gray-800 text-gray-300 hover:border-gray-700'
+ } rounded-xl`}
                   >
                     <span
                       className="w-2 h-2 rounded-full flex-shrink-0"
@@ -138,8 +138,8 @@ export const PhotoModeOptionsPanel: FC<PhotoModeOptionsPanelProps> = ({
 
           {/* Goggle Mask Mode */}
           <div className="space-y-1.5">
-            <span className="hud-label text-[10px] tracking-hud uppercase text-gray-300 font-bold">
-              GOGGLE OPTIC MASK
+            <span className="text-[13px] text-gray-300 font-bold">
+              Goggle optic mask
             </span>
             <div className="flex items-center space-x-2">
               {NIGHT_VISION_MASK_OPTIONS.map((opt) => {
@@ -151,11 +151,11 @@ export const PhotoModeOptionsPanel: FC<PhotoModeOptionsPanelProps> = ({
                     onClick={() => setNightVisionMask(opt.id as NightVisionMaskType)}
                     data-testid={`panel-nv-mask-${opt.id}`}
                     aria-pressed={isSelected}
-                    className={`px-2.5 py-1.5 text-[10px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer flex-1 text-center ${
-                      isSelected
-                        ? 'bg-gray-200 text-gray-950 font-bold border-gray-200'
-                        : 'bg-gray-900/80 border-gray-800 text-gray-300 hover:border-gray-700'
-                    }`}
+                    className={`px-2.5 py-1.5 text-[13px] border transition-fade-120 cursor-pointer flex-1 text-center ${
+ isSelected
+ ? 'bg-gray-200 text-gray-950 font-bold border-gray-200'
+ : 'bg-gray-900/80 border-gray-800 text-gray-300 hover:border-gray-700'
+ } rounded-xl`}
                   >
                     {opt.label}
                   </button>
@@ -168,7 +168,7 @@ export const PhotoModeOptionsPanel: FC<PhotoModeOptionsPanelProps> = ({
           <div className="space-y-3 pt-1 border-t border-gray-900">
             <Slider
               id="opt-nv-gain"
-              label="AMPLIFICATION GAIN"
+              label="Amplification gain"
               value={Math.round(nightVisionGain * 100)}
               min={0}
               max={100}
@@ -180,7 +180,7 @@ export const PhotoModeOptionsPanel: FC<PhotoModeOptionsPanelProps> = ({
 
             <Slider
               id="opt-nv-noise"
-              label="TUBE STATIC / SCINTILLATION"
+              label="Tube static / scintillation"
               value={Math.round((nightVisionNoise / 0.4) * 100)}
               min={0}
               max={100}
@@ -197,26 +197,26 @@ export const PhotoModeOptionsPanel: FC<PhotoModeOptionsPanelProps> = ({
               type="button"
               onClick={() => setNightVisionBloom(!nightVisionBloom)}
               data-testid="toggle-nv-bloom"
-              className={`flex-1 py-1.5 px-2 text-[10px] font-hud tracking-hud uppercase border text-center cursor-pointer transition-fade-120 ${
-                nightVisionBloom
-                  ? 'bg-gray-800 text-gray-100 border-gray-600 font-bold'
-                  : 'bg-gray-900/60 text-gray-500 border-gray-800 hover:text-gray-400'
-              }`}
+              className={`flex-1 py-1.5 px-2 text-[13px] border text-center cursor-pointer transition-fade-120 ${
+ nightVisionBloom
+ ? 'bg-gray-800 text-gray-100 border-gray-600 font-bold'
+ : 'bg-gray-900/60 text-gray-500 border-gray-800 hover:text-gray-400'
+ } rounded-xl`}
             >
-              BLOOM: {nightVisionBloom ? 'ON' : 'OFF'}
+              Bloom: {nightVisionBloom ? 'On' : 'Off'}
             </button>
 
             <button
               type="button"
               onClick={() => setNightVisionHexGrid(!nightVisionHexGrid)}
               data-testid="toggle-nv-hexgrid"
-              className={`flex-1 py-1.5 px-2 text-[10px] font-hud tracking-hud uppercase border text-center cursor-pointer transition-fade-120 ${
-                nightVisionHexGrid
-                  ? 'bg-gray-800 text-gray-100 border-gray-600 font-bold'
-                  : 'bg-gray-900/60 text-gray-500 border-gray-800 hover:text-gray-400'
-              }`}
+              className={`flex-1 py-1.5 px-2 text-[13px] border text-center cursor-pointer transition-fade-120 ${
+ nightVisionHexGrid
+ ? 'bg-gray-800 text-gray-100 border-gray-600 font-bold'
+ : 'bg-gray-900/60 text-gray-500 border-gray-800 hover:text-gray-400'
+ } rounded-xl`}
             >
-              MCP MESH: {nightVisionHexGrid ? 'ON' : 'OFF'}
+              MCP mesh: {nightVisionHexGrid ? 'On' : 'Off'}
             </button>
           </div>
         </div>
@@ -227,8 +227,8 @@ export const PhotoModeOptionsPanel: FC<PhotoModeOptionsPanelProps> = ({
         <div data-testid="crt-options-section" className="space-y-3.5">
           {/* Phosphor Swatches */}
           <div className="space-y-1.5">
-            <span className="hud-label text-[10px] tracking-hud uppercase text-gray-300 font-bold">
-              PHOSPHOR COATING
+            <span className="text-[13px] text-gray-300 font-bold">
+              Phosphor coating
             </span>
             <div className="flex items-center space-x-2">
               {CRT_PHOSPHOR_OPTIONS.map((opt) => {
@@ -240,11 +240,11 @@ export const PhotoModeOptionsPanel: FC<PhotoModeOptionsPanelProps> = ({
                     onClick={() => setCrtPhosphor(opt.id as CrtPhosphorType)}
                     data-testid={`panel-crt-phosphor-${opt.id}`}
                     aria-pressed={isSelected}
-                    className={`flex items-center space-x-1.5 px-2.5 py-1.5 text-[10px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer flex-1 justify-center ${
-                      isSelected
-                        ? 'bg-gray-200 text-gray-950 font-bold border-gray-200'
-                        : 'bg-gray-900/80 border-gray-800 text-gray-300 hover:border-gray-700'
-                    }`}
+                    className={`flex items-center space-x-1.5 px-2.5 py-1.5 text-[13px] border transition-fade-120 cursor-pointer flex-1 justify-center ${
+ isSelected
+ ? 'bg-gray-200 text-gray-950 font-bold border-gray-200'
+ : 'bg-gray-900/80 border-gray-800 text-gray-300 hover:border-gray-700'
+ } rounded-xl`}
                   >
                     <span
                       className="w-2 h-2 rounded-full flex-shrink-0"
@@ -262,7 +262,7 @@ export const PhotoModeOptionsPanel: FC<PhotoModeOptionsPanelProps> = ({
           <div className="pt-1 border-t border-gray-900">
             <Slider
               id="opt-crt-scanlines"
-              label="SCANLINE DENSITY"
+              label="Scanline density"
               value={Math.round(crtScanlineDensity * 100)}
               min={20}
               max={200}
@@ -279,26 +279,26 @@ export const PhotoModeOptionsPanel: FC<PhotoModeOptionsPanelProps> = ({
               type="button"
               onClick={() => setCrtEnableBloom(!crtEnableBloom)}
               data-testid="toggle-crt-bloom"
-              className={`flex-1 py-1.5 px-2 text-[10px] font-hud tracking-hud uppercase border text-center cursor-pointer transition-fade-120 ${
-                crtEnableBloom
-                  ? 'bg-gray-800 text-gray-100 border-gray-600 font-bold'
-                  : 'bg-gray-900/60 text-gray-500 border-gray-800 hover:text-gray-400'
-              }`}
+              className={`flex-1 py-1.5 px-2 text-[13px] border text-center cursor-pointer transition-fade-120 ${
+ crtEnableBloom
+ ? 'bg-gray-800 text-gray-100 border-gray-600 font-bold'
+ : 'bg-gray-900/60 text-gray-500 border-gray-800 hover:text-gray-400'
+ } rounded-xl`}
             >
-              BLOOM: {crtEnableBloom ? 'ON' : 'OFF'}
+              Bloom: {crtEnableBloom ? 'On' : 'Off'}
             </button>
 
             <button
               type="button"
               onClick={() => setCrtEnableAberration(!crtEnableAberration)}
               data-testid="toggle-crt-aberration"
-              className={`flex-1 py-1.5 px-2 text-[10px] font-hud tracking-hud uppercase border text-center cursor-pointer transition-fade-120 ${
-                crtEnableAberration
-                  ? 'bg-gray-800 text-gray-100 border-gray-600 font-bold'
-                  : 'bg-gray-900/60 text-gray-500 border-gray-800 hover:text-gray-400'
-              }`}
+              className={`flex-1 py-1.5 px-2 text-[13px] border text-center cursor-pointer transition-fade-120 ${
+ crtEnableAberration
+ ? 'bg-gray-800 text-gray-100 border-gray-600 font-bold'
+ : 'bg-gray-900/60 text-gray-500 border-gray-800 hover:text-gray-400'
+ } rounded-xl`}
             >
-              RGB SPLIT: {crtEnableAberration ? 'ON' : 'OFF'}
+              RGB split: {crtEnableAberration ? 'On' : 'Off'}
             </button>
           </div>
         </div>
@@ -308,8 +308,8 @@ export const PhotoModeOptionsPanel: FC<PhotoModeOptionsPanelProps> = ({
       {isDepthMap && (
         <div data-testid="depth-map-options-section" className="space-y-3.5">
           <div className="space-y-1.5">
-            <span className="hud-label text-[10px] tracking-hud uppercase text-gray-300 font-bold">
-              DEPTH COLOR PALETTE
+            <span className="text-[13px] text-gray-300 font-bold">
+              Depth color palette
             </span>
             <div className="flex items-center space-x-2">
               {DEPTH_RAMP_OPTIONS.map((opt) => {
@@ -321,11 +321,11 @@ export const PhotoModeOptionsPanel: FC<PhotoModeOptionsPanelProps> = ({
                     onClick={() => setDepthRamp(opt.id as DepthRampType)}
                     data-testid={`panel-depth-ramp-${opt.id}`}
                     aria-pressed={isSelected}
-                    className={`flex items-center space-x-1.5 px-2.5 py-1.5 text-[10px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer flex-1 justify-center ${
-                      isSelected
-                        ? 'bg-gray-200 text-gray-950 font-bold border-gray-200'
-                        : 'bg-gray-900/80 border-gray-800 text-gray-300 hover:border-gray-700'
-                    }`}
+                    className={`flex items-center space-x-1.5 px-2.5 py-1.5 text-[13px] border transition-fade-120 cursor-pointer flex-1 justify-center ${
+ isSelected
+ ? 'bg-gray-200 text-gray-950 font-bold border-gray-200'
+ : 'bg-gray-900/80 border-gray-800 text-gray-300 hover:border-gray-700'
+ } rounded-xl`}
                   >
                     <span
                       className="w-2 h-2 rounded-full flex-shrink-0"
@@ -346,7 +346,7 @@ export const PhotoModeOptionsPanel: FC<PhotoModeOptionsPanelProps> = ({
         <div data-testid="blob-options-section" className="space-y-3.5">
           <Slider
             id="opt-blob-sens"
-            label="MOTION SENSITIVITY"
+            label="Motion sensitivity"
             value={blobSensitivity}
             min={10}
             max={60}
@@ -356,8 +356,8 @@ export const PhotoModeOptionsPanel: FC<PhotoModeOptionsPanelProps> = ({
           />
 
           <div className="space-y-1.5 pt-1 border-t border-gray-900">
-            <span className="hud-label text-[10px] tracking-hud uppercase text-gray-300 font-bold">
-              MAX TARGET REGIONS
+            <span className="text-[13px] text-gray-300 font-bold">
+              Max target regions
             </span>
             <div className="flex items-center space-x-2">
               {BLOB_TARGET_LIMITS.map((limit) => {
@@ -369,11 +369,11 @@ export const PhotoModeOptionsPanel: FC<PhotoModeOptionsPanelProps> = ({
                     onClick={() => setBlobMaxTargets(limit)}
                     data-testid={`panel-blob-limit-${limit}`}
                     aria-pressed={isSelected}
-                    className={`px-2.5 py-1.5 text-[10px] font-hud tracking-hud uppercase border transition-fade-120 cursor-pointer flex-1 text-center ${
-                      isSelected
-                        ? 'bg-gray-200 text-gray-950 font-bold border-gray-200'
-                        : 'bg-gray-900/80 border-gray-800 text-gray-300 hover:border-gray-700'
-                    }`}
+                    className={`px-2.5 py-1.5 text-[13px] border transition-fade-120 cursor-pointer flex-1 text-center ${
+ isSelected
+ ? 'bg-gray-200 text-gray-950 font-bold border-gray-200'
+ : 'bg-gray-900/80 border-gray-800 text-gray-300 hover:border-gray-700'
+ } rounded-xl`}
                   >
                     {limit} TARGETS
                   </button>
@@ -389,7 +389,7 @@ export const PhotoModeOptionsPanel: FC<PhotoModeOptionsPanelProps> = ({
         <div data-testid="datamosh-options-section" className="space-y-3.5">
           <Slider
             id="opt-datamosh-intensity"
-            label="GLITCH CORRUPTION INTENSITY"
+            label="Glitch corruption intensity"
             value={Math.round(datamoshIntensity * 100)}
             min={0}
             max={100}

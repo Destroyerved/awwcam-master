@@ -57,14 +57,14 @@ describe('PhotoMode Components', () => {
         expect(screen.getByTestId(`photo-mode-card-${mode.id}`)).toBeInTheDocument();
       });
 
-      expect(screen.getByText('NONE')).toBeInTheDocument();
+      expect(screen.getByText('None')).toBeInTheDocument();
       expect(screen.getByText('CRT')).toBeInTheDocument();
-      expect(screen.getByText('1-BIT')).toBeInTheDocument();
-      expect(screen.getByText('NIGHT')).toBeInTheDocument();
-      expect(screen.getByText('RECEIPT')).toBeInTheDocument();
-      expect(screen.getByText('DEPTH')).toBeInTheDocument();
-      expect(screen.getByText('BLOB')).toBeInTheDocument();
-      expect(screen.getByText('MOSH')).toBeInTheDocument();
+      expect(screen.getByText('1-bit')).toBeInTheDocument();
+      expect(screen.getByText('Night')).toBeInTheDocument();
+      expect(screen.getByText('Receipt')).toBeInTheDocument();
+      expect(screen.getByText('Depth')).toBeInTheDocument();
+      expect(screen.getByText('Tracking')).toBeInTheDocument();
+      expect(screen.getByText('Glitch')).toBeInTheDocument();
     });
 
     it('renders micro description readout when active mode is not none', () => {
@@ -72,7 +72,7 @@ describe('PhotoMode Components', () => {
       render(<PhotoModeCarousel />);
 
       expect(screen.getByTestId('photo-mode-description-readout')).toBeInTheDocument();
-      expect(screen.getByText(/Curved cathode ray tube/i)).toBeInTheDocument();
+      expect(screen.getByText(/An old tube TV/i)).toBeInTheDocument();
     });
 
     it('changes active photo mode on card click', () => {
@@ -130,7 +130,7 @@ describe('PhotoMode Components', () => {
 
       expect(screen.getByTestId('photo-mode-controls')).toBeInTheDocument();
       expect(screen.getByTestId('onebit-controls')).toBeInTheDocument();
-      expect(screen.getByText('BAYER 8×8')).toBeInTheDocument();
+      expect(screen.getByText('Bayer 8×8')).toBeInTheDocument();
       expect(screen.getByTestId('onebit-palette-mono')).toBeInTheDocument();
       expect(screen.getByTestId('onebit-palette-gameboy')).toBeInTheDocument();
       expect(screen.getByTestId('onebit-matrix-4x4')).toBeInTheDocument();
@@ -180,7 +180,7 @@ describe('PhotoMode Components', () => {
       expect(screen.getByTestId('receipt-tone-cream')).toBeInTheDocument();
       expect(screen.getByTestId('receipt-tone-white')).toBeInTheDocument();
       expect(screen.getByTestId('receipt-tone-aged')).toBeInTheDocument();
-      expect(screen.getByText('3:7 TALL PRINT')).toBeInTheDocument();
+      expect(screen.getByText('3:7 Tall print')).toBeInTheDocument();
 
       // Switch paper tone
       fireEvent.click(screen.getByTestId('receipt-tone-aged'));
@@ -265,7 +265,7 @@ describe('PhotoMode Components', () => {
       render(<PhotoModePanel onClose={onClose} />);
 
       expect(screen.getByRole('region', { name: /Photo Mode Drawer/i })).toBeInTheDocument();
-      expect(screen.getByText('MODE')).toBeInTheDocument();
+      expect(screen.getByText('Mode')).toBeInTheDocument();
       expect(screen.getByTestId('close-photo-mode-drawer-btn')).toBeInTheDocument();
 
       fireEvent.click(screen.getByTestId('close-photo-mode-drawer-btn'));

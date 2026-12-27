@@ -1,4 +1,5 @@
 import { FILTER_REGISTRY, FilterDefinition } from '../../filters/registry';
+import { scenePicture } from '../../digicams/looks';
 
 /**
  * Thumbnail dimensions for filter previews.
@@ -7,6 +8,9 @@ import { FILTER_REGISTRY, FilterDefinition } from '../../filters/registry';
  */
 export const PREVIEW_THUMBNAIL_WIDTH = 72;
 export const PREVIEW_THUMBNAIL_HEIGHT = 48;
+/** Drawn larger than shown, so it stays sharp on phones */
+const RENDER_WIDTH = PREVIEW_THUMBNAIL_WIDTH * 3;
+const RENDER_HEIGHT = PREVIEW_THUMBNAIL_HEIGHT * 3;
 
 /**
  * In-memory cache of rendered filter preview data URLs.
@@ -23,84 +27,29 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
   return t * t * (3.0 - 2.0 * t);
 }
 
-/**
- * Draws a canonical photographic reference scene onto a 2D canvas context.
- *
- * The scene represents an architectural urban composition with high dynamic range:
- * - Bright sky / ambient light (luminance ~0.85 - 0.98)
- * - Sunlit architectural facade with window grids (luminance ~0.50 - 0.65)
- * - Shaded structural recessed walls and archways (luminance ~0.10 - 0.25)
- * - Pavement with textural details and sharp shadow cast
- *
- * This provides high, medium, and low spatial frequencies so that contrast,
- * levels, gamma, vignette, and grain can be clearly evaluated across all presets.
- */
-function drawCanonicalPhotographicScene(ctx: CanvasRenderingContext2D, width: number, height: number): void {
-  // 1. Sky & Ambient Light Gradient (Top 45% of scene)
-  const skyGrad = ctx.createLinearGradient(0, 0, width, height * 0.45);
-  skyGrad.addColorStop(0, '#E2E8F0'); // Soft light sky highlight
-  skyGrad.addColorStop(0.5, '#CBD5E1');
-  skyGrad.addColorStop(1, '#94A3B8');
-  ctx.fillStyle = skyGrad;
-  ctx.fillRect(0, 0, width, height);
+let scene: HTMLImageElement | null = null;
 
-  // 2. Distant background building (Left-center)
-  ctx.fillStyle = '#64748B';
-  ctx.fillRect(width * 0.08, height * 0.18, width * 0.28, height * 0.82);
-
-  // Windows on distant building
-  ctx.fillStyle = '#334155';
-  for (let r = 0; r < 3; r++) {
-    for (let c = 0; c < 3; c++) {
-      ctx.fillRect(
-        width * 0.11 + c * (width * 0.08),
-        height * 0.24 + r * (height * 0.12),
-        width * 0.05,
-        height * 0.07
-      );
-    }
+/** Loads the picture the filters are shown on: the same one as for the looks. */
+export async function loadPreviewScene(): Promise<void> {
+  const url = scenePicture();
+  if (scene || !url || typeof Image === 'undefined') return;
+  const image = new Image();
+  image.src = url;
+  if (typeof image.decode !== 'function') return;
+  try {
+    await image.decode();
+  } catch {
+    return;
   }
+  scene = image;
+  previewCache.clear();
+}
 
-  // 3. Primary architectural building (Right side, strong sunlit facade)
-  const facadeGrad = ctx.createLinearGradient(width * 0.38, 0, width, 0);
-  facadeGrad.addColorStop(0, '#F8FAFC'); // High sun reflection edge
-  facadeGrad.addColorStop(0.7, '#E2E8F0');
-  facadeGrad.addColorStop(1, '#CBD5E1');
-  ctx.fillStyle = facadeGrad;
-  ctx.fillRect(width * 0.38, height * 0.10, width * 0.62, height * 0.90);
-
-  // Deep recessed architectural colonnade / deep shadow cast
-  ctx.fillStyle = '#0F172A'; // Inky shadow area
-  ctx.fillRect(width * 0.38, height * 0.10, width * 0.14, height * 0.90);
-
-  // High-contrast window openings on primary facade
-  ctx.fillStyle = '#1E293B';
-  for (let r = 0; r < 3; r++) {
-    for (let c = 0; c < 3; c++) {
-      ctx.fillRect(
-        width * 0.56 + c * (width * 0.13),
-        height * 0.18 + r * (height * 0.14),
-        width * 0.08,
-        height * 0.09
-      );
-    }
-  }
-
-  // 4. Foreground street & textured pavement (Bottom 25%)
-  const streetGrad = ctx.createLinearGradient(0, height * 0.75, 0, height);
-  streetGrad.addColorStop(0, '#475569');
-  streetGrad.addColorStop(0.4, '#334155');
-  streetGrad.addColorStop(1, '#1E293B');
-  ctx.fillStyle = streetGrad;
-  ctx.fillRect(0, height * 0.75, width, height * 0.25);
-
-  // Curb reflection line
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
-  ctx.fillRect(0, height * 0.74, width, 1);
-
-  // Foreground vertical post / silhouette element
-  ctx.fillStyle = '#020617';
-  ctx.fillRect(width * 0.22, height * 0.55, width * 0.04, height * 0.45);
+/** The middle of the picture, which is square, in the shape of the preview. */
+function drawScene(ctx: CanvasRenderingContext2D, image: HTMLImageElement): void {
+  const height = (image.naturalWidth * RENDER_HEIGHT) / RENDER_WIDTH;
+  const top = (image.naturalHeight - height) / 2;
+  ctx.drawImage(image, 0, top, image.naturalWidth, height, 0, 0, RENDER_WIDTH, RENDER_HEIGHT);
 }
 
 /**
@@ -242,47 +191,28 @@ function createFallbackVectorThumbnail(filter: FilterDefinition): string {
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
-/**
- * Generates an actual Awwcam image-processing preview data URL for the specified filter.
- * Derived from the same canonical source scene.
- *
- * Execution is fast (~0.5ms per thumbnail) and results are permanently cached.
- */
+/** The picture with the filter on it, as a data URL. Each one is made once. */
 export function generateFilterPreview(filter: FilterDefinition): string {
   if (previewCache.has(filter.id)) {
     return previewCache.get(filter.id)!;
   }
 
-  // Check if browser canvas 2D is available
-  if (typeof document === 'undefined') {
-    return createFallbackVectorThumbnail(filter);
-  }
+  if (!scene) return createFallbackVectorThumbnail(filter);
 
   try {
     const canvas = document.createElement('canvas');
-    canvas.width = PREVIEW_THUMBNAIL_WIDTH;
-    canvas.height = PREVIEW_THUMBNAIL_HEIGHT;
+    canvas.width = RENDER_WIDTH;
+    canvas.height = RENDER_HEIGHT;
     const ctx = canvas.getContext('2d');
+    if (!ctx) return createFallbackVectorThumbnail(filter);
 
-    if (!ctx) {
-      const fallback = createFallbackVectorThumbnail(filter);
-      previewCache.set(filter.id, fallback);
-      return fallback;
+    drawScene(ctx, scene);
+    if (filter.monochrome) {
+      const imageData = ctx.getImageData(0, 0, RENDER_WIDTH, RENDER_HEIGHT);
+      applyAwwcamFilterProcessing(imageData, filter, RENDER_WIDTH, RENDER_HEIGHT);
+      ctx.putImageData(imageData, 0, 0);
     }
-
-    // 1. Draw the canonical photographic source image
-    drawCanonicalPhotographicScene(ctx, PREVIEW_THUMBNAIL_WIDTH, PREVIEW_THUMBNAIL_HEIGHT);
-
-    // 2. Extract pixel data
-    const imageData = ctx.getImageData(0, 0, PREVIEW_THUMBNAIL_WIDTH, PREVIEW_THUMBNAIL_HEIGHT);
-
-    // 3. Apply authentic Awwcam image processing
-    applyAwwcamFilterProcessing(imageData, filter, PREVIEW_THUMBNAIL_WIDTH, PREVIEW_THUMBNAIL_HEIGHT);
-
-    // 4. Put processed pixels back and export to data URL
-    ctx.putImageData(imageData, 0, 0);
     const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-
     previewCache.set(filter.id, dataUrl);
     return dataUrl;
   } catch {

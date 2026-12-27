@@ -66,18 +66,18 @@ export const FiltersSidebar: FC<FiltersSidebarProps> = ({
         aria-label="Photographic Filters"
         data-testid="filters-sidebar"
         onClick={(e) => e.stopPropagation()}
-        className={`absolute right-0 w-[85vw] max-w-[340px] sm:w-[320px] md:w-[340px] h-full bg-[#0A0A0A]/95 backdrop-blur-2xl border-l border-white/10 text-[#F5F5F0] flex flex-col shadow-2xl z-50 overflow-hidden select-none animate-in slide-in-from-right duration-250 ${className}`}
+        className={`absolute right-0 w-[85vw] max-w-[340px] sm:w-[320px] md:w-[340px] h-full bg-background/95 backdrop-blur-2xl border-l border-white/10 text-foreground flex flex-col shadow-2xl z-50 overflow-hidden select-none animate-in slide-in-from-right duration-250 ${className}`}
       >
         {/* Header */}
         <div className="p-4 border-b border-white/10 flex items-center justify-between shrink-0 bg-black/60">
           <div className="flex items-center gap-2.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#E8492A] animate-pulse" aria-hidden="true" />
+            <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" aria-hidden="true" />
             <div>
-              <h2 className="font-mono text-xs font-black tracking-widest uppercase text-[#F5F5F0]">
-                FILTERS
+              <h2 className="text-xs font-black text-foreground">
+                Filters
               </h2>
-              <span className="font-mono text-[8px] tracking-[0.2em] text-gray-400 uppercase">
-                PREDEFINED LOOKS
+              <span className="text-xs text-gray-400">
+                Color filters
               </span>
             </div>
           </div>
@@ -87,7 +87,7 @@ export const FiltersSidebar: FC<FiltersSidebarProps> = ({
             onClick={handleClose}
             data-testid="close-filters-sidebar-btn"
             aria-label="Close Filters Sidebar"
-            className="w-7 h-7 flex items-center justify-center font-mono text-xs border border-white/10 rounded-md text-gray-400 hover:text-white hover:border-white/30 hover:bg-white/5 transition-colors cursor-pointer"
+            className="w-7 h-7 flex items-center justify-center text-xs border border-white/10 rounded-lg text-gray-400 hover:text-white hover:border-white/30 hover:bg-white/5 transition-colors cursor-pointer"
           >
             ✕
           </button>

@@ -13,7 +13,7 @@ export interface FiltersIconProps extends SVGProps<SVGSVGElement> {
   strokeWidth?: number | string;
   /**
    * Active state toggle:
-   * - `true`: Active color (`text-[#F5F5F0]`)
+   * - `true`: Active color (`text-foreground`)
    * - `false`: Inactive muted gray (`text-gray-400 hover:text-white`)
    * - `undefined`: Inherits directly from parent element via `currentColor`
    */
@@ -51,7 +51,7 @@ export const FiltersIcon: FC<FiltersIconProps> = ({
   // If active is explicitly passed, apply the specified color scheme; otherwise inherit currentColor
   const colorClass =
     active === true
-      ? 'text-[#F5F5F0]'
+      ? 'text-foreground'
       : active === false
       ? 'text-gray-400 hover:text-white'
       : '';

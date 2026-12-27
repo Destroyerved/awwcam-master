@@ -40,7 +40,7 @@ describe('CountdownOverlay Component', () => {
     expect(numeral).toHaveClass('font-tabular');
     expect(numeral).toHaveClass('text-gray-50');
     expect(numeral).toHaveClass('motion-reduce:animate-none');
-    expect(screen.getByText('TAP SHUTTER TO CANCEL')).toBeInTheDocument();
+    expect(screen.getByText('Tap shutter to cancel')).toBeInTheDocument();
   });
 
   it('switches numeral and subtext to accent color (#E8492A) on final second (1s)', () => {
@@ -54,6 +54,6 @@ describe('CountdownOverlay Component', () => {
     const numeral = screen.getByTestId('countdown-numeral');
     expect(numeral).toHaveTextContent('1');
     expect(numeral).toHaveClass('text-accent');
-    expect(screen.getByText('HOLD STEADY')).toBeInTheDocument();
+    expect(screen.getByText('Hold steady')).toBeInTheDocument();
   });
 });

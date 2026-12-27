@@ -32,7 +32,7 @@ describe('AdjustmentPanel Component', () => {
     render(<AdjustmentPanel />);
 
     expect(screen.getByTestId('basic-adjustments-section')).toBeInTheDocument();
-    expect(screen.getByText(/DARKROOM TONE/i)).toBeInTheDocument();
+    expect(screen.getByText('Two-color tone')).toBeInTheDocument();
     expect(screen.getByRole('slider', { name: /TINT INTENSITY/i })).toBeInTheDocument();
     expect(screen.getByRole('slider', { name: /FILTER INTENSITY/i })).toBeInTheDocument();
     expect(screen.getByRole('slider', { name: /EXPOSURE/i })).toBeInTheDocument();
@@ -48,7 +48,7 @@ describe('AdjustmentPanel Component', () => {
     fireEvent.click(paletteModeBtn);
 
     expect(useFilterStore.getState().toneMode).toBe('palette');
-    expect(screen.getByText(/COLOR PALETTE \(3-WAY\)/i)).toBeInTheDocument();
+    expect(screen.getByText('Color palette')).toBeInTheDocument();
     expect(screen.getByTestId('tone-chip-golden-hour')).toBeInTheDocument();
 
     // Select Golden Hour palette
@@ -59,7 +59,7 @@ describe('AdjustmentPanel Component', () => {
     const toneModeBtn = screen.getByTestId('panel-mode-tint-btn');
     fireEvent.click(toneModeBtn);
     expect(useFilterStore.getState().toneMode).toBe('tint');
-    expect(screen.getByText(/DARKROOM TONE \(DUOTONE\)/i)).toBeInTheDocument();
+    expect(screen.getByText('Two-color tone')).toBeInTheDocument();
   });
 
   it('expands Advanced tier when clicking the toggle button and persists in session state', () => {

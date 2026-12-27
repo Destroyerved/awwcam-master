@@ -8,17 +8,20 @@ import {
 } from '../digicams/registry';
 import { useCaptureStore } from './captureStore';
 import { useFilterStore } from './filterStore';
+import { formatForScreen } from '../capture/formatPresets';
 import { DEFAULT_FILTER_ID, getFilterById } from '../filters/registry';
 
 /**
- * Side effects of picking a camera: switch to its native format (never overriding a locked one)
+ * Side effects of picking a camera: switch to its native format, turned the way the screen is held
+ * (never overriding a locked one)
  * and, for color film stocks, leave any monochrome filter so the film color actually shows.
  */
 function applyProfileDefaults(profile: DigicamProfile): void {
   try {
     const captureStore = useCaptureStore.getState();
     if (!captureStore.isFormatLocked) {
-      captureStore.setAspectRatio(profile.format ?? '4:3', false);
+      const screen = { width: window.innerWidth, height: window.innerHeight };
+      captureStore.setAspectRatio(formatForScreen(profile.format ?? '4:3', screen), false);
     }
   } catch {
     // Safe fallback in isolated store contexts

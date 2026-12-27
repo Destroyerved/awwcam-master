@@ -47,55 +47,55 @@ export const HistogramPanel: FC<HistogramPanelProps> = ({
   return (
     <div
       data-testid="histogram-panel"
-      className={`p-3 border border-white/10 bg-black/50 space-y-2 ${className}`}
+      className={`p-3 border border-white/10 bg-black/50 space-y-2 ${className} rounded-xl`}
     >
       <div className="flex items-center justify-between">
-        <span className="font-mono text-[9px] font-bold tracking-widest uppercase text-gray-300">
-          HISTOGRAM
+        <span className="text-xs font-bold text-gray-300">
+          Light
         </span>
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => setChannelView('rgb')}
             data-testid="histogram-mode-rgb"
-            className={`px-1.5 py-0.5 font-mono text-[8px] uppercase border cursor-pointer ${
-              channelView === 'rgb'
-                ? 'bg-white text-black border-white font-bold'
-                : 'border-white/10 text-gray-400 hover:text-white'
-            }`}
+            className={`px-1.5 py-0.5 text-[11px] border cursor-pointer ${
+ channelView === 'rgb'
+ ? 'bg-blush text-ink border-blush font-bold'
+ : 'border-white/10 text-gray-400 hover:text-white'
+ } rounded-xl`}
           >
-            RGB
+            Color
           </button>
           <button
             type="button"
             onClick={() => setChannelView('luma')}
             data-testid="histogram-mode-luma"
-            className={`px-1.5 py-0.5 font-mono text-[8px] uppercase border cursor-pointer ${
-              channelView === 'luma'
-                ? 'bg-white text-black border-white font-bold'
-                : 'border-white/10 text-gray-400 hover:text-white'
-            }`}
+            className={`px-1.5 py-0.5 text-[11px] border cursor-pointer ${
+ channelView === 'luma'
+ ? 'bg-blush text-ink border-blush font-bold'
+ : 'border-white/10 text-gray-400 hover:text-white'
+ } rounded-xl`}
           >
-            LUMA
+            Bright
           </button>
           <button
             type="button"
             onClick={onToggleZebraClipping}
             data-testid="histogram-zebra-btn"
             aria-pressed={showZebraClipping}
-            title="Highlight clipping zebra overlay"
-            className={`px-1.5 py-0.5 font-mono text-[8px] uppercase border cursor-pointer ${
-              showZebraClipping
-                ? 'bg-[#E8492A] text-white border-[#E8492A] font-bold'
-                : 'border-white/10 text-gray-400 hover:text-white'
-            }`}
+            title="Mark the parts that are too bright"
+            className={`px-1.5 py-0.5 text-[11px] border cursor-pointer ${
+ showZebraClipping
+ ? 'bg-accent-deep text-white border-accent-deep font-bold'
+ : 'border-white/10 text-gray-400 hover:text-white'
+ } rounded-xl`}
           >
-            ZEBRA
+            Too bright
           </button>
         </div>
       </div>
 
-      <div className="relative w-full h-20 bg-[#050505] border border-white/10 overflow-hidden">
+      <div className="relative w-full h-20 overflow-hidden rounded-lg bg-black">
         {paths ? (
           <svg
             viewBox="0 0 256 76"
@@ -125,24 +125,24 @@ export const HistogramPanel: FC<HistogramPanelProps> = ({
             )}
           </svg>
         ) : (
-          <div className="w-full h-full flex items-center justify-center font-mono text-[8.5px] text-gray-600 uppercase">
-            AWAITING FRAME SIGNAL
+          <div className="w-full h-full flex items-center justify-center text-xs text-gray-600">
+            Pick a photo
           </div>
         )}
       </div>
 
       {histogram && (
-        <div className="flex items-center justify-between font-mono text-[8.5px] text-gray-400">
+        <div className="flex items-center justify-between text-xs text-gray-400">
           <span>
-            SHADOW CLIP:{' '}
+            Too dark:{' '}
             <strong className={histogram.clippedShadowsPct > 5 ? 'text-sky-300' : 'text-gray-300'}>
               {histogram.clippedShadowsPct}%
             </strong>
           </span>
-          <span>AVG: {histogram.meanLuma}%</span>
+          <span>Average {histogram.meanLuma}%</span>
           <span>
-            HI CLIP:{' '}
-            <strong className={histogram.clippedHighlightsPct > 2 ? 'text-[#E8492A]' : 'text-gray-300'}>
+            Too bright:{' '}
+            <strong className={histogram.clippedHighlightsPct > 2 ? 'text-accent' : 'text-gray-300'}>
               {histogram.clippedHighlightsPct}%
             </strong>
           </span>

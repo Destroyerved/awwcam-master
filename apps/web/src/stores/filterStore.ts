@@ -601,7 +601,7 @@ export const useFilterStore = create<FilterState>((set, get) => ({
   // Subtle reset action restoring default LOOK preset without altering other camera systems
   resetLookPreset: () =>
     set({
-      activeFilterId: 'classic',
+      activeFilterId: DEFAULT_FILTER_ID,
     }),
 
   setToneMode: (toneMode) =>

@@ -16,7 +16,7 @@ describe('PhotoModeOptionsPanel Component', () => {
     render(<PhotoModeOptionsPanel onClose={onCloseMock} />);
 
     expect(screen.getByTestId('photo-mode-options-panel')).toBeInTheDocument();
-    expect(screen.getByText('CRT OPTIONS')).toBeInTheDocument();
+    expect(screen.getByText('CRT options')).toBeInTheDocument();
 
     const closeBtn = screen.getByTestId('close-photo-mode-options-btn');
     fireEvent.click(closeBtn);
@@ -57,11 +57,11 @@ describe('PhotoModeOptionsPanel Component', () => {
     it('updates gain and noise sliders', () => {
       render(<PhotoModeOptionsPanel />);
 
-      const gainSlider = screen.getByLabelText('AMPLIFICATION GAIN');
+      const gainSlider = screen.getByLabelText('Amplification gain');
       fireEvent.change(gainSlider, { target: { value: '90' } });
       expect(useFilterStore.getState().nightVisionGain).toBeCloseTo(0.90, 2);
 
-      const noiseSlider = screen.getByLabelText('TUBE STATIC / SCINTILLATION');
+      const noiseSlider = screen.getByLabelText('Tube static / scintillation');
       fireEvent.change(noiseSlider, { target: { value: '50' } });
       expect(useFilterStore.getState().nightVisionNoise).toBeCloseTo(0.20, 2);
     });
@@ -70,16 +70,16 @@ describe('PhotoModeOptionsPanel Component', () => {
       render(<PhotoModeOptionsPanel />);
 
       const bloomToggle = screen.getByTestId('toggle-nv-bloom');
-      expect(bloomToggle).toHaveTextContent('BLOOM: ON');
+      expect(bloomToggle).toHaveTextContent('Bloom: On');
       fireEvent.click(bloomToggle);
       expect(useFilterStore.getState().nightVisionBloom).toBe(false);
-      expect(bloomToggle).toHaveTextContent('BLOOM: OFF');
+      expect(bloomToggle).toHaveTextContent('Bloom: Off');
 
       const hexGridToggle = screen.getByTestId('toggle-nv-hexgrid');
-      expect(hexGridToggle).toHaveTextContent('MCP MESH: ON');
+      expect(hexGridToggle).toHaveTextContent('MCP mesh: On');
       fireEvent.click(hexGridToggle);
       expect(useFilterStore.getState().nightVisionHexGrid).toBe(false);
-      expect(hexGridToggle).toHaveTextContent('MCP MESH: OFF');
+      expect(hexGridToggle).toHaveTextContent('MCP mesh: Off');
     });
   });
 
@@ -101,7 +101,7 @@ describe('PhotoModeOptionsPanel Component', () => {
     it('updates scanline density slider', () => {
       render(<PhotoModeOptionsPanel />);
 
-      const slider = screen.getByLabelText('SCANLINE DENSITY');
+      const slider = screen.getByLabelText('Scanline density');
       fireEvent.change(slider, { target: { value: '150' } });
       expect(useFilterStore.getState().crtScanlineDensity).toBeCloseTo(1.50, 2);
     });
@@ -149,7 +149,7 @@ describe('PhotoModeOptionsPanel Component', () => {
 
       expect(screen.getByTestId('blob-options-section')).toBeInTheDocument();
 
-      const sensSlider = screen.getByLabelText('MOTION SENSITIVITY');
+      const sensSlider = screen.getByLabelText('Motion sensitivity');
       fireEvent.change(sensSlider, { target: { value: '45' } });
       expect(useFilterStore.getState().blobSensitivity).toBe(45);
 
@@ -169,7 +169,7 @@ describe('PhotoModeOptionsPanel Component', () => {
 
       expect(screen.getByTestId('datamosh-options-section')).toBeInTheDocument();
 
-      const intensitySlider = screen.getByLabelText('GLITCH CORRUPTION INTENSITY');
+      const intensitySlider = screen.getByLabelText('Glitch corruption intensity');
       fireEvent.change(intensitySlider, { target: { value: '85' } });
       expect(useFilterStore.getState().datamoshIntensity).toBeCloseTo(0.85, 2);
     });

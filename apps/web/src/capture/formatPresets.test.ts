@@ -4,6 +4,7 @@ import {
   FORMAT_CATEGORIES,
   getFormatPreset,
   validateCustomDimensions,
+  formatForScreen,
   formatNumericRatio,
 } from './formatPresets';
 
@@ -141,5 +142,25 @@ describe('formatPresets - Photographic and Cinema Collection', () => {
     it('formats 2.76 as 2.76:1', () => {
       expect(formatNumericRatio(2.76)).toBe('2.76:1');
     });
+  });
+});
+
+describe('formatForScreen', () => {
+  const upright = { width: 390, height: 844 };
+  const onItsSide = { width: 844, height: 390 };
+
+  it('stands a format up on an upright phone and lays it down again', () => {
+    expect(formatForScreen('4:3', upright)).toBe('3:4');
+    expect(formatForScreen('3:2', upright)).toBe('2:3');
+    expect(formatForScreen('16:9', upright)).toBe('9:16');
+    expect(formatForScreen('3:4', onItsSide)).toBe('4:3');
+    expect(formatForScreen('9:16', onItsSide)).toBe('16:9');
+  });
+
+  it('leaves formats alone that already fit or have only one shape', () => {
+    expect(formatForScreen('3:4', upright)).toBe('3:4');
+    expect(formatForScreen('1:1', upright)).toBe('1:1');
+    expect(formatForScreen('2.39:1', upright)).toBe('2.39:1');
+    expect(formatForScreen('original', onItsSide)).toBe('original');
   });
 });

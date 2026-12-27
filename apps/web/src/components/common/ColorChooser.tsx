@@ -67,7 +67,7 @@ export const ColorChooser: FC<ColorChooserProps> = ({
   onClose,
   isOpen = true,
   inline = false,
-  title = 'CHOOSE COLOR',
+  title = 'Choose color',
   showEyeDropper = true,
   showHsl = true,
   showRecentColors = true,
@@ -497,11 +497,11 @@ export const ColorChooser: FC<ColorChooserProps> = ({
   const pickerContent = (
     <div
       data-testid="color-chooser"
-      className={`w-full bg-[#0A0A0A] border border-white/15 rounded-md p-3.5 flex flex-col gap-3 shadow-2xl text-[#F5F5F0] font-mono text-xs select-none ${className}`}
+      className={`w-full bg-background border border-white/15 rounded-lg p-3.5 flex flex-col gap-3 shadow-2xl text-foreground text-xs select-none ${className}`}
     >
       {/* ── HEADER ── */}
       <div className="flex items-center justify-between border-b border-white/10 pb-2">
-        <span className="font-bold tracking-widest uppercase text-[11px] text-white">
+        <span className="font-bold text-xs text-white">
           {title}
         </span>
         {!inline && (
@@ -530,7 +530,7 @@ export const ColorChooser: FC<ColorChooserProps> = ({
         onPointerMove={onSvPointerMove}
         onPointerUp={onSvPointerUp}
         onKeyDown={onSvKeyDown}
-        className="w-full aspect-square sm:aspect-4/3 max-h-48 rounded-sm border border-white/20 relative cursor-crosshair touch-none overflow-hidden shrink-0 focus-visible:ring-2 focus-visible:ring-[#E8492A] focus-visible:outline-none"
+        className="w-full aspect-square sm:aspect-4/3 max-h-48 rounded-lg border border-white/20 relative cursor-crosshair touch-none overflow-hidden shrink-0 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
         style={{
           backgroundColor: pureHueHex,
           backgroundImage: `
@@ -553,8 +553,8 @@ export const ColorChooser: FC<ColorChooserProps> = ({
 
       {/* ── 2. HORIZONTAL HUE SPECTRUM ── */}
       <div className="space-y-1">
-        <div className="flex justify-between text-[9px] text-neutral-400 uppercase tracking-wider">
-          <span>HUE SPECTRUM</span>
+        <div className="flex justify-between text-[13px] text-neutral-400">
+          <span>Hue spectrum</span>
           <span className="tabular-nums font-bold text-white">{Math.round(hue)}°</span>
         </div>
         <div
@@ -570,7 +570,7 @@ export const ColorChooser: FC<ColorChooserProps> = ({
           onPointerMove={onHuePointerMove}
           onPointerUp={onHuePointerUp}
           onKeyDown={onHueKeyDown}
-          className="w-full h-4 rounded-sm border border-white/20 relative cursor-pointer touch-none shrink-0 focus-visible:ring-2 focus-visible:ring-[#E8492A] focus-visible:outline-none"
+          className="w-full h-4 rounded-lg border border-white/20 relative cursor-pointer touch-none shrink-0 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
           style={{
             background:
               'linear-gradient(to right, #ff0000 0%, #ffff00 17%, #00ff00 33%, #00ffff 50%, #0000ff 67%, #ff00ff 83%, #ff0000 100%)',
@@ -589,8 +589,8 @@ export const ColorChooser: FC<ColorChooserProps> = ({
 
       {/* ── BRIGHTNESS CONTROL (Requirement 6) ── */}
       <div className="space-y-1">
-        <div className="flex justify-between text-[9px] text-neutral-400 uppercase tracking-wider">
-          <span>BRIGHTNESS</span>
+        <div className="flex justify-between text-[13px] text-neutral-400">
+          <span>Brightness</span>
           <span className="tabular-nums font-bold text-white">{Math.round(value * 100)}%</span>
         </div>
         <div
@@ -606,7 +606,7 @@ export const ColorChooser: FC<ColorChooserProps> = ({
           onPointerMove={onBrightnessPointerMove}
           onPointerUp={onBrightnessPointerUp}
           onKeyDown={onBrightnessKeyDown}
-          className="w-full h-4 rounded-sm border border-white/20 relative cursor-pointer touch-none shrink-0 focus-visible:ring-2 focus-visible:ring-[#E8492A] focus-visible:outline-none"
+          className="w-full h-4 rounded-lg border border-white/20 relative cursor-pointer touch-none shrink-0 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
           style={{
             background: `linear-gradient(to right, #000000, ${hsvToHex(hue, saturation, 1.0)})`,
           }}
@@ -625,7 +625,7 @@ export const ColorChooser: FC<ColorChooserProps> = ({
       {/* ── 3. PREVIEW & HEX INPUT ROW ── */}
       <div className="flex items-center gap-2 pt-1 border-t border-white/10">
         {/* Preview: Split Initial vs Current Swatch */}
-        <div className="flex items-center rounded-sm overflow-hidden border border-white/20 shrink-0 shadow-inner">
+        <div className="flex items-center rounded-lg overflow-hidden border border-white/20 shrink-0 shadow-inner">
           <button
             type="button"
             data-testid="color-chooser-initial-swatch"
@@ -647,10 +647,10 @@ export const ColorChooser: FC<ColorChooserProps> = ({
 
         {/* HEX Input */}
         <div className="flex-1 flex flex-col">
-          <span className="text-[8.5px] text-neutral-400 uppercase tracking-wider font-semibold">
-            HEX COLOR
+          <span className="text-[13px] text-neutral-400 font-semibold">
+            HEX color
           </span>
-          <div className="flex items-center gap-1 bg-black border border-white/15 px-2 py-1 rounded-sm mt-0.5 focus-within:border-white/50">
+          <div className="flex items-center gap-1 bg-black border border-white/15 px-2 py-1 rounded-lg mt-0.5 focus-within:border-white/50">
             <span className="text-neutral-500 text-xs">#</span>
             <input
               type="text"
@@ -660,7 +660,7 @@ export const ColorChooser: FC<ColorChooserProps> = ({
               onChange={handleHexInputChange}
               maxLength={6}
               placeholder="829CB8"
-              className="w-full bg-transparent text-white font-mono text-xs uppercase tracking-widest focus:outline-none"
+              className="w-full bg-transparent text-white text-xs focus:outline-none"
             />
           </div>
         </div>
@@ -672,11 +672,11 @@ export const ColorChooser: FC<ColorChooserProps> = ({
           aria-label={favoriteColors.includes(currentHex) ? 'Remove from favorites' : 'Add to favorites'}
           title={favoriteColors.includes(currentHex) ? 'Remove from favorites' : 'Add to favorites'}
           onClick={() => toggleFavoriteColor(currentHex)}
-          className={`w-9 h-9 mt-3.5 flex items-center justify-center rounded-sm border transition-colors cursor-pointer shrink-0 ${
-            favoriteColors.includes(currentHex)
-              ? 'bg-amber-500/20 border-amber-500/60 text-amber-400 hover:bg-amber-500/30'
-              : 'bg-neutral-900 border-white/20 text-neutral-400 hover:text-amber-300 hover:border-white/40'
-          }`}
+          className={`w-9 h-9 mt-3.5 flex items-center justify-center rounded-lg border transition-colors cursor-pointer shrink-0 ${
+ favoriteColors.includes(currentHex)
+ ? 'bg-accent/20 border-accent text-blush hover:bg-accent/30'
+ : 'bg-neutral-900 border-white/20 text-neutral-400 hover:text-blush hover:border-white/40'
+ }`}
         >
           <span className="text-sm">{favoriteColors.includes(currentHex) ? '★' : '☆'}</span>
         </button>
@@ -689,7 +689,7 @@ export const ColorChooser: FC<ColorChooserProps> = ({
             aria-label="Pick color from screen"
             title="Pick color from screen"
             onClick={handleOpenEyeDropper}
-            className="w-9 h-9 mt-3.5 flex items-center justify-center rounded-sm bg-neutral-900 border border-white/20 hover:border-white/50 text-neutral-300 hover:text-white transition-colors cursor-pointer shrink-0"
+            className="w-9 h-9 mt-3.5 flex items-center justify-center rounded-lg bg-neutral-900 border border-white/20 hover:border-white/50 text-neutral-300 hover:text-white transition-colors cursor-pointer shrink-0"
           >
             <svg
               className="w-4 h-4"
@@ -709,17 +709,17 @@ export const ColorChooser: FC<ColorChooserProps> = ({
 
       {/* ── 4. RGB NUMERICAL INPUTS ── */}
       <div className="space-y-1">
-        <div className="flex items-center justify-between text-[8.5px] uppercase tracking-wider text-neutral-400 font-semibold">
-          <span>RGB VALUES</span>
-          <span className="text-[8px] text-neutral-500">0–255</span>
+        <div className="flex items-center justify-between text-[13px] text-neutral-400 font-semibold">
+          <span>RGB values</span>
+          <span className="text-xs text-neutral-500">0–255</span>
         </div>
         <div className="grid grid-cols-3 gap-1.5">
           {(['r', 'g', 'b'] as const).map((channel) => (
             <div
               key={channel}
-              className="flex items-center bg-black border border-white/15 px-1.5 py-0.5 rounded-sm"
+              className="flex items-center bg-black border border-white/15 px-1.5 py-0.5 rounded-lg"
             >
-              <span className="text-neutral-500 uppercase text-[9px] mr-1">{channel}</span>
+              <span className="text-neutral-500 text-[13px] mr-1">{channel}</span>
               <input
                 type="number"
                 min={0}
@@ -728,7 +728,7 @@ export const ColorChooser: FC<ColorChooserProps> = ({
                 aria-label={`RGB ${channel.toUpperCase()}`}
                 value={currentRgb[channel]}
                 onChange={(e) => handleRgbChange(channel, e.target.value)}
-                className="w-full bg-transparent text-white font-mono text-xs tabular-nums text-right focus:outline-none"
+                className="w-full bg-transparent text-white text-xs tabular-nums text-right focus:outline-none"
               />
             </div>
           ))}
@@ -738,12 +738,12 @@ export const ColorChooser: FC<ColorChooserProps> = ({
       {/* ── 5. OPTIONAL HSL NUMERICAL INPUTS ── */}
       {showHsl && (
         <div className="space-y-1">
-          <span className="text-[8.5px] text-neutral-400 uppercase tracking-wider font-semibold">
-            HSL VALUES
+          <span className="text-[13px] text-neutral-400 font-semibold">
+            HSL values
           </span>
           <div className="grid grid-cols-3 gap-1.5">
-            <div className="flex items-center bg-black border border-white/15 px-1.5 py-0.5 rounded-sm">
-              <span className="text-neutral-500 text-[9px] mr-1">H</span>
+            <div className="flex items-center bg-black border border-white/15 px-1.5 py-0.5 rounded-lg">
+              <span className="text-neutral-500 text-[13px] mr-1">H</span>
               <input
                 type="number"
                 min={0}
@@ -752,11 +752,11 @@ export const ColorChooser: FC<ColorChooserProps> = ({
                 aria-label="HSL Hue"
                 value={currentHsl.hue}
                 onChange={(e) => handleHslChange('h', e.target.value)}
-                className="w-full bg-transparent text-white font-mono text-xs tabular-nums text-right focus:outline-none"
+                className="w-full bg-transparent text-white text-xs tabular-nums text-right focus:outline-none"
               />
             </div>
-            <div className="flex items-center bg-black border border-white/15 px-1.5 py-0.5 rounded-sm">
-              <span className="text-neutral-500 text-[9px] mr-1">S%</span>
+            <div className="flex items-center bg-black border border-white/15 px-1.5 py-0.5 rounded-lg">
+              <span className="text-neutral-500 text-[13px] mr-1">S%</span>
               <input
                 type="number"
                 min={0}
@@ -765,11 +765,11 @@ export const ColorChooser: FC<ColorChooserProps> = ({
                 aria-label="HSL Saturation"
                 value={currentHsl.saturation}
                 onChange={(e) => handleHslChange('s', e.target.value)}
-                className="w-full bg-transparent text-white font-mono text-xs tabular-nums text-right focus:outline-none"
+                className="w-full bg-transparent text-white text-xs tabular-nums text-right focus:outline-none"
               />
             </div>
-            <div className="flex items-center bg-black border border-white/15 px-1.5 py-0.5 rounded-sm">
-              <span className="text-neutral-500 text-[9px] mr-1">L%</span>
+            <div className="flex items-center bg-black border border-white/15 px-1.5 py-0.5 rounded-lg">
+              <span className="text-neutral-500 text-[13px] mr-1">L%</span>
               <input
                 type="number"
                 min={0}
@@ -778,7 +778,7 @@ export const ColorChooser: FC<ColorChooserProps> = ({
                 aria-label="HSL Lightness"
                 value={currentHsl.lightness}
                 onChange={(e) => handleHslChange('l', e.target.value)}
-                className="w-full bg-transparent text-white font-mono text-xs tabular-nums text-right focus:outline-none"
+                className="w-full bg-transparent text-white text-xs tabular-nums text-right focus:outline-none"
               />
             </div>
           </div>
@@ -788,12 +788,12 @@ export const ColorChooser: FC<ColorChooserProps> = ({
       {/* ── 5. UNLABELED HUE-DERIVED TONAL PALETTE (Requirement 4) ── */}
       {showHuePalette && dynamicHueSwatches.length > 0 && (
         <div className="space-y-1">
-          <span className="text-[8.5px] text-neutral-400 uppercase tracking-wider font-semibold">
-            TONAL VARIATIONS
+          <span className="text-[13px] text-neutral-400 font-semibold">
+            Tonal variations
           </span>
           <div
             data-testid="color-chooser-hue-palette"
-            className="grid grid-cols-5 gap-1.5 p-1.5 bg-black/60 border border-white/10 rounded-sm"
+            className="grid grid-cols-5 gap-1.5 p-1.5 bg-black/60 border border-white/10 rounded-lg"
           >
             {dynamicHueSwatches.map((swatchHex, i) => (
               <button
@@ -813,8 +813,8 @@ export const ColorChooser: FC<ColorChooserProps> = ({
       {/* ── 6. RECENT COLORS (Requirement 7) ── */}
       {showRecentColors && recentColors.length > 0 && (
         <div className="space-y-1">
-          <div className="flex items-center justify-between text-[8.5px] uppercase tracking-wider text-neutral-400 font-semibold">
-            <span>RECENT COLORS</span>
+          <div className="flex items-center justify-between text-[13px] text-neutral-400 font-semibold">
+            <span>Recent colors</span>
             <button
               type="button"
               data-testid="color-chooser-clear-recents-btn"
@@ -829,9 +829,9 @@ export const ColorChooser: FC<ColorChooserProps> = ({
                 }
                 storeRemoveRecentColor?.('');
               }}
-              className="text-[8px] text-neutral-500 hover:text-white transition-colors cursor-pointer uppercase font-semibold"
+              className="text-xs text-neutral-500 hover:text-white transition-colors cursor-pointer font-semibold"
             >
-              CLEAR
+              Clear
             </button>
           </div>
           <div
@@ -859,7 +859,7 @@ export const ColorChooser: FC<ColorChooserProps> = ({
                       e.stopPropagation();
                       handleRemoveRecentColor(rc);
                     }}
-                    className="absolute -top-1 -right-1 w-3 h-3 bg-black/90 text-neutral-400 hover:text-white rounded-full flex items-center justify-center text-[7px] leading-none opacity-0 group-hover:opacity-100 transition-opacity border border-white/30 cursor-pointer"
+                    className="absolute -top-1 -right-1 w-3 h-3 bg-black/90 text-neutral-400 hover:text-white rounded-full flex items-center justify-center text-xs leading-none opacity-0 group-hover:opacity-100 transition-opacity border border-white/30 cursor-pointer"
                   >
                     ✕
                   </button>
@@ -873,8 +873,8 @@ export const ColorChooser: FC<ColorChooserProps> = ({
       {/* ── 7. FAVORITE COLORS (Requirement 8) ── */}
       {favoriteColors.length > 0 && (
         <div className="space-y-1">
-          <div className="flex items-center justify-between text-[8.5px] uppercase tracking-wider text-neutral-400 font-semibold">
-            <span>FAVORITE COLORS</span>
+          <div className="flex items-center justify-between text-[13px] text-neutral-400 font-semibold">
+            <span>Favorite colors</span>
           </div>
           <div
             data-testid="color-chooser-favorite-colors"
@@ -901,7 +901,7 @@ export const ColorChooser: FC<ColorChooserProps> = ({
                       e.stopPropagation();
                       removeFavoriteColor(favHex);
                     }}
-                    className="absolute -top-1 -right-1 w-3 h-3 bg-black/90 text-neutral-400 hover:text-white rounded-full flex items-center justify-center text-[7px] leading-none opacity-0 group-hover:opacity-100 transition-opacity border border-white/30 cursor-pointer"
+                    className="absolute -top-1 -right-1 w-3 h-3 bg-black/90 text-neutral-400 hover:text-white rounded-full flex items-center justify-center text-xs leading-none opacity-0 group-hover:opacity-100 transition-opacity border border-white/30 cursor-pointer"
                   >
                     ✕
                   </button>
@@ -916,16 +916,16 @@ export const ColorChooser: FC<ColorChooserProps> = ({
       {storeSavedSwatches.length > 0 && (
         <div className="space-y-1">
           <div className="flex items-center justify-between">
-            <span className="text-[8.5px] text-neutral-400 uppercase tracking-wider font-semibold">
-              SAVED SWATCHES
+            <span className="text-[13px] text-neutral-400 font-semibold">
+              Saved swatches
             </span>
             <button
               type="button"
               data-testid="color-chooser-save-swatch-btn"
               onClick={() => storeSaveSwatch(currentHex)}
-              className="text-[9px] text-[#E8492A] hover:text-white transition-colors cursor-pointer uppercase tracking-wider font-semibold"
+              className="text-[13px] text-accent hover:text-white transition-colors cursor-pointer font-semibold"
             >
-              + SAVE SWATCH
+              + Save swatch
             </button>
           </div>
           <div
@@ -954,17 +954,17 @@ export const ColorChooser: FC<ColorChooserProps> = ({
           type="button"
           data-testid="color-chooser-cancel-btn"
           onClick={handleCancel}
-          className="py-1.5 bg-neutral-900 hover:bg-neutral-800 border border-white/15 hover:border-white/30 text-neutral-300 font-mono text-xs uppercase tracking-wider rounded-sm transition-colors cursor-pointer text-center font-semibold"
+          className="py-1.5 bg-neutral-900 hover:bg-neutral-800 border border-white/15 hover:border-white/30 text-neutral-300 text-xs rounded-lg transition-colors cursor-pointer text-center font-semibold"
         >
-          CANCEL
+          Cancel
         </button>
         <button
           type="button"
           data-testid="color-chooser-confirm-btn"
           onClick={handleConfirm}
-          className="py-1.5 bg-[#E8492A] hover:bg-[#D03E20] border border-[#E8492A] text-white font-mono text-xs uppercase tracking-widest rounded-sm transition-colors cursor-pointer text-center font-bold shadow-md"
+          className="py-1.5 bg-accent-deep hover:brightness-110 text-white text-xs rounded-lg transition-colors cursor-pointer text-center font-bold shadow-md"
         >
-          CONFIRM
+          Confirm
         </button>
       </div>
     </div>

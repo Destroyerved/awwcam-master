@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { computeViewfinderLayout, type ViewfinderLayout } from '../capture/frameGeometry';
 import { useCameraStore } from '../stores/cameraStore';
 import { useCaptureStore } from '../stores/captureStore';
+import { useViewfinderStore } from '../stores/viewfinderStore';
 
 function useWindowSize() {
   const read = () => ({
@@ -55,6 +56,7 @@ export function useViewfinderLayout(video?: HTMLVideoElement | null): Viewfinder
   const customDimensions = useCaptureStore((state) => state.customDimensions);
   // Phones may report the track sideways, so it only stands in until the first frame arrives.
   const trackResolution = useCameraStore((state) => state.trackResolution);
+  const insets = useViewfinderStore((state) => state.insets);
   const viewport = useWindowSize();
   const videoSize = useVideoSize(video);
 
@@ -64,7 +66,8 @@ export function useViewfinderLayout(video?: HTMLVideoElement | null): Viewfinder
       viewport,
       known ?? { width: 1920, height: 1080 },
       aspectRatio,
-      customDimensions
+      customDimensions,
+      insets
     );
-  }, [viewport, videoSize, trackResolution, aspectRatio, customDimensions]);
+  }, [viewport, videoSize, trackResolution, aspectRatio, customDimensions, insets]);
 }

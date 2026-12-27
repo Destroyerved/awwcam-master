@@ -27,7 +27,7 @@ describe('PaletteStrip Component', () => {
 
     const customBtn = screen.getByTestId('palette-btn-custom-palette');
     expect(customBtn).toBeInTheDocument();
-    expect(customBtn).toHaveTextContent('CUSTOM PALETTE');
+    expect(customBtn).toHaveTextContent('Custom palette');
   });
 
   it('highlights NONE as active default with radio checked state', () => {
@@ -47,7 +47,7 @@ describe('PaletteStrip Component', () => {
     expect(useFilterStore.getState().activePaletteId).toBe('cyberpunk');
     expect(cpBtn).toHaveAttribute('aria-checked', 'true');
     expect(onPaletteChangeMock).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'cyberpunk', label: 'CYBERPUNK' })
+      expect.objectContaining({ id: 'cyberpunk', label: 'Cyberpunk' })
     );
   });
 

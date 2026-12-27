@@ -5,7 +5,7 @@ import { useUIStore } from '../../stores/uiStore';
 import { useFilterStore } from '../../stores/filterStore';
 import { CAMERA_REGISTRY } from '../common/cameraRegistry';
 
-describe('LandingView & Camera Cabinet System', () => {
+describe('LandingView', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     useUIStore.getState().resetUI();
@@ -26,11 +26,11 @@ describe('LandingView & Camera Cabinet System', () => {
     });
   };
 
-  it('1. Camera Cabinet Layout: renders header, selected camera display, and camera rail', () => {
+  it('1. Layout: renders header, selected camera display, and camera rail', () => {
     render(<LandingView onEnterCamera={vi.fn()} />);
 
     expect(screen.getByTestId('landing-view')).toBeInTheDocument();
-    expect(screen.getByText('AWWCAM')).toBeInTheDocument();
+    expect(screen.getByText('awwcam')).toBeInTheDocument();
     expect(screen.getByTestId('landing-gallery-btn')).toBeInTheDocument();
     expect(screen.getByTestId('landing-camera-btn')).toBeInTheDocument();
     expect(screen.getByTestId('hero-enter-camera-btn')).toBeInTheDocument();
@@ -51,14 +51,14 @@ describe('LandingView & Camera Cabinet System', () => {
     // Large preview updates to CRT
     expect(screen.getByTestId('camera-visual-cam-crt')).toBeInTheDocument();
     expect(screen.getByTestId('selected-camera-title')).toHaveTextContent('CRT');
-    expect(screen.getByTestId('selected-camera-category')).toHaveTextContent('ANALOG DISPLAY');
+    expect(screen.getByTestId('selected-camera-category')).toHaveTextContent('Analog display');
 
     // Select 1-BIT camera on the rail
     const oneBitBtn = screen.getByTestId('cam-cam-1bit');
     fireEvent.click(oneBitBtn);
 
     expect(screen.getByTestId('camera-visual-cam-1bit')).toBeInTheDocument();
-    expect(screen.getByTestId('selected-camera-title')).toHaveTextContent('1-BIT');
+    expect(screen.getByTestId('selected-camera-title')).toHaveTextContent('1-bit');
   });
 
   it('3. Launching Camera: sets up filter/mode store and triggers onEnterCamera', () => {
@@ -69,7 +69,7 @@ describe('LandingView & Camera Cabinet System', () => {
     const nvgBtn = screen.getByTestId('cam-cam-night-vision');
     fireEvent.click(nvgBtn);
 
-    // Click USE CAMERA →
+    // Shoot with it
     const enterBtn = screen.getByTestId('hero-enter-camera-btn');
     fireEvent.click(enterBtn);
 

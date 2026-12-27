@@ -53,17 +53,17 @@ describe('AWWCAM GLOBAL CAMERA SIDEBAR INTEGRATION', () => {
     const buttons = screen.getAllByRole('button');
     const labels = buttons.map((b) => b.textContent?.trim());
 
-    expect(labels.some((l) => l?.includes('DIGICAM'))).toBe(true);
-    expect(labels.some((l) => l?.includes('FILTERS'))).toBe(true);
-    expect(labels.some((l) => l?.includes('PHOTO MODE'))).toBe(true);
-    expect(labels.some((l) => l?.includes('ADJUST'))).toBe(true);
-    expect(labels.some((l) => l?.includes('GALLERY'))).toBe(true);
+    expect(labels.some((l) => l?.includes('Looks'))).toBe(true);
+    expect(labels.some((l) => l?.includes('Filters'))).toBe(true);
+    expect(labels.some((l) => l?.includes('Effects'))).toBe(true);
+    expect(labels.some((l) => l?.includes('Adjust'))).toBe(true);
+    expect(labels.some((l) => l?.includes('Gallery'))).toBe(true);
 
-    const digicamIdx = labels.findIndex((l) => l?.includes('DIGICAM'));
-    const filtersIdx = labels.findIndex((l) => l?.includes('FILTERS'));
-    const photoModeIdx = labels.findIndex((l) => l?.includes('PHOTO MODE'));
-    const adjustIdx = labels.findIndex((l) => l?.includes('ADJUST'));
-    const galleryIdx = labels.findIndex((l) => l?.includes('GALLERY'));
+    const digicamIdx = labels.findIndex((l) => l?.includes('Looks'));
+    const filtersIdx = labels.findIndex((l) => l?.includes('Filters'));
+    const photoModeIdx = labels.findIndex((l) => l?.includes('Effects'));
+    const adjustIdx = labels.findIndex((l) => l?.includes('Adjust'));
+    const galleryIdx = labels.findIndex((l) => l?.includes('Gallery'));
 
     expect(digicamIdx).toBeLessThan(filtersIdx);
     expect(filtersIdx).toBeLessThan(photoModeIdx);
@@ -258,7 +258,7 @@ describe('AWWCAM GLOBAL CAMERA SIDEBAR INTEGRATION', () => {
     expect(dock.querySelector('[data-testid^="filter-item-"]')).toBeNull();
     expect(dock.querySelector('[data-testid^="photo-mode-card-"]')).toBeNull();
     expect(dock.textContent).not.toContain('COOL CCD');
-    expect(dock.textContent).not.toContain('NOIR');
+    expect(dock.textContent).not.toContain('Noir');
     expect(dock.textContent).not.toContain('CRT');
   });
 

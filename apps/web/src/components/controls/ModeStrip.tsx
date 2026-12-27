@@ -397,15 +397,15 @@ export const ModeStrip: FC<ModeStripProps> = ({
               data-active={isActive ? 'true' : 'false'}
               aria-pressed={isActive}
               className={`relative flex-shrink-0 px-2.5 py-1.5 transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-1 focus-visible:ring-gray-300 ${
-                isActive
-                  ? 'text-gray-50 font-bold'
-                  : 'text-gray-400 hover:text-gray-200 font-medium'
-              }`}
+ isActive
+ ? 'text-gray-50 font-bold'
+ : 'text-gray-400 hover:text-gray-200 font-medium'
+ }`}
               style={{
                 willChange: 'transform, opacity',
               }}
             >
-              <span className="hud-label text-sm tracking-hud uppercase whitespace-nowrap">
+              <span className="text-sm whitespace-nowrap">
                 {mode.label}
               </span>
 
@@ -425,7 +425,7 @@ export const ModeStrip: FC<ModeStripProps> = ({
       {activeMode && activeMode.description && (
         <div
           data-testid="mode-description"
-          className="text-center text-[10px] font-mono tracking-widest text-gray-500 uppercase mt-0.5 truncate px-4"
+          className="text-center text-[13px] text-gray-500 mt-0.5 truncate px-4"
         >
           {activeMode.description}
         </div>
@@ -437,7 +437,7 @@ export const ModeStrip: FC<ModeStripProps> = ({
           data-testid="crt-phosphor-picker"
           className="flex items-center justify-center space-x-2 mt-1.5 pointer-events-auto"
         >
-          <div className="flex items-center bg-gray-950/85 backdrop-blur-md p-0.5 border border-gray-800 shadow-scrim">
+          <div className="flex items-center bg-gray-950/85 backdrop-blur-md p-0.5 border border-gray-800 shadow-scrim rounded-xl">
             {CRT_PHOSPHOR_OPTIONS.map((opt) => {
               const isSelected = crtPhosphor === opt.id;
               return (
@@ -450,11 +450,11 @@ export const ModeStrip: FC<ModeStripProps> = ({
                   }}
                   data-testid={`crt-phosphor-${opt.id}`}
                   aria-pressed={isSelected}
-                  className={`flex items-center space-x-1.5 px-2.5 py-1 text-[10px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
-                    isSelected
-                      ? 'bg-gray-200 text-gray-950 font-bold'
-                      : 'text-gray-400 hover:text-gray-200'
-                  }`}
+                  className={`flex items-center space-x-1.5 px-2.5 py-1 text-[13px] transition-fade-120 cursor-pointer ${
+ isSelected
+ ? 'bg-gray-200 text-gray-950 font-bold'
+ : 'text-gray-400 hover:text-gray-200'
+ }`}
                 >
                   <span
                     className="w-1.5 h-1.5 rounded-full flex-shrink-0 shadow-sm"
@@ -476,7 +476,7 @@ export const ModeStrip: FC<ModeStripProps> = ({
           className="flex items-center justify-center flex-wrap gap-2 mt-1.5 pointer-events-auto"
         >
           {/* Phosphor Swatches (P43 Green, WP White, Amber) */}
-          <div className="flex items-center bg-gray-950/85 backdrop-blur-md p-0.5 border border-gray-800 shadow-scrim">
+          <div className="flex items-center bg-gray-950/85 backdrop-blur-md p-0.5 border border-gray-800 shadow-scrim rounded-xl">
             {NIGHT_VISION_PHOSPHOR_OPTIONS.map((opt) => {
               const isSelected = nightVisionPhosphor === opt.id;
               return (
@@ -489,11 +489,11 @@ export const ModeStrip: FC<ModeStripProps> = ({
                   }}
                   data-testid={`nv-phosphor-${opt.id}`}
                   aria-pressed={isSelected}
-                  className={`flex items-center space-x-1.5 px-2.5 py-1 text-[10px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
-                    isSelected
-                      ? 'bg-gray-200 text-gray-950 font-bold'
-                      : 'text-gray-400 hover:text-gray-200'
-                  }`}
+                  className={`flex items-center space-x-1.5 px-2.5 py-1 text-[13px] transition-fade-120 cursor-pointer ${
+ isSelected
+ ? 'bg-gray-200 text-gray-950 font-bold'
+ : 'text-gray-400 hover:text-gray-200'
+ }`}
                 >
                   <span
                     className="w-1.5 h-1.5 rounded-full flex-shrink-0 shadow-sm"
@@ -507,9 +507,9 @@ export const ModeStrip: FC<ModeStripProps> = ({
           </div>
 
           {/* Goggle Mask Mode (Circle / Dual / Full) */}
-          <div className="flex items-center bg-gray-950/85 backdrop-blur-md p-0.5 border border-gray-800 shadow-scrim">
-            <span className="text-[9px] font-hud tracking-hud uppercase text-gray-400 px-1.5">
-              MASK
+          <div className="flex items-center bg-gray-950/85 backdrop-blur-md p-0.5 border border-gray-800 shadow-scrim rounded-xl">
+            <span className="text-[13px] text-gray-400 px-1.5">
+              Mask
             </span>
             {NIGHT_VISION_MASK_OPTIONS.map((opt) => {
               const isSelected = nightVisionMask === opt.id;
@@ -523,11 +523,11 @@ export const ModeStrip: FC<ModeStripProps> = ({
                   }}
                   data-testid={`nv-mask-${opt.id}`}
                   aria-pressed={isSelected}
-                  className={`px-2 py-0.5 text-[9px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
-                    isSelected
-                      ? 'bg-gray-200 text-gray-950 font-bold'
-                      : 'text-gray-400 hover:text-gray-200'
-                  }`}
+                  className={`px-2 py-0.5 text-[13px] transition-fade-120 cursor-pointer ${
+ isSelected
+ ? 'bg-gray-200 text-gray-950 font-bold'
+ : 'text-gray-400 hover:text-gray-200'
+ }`}
                 >
                   {opt.label}
                 </button>
@@ -543,7 +543,7 @@ export const ModeStrip: FC<ModeStripProps> = ({
           data-testid="depth-ramp-picker"
           className="flex items-center justify-center space-x-2 mt-1.5 pointer-events-auto"
         >
-          <div className="flex items-center bg-gray-950/85 backdrop-blur-md p-0.5 border border-gray-800 shadow-scrim">
+          <div className="flex items-center bg-gray-950/85 backdrop-blur-md p-0.5 border border-gray-800 shadow-scrim rounded-xl">
             {DEPTH_RAMP_OPTIONS.map((opt) => {
               const isSelected = depthRamp === opt.id;
               return (
@@ -556,11 +556,11 @@ export const ModeStrip: FC<ModeStripProps> = ({
                   }}
                   data-testid={`depth-ramp-${opt.id}`}
                   aria-pressed={isSelected}
-                  className={`flex items-center space-x-1.5 px-2.5 py-1 text-[10px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
-                    isSelected
-                      ? 'bg-gray-200 text-gray-950 font-bold'
-                      : 'text-gray-400 hover:text-gray-200'
-                  }`}
+                  className={`flex items-center space-x-1.5 px-2.5 py-1 text-[13px] transition-fade-120 cursor-pointer ${
+ isSelected
+ ? 'bg-gray-200 text-gray-950 font-bold'
+ : 'text-gray-400 hover:text-gray-200'
+ }`}
                 >
                   <span
                     className="w-1.5 h-1.5 rounded-full flex-shrink-0 shadow-sm"
@@ -582,9 +582,9 @@ export const ModeStrip: FC<ModeStripProps> = ({
           className="flex items-center justify-center space-x-3 mt-1.5 pointer-events-auto"
         >
           {/* Sensitivity Slider */}
-          <div className="flex items-center space-x-2 bg-gray-950/85 backdrop-blur-md px-2.5 py-1 border border-gray-800 shadow-scrim">
-            <span className="text-[9px] font-hud tracking-hud uppercase text-gray-400">
-              SENS
+          <div className="flex items-center space-x-2 bg-gray-950/85 backdrop-blur-md px-2.5 py-1 border border-gray-800 shadow-scrim rounded-xl">
+            <span className="text-[13px] text-gray-400">
+              Sens
             </span>
             <input
               type="range"
@@ -594,18 +594,18 @@ export const ModeStrip: FC<ModeStripProps> = ({
               value={blobSensitivity}
               onChange={(e) => setBlobSensitivity(Number(e.target.value))}
               data-testid="blob-sensitivity-slider"
-              className="w-16 h-1 bg-gray-800 rounded-none appearance-none cursor-pointer accent-[#E8492A]"
+              className="w-16 cursor-pointer h-7"
               aria-label="Motion Sensitivity"
             />
-            <span className="text-[9px] font-mono text-gray-300 w-4 text-right">
+            <span className="text-[13px] text-gray-300 w-4 text-right">
               {blobSensitivity}
             </span>
           </div>
 
           {/* Max Targets Stepper */}
-          <div className="flex items-center bg-gray-950/85 backdrop-blur-md p-0.5 border border-gray-800 shadow-scrim">
-            <span className="text-[9px] font-hud tracking-hud uppercase text-gray-400 px-1.5">
-              TGTS
+          <div className="flex items-center bg-gray-950/85 backdrop-blur-md p-0.5 border border-gray-800 shadow-scrim rounded-xl">
+            <span className="text-[13px] text-gray-400 px-1.5">
+              Tgts
             </span>
             {BLOB_TARGET_LIMITS.map((limit) => {
               const isSelected = blobMaxTargets === limit;
@@ -619,11 +619,11 @@ export const ModeStrip: FC<ModeStripProps> = ({
                   }}
                   data-testid={`blob-targets-${limit}`}
                   aria-pressed={isSelected}
-                  className={`px-2 py-0.5 text-[9px] font-hud tracking-hud uppercase transition-fade-120 cursor-pointer ${
-                    isSelected
-                      ? 'bg-gray-200 text-gray-950 font-bold'
-                      : 'text-gray-400 hover:text-gray-200'
-                  }`}
+                  className={`px-2 py-0.5 text-[13px] transition-fade-120 cursor-pointer ${
+ isSelected
+ ? 'bg-gray-200 text-gray-950 font-bold'
+ : 'text-gray-400 hover:text-gray-200'
+ }`}
                 >
                   {limit}
                 </button>
@@ -639,9 +639,9 @@ export const ModeStrip: FC<ModeStripProps> = ({
           data-testid="datamosh-controls"
           className="flex items-center justify-center space-x-3 mt-1.5 pointer-events-auto"
         >
-          <div className="flex items-center space-x-2 bg-gray-950/85 backdrop-blur-md px-2.5 py-1 border border-gray-800 shadow-scrim">
-            <span className="text-[9px] font-hud tracking-hud uppercase text-gray-400">
-              GLITCH
+          <div className="flex items-center space-x-2 bg-gray-950/85 backdrop-blur-md px-2.5 py-1 border border-gray-800 shadow-scrim rounded-xl">
+            <span className="text-[13px] text-gray-400">
+              Glitch
             </span>
             <input
               type="range"
@@ -651,10 +651,10 @@ export const ModeStrip: FC<ModeStripProps> = ({
               value={Math.round(datamoshIntensity * 100)}
               onChange={(e) => setDatamoshIntensity(Number(e.target.value) / 100)}
               data-testid="datamosh-intensity-slider"
-              className="w-20 h-1 bg-gray-800 rounded-none appearance-none cursor-pointer accent-[#E8492A]"
+              className="w-20 cursor-pointer h-7"
               aria-label="Glitch Intensity"
             />
-            <span className="text-[9px] font-mono text-gray-300 w-7 text-right">
+            <span className="text-[13px] text-gray-300 w-7 text-right">
               {Math.round(datamoshIntensity * 100)}%
             </span>
           </div>

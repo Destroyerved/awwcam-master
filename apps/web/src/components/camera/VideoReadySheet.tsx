@@ -36,8 +36,8 @@ export const VideoReadySheet: FC = () => {
       className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center"
     >
       <div className="w-full max-w-md rounded-t-3xl border border-white/10 bg-neutral-950 p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:rounded-3xl">
-        <div className="mb-3 flex items-center justify-between font-mono text-xs tracking-widest text-white/70">
-          <span>VIDEO READY</span>
+        <div className="mb-3 flex items-center justify-between text-xs text-white/70">
+          <span>Video ready</span>
           <span>{formatRecordingTime(clip.durationMs)}</span>
         </div>
         <video
@@ -54,18 +54,18 @@ export const VideoReadySheet: FC = () => {
             type="button"
             data-testid="video-discard-btn"
             onClick={() => setPendingClip(null)}
-            className="rounded-full border border-white/15 py-3 font-mono text-xs font-bold tracking-widest text-white/80 hover:bg-white/10"
+            className="rounded-full border border-white/15 py-3 text-xs font-bold text-white/80 hover:bg-white/10"
           >
-            DISCARD
+            Discard
           </button>
           <button
             type="button"
             data-testid="video-save-btn"
             disabled={saving}
             onClick={() => void handleSave()}
-            className="rounded-full bg-amber-400 py-3 font-mono text-xs font-bold tracking-widest text-black hover:bg-amber-300 disabled:opacity-60"
+            className="rounded-full bg-accent py-3 text-xs font-bold text-black hover:bg-accent disabled:opacity-60"
           >
-            {saving ? 'SAVING…' : 'SAVE VIDEO'}
+            {saving ? 'Saving…' : 'Save video'}
           </button>
         </div>
       </div>

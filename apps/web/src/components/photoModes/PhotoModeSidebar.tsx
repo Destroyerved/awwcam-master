@@ -53,17 +53,17 @@ export const PhotoModeSidebar: FC<PhotoModeSidebarProps> = ({ className = '' }) 
         aria-label="Photo Mode Instrument Sidebar"
         data-testid="photo-mode-sidebar"
         onClick={(e) => e.stopPropagation()}
-        className={`absolute right-0 w-[85vw] max-w-[360px] sm:w-[320px] md:w-[360px] h-full bg-[#0A0A0A] border-l border-gray-800 text-[#F5F5F0] flex flex-col shadow-2xl z-50 overflow-hidden select-none animate-in slide-in-from-right duration-250 ${className}`}
+        className={`absolute right-0 w-[85vw] max-w-[360px] sm:w-[320px] md:w-[360px] h-full bg-background border-l border-gray-800 text-foreground flex flex-col shadow-2xl z-50 overflow-hidden select-none animate-in slide-in-from-right duration-250 ${className}`}
       >
         {/* Header */}
-        <div className="p-4 border-b border-gray-800 flex items-center justify-between shrink-0 bg-[#0A0A0A]">
+        <div className="p-4 border-b border-gray-800 flex items-center justify-between shrink-0 bg-background">
           <div className="flex items-center gap-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#E8492A]" />
-            <h2 className="font-mono text-xs tracking-widest uppercase font-bold text-[#F5F5F0]">
-              PHOTO MODE
+            <span className="w-1.5 h-1.5 rounded-full bg-accent" />
+            <h2 className="text-xs font-bold text-foreground">
+              Effects
             </h2>
             {isModeActive && (
-              <span className="font-mono text-[9px] text-[#E8492A] uppercase tracking-widest pl-1">
+              <span className="text-[13px] text-accent pl-1">
                 [{mode.shortLabel || mode.name}]
               </span>
             )}
@@ -74,7 +74,7 @@ export const PhotoModeSidebar: FC<PhotoModeSidebarProps> = ({ className = '' }) 
             onClick={() => setOpen(false)}
             data-testid="close-photo-mode-sidebar-btn"
             aria-label="Close Photo Mode Sidebar"
-            className="w-7 h-7 flex items-center justify-center font-mono text-xs border border-gray-800 text-gray-400 hover:text-white hover:border-gray-600 transition-colors cursor-pointer"
+            className="w-7 h-7 flex items-center justify-center text-xs border border-gray-800 text-gray-400 hover:text-white hover:border-gray-600 transition-colors cursor-pointer"
           >
             ✕
           </button>
@@ -83,7 +83,7 @@ export const PhotoModeSidebar: FC<PhotoModeSidebarProps> = ({ className = '' }) 
         {/* Scrollable Modes & Contextual Controls */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4 hide-scrollbar">
           {/* Section description */}
-          <p className="font-mono text-[10px] text-gray-400 leading-relaxed">
+          <p className="text-[13px] text-gray-400 leading-relaxed">
             Select an optical engine or visual sensor mode. Operates independently from Look, Palette, and Tone.
           </p>
 
@@ -96,8 +96,8 @@ export const PhotoModeSidebar: FC<PhotoModeSidebarProps> = ({ className = '' }) 
 
         {/* Footer State Summary */}
         <div className="p-3 border-t border-gray-900 bg-black/60 text-center shrink-0">
-          <span className="font-mono text-[9px] tracking-widest text-gray-500 uppercase">
-            ACTIVE: {isModeActive ? mode.name : 'PASSTHROUGH (NONE)'}
+          <span className="text-[13px] text-gray-500">
+            Active: {isModeActive ? mode.name : 'No effect'}
           </span>
         </div>
       </aside>

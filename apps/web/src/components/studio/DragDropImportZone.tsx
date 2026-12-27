@@ -70,10 +70,10 @@ export const DragDropImportZone: FC<DragDropImportZoneProps> = ({
       onDragLeave={() => setIsDragOver(false)}
       onDrop={handleDrop}
       className={`p-3 border border-dashed transition-colors text-center space-y-2 ${
-        isDragOver
-          ? 'border-[#E8492A] bg-[#E8492A]/10'
-          : 'border-white/15 bg-black/40 hover:border-white/30'
-      } ${className}`}
+ isDragOver
+ ? 'border-accent bg-accent/10'
+ : 'border-white/15 bg-black/40 hover:border-white/30'
+ } ${className} rounded-xl`}
     >
       <input
         ref={inputRef}
@@ -85,11 +85,11 @@ export const DragDropImportZone: FC<DragDropImportZoneProps> = ({
         data-testid="studio-import-file-input"
       />
 
-      <p className="font-mono text-[9.5px] uppercase tracking-wider text-gray-300 font-bold">
-        {isImporting ? 'IMPORTING FILES…' : 'DROP PHOTOS OR CLICK TO IMPORT'}
+      <p className="text-xs text-gray-300 font-bold">
+        {isImporting ? 'Adding your photos…' : 'Drop photos here'}
       </p>
-      <p className="font-mono text-[8px] text-gray-500 leading-snug">
-        JPEG, PNG, WebP supported. Camera RAW (.CR2/.NEF/.ARW/.DNG) shows honest conversion guidance.
+      <p className="text-[11px] text-gray-500 leading-snug">
+        JPEG, PNG or WebP. RAW files need to be turned into JPEG first.
       </p>
 
       <button
@@ -97,20 +97,20 @@ export const DragDropImportZone: FC<DragDropImportZoneProps> = ({
         onClick={() => inputRef.current?.click()}
         disabled={isImporting}
         data-testid="studio-import-browse-btn"
-        className="px-3 py-1 bg-white/10 hover:bg-white/20 border border-white/15 font-mono text-[9px] uppercase tracking-wider text-white cursor-pointer disabled:opacity-50"
+        className="px-3 py-1 bg-white/10 hover:bg-white/20 border border-white/15 text-xs text-white cursor-pointer disabled:opacity-50 rounded-xl"
       >
-        BROWSE LIBRARY
+        Choose photos
       </button>
 
       {statusMsg && (
-        <p data-testid="studio-import-success" className="font-mono text-[9px] text-emerald-300">
+        <p data-testid="studio-import-success" className="text-xs text-emerald-300">
           {statusMsg}
         </p>
       )}
       {rejectedMsg && (
         <p
           data-testid="studio-import-warning"
-          className="font-mono text-[8.5px] text-amber-300 leading-relaxed text-left bg-amber-950/30 border border-amber-700/40 p-2"
+          className="text-xs text-blush leading-relaxed text-left bg-gray-900 p-2 rounded-xl"
         >
           {rejectedMsg}
         </p>

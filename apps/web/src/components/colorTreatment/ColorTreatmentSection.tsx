@@ -207,10 +207,10 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
 
   const modalTitle =
     activeColorTreatment === 'monochrome'
-      ? 'CHOOSE MONOCHROME TINT'
+      ? 'Choose monochrome tint'
       : activeDuotoneRole === 'shadow'
-      ? 'CHOOSE SHADOW COLOR'
-      : 'CHOOSE HIGHLIGHT COLOR';
+      ? 'Choose shadow color'
+      : 'Choose highlight color';
 
   const modalInitialColor =
     activeColorTreatment === 'monochrome'
@@ -222,22 +222,22 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
   return (
     <div
       data-testid="color-treatment-section"
-      className={`flex flex-col space-y-3 pt-3 border-t border-white/10 select-none text-[#F5F5F0] font-mono ${className}`}
+      className={`flex flex-col space-y-3 pt-3 border-t border-white/10 select-none text-foreground ${className}`}
     >
       {/* ── SECTION HEADER & MODE SWITCHER ── */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
-          <span className="text-[9px] text-gray-400 tracking-widest uppercase font-bold">
-            COLOR TREATMENT
+          <span className="text-[13px] text-gray-400 font-bold">
+            Color treatment
           </span>
           {isMonochrome && (
             <button
               type="button"
               data-testid="monochrome-reset-btn"
               onClick={resetMonochromeSettings}
-              className="text-[9px] uppercase tracking-wider text-neutral-400 hover:text-white transition-colors cursor-pointer underline underline-offset-2"
+              className="text-[13px] text-neutral-400 hover:text-white transition-colors cursor-pointer underline underline-offset-2"
             >
-              RESET COLOR
+              Reset color
             </button>
           )}
           {isDuotone && (
@@ -245,9 +245,9 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
               type="button"
               data-testid="duotone-reset-btn"
               onClick={handleResetDuotone}
-              className="text-[9px] uppercase tracking-wider text-neutral-400 hover:text-white transition-colors cursor-pointer underline underline-offset-2"
+              className="text-[13px] text-neutral-400 hover:text-white transition-colors cursor-pointer underline underline-offset-2"
             >
-              RESET DUOTONE
+              Reset duotone
             </button>
           )}
         </div>
@@ -256,46 +256,46 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
         <div
           role="group"
           aria-label="Color Treatment Options"
-          className="grid grid-cols-3 gap-1 p-0.5 bg-black/60 border border-white/10 rounded-sm"
+          className="grid grid-cols-3 gap-1 p-0.5 bg-black/60 border border-white/10 rounded-lg"
         >
           <button
             type="button"
             data-testid="treatment-mode-none"
             aria-pressed={activeColorTreatment === 'none'}
             onClick={() => setActiveColorTreatment('none')}
-            className={`py-1 text-[9px] tracking-wider uppercase rounded-xs transition-colors cursor-pointer text-center font-bold ${
-              activeColorTreatment === 'none'
-                ? 'bg-white/20 text-white border border-white/20 shadow-xs'
-                : 'text-neutral-400 hover:text-white hover:bg-white/5 border border-transparent'
-            }`}
+            className={`py-1 text-[13px] rounded-xs transition-colors cursor-pointer text-center font-bold ${
+ activeColorTreatment === 'none'
+ ? 'bg-white/20 text-white border border-white/20 shadow-xs'
+ : 'text-neutral-400 hover:text-white hover:bg-white/5 border border-transparent'
+ }`}
           >
-            OFF
+            Off
           </button>
           <button
             type="button"
             data-testid="treatment-mode-monochrome"
             aria-pressed={isMonochrome}
             onClick={() => setActiveColorTreatment('monochrome')}
-            className={`py-1 text-[9px] tracking-wider uppercase rounded-xs transition-colors cursor-pointer text-center font-bold ${
-              isMonochrome
-                ? 'bg-white/20 text-white border border-white/20 shadow-xs'
-                : 'text-neutral-400 hover:text-white hover:bg-white/5 border border-transparent'
-            }`}
+            className={`py-1 text-[13px] rounded-xs transition-colors cursor-pointer text-center font-bold ${
+ isMonochrome
+ ? 'bg-white/20 text-white border border-white/20 shadow-xs'
+ : 'text-neutral-400 hover:text-white hover:bg-white/5 border border-transparent'
+ }`}
           >
-            MONOCHROME
+            Monochrome
           </button>
           <button
             type="button"
             data-testid="treatment-mode-duotone"
             aria-pressed={isDuotone}
             onClick={() => setActiveColorTreatment('duotone')}
-            className={`py-1 text-[9px] tracking-wider uppercase rounded-xs transition-colors cursor-pointer text-center font-bold ${
-              isDuotone
-                ? 'bg-white/20 text-white border border-white/20 shadow-xs'
-                : 'text-neutral-400 hover:text-white hover:bg-white/5 border border-transparent'
-            }`}
+            className={`py-1 text-[13px] rounded-xs transition-colors cursor-pointer text-center font-bold ${
+ isDuotone
+ ? 'bg-white/20 text-white border border-white/20 shadow-xs'
+ : 'text-neutral-400 hover:text-white hover:bg-white/5 border border-transparent'
+ }`}
           >
-            DUOTONE
+            Duotone
           </button>
         </div>
       </div>
@@ -305,10 +305,10 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
         <div data-testid="monochrome-controls-container" className="space-y-3 pt-1">
           {/* 1. Selected Color Large Swatch */}
           <div className="space-y-1">
-            <div className="flex justify-between items-center text-[9px] text-neutral-400 uppercase tracking-wider">
-              <span>SELECTED COLOR</span>
+            <div className="flex justify-between items-center text-[13px] text-neutral-400">
+              <span>Selected color</span>
               <span data-testid="selected-color-label" className="text-white font-bold tabular-nums">
-                {hasSelectedMonoColor ? selectedMonoHex : 'NEUTRAL GRAYSCALE'}
+                {hasSelectedMonoColor ? selectedMonoHex : 'Neutral grayscale'}
               </span>
             </div>
 
@@ -317,26 +317,26 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
               data-testid="selected-color-swatch-large"
               aria-label={hasSelectedMonoColor ? `Selected color: ${selectedMonoHex}` : 'Neutral grayscale'}
               onClick={() => setIsChooserOpen(true)}
-              className="w-full h-11 rounded-sm border border-white/25 flex items-center justify-between px-3 cursor-pointer hover:border-white/50 transition-all shadow-inner group relative overflow-hidden"
+              className="w-full h-11 rounded-lg border border-white/25 flex items-center justify-between px-3 cursor-pointer hover:border-white/50 transition-all shadow-inner group relative overflow-hidden"
               style={{
                 backgroundColor: hasSelectedMonoColor ? selectedMonoHex : '#404040',
               }}
             >
               <div className="z-10 flex items-center gap-2">
-                <span className="text-[10px] uppercase font-bold tracking-widest px-1.5 py-0.5 rounded bg-black/60 text-white border border-white/20">
-                  {hasSelectedMonoColor ? selectedMonoHex : 'NEUTRAL'}
+                <span className="text-[13px] font-bold px-1.5 py-0.5 rounded bg-black/60 text-white border border-white/20">
+                  {hasSelectedMonoColor ? selectedMonoHex : 'Neutral'}
                 </span>
               </div>
-              <span className="z-10 text-[9px] tracking-wider text-white/80 group-hover:text-white uppercase font-bold bg-black/40 px-1.5 py-0.5 rounded">
-                TAP TO EDIT ✎
+              <span className="z-10 text-[13px] text-white/80 group-hover:text-white font-bold bg-black/40 px-1.5 py-0.5 rounded">
+                Tap to edit ✎
               </span>
             </button>
           </div>
 
           {/* 2. Visual Palette (Dynamic Spectrum Matrix) */}
           <div className="space-y-1">
-            <span className="text-[9px] text-neutral-400 uppercase tracking-wider font-semibold">
-              PALETTE
+            <span className="text-[13px] text-neutral-400 font-semibold">
+              Palette
             </span>
             <DynamicPaletteMatrix
               mode="monochrome"
@@ -352,17 +352,17 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
             type="button"
             data-testid="monochrome-choose-color-btn"
             onClick={() => setIsChooserOpen(true)}
-            className="w-full py-2 bg-neutral-900 hover:bg-neutral-800 border border-white/20 hover:border-white/40 text-white font-mono text-[10px] uppercase tracking-widest rounded-sm transition-colors cursor-pointer text-center font-bold flex items-center justify-center gap-2"
+            className="w-full py-2 bg-neutral-900 hover:bg-neutral-800 border border-white/20 hover:border-white/40 text-white text-[13px] rounded-lg transition-colors cursor-pointer text-center font-bold flex items-center justify-center gap-2"
           >
-            <span>CHOOSE COLOR</span>
+            <span>Choose color</span>
             <span className="w-2.5 h-2.5 rounded-full border border-white/40" style={{ backgroundColor: selectedMonoHex || '#808080' }} />
           </button>
 
           {/* 4. STRENGTH Slider */}
           <div className="space-y-1 pt-1">
-            <div className="flex justify-between items-center text-[9px] uppercase tracking-wider">
-              <span className="text-neutral-400">STRENGTH</span>
-              <span data-testid="monochrome-strength-value" className="text-[#E8492A] font-bold tabular-nums">
+            <div className="flex justify-between items-center text-[13px]">
+              <span className="text-neutral-400">Strength</span>
+              <span data-testid="monochrome-strength-value" className="text-accent font-bold tabular-nums">
                 {Math.round(monochromeSettings.strength * 100)}%
               </span>
             </div>
@@ -375,7 +375,7 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
               step={1}
               value={Math.round(monochromeSettings.strength * 100)}
               aria-label="Monochrome tint strength"
-              className="w-full h-1.5 bg-neutral-800 accent-[#E8492A] rounded-xs cursor-pointer"
+              className="w-full cursor-pointer h-7"
               onChange={(e) => {
                 const val = parseFloat(e.target.value);
                 const strength = val / 100.0;
@@ -389,9 +389,9 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
 
           {/* 5. CONTRAST Slider */}
           <div className="space-y-1">
-            <div className="flex justify-between items-center text-[9px] uppercase tracking-wider">
-              <span className="text-neutral-400">CONTRAST</span>
-              <span data-testid="monochrome-contrast-value" className="text-[#E8492A] font-bold tabular-nums">
+            <div className="flex justify-between items-center text-[13px]">
+              <span className="text-neutral-400">Contrast</span>
+              <span data-testid="monochrome-contrast-value" className="text-accent font-bold tabular-nums">
                 {Math.round(monochromeSettings.contrast * 100)}%
               </span>
             </div>
@@ -404,7 +404,7 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
               step={1}
               value={Math.round(monochromeSettings.contrast * 100)}
               aria-label="Monochrome contrast"
-              className="w-full h-1.5 bg-neutral-800 accent-[#E8492A] rounded-xs cursor-pointer"
+              className="w-full cursor-pointer h-7"
               onChange={(e) => {
                 const val = parseFloat(e.target.value);
                 const contrast = val / 100.0;
@@ -425,8 +425,8 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
           <div className="grid grid-cols-2 gap-2">
             {/* Shadow Color Swatch */}
             <div className="space-y-1">
-              <span className="text-[9px] text-neutral-400 uppercase tracking-wider font-semibold">
-                SHADOW COLOR
+              <span className="text-[13px] text-neutral-400 font-semibold">
+                Shadow color
               </span>
               <button
                 type="button"
@@ -436,18 +436,18 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
                   setActiveDuotoneRole('shadow');
                   setIsChooserOpen(true);
                 }}
-                className={`w-full h-11 rounded-sm border p-2 flex flex-col justify-between cursor-pointer transition-all shadow-inner group relative overflow-hidden ${
-                  activeDuotoneRole === 'shadow'
-                    ? 'border-[#E8492A] ring-2 ring-[#E8492A]/50'
-                    : 'border-white/20 hover:border-white/50'
-                }`}
+                className={`w-full h-11 rounded-lg border p-2 flex flex-col justify-between cursor-pointer transition-all shadow-inner group relative overflow-hidden ${
+ activeDuotoneRole === 'shadow'
+ ? 'border-accent ring-2 ring-accent/50'
+ : 'border-white/20 hover:border-white/50'
+ }`}
                 style={{ backgroundColor: duotoneSettings.shadowColor }}
               >
                 <div className="z-10 flex items-center justify-between w-full">
-                  <span className="text-[9px] uppercase font-bold tracking-widest px-1 py-0.5 rounded bg-black/60 text-white border border-white/20">
+                  <span className="text-[13px] font-bold px-1 py-0.5 rounded bg-black/60 text-white border border-white/20">
                     {duotoneSettings.shadowColor}
                   </span>
-                  <span className="text-[8px] uppercase tracking-wider text-white/80 group-hover:text-white font-mono bg-black/40 px-1 py-0.5 rounded">
+                  <span className="text-xs text-white/80 group-hover:text-white bg-black/40 px-1 py-0.5 rounded">
                     ✎
                   </span>
                 </div>
@@ -456,8 +456,8 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
 
             {/* Highlight Color Swatch */}
             <div className="space-y-1">
-              <span className="text-[9px] text-neutral-400 uppercase tracking-wider font-semibold">
-                HIGHLIGHT COLOR
+              <span className="text-[13px] text-neutral-400 font-semibold">
+                Highlight color
               </span>
               <button
                 type="button"
@@ -467,18 +467,18 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
                   setActiveDuotoneRole('highlight');
                   setIsChooserOpen(true);
                 }}
-                className={`w-full h-11 rounded-sm border p-2 flex flex-col justify-between cursor-pointer transition-all shadow-inner group relative overflow-hidden ${
-                  activeDuotoneRole === 'highlight'
-                    ? 'border-[#E8492A] ring-2 ring-[#E8492A]/50'
-                    : 'border-white/20 hover:border-white/50'
-                }`}
+                className={`w-full h-11 rounded-lg border p-2 flex flex-col justify-between cursor-pointer transition-all shadow-inner group relative overflow-hidden ${
+ activeDuotoneRole === 'highlight'
+ ? 'border-accent ring-2 ring-accent/50'
+ : 'border-white/20 hover:border-white/50'
+ }`}
                 style={{ backgroundColor: duotoneSettings.highlightColor }}
               >
                 <div className="z-10 flex items-center justify-between w-full">
-                  <span className="text-[9px] uppercase font-bold tracking-widest px-1 py-0.5 rounded bg-black/60 text-white border border-white/20">
+                  <span className="text-[13px] font-bold px-1 py-0.5 rounded bg-black/60 text-white border border-white/20">
                     {duotoneSettings.highlightColor}
                   </span>
-                  <span className="text-[8px] uppercase tracking-wider text-white/80 group-hover:text-white font-mono bg-black/40 px-1 py-0.5 rounded">
+                  <span className="text-xs text-white/80 group-hover:text-white bg-black/40 px-1 py-0.5 rounded">
                     ✎
                   </span>
                 </div>
@@ -492,18 +492,18 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
               type="button"
               data-testid="duotone-swap-colors-btn"
               onClick={handleSwapColors}
-              className="py-1.5 px-2 bg-neutral-900 hover:bg-neutral-800 border border-white/20 hover:border-white/40 text-white font-mono text-[9px] uppercase tracking-wider rounded-sm transition-colors cursor-pointer text-center font-bold flex items-center justify-center gap-1.5"
+              className="py-1.5 px-2 bg-neutral-900 hover:bg-neutral-800 border border-white/20 hover:border-white/40 text-white text-[13px] rounded-lg transition-colors cursor-pointer text-center font-bold flex items-center justify-center gap-1.5"
             >
               <span>⇄</span>
-              <span>SWAP COLORS</span>
+              <span>Swap colors</span>
             </button>
             <button
               type="button"
               data-testid="duotone-choose-color-btn"
               onClick={() => setIsChooserOpen(true)}
-              className="py-1.5 px-2 bg-neutral-900 hover:bg-neutral-800 border border-white/20 hover:border-white/40 text-white font-mono text-[9px] uppercase tracking-wider rounded-sm transition-colors cursor-pointer text-center font-bold flex items-center justify-center gap-1.5"
+              className="py-1.5 px-2 bg-neutral-900 hover:bg-neutral-800 border border-white/20 hover:border-white/40 text-white text-[13px] rounded-lg transition-colors cursor-pointer text-center font-bold flex items-center justify-center gap-1.5"
             >
-              <span>CHOOSE COLOR</span>
+              <span>Choose color</span>
               <span
                 className="w-2.5 h-2.5 rounded-full border border-white/40"
                 style={{
@@ -518,23 +518,23 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
 
           {/* 3. COLOR RELATIONSHIPS (Visual Harmonies) */}
           <div data-testid="duotone-relationships-section" className="space-y-1.5 pt-1">
-            <div className="flex justify-between items-center text-[9px] text-neutral-400 uppercase tracking-wider font-semibold">
-              <span>COLOR RELATIONSHIPS</span>
-              <span className="text-[8px] text-neutral-500 font-normal">VISUAL HARMONIES</span>
+            <div className="flex justify-between items-center text-[13px] text-neutral-400 font-semibold">
+              <span>Color relationships</span>
+              <span className="text-xs text-neutral-500 font-normal">Visual harmonies</span>
             </div>
 
             {/* Relationship Category Filter Tabs */}
             <div
               data-testid="duotone-relationship-tabs"
-              className="flex items-center gap-1 overflow-x-auto py-0.5 hide-scrollbar text-[8px] uppercase tracking-wider"
+              className="flex items-center gap-1 overflow-x-auto py-0.5 hide-scrollbar text-xs"
             >
               {(
                 [
-                  { id: 'all', label: 'ALL' },
-                  { id: 'complementary', label: 'COMPLEMENTARY' },
-                  { id: 'analogous', label: 'ANALOGOUS' },
-                  { id: 'triadic', label: 'TRIADIC' },
-                  { id: 'split-complementary', label: 'SPLIT COMP' },
+                  { id: 'all', label: 'All' },
+                  { id: 'complementary', label: 'Complementary' },
+                  { id: 'analogous', label: 'Analogous' },
+                  { id: 'triadic', label: 'Triadic' },
+                  { id: 'split-complementary', label: 'Split comp' },
                 ] as const
               ).map((tab) => (
                 <button
@@ -543,10 +543,10 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
                   data-testid={`relationship-tab-${tab.id}`}
                   onClick={() => setRelationshipFilter(tab.id)}
                   className={`px-1.5 py-0.5 rounded-xs font-semibold cursor-pointer transition-colors shrink-0 border ${
-                    relationshipFilter === tab.id
-                      ? 'bg-white/20 text-[#E8492A] border-[#E8492A]'
-                      : 'text-neutral-400 hover:text-white bg-black/40 border-white/10'
-                  }`}
+ relationshipFilter === tab.id
+ ? 'bg-white/20 text-accent border-accent'
+ : 'text-neutral-400 hover:text-white bg-black/40 border-white/10'
+ }`}
                 >
                   {tab.label}
                 </button>
@@ -556,7 +556,7 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
             {/* Visual Relationship Swatch Combinations */}
             <div
               data-testid="duotone-relationships-grid"
-              className="flex items-center gap-2 overflow-x-auto p-1.5 bg-black/50 border border-white/10 rounded-sm hide-scrollbar"
+              className="flex items-center gap-2 overflow-x-auto p-1.5 bg-black/50 border border-white/10 rounded-lg hide-scrollbar"
             >
               {filteredRelationships.map((pair) => (
                 <button
@@ -564,7 +564,7 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
                   type="button"
                   data-testid={`duotone-relationship-pair-${pair.id}`}
                   aria-label={`${pair.type} combination: shadow ${pair.shadow}, highlight ${pair.highlight}`}
-                  title={`${pair.type.toUpperCase()}: ${pair.shadow} & ${pair.highlight}`}
+                  title={`${pair.shadow} & ${pair.highlight}`}
                   onClick={() => handleApplyRelationship(pair.shadow, pair.highlight)}
                   className="flex items-center rounded-xs overflow-hidden border border-white/20 hover:border-white/60 hover:scale-105 transition-all cursor-pointer shadow-xs shrink-0 group"
                 >
@@ -583,33 +583,33 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
 
           {/* 4. Visual Palette (Dynamic Spectrum Matrix with Target Selector) */}
           <div className="space-y-1">
-            <div className="flex justify-between items-center text-[9px] text-neutral-400 uppercase tracking-wider">
-              <span className="font-semibold">PALETTE</span>
-              <div className="flex items-center gap-1 text-[8.5px]">
-                <span className="text-neutral-500">TARGET:</span>
+            <div className="flex justify-between items-center text-[13px] text-neutral-400">
+              <span className="font-semibold">Palette</span>
+              <div className="flex items-center gap-1 text-[13px]">
+                <span className="text-neutral-500">Target:</span>
                 <button
                   type="button"
                   data-testid="duotone-target-shadow-btn"
                   onClick={() => setActiveDuotoneRole('shadow')}
-                  className={`px-1.5 py-0.5 rounded-xs uppercase font-bold cursor-pointer transition-colors ${
-                    activeDuotoneRole === 'shadow'
-                      ? 'bg-white/20 text-[#E8492A] border border-[#E8492A]'
-                      : 'text-neutral-400 hover:text-white'
-                  }`}
+                  className={`px-1.5 py-0.5 rounded-xs font-bold cursor-pointer transition-colors ${
+ activeDuotoneRole === 'shadow'
+ ? 'bg-white/20 text-accent border border-accent'
+ : 'text-neutral-400 hover:text-white'
+ }`}
                 >
-                  SHADOW
+                  Shadow
                 </button>
                 <button
                   type="button"
                   data-testid="duotone-target-highlight-btn"
                   onClick={() => setActiveDuotoneRole('highlight')}
-                  className={`px-1.5 py-0.5 rounded-xs uppercase font-bold cursor-pointer transition-colors ${
-                    activeDuotoneRole === 'highlight'
-                      ? 'bg-white/20 text-[#E8492A] border border-[#E8492A]'
-                      : 'text-neutral-400 hover:text-white'
-                  }`}
+                  className={`px-1.5 py-0.5 rounded-xs font-bold cursor-pointer transition-colors ${
+ activeDuotoneRole === 'highlight'
+ ? 'bg-white/20 text-accent border border-accent'
+ : 'text-neutral-400 hover:text-white'
+ }`}
                 >
-                  HIGHLIGHT
+                  Highlight
                 </button>
               </div>
             </div>
@@ -629,9 +629,9 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
 
           {/* 4. DUOTONE STRENGTH Slider: 0–100 */}
           <div className="space-y-1 pt-1">
-            <div className="flex justify-between items-center text-[9px] uppercase tracking-wider">
-              <span className="text-neutral-400">DUOTONE STRENGTH</span>
-              <span data-testid="duotone-strength-value" className="text-[#E8492A] font-bold tabular-nums">
+            <div className="flex justify-between items-center text-[13px]">
+              <span className="text-neutral-400">Duotone strength</span>
+              <span data-testid="duotone-strength-value" className="text-accent font-bold tabular-nums">
                 {Math.round(duotoneSettings.strength * 100)}%
               </span>
             </div>
@@ -644,7 +644,7 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
               step={1}
               value={Math.round(duotoneSettings.strength * 100)}
               aria-label="Duotone blend strength"
-              className="w-full h-1.5 bg-neutral-800 accent-[#E8492A] rounded-xs cursor-pointer"
+              className="w-full cursor-pointer h-7"
               onChange={(e) => {
                 const val = parseFloat(e.target.value);
                 const strength = val / 100.0;
@@ -658,9 +658,9 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
 
           {/* 5. MIDPOINT Slider: 0–100 */}
           <div className="space-y-1">
-            <div className="flex justify-between items-center text-[9px] uppercase tracking-wider">
-              <span className="text-neutral-400">MIDPOINT</span>
-              <span data-testid="duotone-midpoint-value" className="text-[#E8492A] font-bold tabular-nums">
+            <div className="flex justify-between items-center text-[13px]">
+              <span className="text-neutral-400">Midpoint</span>
+              <span data-testid="duotone-midpoint-value" className="text-accent font-bold tabular-nums">
                 {Math.round(duotoneSettings.midpoint * 100)}%
               </span>
             </div>
@@ -673,7 +673,7 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
               step={1}
               value={Math.round(duotoneSettings.midpoint * 100)}
               aria-label="Duotone tonal midpoint"
-              className="w-full h-1.5 bg-neutral-800 accent-[#E8492A] rounded-xs cursor-pointer"
+              className="w-full cursor-pointer h-7"
               onChange={(e) => {
                 const val = parseFloat(e.target.value);
                 const midpoint = val / 100.0;
@@ -687,9 +687,9 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
 
           {/* 6. CONTRAST Slider: 0–200 */}
           <div className="space-y-1">
-            <div className="flex justify-between items-center text-[9px] uppercase tracking-wider">
-              <span className="text-neutral-400">CONTRAST</span>
-              <span data-testid="duotone-contrast-value" className="text-[#E8492A] font-bold tabular-nums">
+            <div className="flex justify-between items-center text-[13px]">
+              <span className="text-neutral-400">Contrast</span>
+              <span data-testid="duotone-contrast-value" className="text-accent font-bold tabular-nums">
                 {Math.round(duotoneSettings.contrast * 100)}%
               </span>
             </div>
@@ -702,7 +702,7 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
               step={1}
               value={Math.round(duotoneSettings.contrast * 100)}
               aria-label="Duotone contrast"
-              className="w-full h-1.5 bg-neutral-800 accent-[#E8492A] rounded-xs cursor-pointer"
+              className="w-full cursor-pointer h-7"
               onChange={(e) => {
                 const val = parseFloat(e.target.value);
                 const contrast = val / 100.0;
@@ -716,9 +716,9 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
 
           {/* 7. BLACK POINT Slider: 0–100 */}
           <div className="space-y-1">
-            <div className="flex justify-between items-center text-[9px] uppercase tracking-wider">
-              <span className="text-neutral-400">BLACK POINT</span>
-              <span data-testid="duotone-blackpoint-value" className="text-[#E8492A] font-bold tabular-nums">
+            <div className="flex justify-between items-center text-[13px]">
+              <span className="text-neutral-400">Black point</span>
+              <span data-testid="duotone-blackpoint-value" className="text-accent font-bold tabular-nums">
                 {Math.round(duotoneSettings.blackPoint * 100)}%
               </span>
             </div>
@@ -731,7 +731,7 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
               step={1}
               value={Math.round(duotoneSettings.blackPoint * 100)}
               aria-label="Duotone black point"
-              className="w-full h-1.5 bg-neutral-800 accent-[#E8492A] rounded-xs cursor-pointer"
+              className="w-full cursor-pointer h-7"
               onChange={(e) => {
                 const val = parseFloat(e.target.value);
                 const blackPoint = val / 100.0;
@@ -745,9 +745,9 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
 
           {/* 8. WHITE POINT Slider: 0–100 */}
           <div className="space-y-1">
-            <div className="flex justify-between items-center text-[9px] uppercase tracking-wider">
-              <span className="text-neutral-400">WHITE POINT</span>
-              <span data-testid="duotone-whitepoint-value" className="text-[#E8492A] font-bold tabular-nums">
+            <div className="flex justify-between items-center text-[13px]">
+              <span className="text-neutral-400">White point</span>
+              <span data-testid="duotone-whitepoint-value" className="text-accent font-bold tabular-nums">
                 {Math.round(duotoneSettings.whitePoint * 100)}%
               </span>
             </div>
@@ -760,7 +760,7 @@ export const ColorTreatmentSection: FC<ColorTreatmentSectionProps> = ({
               step={1}
               value={Math.round(duotoneSettings.whitePoint * 100)}
               aria-label="Duotone white point"
-              className="w-full h-1.5 bg-neutral-800 accent-[#E8492A] rounded-xs cursor-pointer"
+              className="w-full cursor-pointer h-7"
               onChange={(e) => {
                 const val = parseFloat(e.target.value);
                 const whitePoint = val / 100.0;

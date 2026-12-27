@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, type FC, type MouseEvent } from 'react';
 import { PhotoMetadata } from '../../types/gallery';
 import { isCloudSyncEnabled } from '../../services/api/syncConfig';
+import { lookTitle } from '../../digicams/looks';
 
 export interface GalleryThumbnailProps {
   photo: PhotoMetadata;
@@ -104,93 +105,48 @@ export const GalleryThumbnail: FC<GalleryThumbnailProps> = ({
     onToggleFavorite?.(photo.id);
   };
 
+  const lookName =
+    photo.filterId && photo.filterId !== 'normal' && photo.filterId !== 'none'
+      ? photo.filterId.replace(/_/g, ' ')
+      : lookTitle(photo.digicamProfile ?? '');
+
   return (
-    <div
-      className={`relative group aspect-square w-full bg-gray-950/80 border border-gray-850 hover:border-gray-500 overflow-hidden transition-fade-120 ${className}`}
-    >
+    <div className={`group relative aspect-square w-full overflow-hidden rounded-2xl bg-gray-900 ${className}`}>
       <button
         ref={containerRef}
         type="button"
         onClick={handleClick}
         data-testid={`gallery-thumbnail-${photo.id}`}
         aria-label={`View photo from ${formattedDate} (${photo.width}x${photo.height}, ${photo.filterId || 'NORMAL'})`}
-        className="relative w-full h-full cursor-pointer text-left focus:outline-none focus:ring-1 focus:ring-gray-300 block"
+        className="relative block h-full w-full cursor-pointer rounded-2xl text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
       >
-        {/* Thumbnail Image */}
-        {imageUrl ? (
+        {imageUrl && (
           <img
             src={imageUrl}
             alt={`Thumbnail ${photo.id}`}
-            className="w-full h-full object-cover select-none transition-transform duration-200 group-hover:scale-105"
+            className="h-full w-full select-none object-cover transition-transform duration-200 group-hover:scale-105"
             loading="lazy"
           />
-        ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center bg-gray-950 p-2 text-gray-700">
-            <span className="hud-label text-[10px] tracking-hud uppercase font-mono">
-              {photo.aspectRatio || '4:3'}
-            </span>
-          </div>
         )}
 
-        {/* Top HUD Tag: Filter or Film Name */}
-        {photo.filterId && photo.filterId !== 'normal' && photo.filterId !== 'none' ? (
-          <div className="absolute top-1.5 left-1.5 bg-gray-950/90 border border-gray-800 px-1.5 py-0.5 pointer-events-none shadow-scrim">
-            <span className="hud-label text-[9px] tracking-hud uppercase text-gray-300 font-mono">
-              {photo.filterId.replace(/_/g, ' ')}
-            </span>
-          </div>
-        ) : photo.digicamProfile ? (
-          <div className="absolute top-1.5 left-1.5 bg-gray-950/90 border border-gray-800 px-1.5 py-0.5 pointer-events-none shadow-scrim max-w-[70%] truncate">
-            <span className="hud-label text-[8px] tracking-hud uppercase text-amber-300 font-mono">
-              {photo.digicamProfile}
-            </span>
-          </div>
-        ) : null}
+        {/* What it was taken with, for people with a mouse */}
+        <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/80 to-transparent px-3 pb-2 pt-8 text-xs font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">
+          <span className="truncate">{lookName || formattedDate}</span>
+          <span>{photo.aspectRatio}</span>
+        </span>
 
-        {/* Top Right HUD Tag: Sync Status Indicator */}
-        {isCloudSyncEnabled() && (
-          <div
-            className="absolute top-1.5 right-1.5 bg-gray-950/90 border border-gray-800 px-1 py-0.5 pointer-events-none shadow-scrim flex items-center space-x-1"
+        {isCloudSyncEnabled() && photo.syncStatus !== 'SYNCED' && (
+          <span
+            className={`pointer-events-none absolute left-2 top-2 h-2.5 w-2.5 rounded-full ring-2 ring-black/40 ${
+              photo.syncStatus === 'FAILED' ? 'bg-rose-400' : photo.syncStatus === 'UPLOADING' ? 'animate-pulse bg-sky-400' : 'bg-gray-400'
+            }`}
+            role="img"
+            aria-label={photo.syncStatus === 'FAILED' ? 'Backup failed' : photo.syncStatus === 'UPLOADING' ? 'Backing up' : 'Not backed up yet'}
             title={`Sync Status: ${photo.syncStatus || 'LOCAL'}`}
-          >
-            {photo.syncStatus === 'SYNCED' ? (
-              <span className="text-[8px] text-emerald-400 font-mono leading-none" aria-label="Synced">
-                ● SYNCED
-              </span>
-            ) : photo.syncStatus === 'UPLOADING' ? (
-              <span className="text-[8px] text-sky-400 font-mono leading-none animate-pulse" aria-label="Syncing">
-                ◌ SYNCING
-              </span>
-            ) : photo.syncStatus === 'FAILED' ? (
-              <span className="text-[8px] text-rose-400 font-mono leading-none" aria-label="Sync Failed">
-                ▲ FAILED
-              </span>
-            ) : (
-              <span className="text-[8px] text-gray-500 font-mono leading-none" aria-label="Local">
-                ○ LOCAL
-              </span>
-            )}
-          </div>
+          />
         )}
-
-        {/* Bottom HUD Tag: Date / Aspect Ratio */}
-        <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-gray-950/90 via-gray-950/60 to-transparent p-1.5 pt-4 flex items-end justify-between pointer-events-none opacity-80 group-hover:opacity-100 transition-opacity">
-          <span className="hud-label text-[9px] tracking-hud font-tabular text-gray-300">
-            {formattedDate}
-          </span>
-          <span className="hud-label text-[9px] tracking-hud uppercase text-gray-400 font-mono">
-            {photo.aspectRatio}
-          </span>
-        </div>
-
-        {/* Corner HUD Framing Marks */}
-        <span className="absolute top-0 left-0 w-1.5 h-1.5 border-t border-l border-gray-600 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity" />
-        <span className="absolute top-0 right-0 w-1.5 h-1.5 border-t border-r border-gray-600 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity" />
-        <span className="absolute bottom-0 left-0 w-1.5 h-1.5 border-b border-l border-gray-600 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity" />
-        <span className="absolute bottom-0 right-0 w-1.5 h-1.5 border-b border-r border-gray-600 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity" />
       </button>
 
-      {/* Favorite Toggle Badge (only interactive when onToggleFavorite handler is supplied) */}
       {onToggleFavorite && (
         <button
           type="button"
@@ -198,10 +154,8 @@ export const GalleryThumbnail: FC<GalleryThumbnailProps> = ({
           data-testid={`gallery-fav-${photo.id}`}
           aria-label={photo.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
           aria-pressed={Boolean(photo.isFavorite)}
-          className={`absolute bottom-1.5 left-1/2 -translate-x-1/2 z-10 px-1.5 py-0.5 rounded-sm bg-black/70 border border-white/10 text-[10px] leading-none cursor-pointer transition-opacity ${
-            photo.isFavorite
-              ? 'text-amber-400 opacity-100'
-              : 'text-gray-400 opacity-0 group-hover:opacity-100 hover:text-white'
+          className={`absolute right-1 top-1 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-lg text-white outline-none [text-shadow:0_1px_4px_rgba(0,0,0,0.7)] transition-opacity focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-accent ${
+            photo.isFavorite ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
           }`}
         >
           {photo.isFavorite ? '★' : '☆'}

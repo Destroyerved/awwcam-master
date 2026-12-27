@@ -51,7 +51,7 @@ export const PrimaryImageControls: FC<PrimaryImageControlsProps> = ({
       <div
         role="tablist"
         aria-label="Primary Image Controls"
-        className="flex items-center gap-1.5 p-1 bg-black/80 border border-gray-800 shadow-sm"
+        className="flex items-center gap-1.5 p-1 bg-black/80 border border-gray-800 shadow-sm rounded-xl"
       >
         <button
           type="button"
@@ -60,13 +60,13 @@ export const PrimaryImageControls: FC<PrimaryImageControlsProps> = ({
           aria-selected={activeSection === 'look'}
           data-testid="tab-look-btn"
           onClick={() => handleToggleSection('look')}
-          className={`px-3 py-1 font-mono text-[10px] sm:text-[11px] tracking-hud uppercase transition-all cursor-pointer ${
-            activeSection === 'look'
-              ? 'bg-[#F5F5F0] text-black font-black'
-              : 'text-gray-400 hover:text-white hover:bg-gray-900'
-          }`}
+          className={`px-3 py-1 text-[13px] sm:text-xs transition-all cursor-pointer ${
+ activeSection === 'look'
+ ? 'bg-foreground text-black font-black'
+ : 'text-gray-400 hover:text-white hover:bg-gray-900'
+ }`}
         >
-          LOOK
+          Look
         </button>
 
         <button
@@ -76,13 +76,13 @@ export const PrimaryImageControls: FC<PrimaryImageControlsProps> = ({
           aria-selected={activeSection === 'palette'}
           data-testid="tab-palette-btn"
           onClick={() => handleToggleSection('palette')}
-          className={`px-3 py-1 font-mono text-[10px] sm:text-[11px] tracking-hud uppercase transition-all cursor-pointer ${
-            activeSection === 'palette'
-              ? 'bg-[#F5F5F0] text-black font-black'
-              : 'text-gray-400 hover:text-white hover:bg-gray-900'
-          }`}
+          className={`px-3 py-1 text-[13px] sm:text-xs transition-all cursor-pointer ${
+ activeSection === 'palette'
+ ? 'bg-foreground text-black font-black'
+ : 'text-gray-400 hover:text-white hover:bg-gray-900'
+ }`}
         >
-          PALETTE
+          Palette
         </button>
 
         <button
@@ -92,13 +92,13 @@ export const PrimaryImageControls: FC<PrimaryImageControlsProps> = ({
           aria-selected={activeSection === 'tone'}
           data-testid="tab-tone-btn"
           onClick={() => handleToggleSection('tone')}
-          className={`px-3 py-1 font-mono text-[10px] sm:text-[11px] tracking-hud uppercase transition-all cursor-pointer ${
-            activeSection === 'tone'
-              ? 'bg-[#F5F5F0] text-black font-black'
-              : 'text-gray-400 hover:text-white hover:bg-gray-900'
-          }`}
+          className={`px-3 py-1 text-[13px] sm:text-xs transition-all cursor-pointer ${
+ activeSection === 'tone'
+ ? 'bg-foreground text-black font-black'
+ : 'text-gray-400 hover:text-white hover:bg-gray-900'
+ }`}
         >
-          TONE
+          Tone
         </button>
       </div>
     </div>

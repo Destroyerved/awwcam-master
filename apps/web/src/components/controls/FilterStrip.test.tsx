@@ -45,7 +45,7 @@ describe('FilterStrip Component', () => {
     expect(useFilterStore.getState().activeFilterId).toBe('noir');
     expect(noirBtn).toHaveAttribute('data-active', 'true');
     expect(onFilterChangeMock).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'noir', label: 'NOIR' })
+      expect.objectContaining({ id: 'noir', label: 'Noir' })
     );
   });
 

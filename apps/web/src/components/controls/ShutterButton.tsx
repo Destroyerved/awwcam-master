@@ -422,13 +422,13 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
       data-flow={flowState}
       aria-label={ariaLabel}
       className={`
-        relative w-20 h-20 max-sm:scale-90 rounded-full
-        flex items-center justify-center
-        p-1 select-none cursor-pointer
-        focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-200 focus-visible:ring-offset-4 focus-visible:ring-offset-background
-        ${isCapturingOrProcessing ? 'cursor-not-allowed opacity-90' : 'cursor-pointer'}
-        ${className}
-      `}
+ relative w-20 h-20 rounded-full
+ flex items-center justify-center
+ p-1 select-none cursor-pointer
+ focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-4 focus-visible:ring-offset-background
+ ${isCapturingOrProcessing ? 'cursor-not-allowed opacity-90' : 'cursor-pointer'}
+ ${className}
+ `}
       style={{
         // Spring easing for button press (scale to ~0.94) and snap back (scale 1.0)
         transform: isPressed ? 'scale(0.94)' : 'scale(1)',
@@ -439,47 +439,33 @@ export const ShutterButton: FC<ShutterButtonProps> = ({ videoRef, className = ''
       <span
         data-testid="shutter-outer-ring"
         className={`
-          absolute inset-0 rounded-full border-[3.5px]
-          transition-colors duration-150
-          ${
-            isCapturingOrProcessing || isCountingDown
-              ? 'border-accent'
-              : isReviewing
-              ? 'border-gray-400'
-              : 'border-gray-100 hover:border-white'
-          }
-        `}
+ absolute inset-0 rounded-full bg-chrome transition-opacity duration-150
+ ${isReviewing ? 'opacity-60' : 'opacity-100'}
+ `}
       />
 
       {/* Inner tactile shutter core */}
       <span
         data-testid="shutter-inner-core"
         className={`
-          w-full h-full rounded-full
-          transition-all duration-180
-          flex items-center justify-center
-          ${
-            isCapturingOrProcessing
-              ? 'bg-accent scale-75'
-              : isCountingDown
-              ? 'bg-accent/90 scale-90 animate-pulse'
-              : isReviewing
-              ? 'bg-gray-300 scale-90'
-              : 'bg-gray-100 hover:bg-white scale-100'
-          }
-        `}
+ relative w-[4.25rem] h-[4.25rem] rounded-full border-4 border-background bg-gloss
+ transition-all duration-180
+ flex items-center justify-center
+ ${isCapturingOrProcessing ? 'scale-75' : isReviewing ? 'scale-90' : 'scale-100 hover:brightness-110'}
+ ${isCountingDown ? 'motion-safe:animate-pulse' : ''}
+ `}
         style={{
           transitionTimingFunction: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
         }}
       >
         {isCountingDown && (
-          <span className="font-tabular font-bold text-xs text-background tracking-wider">
+          <span className="font-tabular font-bold text-xl text-white">
             {countdownRemaining}
           </span>
         )}
 
         {isReviewing && (
-          <span className="text-background text-sm font-bold tracking-tight">
+          <span className="text-white text-lg font-bold">
             ✓
           </span>
         )}

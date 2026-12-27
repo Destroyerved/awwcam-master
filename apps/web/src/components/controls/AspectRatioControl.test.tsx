@@ -174,9 +174,9 @@ describe('AspectRatioControl (Dedicated Format Selector)', () => {
 
     render(<AspectRatioControl />);
 
-    expect(screen.getByText('[MODE LOCKED]')).toBeInTheDocument();
+    expect(screen.getByText('Set by the effect')).toBeInTheDocument();
     expect(screen.getByTestId('ratio-3-7')).toBeInTheDocument();
-    expect(screen.getByText('3:7 (RECEIPT ROLL)')).toBeInTheDocument();
+    expect(screen.getByText('3:7 (Receipt roll)')).toBeInTheDocument();
 
     const button = screen.getByTestId('ratio-3-7');
     expect(button).toBeDisabled();

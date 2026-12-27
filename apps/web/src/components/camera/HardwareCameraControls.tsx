@@ -74,8 +74,8 @@ export const HardwareCameraControls: FC<HardwareCameraControlsProps> = ({
       className={`flex flex-wrap items-center gap-2 px-2.5 py-1.5 bg-black/65 backdrop-blur-xl border border-white/10 rounded-xl pointer-events-auto select-none ${className}`}
     >
       {caps.exposureCompensation.supported && (
-        <div className="flex items-center gap-1.5 font-mono text-[9px] text-gray-300">
-          <span className="uppercase tracking-wider text-gray-400">EV</span>
+        <div className="flex items-center gap-1.5 text-[13px] text-gray-300">
+          <span className="text-gray-400">EV</span>
           <input
             type="range"
             min={caps.exposureCompensation.min}
@@ -85,17 +85,17 @@ export const HardwareCameraControls: FC<HardwareCameraControlsProps> = ({
             onChange={(e) => void handleEvChange(parseFloat(e.target.value))}
             data-testid="hardware-ev-slider"
             aria-label="Hardware Exposure Compensation"
-            className="w-20 h-1 bg-neutral-800 rounded appearance-none cursor-pointer accent-[#E8492A]"
+            className="w-20 cursor-pointer h-7"
           />
-          <span className="text-amber-300 tabular-nums w-8 text-right">
+          <span className="text-blush tabular-nums w-8 text-right">
             {evValue > 0 ? `+${evValue.toFixed(1)}` : evValue.toFixed(1)}
           </span>
         </div>
       )}
 
       {caps.zoom.supported && (
-        <div className="flex items-center gap-1.5 font-mono text-[9px] text-gray-300">
-          <span className="uppercase tracking-wider text-gray-400">ZOOM</span>
+        <div className="flex items-center gap-1.5 text-[13px] text-gray-300">
+          <span className="text-gray-400">Zoom</span>
           <input
             type="range"
             min={caps.zoom.min}
@@ -105,9 +105,9 @@ export const HardwareCameraControls: FC<HardwareCameraControlsProps> = ({
             onChange={(e) => void handleZoomChange(parseFloat(e.target.value))}
             data-testid="hardware-zoom-slider"
             aria-label="Hardware Camera Zoom"
-            className="w-20 h-1 bg-neutral-800 rounded appearance-none cursor-pointer accent-[#E8492A]"
+            className="w-20 cursor-pointer h-7"
           />
-          <span className="text-cyan-300 tabular-nums w-8 text-right">
+          <span className="text-blush tabular-nums w-8 text-right">
             {zoomValue.toFixed(1)}×
           </span>
         </div>
@@ -119,13 +119,13 @@ export const HardwareCameraControls: FC<HardwareCameraControlsProps> = ({
           onClick={() => void handleTorchToggle()}
           data-testid="hardware-torch-btn"
           aria-pressed={torchOn}
-          className={`px-2 py-0.5 rounded font-mono text-[8.5px] uppercase tracking-wider border cursor-pointer ${
-            torchOn
-              ? 'bg-amber-400 text-black border-amber-400 font-bold'
-              : 'bg-black/50 text-gray-300 border-white/15 hover:border-white/30'
-          }`}
+          className={`px-2 py-0.5 rounded text-[13px] border cursor-pointer ${
+ torchOn
+ ? 'bg-blush text-ink border-accent font-bold'
+ : 'bg-black/50 text-gray-300 border-white/15 hover:border-white/30'
+ }`}
         >
-          TORCH {torchOn ? 'ON' : 'OFF'}
+          Torch {torchOn ? 'On' : 'Off'}
         </button>
       )}
     </div>

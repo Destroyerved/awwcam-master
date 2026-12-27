@@ -17,7 +17,7 @@ export const ColorChooserModal: FC<ColorChooserModalProps> = ({
   initialColor,
   onChange,
   onClose,
-  title = 'CHOOSE COLOR',
+  title = 'Choose color',
 }) => {
   return (
     <ColorChooser

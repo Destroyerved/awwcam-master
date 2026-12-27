@@ -19,7 +19,7 @@ export const DigicamPreview: FC<DigicamPreviewProps> = ({ id, className = '', is
     <div
       data-testid={`digicam-preview-${id}`}
       className={`relative w-16 h-12 rounded-sm overflow-hidden border transition-all duration-150 shrink-0 select-none ${
-        isSelected ? 'border-[#E8492A] ring-1 ring-[#E8492A]/50 shadow-sm' : 'border-neutral-800'
+        isSelected ? 'border-accent ring-1 ring-accent/50 shadow-sm' : 'border-neutral-800'
       } ${className}`}
     >
       {id === 'ccd-01' && (

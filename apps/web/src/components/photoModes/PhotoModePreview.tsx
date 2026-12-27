@@ -38,7 +38,7 @@ export const PhotoModePreview: FC<PhotoModePreviewProps> = ({
           <div className="absolute inset-0 rounded-[4px] border border-emerald-500/40" />
           <div className="w-full h-[1px] bg-emerald-400/80" />
           <div className="w-full h-[1px] bg-emerald-400/40" />
-          <div className="w-full h-[1px] bg-cyan-400/60" />
+          <div className="w-full h-[1px] bg-accent/60" />
           <div className="w-full h-[1px] bg-emerald-400/80" />
         </div>
       )}
@@ -84,8 +84,8 @@ export const PhotoModePreview: FC<PhotoModePreviewProps> = ({
       {/* 7. BLOB TRACKING: CV Target bounding box and lock reticle */}
       {modeId === 'blob-tracking' && (
         <div className="w-full h-full relative bg-gray-950 flex items-center justify-center p-1">
-          <div className="w-5 h-5 border border-[#E8492A] flex items-center justify-center">
-            <div className="w-1 h-1 bg-[#E8492A]" />
+          <div className="w-5 h-5 border border-accent flex items-center justify-center">
+            <div className="w-1 h-1 bg-accent" />
           </div>
         </div>
       )}
@@ -94,7 +94,7 @@ export const PhotoModePreview: FC<PhotoModePreviewProps> = ({
       {modeId === 'datamosh' && (
         <div className="w-full h-full relative bg-black overflow-hidden flex flex-col justify-around">
           <div className="w-full h-1 bg-fuchsia-500 translate-x-1" />
-          <div className="w-full h-1 bg-cyan-400 -translate-x-1" />
+          <div className="w-full h-1 bg-accent -translate-x-1" />
           <div className="w-full h-1 bg-emerald-400 translate-x-1.5" />
         </div>
       )}

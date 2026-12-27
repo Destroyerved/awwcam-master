@@ -284,12 +284,13 @@ describe('AWWCAM — Final Format / Frame / Texture Integration Test Sequence', 
     );
 
     // Verify metadata display contains human-readable labels and NO internal IDs
+    fireEvent.click(screen.getByTestId('viewer-exif-btn'));
     const metaContainer = screen.getByTestId('viewer-photo-metadata');
     expect(metaContainer).toBeInTheDocument();
     expect(metaContainer.textContent).toContain('1.43:1');
     expect(metaContainer.textContent).toContain('Instant Print');
     expect(metaContainer.textContent).toContain('35mm Grain (60%)');
-    expect(metaContainer.textContent).toContain('COOL CCD');
+    expect(metaContainer.textContent).toContain('Cool CCD');
     expect(metaContainer.textContent).not.toContain('ccd-01');
     expect(metaContainer.textContent).not.toContain('instant_print');
 

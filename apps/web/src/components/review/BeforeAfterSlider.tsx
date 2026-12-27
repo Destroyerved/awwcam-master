@@ -100,7 +100,7 @@ export const BeforeAfterSlider: FC<BeforeAfterSliderProps> = ({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
-      className={`relative w-full h-full overflow-hidden select-none touch-none cursor-ew-resize bg-[#0A0A0A] ${className}`}
+      className={`relative w-full h-full overflow-hidden select-none touch-none cursor-ew-resize bg-background ${className}`}
     >
       {/* Base Layer: Raw (Color / Unprocessed) Frame */}
       <img
@@ -119,7 +119,7 @@ export const BeforeAfterSlider: FC<BeforeAfterSliderProps> = ({
         className="absolute inset-0 w-full h-full object-contain pointer-events-none select-none"
         draggable={false}
         style={{
-          clipPath: `inset(0 ${(100 - splitPercent).toFixed(2)}% 0 0)`,
+          clipPath: `inset(0 0 0 ${splitPercent.toFixed(2)}%)`,
         }}
       />
 
@@ -143,42 +143,33 @@ export const BeforeAfterSlider: FC<BeforeAfterSliderProps> = ({
           onKeyDown={handleKeyDown}
           data-testid="slider-handle"
           className={`
-            absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2
-            w-9 h-9 rounded-full
-            bg-gray-950/95 border-2 border-white
-            shadow-scrim backdrop-blur-md
-            flex items-center justify-center
-            pointer-events-auto cursor-ew-resize
-            focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-200
-            motion-safe:transition-transform motion-safe:duration-75
-            motion-reduce:transition-none
-            ${isDragging ? 'scale-110 border-gray-200' : 'scale-100'}
-          `}
+ absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2
+ w-9 h-9 rounded-full
+ bg-white
+ shadow-scrim backdrop-blur-md
+ flex items-center justify-center
+ pointer-events-auto cursor-ew-resize
+ focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-200
+ motion-safe:transition-transform motion-safe:duration-75
+ motion-reduce:transition-none
+ ${isDragging ? 'scale-110 border-gray-200' : 'scale-100'}
+ `}
         >
-          <span className="text-[11px] font-bold text-gray-100 tracking-tighter select-none pointer-events-none">
+          <span className="text-xs font-bold text-ink tracking-tighter select-none pointer-events-none">
             ◀▶
           </span>
         </div>
       </div>
 
-      {/* HUD Pill Indicators */}
-      <div className="absolute top-4 left-4 z-20 pointer-events-none">
-        <span
-          data-testid="badge-raw"
-          className="px-2.5 py-1 bg-gray-950/85 border border-gray-800 hud-label text-[10px] tracking-hud text-gray-300 shadow-scrim backdrop-blur-sm"
-        >
-          RAW
-        </span>
-      </div>
-
-      <div className="absolute top-4 right-4 z-20 pointer-events-none">
-        <span
-          data-testid="badge-processed"
-          className="px-2.5 py-1 bg-gray-950/85 border border-gray-800 hud-label text-[10px] tracking-hud text-gray-300 shadow-scrim backdrop-blur-sm"
-        >
-          PROCESSED
-        </span>
-      </div>
+      <span data-testid="badge-raw" className={`${BADGE} left-3`}>
+        Before
+      </span>
+      <span data-testid="badge-processed" className={`${BADGE} right-3`}>
+        After
+      </span>
     </div>
   );
 };
+
+const BADGE =
+  'pointer-events-none absolute top-3 z-20 rounded-full bg-background/80 px-3 py-1.5 text-[13px] font-bold text-foreground';

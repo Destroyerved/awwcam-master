@@ -26,6 +26,16 @@ export interface ViewfinderLayout {
   frame: FrameGeometry | null;
 }
 
+/** Space along the screen edges that belongs to the controls, so the picture stays clear of it */
+export interface Insets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+export const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+
 interface Size {
   width: number;
   height: number;
@@ -46,14 +56,21 @@ function centeredBox(viewport: Size, width: number, height: number): Box {
  * Lays out the viewfinder so that the whole picture is visible in its real shape. The feed fills
  * the screen when the picture fits on it that way. Otherwise (a phone's screen is narrower than
  * its camera picture) the feed is made just small enough, because a frame cut off by the screen
- * edges looks the same in every format and hides part of what will be saved.
+ * edges looks the same in every format and hides part of what will be saved. The insets keep the
+ * picture out from under the controls.
  */
 export function computeViewfinderLayout(
-  viewport: Size,
+  screen: Size,
   video: Size,
   aspectRatio: AspectRatio,
-  customDimensions?: CustomDimensions
+  customDimensions?: CustomDimensions,
+  insets: Insets = NO_INSETS
 ): ViewfinderLayout | null {
+  const viewport = {
+    width: screen.width - insets.left - insets.right,
+    height: screen.height - insets.top - insets.bottom,
+  };
+  const place = (box: Box): Box => ({ ...box, left: box.left + insets.left, top: box.top + insets.top });
   if (viewport.width <= 0 || viewport.height <= 0 || video.width <= 0 || video.height <= 0) return null;
 
   const crop = computeCropRect(video.width, video.height, aspectRatio, customDimensions);
@@ -62,18 +79,18 @@ export function computeViewfinderLayout(
   const fillScreen = Math.max(viewport.width / video.width, viewport.height / video.height);
   const scale = Math.min(fillScreen, viewport.width / crop.sw, viewport.height / crop.sh);
 
-  const feed = centeredBox(viewport, video.width * scale, video.height * scale);
+  const feed = place(centeredBox(viewport, video.width * scale, video.height * scale));
   if (aspectRatio === 'original') return { feed, frame: null };
 
-  const frame = centeredBox(viewport, crop.sw * scale, crop.sh * scale);
+  const frame = place(centeredBox(viewport, crop.sw * scale, crop.sh * scale));
   return {
     feed,
     frame: {
       ...frame,
-      right: viewport.width - (frame.left + frame.width),
-      bottom: viewport.height - (frame.top + frame.height),
-      vpW: viewport.width,
-      vpH: viewport.height,
+      right: screen.width - (frame.left + frame.width),
+      bottom: screen.height - (frame.top + frame.height),
+      vpW: screen.width,
+      vpH: screen.height,
     },
   };
 }

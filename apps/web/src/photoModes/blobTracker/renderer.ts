@@ -127,7 +127,7 @@ export function renderBlobOverlay({
     ctx.fillStyle = isMissed ? 'rgba(30, 30, 30, 0.85)' : BLOB_OVERLAY_COLOR;
     const badgeText = `${blob.id} ${Math.round(blob.matchConfidence * 100)}%`;
     
-    ctx.font = '600 9px "Barlow Condensed", monospace, sans-serif';
+    ctx.font = '600 9px "Figtree Variable", sans-serif';
     const textMetrics = ctx.measureText(badgeText);
     const badgeW = textMetrics.width + 8;
 
@@ -142,7 +142,7 @@ export function renderBlobOverlay({
       ? 'SEARCHING...'
       : `ACTV [${Math.round(cx)},${Math.round(cy)}]`;
     
-    ctx.font = '500 8px "Barlow Condensed", monospace, sans-serif';
+    ctx.font = '500 8px "Figtree Variable", sans-serif';
     ctx.fillStyle = isMissed ? '#999999' : 'rgba(245, 245, 240, 0.75)';
     ctx.fillText(statusText, bx + 2, by + bh + 10);
   }

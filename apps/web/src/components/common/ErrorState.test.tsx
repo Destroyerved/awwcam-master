@@ -7,13 +7,13 @@ describe('ErrorState Component', () => {
   const onActionMock = vi.fn();
 
   const testCases: { variant: ErrorStateVariant; expectedTitle: string; expectedButton?: string }[] = [
-    { variant: 'denied', expectedTitle: 'CAMERA PERMISSION NEEDED', expectedButton: 'TRY AGAIN' },
-    { variant: 'pending', expectedTitle: 'CAMERA ACCESS NEEDED', expectedButton: 'ENABLE CAMERA' },
-    { variant: 'no-camera', expectedTitle: 'NO CAMERA DETECTED', expectedButton: 'RESCAN SENSORS' },
-    { variant: 'unavailable', expectedTitle: 'CAMERA CURRENTLY IN USE', expectedButton: 'RECONNECT CAMERA' },
-    { variant: 'unsupported', expectedTitle: 'CAMERA NOT SUPPORTED', expectedButton: 'RETRY CONNECTION' },
-    { variant: 'switch-failure', expectedTitle: 'UNABLE TO SWITCH CAMERA', expectedButton: 'REVERT TO DEFAULT CAMERA' },
-    { variant: 'error', expectedTitle: 'CAMERA ENCOUNTERED AN ISSUE', expectedButton: 'TRY AGAIN' },
+    { variant: 'denied', expectedTitle: 'Let Awwcam use your camera', expectedButton: 'Try again' },
+    { variant: 'pending', expectedTitle: 'Let Awwcam use your camera', expectedButton: 'Turn on the camera' },
+    { variant: 'no-camera', expectedTitle: 'No camera found', expectedButton: 'Look again' },
+    { variant: 'unavailable', expectedTitle: 'Another app is using the camera', expectedButton: 'Reconnect camera' },
+    { variant: 'unsupported', expectedTitle: 'This browser can’t use the camera', expectedButton: 'Try again' },
+    { variant: 'switch-failure', expectedTitle: 'Couldn’t switch camera', expectedButton: 'Use the main camera' },
+    { variant: 'error', expectedTitle: 'The camera stopped working', expectedButton: 'Try again' },
   ];
 
   testCases.forEach(({ variant, expectedTitle, expectedButton }) => {

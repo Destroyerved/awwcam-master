@@ -26,25 +26,25 @@ export const CameraStateSummary: FC<CameraStateSummaryProps> = ({
     <div
       data-testid="camera-state-summary"
       onClick={onClick}
-      className={`flex items-center gap-3 px-3 py-1 bg-black/75 border border-gray-800 text-[9px] sm:text-[10px] font-mono tracking-widest uppercase select-none ${className}`}
+      className={`flex items-center gap-3 px-3 py-1 bg-black/75 border border-gray-800 text-[13px] sm:text-[13px] select-none ${className} rounded-xl`}
     >
       <div className="flex items-center gap-1">
-        <span className="text-gray-400">LOOK:</span>
-        <span className="text-[#F5F5F0] font-bold">{filter.label}</span>
+        <span className="text-gray-400">Look:</span>
+        <span className="text-foreground font-bold">{filter.label}</span>
       </div>
 
       <span className="text-gray-700">·</span>
 
       <div className="flex items-center gap-1">
-        <span className="text-gray-400">PALETTE:</span>
-        <span className="text-[#F5F5F0] font-bold">{palette.label}</span>
+        <span className="text-gray-400">Palette:</span>
+        <span className="text-foreground font-bold">{palette.label}</span>
       </div>
 
       {isModeActive && (
         <>
           <span className="text-gray-700">·</span>
-          <div className="flex items-center gap-1 text-[#E8492A]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#E8492A] animate-pulse" />
+          <div className="flex items-center gap-1 text-accent">
+            <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
             <span className="font-bold">{mode.shortLabel || mode.name}</span>
           </div>
         </>

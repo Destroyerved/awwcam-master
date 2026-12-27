@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { within, render, screen, fireEvent, act } from '@testing-library/react';
 import { PhotoModeSidebar } from './PhotoModeSidebar';
 import { CameraNavigationRail } from '../controls/CameraNavigationRail';
 import { useUIStore } from '../../stores/uiStore';
@@ -25,7 +25,7 @@ describe('PHASE 05 — PHOTO MODE SIDEBAR', () => {
 
     const railBtn = screen.getByTestId('photo-mode-trigger');
     expect(railBtn).toBeInTheDocument();
-    expect(railBtn).toHaveTextContent('PHOTO MODE');
+    expect(railBtn).toHaveTextContent('Effects');
 
     fireEvent.click(railBtn);
     expect(onToggleSidebar).toHaveBeenCalledWith('photo-mode');
@@ -36,14 +36,14 @@ describe('PHASE 05 — PHOTO MODE SIDEBAR', () => {
     render(<PhotoModeSidebar />);
 
     const expectedNames = [
-      'NONE',
+      'No effect',
       'CRT',
-      '1-BIT',
-      'NIGHT VISION',
-      'RECEIPT PAPER',
-      'DEPTH MAP',
-      'BLOB TRACKING',
-      'DATA MOSH',
+      '1-bit',
+      'Night vision',
+      'Receipt paper',
+      'Depth map',
+      'Tracking',
+      'Glitch',
     ];
 
     expect(PHOTO_MODE_REGISTRY).toHaveLength(8);
@@ -82,11 +82,11 @@ describe('PHASE 05 — PHOTO MODE SIDEBAR', () => {
     render(<PhotoModeSidebar />);
 
     expect(screen.getByTestId('crt-controls')).toBeInTheDocument();
-    expect(screen.getByText('BARREL')).toBeInTheDocument();
-    expect(screen.getByText('SCANLINES')).toBeInTheDocument();
-    expect(screen.getByText('CHROMA')).toBeInTheDocument();
-    expect(screen.getByText('BLOOM')).toBeInTheDocument();
-    expect(screen.getByText('JITTER')).toBeInTheDocument();
+    expect(screen.getByText('Barrel')).toBeInTheDocument();
+    expect(screen.getByText('Scanlines')).toBeInTheDocument();
+    expect(screen.getByText('Chroma')).toBeInTheDocument();
+    expect(screen.getByText('Bloom')).toBeInTheDocument();
+    expect(screen.getByText('Jitter')).toBeInTheDocument();
   });
 
   it('5. Contextual controls for 1-BIT: Threshold, Dither, Contrast, Pattern', () => {
@@ -97,10 +97,10 @@ describe('PHASE 05 — PHOTO MODE SIDEBAR', () => {
     render(<PhotoModeSidebar />);
 
     expect(screen.getByTestId('onebit-controls')).toBeInTheDocument();
-    expect(screen.getByText('THRESHOLD')).toBeInTheDocument();
-    expect(screen.getByText('DITHER')).toBeInTheDocument();
-    expect(screen.getByText('CONTRAST')).toBeInTheDocument();
-    expect(screen.getByText('PATTERN')).toBeInTheDocument();
+    expect(screen.getByText('Threshold')).toBeInTheDocument();
+    expect(screen.getByText('Dither')).toBeInTheDocument();
+    expect(screen.getByText('Contrast')).toBeInTheDocument();
+    expect(screen.getByText('Pattern')).toBeInTheDocument();
   });
 
   it('6. Contextual controls for NIGHT VISION: Gain, Bloom, Grain, Mask, HUD', () => {
@@ -111,10 +111,10 @@ describe('PHASE 05 — PHOTO MODE SIDEBAR', () => {
     render(<PhotoModeSidebar />);
 
     expect(screen.getByTestId('night-vision-controls')).toBeInTheDocument();
-    expect(screen.getByText('GAIN')).toBeInTheDocument();
-    expect(screen.getByTestId('toggle-nv-bloom')).toHaveTextContent('BLOOM');
-    expect(screen.getByText('GRAIN')).toBeInTheDocument();
-    expect(screen.getByText('MASK')).toBeInTheDocument();
+    expect(screen.getByText('Gain')).toBeInTheDocument();
+    expect(screen.getByTestId('toggle-nv-bloom')).toHaveTextContent('Bloom');
+    expect(screen.getByText('Grain')).toBeInTheDocument();
+    expect(screen.getByText('Mask')).toBeInTheDocument();
     expect(screen.getByTestId('toggle-nv-hexgrid')).toHaveTextContent('HUD');
   });
 
@@ -126,10 +126,10 @@ describe('PHASE 05 — PHOTO MODE SIDEBAR', () => {
     render(<PhotoModeSidebar />);
 
     expect(screen.getByTestId('receipt-controls')).toBeInTheDocument();
-    expect(screen.getByText('PAPER')).toBeInTheDocument();
-    expect(screen.getByText('INK')).toBeInTheDocument();
-    expect(screen.getByText('DITHER')).toBeInTheDocument();
-    expect(screen.getByText('TEAR')).toBeInTheDocument();
+    expect(screen.getByText('Paper')).toBeInTheDocument();
+    expect(screen.getByText('Ink')).toBeInTheDocument();
+    expect(screen.getByText('Dither')).toBeInTheDocument();
+    expect(screen.getByText('Tear')).toBeInTheDocument();
     expect(screen.getByText(/STAMP/i)).toBeInTheDocument();
   });
 
@@ -141,9 +141,9 @@ describe('PHASE 05 — PHOTO MODE SIDEBAR', () => {
     render(<PhotoModeSidebar />);
 
     expect(screen.getByTestId('depth-map-controls')).toBeInTheDocument();
-    expect(screen.getByText('DEPTH')).toBeInTheDocument();
-    expect(screen.getByText('EDGE')).toBeInTheDocument();
-    expect(screen.getByText('RAMP')).toBeInTheDocument();
+    expect(screen.getByText('Depth')).toBeInTheDocument();
+    expect(screen.getByText('Edge')).toBeInTheDocument();
+    expect(screen.getByText('Ramp')).toBeInTheDocument();
     expect(screen.getByText(/INVERT/i)).toBeInTheDocument();
   });
 
@@ -155,8 +155,8 @@ describe('PHASE 05 — PHOTO MODE SIDEBAR', () => {
     render(<PhotoModeSidebar />);
 
     expect(screen.getByTestId('blob-tracker-controls')).toBeInTheDocument();
-    expect(screen.getByText('SENSITIVITY')).toBeInTheDocument();
-    expect(screen.getByText('TRACKING')).toBeInTheDocument();
+    expect(screen.getByText('Sensitivity')).toBeInTheDocument();
+    expect(within(screen.getByTestId('blob-tracker-controls')).getByText('Tracking')).toBeInTheDocument();
     expect(screen.getByText(/RETICLE/i)).toBeInTheDocument();
     expect(screen.getByText(/TRAILS/i)).toBeInTheDocument();
   });
@@ -169,11 +169,11 @@ describe('PHASE 05 — PHOTO MODE SIDEBAR', () => {
     render(<PhotoModeSidebar />);
 
     expect(screen.getByTestId('datamosh-controls')).toBeInTheDocument();
-    expect(screen.getByText('DISTORTION')).toBeInTheDocument();
-    expect(screen.getByText('MOTION')).toBeInTheDocument();
-    expect(screen.getByText('BANDS')).toBeInTheDocument();
+    expect(screen.getByText('Distortion')).toBeInTheDocument();
+    expect(screen.getByText('Motion')).toBeInTheDocument();
+    expect(screen.getByText('Bands')).toBeInTheDocument();
     expect(screen.getByText(/CHANNELS/i)).toBeInTheDocument();
-    expect(screen.getByText('PERSISTENCE')).toBeInTheDocument();
+    expect(screen.getByText('Persistence')).toBeInTheDocument();
   });
 
   it('11. Independence: DIGICAM, PHOTO MODE, LOOK, PALETTE, and TONE are simultaneously valid and independent', () => {

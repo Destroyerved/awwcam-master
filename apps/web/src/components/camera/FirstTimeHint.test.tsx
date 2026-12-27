@@ -18,7 +18,7 @@ describe('FirstTimeHint Component', () => {
     render(<FirstTimeHint />);
     expect(screen.getByTestId('first-time-hint')).toBeInTheDocument();
     expect(
-      screen.getByText(/TIP: SWIPE OR TAP BELOW TO SWITCH FILM LOOKS & DARKROOM TONES/i)
+      screen.getByText(/Swipe the picture to change the look/i)
     ).toBeInTheDocument();
   });
 

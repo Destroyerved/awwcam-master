@@ -25,9 +25,10 @@
 
 @layer base {
   html, body, #root {
-    background-color: #0A0A0A;
-    color: #F5F5F0;
-    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: theme('colors.background');
+    color: theme('colors.foreground');
+    color-scheme: dark;
+    font-family: theme('fontFamily.sans');
     -webkit-tap-highlight-color: transparent;
     -webkit-touch-callout: none;
     overscroll-behavior: none;
@@ -38,6 +39,13 @@
     padding: 0;
     overflow: hidden;
   }
+
+  /* Soft corners, unless a component asks for another shape */
+  button,
+  select,
+  input {
+    border-radius: 0.75rem;
+  }
 }
 
 @layer utilities {
@@ -47,19 +55,11 @@
     font-feature-settings: "tnum" 1;
   }
 
-  /* HUD & Label Typography preset: condensed uppercase tracked-out grotesk */
-  .hud-label {
-    font-family: 'Barlow Condensed', 'DIN Alternate', Impact, sans-serif;
-    text-transform: uppercase;
-    letter-spacing: 0.22em;
-    font-weight: 600;
-  }
-
+  /* Small labels on top of the picture */
+  .hud-label,
   .hud-label-wide {
-    font-family: 'Barlow Condensed', 'DIN Alternate', Impact, sans-serif;
-    text-transform: uppercase;
-    letter-spacing: 0.3em;
-    font-weight: 700;
+    font-family: theme('fontFamily.sans');
+    font-weight: 600;
   }
 
   /* Safe Area Utilities */
@@ -348,6 +348,11 @@
 @keyframes terminal-blink {
   0%, 100% { opacity: 1; }
   50% { opacity: 0; }
+}
+
+input[type='range'] {
+  accent-color: theme('colors.accent.DEFAULT');
+  cursor: pointer;
 }
 
 /* ctOS Cyan Glow & DedSec Orange Glow */

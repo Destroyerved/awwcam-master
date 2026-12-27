@@ -22,6 +22,7 @@ import { FilmSimulationPanel } from './FilmSimulationPanel';
 import { BatchEditPanel } from './BatchEditPanel';
 import { ExifMetadataPanel } from './ExifMetadataPanel';
 import { ExportControlsPanel } from './ExportControlsPanel';
+import { lookTitle } from '../../digicams/looks';
 import { StudioStageCanvas, type StudioZoomMode } from './StudioStageCanvas';
 import { ShortcutCheatsheetModal } from './ShortcutCheatsheetModal';
 import { CapabilityDiagnosticsModal } from '../diagnostics/CapabilityDiagnosticsModal';
@@ -39,7 +40,7 @@ const DEFAULT_CROP: NonNullable<EditRecipe['crop']> = {
 };
 
 const CROP_PRESETS: ReadonlyArray<{ label: string; ratio: number | null }> = [
-  { label: 'FULL', ratio: null },
+  { label: 'Full', ratio: null },
   { label: '1:1', ratio: 1 },
   { label: '4:3', ratio: 4 / 3 },
   { label: '3:2', ratio: 3 / 2 },
@@ -235,7 +236,7 @@ export const DesktopStudioWorkspace: FC = () => {
     if (!activePhoto) return;
     const nextFav = await photoRepository.toggleFavorite(activePhoto.id);
     togglePhotoFavoriteInStore(activePhoto.id, nextFav);
-    notifyStatus(nextFav ? 'Marked Favorite ★' : 'Removed Favorite');
+    notifyStatus(nextFav ? 'Added to favorites' : 'Removed from favorites');
   };
 
   const handleWebcamCapture = async () => {
@@ -295,7 +296,7 @@ export const DesktopStudioWorkspace: FC = () => {
     setStudioSelectedPhotoId(saved.id);
     setIsLiveWebcamEnabled(false);
     stopStream();
-    notifyStatus('Captured frame into Studio Filmstrip');
+    notifyStatus('Photo taken');
   };
 
   const handleSaveRecipeToPhoto = async () => {
@@ -370,7 +371,7 @@ export const DesktopStudioWorkspace: FC = () => {
       if (updated) {
         updatePhoto(activePhoto.id, mapStoredRecordToPhotoMetadata(updated));
         setActivePhotoBlobs({ blob: updated.blob, rawBlob: updated.rawBlob ?? updated.blob });
-        notifyStatus('Saved non-destructive recipe');
+        notifyStatus('Saved. You can still change it later.');
       }
     } finally {
       URL.revokeObjectURL(url);
@@ -457,25 +458,22 @@ export const DesktopStudioWorkspace: FC = () => {
   return (
     <div
       data-testid="desktop-studio-workspace"
-      className="fixed inset-0 z-20 bg-[#080808] text-[#F5F5F0] flex flex-col overflow-hidden select-none"
+      className="fixed inset-0 z-20 bg-background text-foreground flex flex-col overflow-hidden select-none"
     >
       <video ref={liveCaptureVideoRef} muted playsInline className="hidden" />
 
       {/* ── TOP STUDIO WORKSPACE BAR ── */}
-      <header className="h-12 border-b border-white/10 bg-[#0A0A0A] px-4 flex items-center justify-between shrink-0 gap-3">
+      <header className="h-12 border-b border-white/10 bg-background px-4 flex items-center justify-between shrink-0 gap-3">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[#E8492A]" />
-            <span className="font-mono text-xs font-black tracking-[0.22em] uppercase">
-              AWWCAM STUDIO
-            </span>
+            <span className="font-display text-sm font-bold">awwcam</span>
           </div>
 
           {/* Mode Switcher: CAMERA | STUDIO | GALLERY */}
           <div
             role="tablist"
             aria-label="Desktop Workspace Mode"
-            className="flex items-center bg-black border border-white/15 p-0.5"
+            className="flex items-center rounded-full bg-gray-900 p-0.5"
           >
             <button
               type="button"
@@ -483,9 +481,9 @@ export const DesktopStudioWorkspace: FC = () => {
               aria-selected={false}
               data-testid="mode-switch-camera"
               onClick={() => setDesktopWorkspaceMode('camera')}
-              className="px-2.5 py-1 font-mono text-[9.5px] uppercase tracking-wider text-gray-400 hover:text-white cursor-pointer"
+              className="px-2.5 py-1 text-xs text-gray-400 hover:text-white cursor-pointer"
             >
-              CAMERA
+              Camera
             </button>
             <button
               type="button"
@@ -493,9 +491,9 @@ export const DesktopStudioWorkspace: FC = () => {
               aria-selected={true}
               data-testid="mode-switch-studio"
               onClick={() => setDesktopWorkspaceMode('studio')}
-              className="px-2.5 py-1 font-mono text-[9.5px] uppercase tracking-wider bg-[#F5F5F0] text-black font-bold cursor-pointer"
+              className="px-2.5 py-1 rounded-full bg-blush text-xs font-bold text-ink cursor-pointer"
             >
-              STUDIO
+              Studio
             </button>
             <button
               type="button"
@@ -503,9 +501,9 @@ export const DesktopStudioWorkspace: FC = () => {
               aria-selected={false}
               data-testid="mode-switch-gallery"
               onClick={() => setDesktopWorkspaceMode('gallery')}
-              className="px-2.5 py-1 font-mono text-[9.5px] uppercase tracking-wider text-gray-400 hover:text-white cursor-pointer"
+              className="px-2.5 py-1 text-xs text-gray-400 hover:text-white cursor-pointer"
             >
-              GALLERY
+              Gallery
             </button>
           </div>
         </div>
@@ -517,23 +515,23 @@ export const DesktopStudioWorkspace: FC = () => {
             onClick={() => setShowBeforeAfter((v) => !v)}
             data-testid="studio-before-after-btn"
             aria-pressed={showBeforeAfter}
-            className={`px-2.5 py-1 font-mono text-[9px] uppercase border cursor-pointer ${
-              showBeforeAfter
-                ? 'bg-cyan-400 text-black border-cyan-400 font-bold'
-                : 'border-white/15 text-gray-300 hover:text-white'
-            }`}
+            className={`px-2.5 py-1 text-xs border cursor-pointer ${
+ showBeforeAfter
+ ? 'bg-blush text-ink border-blush font-bold'
+ : 'border-white/15 text-gray-300 hover:text-white'
+ } rounded-xl`}
           >
-            B/A WIPE (B)
+            Before and after
           </button>
 
           {/* Crop Presets */}
-          <div className="flex items-center border border-white/15 bg-black">
+          <div className="flex items-center rounded-full bg-gray-900 px-1">
             {CROP_PRESETS.map((preset) => (
               <button
                 key={preset.label}
                 type="button"
                 onClick={() => applyCropPreset(preset.ratio)}
-                className="px-1.5 py-1 font-mono text-[8.5px] uppercase text-gray-300 hover:bg-white/10 hover:text-white cursor-pointer"
+                className="px-1.5 py-1 text-xs text-gray-300 hover:bg-white/10 hover:text-white cursor-pointer"
               >
                 {preset.label}
               </button>
@@ -541,18 +539,18 @@ export const DesktopStudioWorkspace: FC = () => {
           </div>
 
           {/* Zoom Toggle */}
-          <div className="flex items-center border border-white/15 bg-black">
+          <div className="flex items-center rounded-full bg-gray-900 px-1">
             {(['fit', '100', '200'] as const).map((z) => (
               <button
                 key={z}
                 type="button"
                 onClick={() => setZoomMode(z)}
                 data-testid={`studio-zoom-${z}`}
-                className={`px-2 py-1 font-mono text-[8.5px] uppercase cursor-pointer ${
-                  zoomMode === z ? 'bg-white text-black font-bold' : 'text-gray-400 hover:text-white'
-                }`}
+                className={`px-2 py-1 text-xs cursor-pointer ${
+ zoomMode === z ? 'bg-blush text-ink font-bold' : 'text-gray-400 hover:text-white'
+ }`}
               >
-                {z === 'fit' ? 'FIT' : `${z}%`}
+                {z === 'fit' ? 'Fit' : `${z}%`}
               </button>
             ))}
           </div>
@@ -563,21 +561,21 @@ export const DesktopStudioWorkspace: FC = () => {
                 type="button"
                 onClick={() => void handleToggleFavoriteActive()}
                 data-testid="studio-favorite-btn"
-                className={`px-2 py-1 font-mono text-[9px] uppercase border cursor-pointer ${
-                  activePhoto.isFavorite
-                    ? 'bg-amber-400/20 border-amber-400 text-amber-300 font-bold'
-                    : 'border-white/15 text-gray-300 hover:text-white'
-                }`}
+                className={`px-2 py-1 text-xs border cursor-pointer ${
+ activePhoto.isFavorite
+ ? 'bg-accent/20 border-accent text-blush font-bold'
+ : 'border-white/15 text-gray-300 hover:text-white'
+ } rounded-xl`}
               >
-                {activePhoto.isFavorite ? '★ FAV' : '☆ FAV'}
+                {activePhoto.isFavorite ? '★ Fave' : '☆ Fave'}
               </button>
               <button
                 type="button"
                 onClick={() => void handleSaveRecipeToPhoto()}
                 data-testid="studio-save-recipe-btn"
-                className="px-2.5 py-1 bg-[#E8492A] text-white font-mono text-[9px] font-bold uppercase tracking-wider cursor-pointer"
+                className="cursor-pointer rounded-full bg-accent-deep px-3 py-1.5 text-xs font-bold text-white hover:brightness-110"
               >
-                SAVE RECIPE
+                Save edit
               </button>
             </>
           )}
@@ -586,24 +584,24 @@ export const DesktopStudioWorkspace: FC = () => {
         {/* Right System Actions */}
         <div className="flex items-center gap-1.5">
           {studioStatusMsg && (
-            <span className="font-mono text-[9px] text-emerald-300 px-2">{studioStatusMsg}</span>
+            <span className="text-xs text-emerald-300 px-2">{studioStatusMsg}</span>
           )}
           <button
             type="button"
             onClick={() => setDiagnosticsOpen(true)}
             data-testid="studio-diagnostics-btn"
-            className="px-2 py-1 border border-white/15 font-mono text-[9px] uppercase text-gray-300 hover:text-white cursor-pointer"
+            className="px-2 py-1 border border-white/15 text-xs text-gray-300 hover:text-white cursor-pointer rounded-xl"
           >
-            DIAG
+            Device check
           </button>
           {isCloudSyncEnabled() && (
             <button
               type="button"
               onClick={() => setAuthModalOpen(true)}
               data-testid="studio-auth-btn"
-              className="px-2 py-1 border border-white/15 font-mono text-[9px] uppercase text-gray-300 hover:text-white cursor-pointer"
+              className="px-2 py-1 border border-white/15 text-xs text-gray-300 hover:text-white cursor-pointer rounded-xl"
             >
-              SYNC
+              Sync
             </button>
           )}
           <button
@@ -611,7 +609,7 @@ export const DesktopStudioWorkspace: FC = () => {
             onClick={toggleShortcutHelp}
             data-testid="studio-shortcuts-btn"
             aria-label="Keyboard Shortcuts Help"
-            className="w-7 h-7 flex items-center justify-center border border-white/15 font-mono text-xs text-gray-300 hover:text-white cursor-pointer"
+            className="w-7 h-7 flex items-center justify-center border border-white/15 text-xs text-gray-300 hover:text-white cursor-pointer"
           >
             ?
           </button>
@@ -623,13 +621,13 @@ export const DesktopStudioWorkspace: FC = () => {
         {/* ── PANE 1: LEFT RAIL (Webcam Dock + Import + Albums + Filmstrip) ── */}
         <aside
           data-testid="studio-left-rail"
-          className="w-72 border-r border-white/10 bg-[#0A0A0A] flex flex-col min-h-0 overflow-y-auto p-3 space-y-4 shrink-0"
+          className="w-72 border-r border-white/10 bg-background flex flex-col hide-scrollbar min-h-0 shrink-0 space-y-4 overflow-y-auto p-3"
         >
           {/* Webcam Live Capture Dock */}
-          <div className="p-2.5 border border-white/10 bg-black/50 space-y-2">
+          <div className="p-2.5 border border-white/10 bg-black/50 space-y-2 rounded-xl">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[9px] font-bold tracking-widest uppercase text-gray-300">
-                WEBCAM TETHER
+              <span className="text-xs font-bold text-gray-300">
+                Webcam
               </span>
               <button
                 type="button"
@@ -643,19 +641,19 @@ export const DesktopStudioWorkspace: FC = () => {
                   }
                 }}
                 data-testid="studio-webcam-toggle-btn"
-                className={`px-2 py-0.5 font-mono text-[8.5px] uppercase border cursor-pointer ${
-                  isLiveWebcamEnabled
-                    ? 'bg-[#E8492A] text-white border-[#E8492A] font-bold'
-                    : 'border-white/15 text-gray-300 hover:text-white'
-                }`}
+                className={`px-2 py-0.5 text-xs border cursor-pointer ${
+ isLiveWebcamEnabled
+ ? 'bg-accent-deep text-white border-accent-deep font-bold'
+ : 'border-white/15 text-gray-300 hover:text-white'
+ } rounded-xl`}
               >
-                {isLiveWebcamEnabled ? 'STOP CAM' : 'ENABLE CAM'}
+                {isLiveWebcamEnabled ? 'Turn off' : 'Turn on'}
               </button>
             </div>
 
             {!isLiveWebcamEnabled ? (
-              <p className="font-mono text-[8.5px] text-gray-500 leading-snug">
-                Click ENABLE CAM to authorize webcam preview &amp; direct Studio capture (`Space`).
+              <p className="text-xs text-gray-500 leading-snug">
+                Take photos here, with the space bar.
               </p>
             ) : webcamStatus === 'ready' ? (
               <div className="space-y-2">
@@ -664,7 +662,7 @@ export const DesktopStudioWorkspace: FC = () => {
                     value={activeDeviceId || ''}
                     onChange={(e) => void switchDevice(e.target.value)}
                     aria-label="Select webcam device"
-                    className="w-full bg-black border border-white/15 px-2 py-1 font-mono text-[9px] text-white outline-none"
+                    className="w-full bg-black border border-white/15 px-2 py-1 text-xs text-white outline-none rounded-xl"
                   >
                     {webcamDevices.map((d) => (
                       <option key={d.deviceId} value={d.deviceId}>
@@ -677,14 +675,14 @@ export const DesktopStudioWorkspace: FC = () => {
                   type="button"
                   onClick={() => void handleWebcamCapture()}
                   data-testid="studio-webcam-capture-btn"
-                  className="w-full py-1.5 bg-[#F5F5F0] text-black font-mono text-[9.5px] font-bold uppercase tracking-wider hover:bg-white cursor-pointer"
+                  className="w-full py-1.5 bg-foreground text-black text-xs font-bold hover:bg-white cursor-pointer"
                 >
-                  CAPTURE TO FILMSTRIP (SPACE)
+                  Take photo (Space)
                 </button>
               </div>
             ) : (
               <div className="space-y-1.5">
-                <p className="font-mono text-[8.5px] text-amber-300">
+                <p className="text-xs text-blush">
                   {webcamStatus === 'denied'
                     ? webPermissionManager.getGuidanceText('denied')
                     : 'Waiting for webcam permission…'}
@@ -693,9 +691,9 @@ export const DesktopStudioWorkspace: FC = () => {
                   <button
                     type="button"
                     onClick={retryWebcam}
-                    className="px-2 py-1 border border-white/15 font-mono text-[8.5px] uppercase text-white cursor-pointer"
+                    className="px-2 py-1 border border-white/15 text-xs text-white cursor-pointer rounded-xl"
                   >
-                    ALLOW CAMERA
+                    Allow camera
                   </button>
                 )}
               </div>
@@ -721,33 +719,33 @@ export const DesktopStudioWorkspace: FC = () => {
           {/* Albums Sidebar */}
           <div className="space-y-2 border-t border-white/10 pt-3">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[9px] font-bold tracking-widest uppercase text-gray-300">
-                ALBUMS &amp; ROLLS
+              <span className="text-xs font-bold text-gray-300">
+                Albums
               </span>
-              <span className="font-mono text-[8.5px] text-gray-500">{albums.length}</span>
+              <span className="text-xs text-gray-500">{albums.length}</span>
             </div>
 
             <div className="space-y-1">
               {[
-                { id: 'all', label: `ALL PHOTOS (${photoMetadataList.length})` },
+                { id: 'all', label: `All photos (${photoMetadataList.length})` },
                 {
                   id: 'favorites',
-                  label: `★ FAVORITES (${photoMetadataList.filter((p) => p.isFavorite).length})`,
+                  label: `★ Favorites (${photoMetadataList.filter((p) => p.isFavorite).length})`,
                 },
                 ...albums.map((a) => ({
                   id: a.id,
-                  label: `${a.name.toUpperCase()} (${a.photoIds.length})`,
+                  label: `${a.name} (${a.photoIds.length})`,
                 })),
               ].map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => setActiveAlbumFilter(item.id)}
-                  className={`w-full px-2 py-1 text-left font-mono text-[9px] border truncate cursor-pointer ${
-                    activeAlbumFilter === item.id
-                      ? 'bg-white/15 border-white/30 text-white font-bold'
-                      : 'bg-black/30 border-white/5 text-gray-400 hover:text-white'
-                  }`}
+                  className={`w-full px-2 py-1 text-left text-xs border truncate cursor-pointer ${
+ activeAlbumFilter === item.id
+ ? 'bg-white/15 border-white/30 text-white font-bold'
+ : 'bg-black/30 border-white/5 text-gray-400 hover:text-white'
+ } rounded-xl`}
                 >
                   {item.label}
                 </button>
@@ -760,12 +758,12 @@ export const DesktopStudioWorkspace: FC = () => {
                 value={newAlbumName}
                 onChange={(e) => setNewAlbumName(e.target.value)}
                 placeholder="New album..."
-                className="flex-1 min-w-0 bg-black border border-white/15 px-2 py-1 font-mono text-[9px] text-white outline-none"
+                className="flex-1 min-w-0 bg-black border border-white/15 px-2 py-1 text-xs text-white outline-none rounded-xl"
               />
               <button
                 type="button"
                 onClick={() => void handleCreateAlbum()}
-                className="px-2 py-1 bg-white/10 hover:bg-white/20 border border-white/15 font-mono text-[8.5px] uppercase text-white cursor-pointer"
+                className="px-2 py-1 bg-white/10 hover:bg-white/20 border border-white/15 text-xs text-white cursor-pointer rounded-xl"
               >
                 +
               </button>
@@ -781,7 +779,7 @@ export const DesktopStudioWorkspace: FC = () => {
                   }
                 }}
                 aria-label="Add selected photos to album"
-                className="w-full bg-black border border-amber-500/40 px-2 py-1 font-mono text-[9px] text-amber-300 outline-none"
+                className="w-full bg-black border border-accent px-2 py-1 text-xs text-blush outline-none rounded-xl"
               >
                 <option value="">+ Add {selectedFilmstripIds.length} selected to album…</option>
                 {albums.map((a) => (
@@ -796,23 +794,23 @@ export const DesktopStudioWorkspace: FC = () => {
           {/* Filmstrip with Multi-Select Checkboxes */}
           <div className="space-y-2 border-t border-white/10 pt-3 flex-1">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[9px] font-bold tracking-widest uppercase text-gray-300">
-                FILMSTRIP [{visibleFilmstrip.length}]
+              <span className="text-xs font-bold text-gray-300">
+                Photos ({visibleFilmstrip.length})
               </span>
-              <div className="flex items-center gap-1.5 font-mono text-[8px]">
+              <div className="flex items-center gap-1.5 text-[11px]">
                 <button
                   type="button"
                   onClick={() => setSelectedFilmstripIds(visibleFilmstrip.map((p) => p.id))}
-                  className="text-gray-400 hover:text-white uppercase cursor-pointer"
+                  className="text-gray-400 hover:text-white cursor-pointer"
                 >
-                  ALL
+                  All
                 </button>
                 <button
                   type="button"
                   onClick={() => setSelectedFilmstripIds([])}
-                  className="text-gray-500 hover:text-white uppercase cursor-pointer"
+                  className="text-gray-500 hover:text-white cursor-pointer"
                 >
-                  NONE
+                  None
                 </button>
               </div>
             </div>
@@ -824,9 +822,9 @@ export const DesktopStudioWorkspace: FC = () => {
                 return (
                   <div
                     key={photo.id}
-                    className={`relative border overflow-hidden bg-neutral-900 ${
-                      isActive ? 'border-[#E8492A]' : 'border-white/10'
-                    }`}
+                    className={`relative overflow-hidden rounded-xl border-2 bg-neutral-900 ${
+ isActive ? 'border-accent' : 'border-transparent'
+ }`}
                   >
                     <button
                       type="button"
@@ -835,7 +833,7 @@ export const DesktopStudioWorkspace: FC = () => {
                         setStudioSelectedPhotoId(photo.id);
                       }}
                       data-testid={`studio-filmstrip-item-${photo.id}`}
-                      className="w-full aspect-4/3 block cursor-pointer"
+                      className="block aspect-square w-full cursor-pointer rounded-none"
                     >
                       {thumbUrls[photo.id] ? (
                         <img
@@ -844,7 +842,7 @@ export const DesktopStudioWorkspace: FC = () => {
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center font-mono text-[8px] text-gray-500">
+                        <div className="w-full h-full flex items-center justify-center text-[11px] text-gray-500">
                           {photo.aspectRatio}
                         </div>
                       )}
@@ -856,10 +854,10 @@ export const DesktopStudioWorkspace: FC = () => {
                       onChange={() => toggleSelectFilmstrip(photo.id)}
                       aria-label={`Select ${photo.id} for batch edit`}
                       data-testid={`studio-batch-checkbox-${photo.id}`}
-                      className="absolute top-1 left-1 w-3.5 h-3.5 accent-[#E8492A] cursor-pointer"
+                      className="absolute top-1 left-1 w-3.5 h-3.5 cursor-pointer"
                     />
                     {photo.isFavorite && (
-                      <span className="absolute top-1 right-1 text-[10px] text-amber-400 pointer-events-none">
+                      <span className="absolute top-1 right-1 text-xs text-blush pointer-events-none">
                         ★
                       </span>
                     )}
@@ -871,7 +869,7 @@ export const DesktopStudioWorkspace: FC = () => {
         </aside>
 
         {/* ── PANE 2: CENTER STAGE ── */}
-        <main className="flex-1 min-w-0 flex flex-col overflow-hidden bg-[#060606]">
+        <main className="flex-1 min-w-0 flex flex-col overflow-hidden bg-background">
           <div className="flex-1 min-h-0">
             <StudioStageCanvas
               sourceBlob={activePhotoBlobs.blob}
@@ -888,14 +886,14 @@ export const DesktopStudioWorkspace: FC = () => {
           </div>
 
           {/* Crop Rotation Micro-Bar */}
-          <div className="h-9 border-t border-white/10 bg-[#0A0A0A] px-4 flex items-center justify-between font-mono text-[9px] text-gray-400 shrink-0">
+          <div className="h-9 border-t border-white/10 bg-background px-4 flex items-center justify-between text-xs text-gray-400 shrink-0">
             <div>
               {activePhoto
-                ? `${activePhoto.exifMetadata?.title || activePhoto.id} · ${activePhoto.width}×${activePhoto.height} · ${activePhoto.digicamProfile || activeDigicam.name}`
-                : 'No frame loaded'}
+                ? [activePhoto.exifMetadata?.title, `${activePhoto.width}×${activePhoto.height}`, lookTitle(activePhoto.digicamProfile || activeDigicam.name)].filter(Boolean).join(' · ')
+                : 'No photo yet'}
             </div>
             <div className="flex items-center gap-2">
-              <span className="uppercase">STRAIGHTEN</span>
+              <span className="">Straighten</span>
               <input
                 type="range"
                 min={-15}
@@ -909,9 +907,9 @@ export const DesktopStudioWorkspace: FC = () => {
                   }))
                 }
                 aria-label="Straighten rotation degrees"
-                className="w-28 h-1 bg-neutral-800 appearance-none cursor-pointer accent-[#E8492A]"
+                className="w-28 cursor-pointer h-7"
               />
-              <span className="text-amber-300 tabular-nums w-10 text-right">
+              <span className="text-blush tabular-nums w-10 text-right">
                 {crop.rotationDegrees > 0 ? `+${crop.rotationDegrees}°` : `${crop.rotationDegrees}°`}
               </span>
             </div>
@@ -921,7 +919,7 @@ export const DesktopStudioWorkspace: FC = () => {
         {/* ── PANE 3: RIGHT INSPECTOR ── */}
         <aside
           data-testid="studio-right-inspector"
-          className="w-80 xl:w-96 border-l border-white/10 bg-[#0A0A0A] flex flex-col min-h-0 shrink-0"
+          className="w-80 xl:w-96 border-l border-white/10 bg-background flex flex-col min-h-0 shrink-0"
         >
           {/* Real-time RGB + Luminance Histogram */}
           <div className="p-3 border-b border-white/10 shrink-0">
@@ -936,13 +934,13 @@ export const DesktopStudioWorkspace: FC = () => {
           <div
             role="tablist"
             aria-label="Studio Inspector Tabs"
-            className="grid grid-cols-4 border-b border-white/10 bg-black shrink-0"
+            className="grid shrink-0 grid-cols-4 border-b border-white/10"
           >
             {([
-              ['film', 'FILM'],
-              ['batch', `BATCH (${selectedFilmstripIds.length})`],
-              ['exif', 'EXIF'],
-              ['export', 'EXPORT'],
+              ['film', 'Film'],
+              ['batch', `Batch (${selectedFilmstripIds.length})`],
+              ['exif', 'Info'],
+              ['export', 'Export'],
             ] as const).map(([tabId, label]) => (
               <button
                 key={tabId}
@@ -951,11 +949,11 @@ export const DesktopStudioWorkspace: FC = () => {
                 aria-selected={inspectorTab === tabId}
                 data-testid={`studio-tab-${tabId}`}
                 onClick={() => setInspectorTab(tabId)}
-                className={`py-2 font-mono text-[8.5px] uppercase tracking-wider border-b-2 cursor-pointer ${
-                  inspectorTab === tabId
-                    ? 'border-[#E8492A] text-white font-bold bg-white/5'
-                    : 'border-transparent text-gray-400 hover:text-white'
-                }`}
+                className={`cursor-pointer rounded-none border-b-2 py-2.5 text-sm ${
+ inspectorTab === tabId
+ ? 'border-accent text-white font-bold bg-white/5'
+ : 'border-transparent text-gray-400 hover:text-white'
+ }`}
               >
                 {label}
               </button>
@@ -971,7 +969,7 @@ export const DesktopStudioWorkspace: FC = () => {
               <BatchEditPanel
                 selectedPhotoIds={selectedFilmstripIds}
                 onClearSelection={() => setSelectedFilmstripIds([])}
-                onBatchComplete={(count) => notifyStatus(`Batch applied to ${count} photo(s)`)}
+                onBatchComplete={(count) => notifyStatus(`Changed ${count} ${count === 1 ? 'photo' : 'photos'}`)}
               />
             )}
 

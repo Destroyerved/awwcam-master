@@ -77,7 +77,7 @@ describe('FiltersIcon Component', () => {
   it('4. Supports Active state color (#F5F5F0)', () => {
     render(<FiltersIcon active={true} />);
     const icon = screen.getByTestId('filters-icon');
-    expect(icon).toHaveClass('text-[#F5F5F0]');
+    expect(icon).toHaveClass('text-foreground');
   });
 
   it('5. Supports Inactive state colors (muted gray with brighter hover)', () => {
@@ -95,7 +95,7 @@ describe('FiltersIcon Component', () => {
     );
     const icon = container.querySelector('svg')!;
     expect(icon.getAttribute('stroke')).toBe('currentColor');
-    expect(icon).not.toHaveClass('text-[#F5F5F0]');
+    expect(icon).not.toHaveClass('text-foreground');
     expect(icon).not.toHaveClass('text-gray-400');
   });
 

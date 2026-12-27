@@ -16,8 +16,8 @@ export const RecordingIndicator: FC = () => {
 
   if (status === 'saving') {
     return (
-      <div className="fixed top-[calc(env(safe-area-inset-top)+0.75rem)] left-1/2 -translate-x-1/2 z-40 rounded-full bg-black/60 px-3 py-1 font-mono text-xs font-bold tracking-widest text-white/90 backdrop-blur-md">
-        SAVING VIDEO…
+      <div className="fixed top-[calc(env(safe-area-inset-top)+0.75rem)] left-1/2 -translate-x-1/2 z-40 rounded-full bg-black/60 px-3 py-1 text-xs font-bold text-white/90 backdrop-blur-md">
+        Saving video…
       </div>
     );
   }
@@ -29,7 +29,7 @@ export const RecordingIndicator: FC = () => {
       data-testid="recording-indicator"
       role="timer"
       aria-label={`Recording ${formatRecordingTime(elapsed)}`}
-      className="fixed top-[calc(env(safe-area-inset-top)+0.75rem)] left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 rounded-full bg-red-600/90 px-3 py-1 font-mono text-sm font-bold tabular-nums text-white shadow-lg"
+      className="fixed top-[calc(env(safe-area-inset-top)+0.75rem)] left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 rounded-full bg-red-600/90 px-3 py-1 text-sm font-bold tabular-nums text-white shadow-lg"
     >
       <span className="h-2 w-2 animate-pulse rounded-full bg-white" />
       {formatRecordingTime(elapsed)}

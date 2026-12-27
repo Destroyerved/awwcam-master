@@ -14,6 +14,9 @@ function normalizeBase(rawBase?: string): string {
 }
 
 const base = normalizeBase(process.env.VITE_BASE_PATH);
+// Browsers recognise an installed app by its id. When the app moves to another folder of the same
+// site, keep the old id, or everyone who installed it ends up with a second app.
+const appId = process.env.VITE_PWA_ID || base;
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -32,39 +35,23 @@ export default defineConfig({
         overrideManifestIcons: true,
       },
       manifest: {
-        id: base,
-        name: 'Awwcam — Retro Film Camera',
+        id: appId,
+        name: 'Awwcam',
         short_name: 'Awwcam',
         description:
-          'Retro film and digicam camera with real-time WebGL looks, frames, grain and on-device storage.',
+          'Film and digicam camera with live looks, frames and grain. Your photos stay on your device.',
         start_url: base,
         scope: base,
         display: 'standalone',
         orientation: 'any',
-        background_color: '#0A0A0A',
-        theme_color: '#0A0A0A',
+        background_color: '#0D070A',
+        theme_color: '#0D070A',
         categories: ['photo', 'lifestyle'],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,webp,woff2}'],
         navigateFallback: `${base}index.html`,
         cleanupOutdatedCaches: true,
-        runtimeCaching: [
-          {
-            urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-            handler: 'StaleWhileRevalidate',
-            options: { cacheName: 'google-fonts-stylesheets' },
-          },
-          {
-            urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'google-fonts-webfonts',
-              expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 365 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
-        ],
       },
     }),
   ],

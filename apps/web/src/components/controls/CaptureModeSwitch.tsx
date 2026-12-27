@@ -4,11 +4,11 @@ import { useRecordingStore } from '../../stores/recordingStore';
 import { useCameraStore } from '../../stores/cameraStore';
 
 const MODES: { id: CaptureMode; label: string }[] = [
-  { id: 'photo', label: 'PHOTO' },
-  { id: 'video', label: 'VIDEO' },
+  { id: 'photo', label: 'Photo' },
+  { id: 'video', label: 'Video' },
 ];
 
-/** PHOTO / VIDEO tabs under the shutter, like a phone camera. */
+/** Photo and video tabs above the shutter, like a phone camera. */
 export const CaptureModeSwitch: FC<{ className?: string }> = ({ className = '' }) => {
   const captureMode = useSettingsStore((state) => state.captureMode);
   const setCaptureMode = useSettingsStore((state) => state.setCaptureMode);
@@ -31,8 +31,8 @@ export const CaptureModeSwitch: FC<{ className?: string }> = ({ className = '' }
               // The video light is a video-mode control; photos use the flash setting
               if (mode.id === 'photo') useCameraStore.getState().setTorchOn(false);
             }}
-            className={`rounded-full px-3 py-1 font-mono text-[11px] font-bold tracking-[0.18em] transition-colors disabled:opacity-40 ${
-              selected ? 'bg-white/15 text-amber-300' : 'text-white/70 hover:text-white'
+            className={`cursor-pointer rounded-full px-4 py-1.5 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-40 ${
+              selected ? 'bg-blush text-ink' : 'text-gray-300 hover:text-white'
             }`}
           >
             {mode.label}

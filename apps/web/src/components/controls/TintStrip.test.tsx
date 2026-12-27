@@ -27,7 +27,7 @@ describe('TintStrip Component', () => {
 
     const customBtn = screen.getByTestId('tint-btn-custom');
     expect(customBtn).toBeInTheDocument();
-    expect(customBtn).toHaveTextContent('CUSTOM');
+    expect(customBtn).toHaveTextContent('Custom');
   });
 
   it('highlights NEUTRAL as active default with radio checked state', () => {
@@ -47,7 +47,7 @@ describe('TintStrip Component', () => {
     expect(useFilterStore.getState().activeTintId).toBe('sepia');
     expect(sepiaBtn).toHaveAttribute('aria-checked', 'true');
     expect(onTintChangeMock).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'sepia', label: 'SEPIA' })
+      expect.objectContaining({ id: 'sepia', label: 'Sepia' })
     );
   });
 

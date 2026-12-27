@@ -575,8 +575,8 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
           ref={canvasRef}
           data-testid="camera-canvas"
           className={`absolute inset-0 w-full h-full block object-cover select-none pointer-events-none transition-transform duration-150 ${
-            shouldMirror ? '-scale-x-100' : 'scale-x-100'
-          }`}
+ shouldMirror ? '-scale-x-100' : 'scale-x-100'
+ }`}
           style={{
             position: 'absolute',
             top: 0,

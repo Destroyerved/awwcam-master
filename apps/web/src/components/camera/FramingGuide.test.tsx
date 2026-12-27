@@ -20,7 +20,7 @@ describe('FramingGuide Component', () => {
 
     const guide = screen.getByTestId('live-framing-guide');
     expect(guide).toBeInTheDocument();
-    expect(screen.getByText('4:3 CLASSIC DIGICAM')).toBeInTheDocument();
+    expect(screen.getByText('4:3 Classic Digicam')).toBeInTheDocument();
   });
 
   it('updates live framing guide when format changes to 1:1 Square', () => {
@@ -28,7 +28,7 @@ describe('FramingGuide Component', () => {
     render(<FramingGuide />);
 
     expect(screen.getByTestId('live-framing-guide')).toBeInTheDocument();
-    expect(screen.getByText('1:1 SQUARE')).toBeInTheDocument();
+    expect(screen.getByText('1:1 Square')).toBeInTheDocument();
   });
 
   it('updates live framing guide when format changes to 1.43:1 IMAX Full Frame', () => {
@@ -36,7 +36,7 @@ describe('FramingGuide Component', () => {
     render(<FramingGuide />);
 
     expect(screen.getByTestId('live-framing-guide')).toBeInTheDocument();
-    expect(screen.getByText('1.43:1 IMAX FULL FRAME')).toBeInTheDocument();
+    expect(screen.getByText('1.43:1 IMAX Full Frame')).toBeInTheDocument();
   });
 
   it('updates live framing guide when format changes to 2.39:1 Anamorphic', () => {
@@ -44,7 +44,7 @@ describe('FramingGuide Component', () => {
     render(<FramingGuide />);
 
     expect(screen.getByTestId('live-framing-guide')).toBeInTheDocument();
-    expect(screen.getByText('2.39:1 ANAMORPHIC')).toBeInTheDocument();
+    expect(screen.getByText('2.39:1 Anamorphic')).toBeInTheDocument();
   });
 
   it('updates live framing guide when format changes to Custom', () => {
@@ -55,7 +55,7 @@ describe('FramingGuide Component', () => {
     render(<FramingGuide />);
 
     expect(screen.getByTestId('live-framing-guide')).toBeInTheDocument();
-    expect(screen.getByText('CUSTOM 1.43:1')).toBeInTheDocument();
+    expect(screen.getByText('Custom 1.43:1')).toBeInTheDocument();
   });
 
   it('does not render matte masks when "original" is selected', () => {

@@ -9,7 +9,7 @@ describe('Slider Component', () => {
     render(
       <Slider
         id="test-slider"
-        label="EXPOSURE"
+        label="Exposure"
         value={0.5}
         min={-1}
         max={1}
@@ -32,7 +32,7 @@ describe('Slider Component', () => {
     render(
       <Slider
         id="contrast-slider"
-        label="CONTRAST"
+        label="Contrast"
         value={0}
         min={-50}
         max={50}
@@ -64,7 +64,7 @@ describe('Slider Component', () => {
     render(
       <Slider
         id="grain-slider"
-        label="GRAIN"
+        label="Grain"
         value={50}
         min={0}
         max={100}

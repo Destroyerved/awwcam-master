@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FC, type ReactNode } from 'react';
 import { CameraStatus, ErrorStateVariant } from '../../types/camera';
+import { isDemoRequested } from '../../capture/demoCamera';
 import { ErrorState } from '../common/ErrorState';
 import {
   webPermissionManager,
@@ -58,6 +59,11 @@ export const PermissionGate: FC<PermissionGateProps> = ({
     return <>{children}</>;
   }
 
+  // The demo asks for nothing, so its short loading time needs no question on screen
+  if (isDemoRequested() && (status === 'idle' || status === 'requesting')) {
+    return <div className="h-full w-full bg-background" />;
+  }
+
   const variant = mapStatusToVariant(status);
   const guidanceText = webPermissionManager.getGuidanceText(permRecord.flowState);
 
@@ -75,49 +81,39 @@ export const PermissionGate: FC<PermissionGateProps> = ({
   };
 
   return (
-    <div className="flex items-center justify-center w-full h-full min-h-screen bg-background text-foreground p-safe">
-      <div className="border border-gray-800 bg-gray-900/60 p-6 shadow-scrim max-w-md w-full space-y-4">
-        <ErrorState
-          variant={variant}
-          customMessage={errorMessage}
-          onAction={onRetry}
-          onSecondaryAction={onUseDemoSensor}
-          secondaryActionLabel="USE DEMO SENSOR"
+    <div className="flex h-full w-full flex-col items-center justify-center overflow-y-auto bg-background p-6 text-foreground">
+      <ErrorState
+        variant={variant}
+        customMessage={variant === 'denied' ? guidanceText : errorMessage}
+        onAction={onRetry}
+        onSecondaryAction={onUseDemoSensor}
+        secondaryActionLabel="Try the demo"
+      />
+
+      {/* Without a camera the looks still work on photos you already have */}
+      <div data-testid="permission-contextual-guidance" className="mt-3 text-center">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          className="hidden"
+          onChange={handleImportPhotos}
+          data-testid="permission-import-input"
         />
-
-        {/* Contextual Permission & Safari Guidance + Offline Import Fallback */}
-        <div
-          data-testid="permission-contextual-guidance"
-          className="border-t border-gray-800 pt-4 space-y-3 text-center"
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          data-testid="permission-import-photo-btn"
+          className="h-12 cursor-pointer rounded-full px-5 text-sm font-semibold text-gray-300 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-accent"
         >
-          <p className="font-mono text-[10px] text-gray-400 leading-relaxed">
-            {guidanceText}
+          Choose a photo instead
+        </button>
+        {importNotice && (
+          <p role="status" className="text-sm text-amber-300">
+            {importNotice}
           </p>
-
-          <div className="flex items-center justify-center gap-2">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              multiple
-              className="hidden"
-              onChange={handleImportPhotos}
-              data-testid="permission-import-input"
-            />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              data-testid="permission-import-photo-btn"
-              className="px-4 py-2 border border-gray-700 bg-black/60 text-gray-200 hover:text-white hover:border-gray-500 font-mono text-[10px] tracking-widest uppercase cursor-pointer transition-colors"
-            >
-              IMPORT PHOTO LIBRARY
-            </button>
-          </div>
-
-          {importNotice && (
-            <p className="font-mono text-[10px] text-amber-300">{importNotice}</p>
-          )}
-        </div>
+        )}
       </div>
     </div>
   );

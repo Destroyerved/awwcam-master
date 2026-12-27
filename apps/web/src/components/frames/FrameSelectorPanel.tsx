@@ -10,7 +10,7 @@ const COLOR_PRESETS = [
   { name: 'Warm Paper', hex: '#FAF9F6' },
   { name: 'Dark Slate', hex: '#2A2A2A' },
   { name: 'Obsidian Black', hex: '#0A0A0A' },
-  { name: 'Awwcam Red', hex: '#E8492A' },
+  { name: 'Hot Pink', hex: '#FF2E7E' },
   { name: 'Kodak Gold', hex: '#D4A017' },
 ];
 
@@ -25,7 +25,7 @@ export const FrameSelectorPanel: FC = () => {
   return (
     <div
       data-testid="frame-selector-panel"
-      className="flex flex-col h-full overflow-y-auto px-4 py-3 select-none text-[#F5F5F0] space-y-4 font-mono text-xs"
+      className="flex flex-col h-full overflow-y-auto px-4 py-3 select-none text-foreground space-y-4 text-xs"
     >
       {/* ── TOP SECTION TABS: FRAMES vs GUIDES ── */}
       <div className="flex border-b border-white/10 pb-2.5 gap-2 shrink-0">
@@ -33,25 +33,25 @@ export const FrameSelectorPanel: FC = () => {
           type="button"
           onClick={() => setActiveTab('frames')}
           data-testid="tab-frames"
-          className={`flex-1 py-1.5 px-3 rounded-md text-center transition-all duration-150 font-bold tracking-wider cursor-pointer ${
-            activeTab === 'frames'
-              ? 'bg-white/15 text-white border border-white/20 shadow-sm'
-              : 'text-gray-400 hover:text-white hover:bg-white/5 border border-transparent'
-          }`}
+          className={`flex-1 py-1.5 px-3 rounded-lg text-center transition-all duration-150 font-bold cursor-pointer ${
+ activeTab === 'frames'
+ ? 'bg-white/15 text-white border border-white/20 shadow-sm'
+ : 'text-gray-400 hover:text-white hover:bg-white/5 border border-transparent'
+ }`}
         >
-          FRAMES ({FRAME_REGISTRY.length})
+          Frames ({FRAME_REGISTRY.length})
         </button>
         <button
           type="button"
           onClick={() => setActiveTab('guides')}
           data-testid="tab-guides"
-          className={`flex-1 py-1.5 px-3 rounded-md text-center transition-all duration-150 font-bold tracking-wider cursor-pointer ${
-            activeTab === 'guides'
-              ? 'bg-white/15 text-white border border-white/20 shadow-sm'
-              : 'text-gray-400 hover:text-white hover:bg-white/5 border border-transparent'
-          }`}
+          className={`flex-1 py-1.5 px-3 rounded-lg text-center transition-all duration-150 font-bold cursor-pointer ${
+ activeTab === 'guides'
+ ? 'bg-white/15 text-white border border-white/20 shadow-sm'
+ : 'text-gray-400 hover:text-white hover:bg-white/5 border border-transparent'
+ }`}
         >
-          GUIDES ({GUIDES_REGISTRY.length - 1})
+          Guides ({GUIDES_REGISTRY.length - 1})
         </button>
       </div>
 
@@ -59,16 +59,16 @@ export const FrameSelectorPanel: FC = () => {
       {activeTab === 'frames' && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] uppercase tracking-wider text-gray-400">
-              Photographic Frame Styles
+            <span className="text-[13px] text-gray-400">
+              Pick a frame
             </span>
             <button
               type="button"
               onClick={resetSettings}
               data-testid="frame-reset-btn"
-              className="text-[9px] text-gray-400 hover:text-amber-300 underline tracking-wider cursor-pointer uppercase"
+              className="text-[13px] text-gray-400 hover:text-blush underline cursor-pointer"
             >
-              Reset to Defaults
+              Reset
             </button>
           </div>
 
@@ -85,10 +85,10 @@ export const FrameSelectorPanel: FC = () => {
                   aria-checked={isSelected}
                   role="radio"
                   className={`group relative flex flex-col items-center justify-between p-2 rounded-xl border transition-all duration-150 cursor-pointer text-left ${
-                    isSelected
-                      ? 'border-amber-400 bg-amber-500/10 shadow-[0_0_12px_rgba(251,191,36,0.15)] text-white'
-                      : 'border-white/10 hover:border-white/25 bg-white/5 hover:bg-white/10 text-gray-300'
-                  }`}
+ isSelected
+ ? 'border-accent bg-accent/10 text-white'
+ : 'border-white/10 hover:border-white/25 bg-white/5 hover:bg-white/10 text-gray-300'
+ }`}
                 >
                   {/* Miniature Visual Aspect Preview Representation */}
                   <div className="w-full h-11 mb-2 rounded bg-neutral-900 flex items-center justify-center p-1 overflow-hidden relative border border-white/5">
@@ -104,7 +104,7 @@ export const FrameSelectorPanel: FC = () => {
                     )}
                     {frame.id === 'digicam_date' && (
                       <div className="w-10 h-7 bg-neutral-800 relative flex items-end justify-end p-0.5">
-                        <span className="text-[5px] text-[#FF8500] font-mono leading-none tracking-tighter">
+                        <span className="text-xs text-[#FF8500] leading-none tracking-tighter">
                           '03 11 09
                         </span>
                       </div>
@@ -149,10 +149,10 @@ export const FrameSelectorPanel: FC = () => {
                     )}
                     {frame.id === 'viewfinder_corners' && (
                       <div className="w-10 h-7 bg-neutral-900 relative">
-                        <div className="absolute top-0.5 left-0.5 w-1.5 h-1.5 border-t border-l border-amber-400" />
-                        <div className="absolute top-0.5 right-0.5 w-1.5 h-1.5 border-t border-r border-amber-400" />
-                        <div className="absolute bottom-0.5 left-0.5 w-1.5 h-1.5 border-b border-l border-amber-400" />
-                        <div className="absolute bottom-0.5 right-0.5 w-1.5 h-1.5 border-b border-r border-amber-400" />
+                        <div className="absolute top-0.5 left-0.5 w-1.5 h-1.5 border-t border-l border-accent" />
+                        <div className="absolute top-0.5 right-0.5 w-1.5 h-1.5 border-t border-r border-accent" />
+                        <div className="absolute bottom-0.5 left-0.5 w-1.5 h-1.5 border-b border-l border-accent" />
+                        <div className="absolute bottom-0.5 right-0.5 w-1.5 h-1.5 border-b border-r border-accent" />
                       </div>
                     )}
                     {frame.id === 'minimal_white' && (
@@ -162,14 +162,14 @@ export const FrameSelectorPanel: FC = () => {
                       <div className="w-10 h-7 border border-neutral-950 bg-neutral-800" />
                     )}
                     {frame.id === 'none' && (
-                      <div className="w-10 h-7 bg-neutral-800 flex items-center justify-center text-neutral-500 text-[8px]">
-                        CLEAN
+                      <div className="w-10 h-7 bg-neutral-800 flex items-center justify-center text-neutral-500 text-xs">
+                        Clean
                       </div>
                     )}
 
                     {/* Active Selected Check Badge */}
                     {isSelected && (
-                      <div className="absolute top-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-amber-400 flex items-center justify-center shadow">
+                      <div className="absolute top-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-accent flex items-center justify-center shadow">
                         <svg className="w-2 h-2 text-black" viewBox="0 0 12 12" fill="currentColor">
                           <path d="M10 3L4.5 8.5 2 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
                         </svg>
@@ -177,10 +177,10 @@ export const FrameSelectorPanel: FC = () => {
                     )}
                   </div>
 
-                  <span className="text-[10px] font-bold tracking-tight truncate w-full">
+                  <span className="text-[13px] font-bold tracking-tight truncate w-full">
                     {frame.name}
                   </span>
-                  <span className="text-[8px] text-gray-500 uppercase tracking-widest mt-0.5">
+                  <span className="text-xs text-gray-500 mt-0.5">
                     {frame.category}
                   </span>
                 </button>
@@ -189,8 +189,8 @@ export const FrameSelectorPanel: FC = () => {
           </div>
 
           {/* Description of active frame */}
-          <div className="p-2.5 rounded-lg bg-white/5 border border-white/10 text-[10px] text-gray-300">
-            <span className="font-bold text-amber-300 uppercase tracking-wide mr-1.5">
+          <div className="p-2.5 rounded-lg bg-white/5 border border-white/10 text-[13px] text-gray-300">
+            <span className="font-bold text-blush mr-1.5">
               [{currentDef.shortLabel}]
             </span>
             {currentDef.description}
@@ -199,16 +199,16 @@ export const FrameSelectorPanel: FC = () => {
           {/* ── CONTEXTUAL ADJUSTMENTS (ONLY RELEVANT CONTROLS SHOWN) ── */}
           {settings.frameId !== 'none' && (
             <div className="space-y-3.5 pt-2 border-t border-white/10">
-              <span className="text-[10px] uppercase tracking-wider text-amber-300 font-bold block">
+              <span className="text-[13px] text-blush font-bold block">
                 Custom Adjustments
               </span>
 
               {/* 1. BORDER WIDTH */}
               {supported.borderWidth && (
                 <div className="space-y-1">
-                  <div className="flex justify-between text-[10px]">
+                  <div className="flex justify-between text-[13px]">
                     <span className="text-gray-300">Border Width</span>
-                    <span className="text-amber-300">{settings.borderWidth}%</span>
+                    <span className="text-blush">{settings.borderWidth}%</span>
                   </div>
                   <input
                     type="range"
@@ -219,7 +219,7 @@ export const FrameSelectorPanel: FC = () => {
                     onChange={(e) => updateSettings({ borderWidth: Number(e.target.value) })}
                     data-testid="frame-border-width-slider"
                     aria-label="Border Width"
-                    className="w-full accent-amber-400 cursor-pointer h-1.5 bg-neutral-700 rounded-lg"
+                    className="w-full cursor-pointer h-7"
                   />
                 </div>
               )}
@@ -227,9 +227,9 @@ export const FrameSelectorPanel: FC = () => {
               {/* 2. BORDER COLOR */}
               {supported.borderColor && (
                 <div className="space-y-2">
-                  <div className="flex justify-between text-[10px]">
+                  <div className="flex justify-between text-[13px]">
                     <span className="text-gray-300">Border Color</span>
-                    <span className="text-gray-400 font-mono uppercase">{settings.borderColor}</span>
+                    <span className="text-gray-400">{settings.borderColor}</span>
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {COLOR_PRESETS.map((color) => (
@@ -240,10 +240,10 @@ export const FrameSelectorPanel: FC = () => {
                         title={color.name}
                         data-testid={`color-preset-${color.hex.replace('#', '')}`}
                         className={`w-5 h-5 rounded-full border transition-transform cursor-pointer ${
-                          settings.borderColor.toUpperCase() === color.hex.toUpperCase()
-                            ? 'scale-125 border-amber-400 shadow-md ring-2 ring-amber-400/30'
-                            : 'border-white/30 hover:scale-110'
-                        }`}
+ settings.borderColor.toUpperCase() === color.hex.toUpperCase()
+ ? 'scale-125 border-accent shadow-md ring-2 ring-amber-400/30'
+ : 'border-white/30 hover:scale-110'
+ }`}
                         style={{ backgroundColor: color.hex }}
                       />
                     ))}
@@ -256,7 +256,7 @@ export const FrameSelectorPanel: FC = () => {
                         aria-label="Custom Border Color"
                         className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
                       />
-                      <span className="text-[8px] text-gray-300">+</span>
+                      <span className="text-xs text-gray-300">+</span>
                     </label>
                   </div>
                 </div>
@@ -265,9 +265,9 @@ export const FrameSelectorPanel: FC = () => {
               {/* 3. INNER PADDING */}
               {supported.innerPadding && (
                 <div className="space-y-1">
-                  <div className="flex justify-between text-[10px]">
+                  <div className="flex justify-between text-[13px]">
                     <span className="text-gray-300">Inner Matte Padding</span>
-                    <span className="text-amber-300">{settings.innerPadding}%</span>
+                    <span className="text-blush">{settings.innerPadding}%</span>
                   </div>
                   <input
                     type="range"
@@ -278,7 +278,7 @@ export const FrameSelectorPanel: FC = () => {
                     onChange={(e) => updateSettings({ innerPadding: Number(e.target.value) })}
                     data-testid="frame-inner-padding-slider"
                     aria-label="Inner Padding"
-                    className="w-full accent-amber-400 cursor-pointer h-1.5 bg-neutral-700 rounded-lg"
+                    className="w-full cursor-pointer h-7"
                   />
                 </div>
               )}
@@ -286,9 +286,9 @@ export const FrameSelectorPanel: FC = () => {
               {/* 4. CORNER RADIUS */}
               {supported.cornerRadius && (
                 <div className="space-y-1">
-                  <div className="flex justify-between text-[10px]">
+                  <div className="flex justify-between text-[13px]">
                     <span className="text-gray-300">Rounded Corners</span>
-                    <span className="text-amber-300">{settings.cornerRadius}px</span>
+                    <span className="text-blush">{settings.cornerRadius}px</span>
                   </div>
                   <input
                     type="range"
@@ -299,7 +299,7 @@ export const FrameSelectorPanel: FC = () => {
                     onChange={(e) => updateSettings({ cornerRadius: Number(e.target.value) })}
                     data-testid="frame-corner-radius-slider"
                     aria-label="Corner Radius"
-                    className="w-full accent-amber-400 cursor-pointer h-1.5 bg-neutral-700 rounded-lg"
+                    className="w-full cursor-pointer h-7"
                   />
                 </div>
               )}
@@ -307,7 +307,7 @@ export const FrameSelectorPanel: FC = () => {
               {/* 5. CAPTION TEXT */}
               {supported.caption && (
                 <div className="space-y-1">
-                  <span className="text-[10px] text-gray-300 block">Handwritten Caption</span>
+                  <span className="text-[13px] text-gray-300 block">Handwritten Caption</span>
                   <input
                     type="text"
                     maxLength={40}
@@ -316,7 +316,7 @@ export const FrameSelectorPanel: FC = () => {
                     onChange={(e) => updateSettings({ caption: e.target.value })}
                     data-testid="frame-caption-input"
                     aria-label="Frame Caption"
-                    className="w-full px-2.5 py-1.5 rounded bg-neutral-900 border border-white/20 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-amber-400"
+                    className="w-full px-2.5 py-1.5 rounded bg-neutral-900 border border-white/20 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-accent"
                   />
                 </div>
               )}
@@ -324,39 +324,39 @@ export const FrameSelectorPanel: FC = () => {
               {/* 6. DIGICAM DATE & TIME STAMP */}
               {(supported.dateStamp || supported.timeStamp) && (
                 <div className="space-y-2 p-2.5 rounded-lg bg-neutral-900/60 border border-white/10">
-                  <span className="text-[10px] uppercase font-bold text-amber-300 tracking-wider block">
+                  <span className="text-[13px] font-bold text-blush block">
                     Digital LCD Stamp
                   </span>
 
                   {supported.dateStamp && (
-                    <label className="flex items-center justify-between text-[10px] text-gray-300 cursor-pointer">
+                    <label className="flex items-center justify-between text-[13px] text-gray-300 cursor-pointer">
                       <span>Display Date Stamp</span>
                       <input
                         type="checkbox"
                         checked={settings.showDate}
                         onChange={(e) => updateSettings({ showDate: e.target.checked })}
                         data-testid="frame-show-date-toggle"
-                        className="accent-amber-400 w-3.5 h-3.5 cursor-pointer"
+                        className="w-3.5 h-3.5 cursor-pointer"
                       />
                     </label>
                   )}
 
                   {supported.timeStamp && (
-                    <label className="flex items-center justify-between text-[10px] text-gray-300 cursor-pointer">
+                    <label className="flex items-center justify-between text-[13px] text-gray-300 cursor-pointer">
                       <span>Display Time Stamp</span>
                       <input
                         type="checkbox"
                         checked={settings.showTime}
                         onChange={(e) => updateSettings({ showTime: e.target.checked })}
                         data-testid="frame-show-time-toggle"
-                        className="accent-amber-400 w-3.5 h-3.5 cursor-pointer"
+                        className="w-3.5 h-3.5 cursor-pointer"
                       />
                     </label>
                   )}
 
                   {supported.dateStamp && settings.showDate && (
                     <div className="pt-1">
-                      <span className="text-[9px] text-gray-400 block mb-1">Stamp Format</span>
+                      <span className="text-[13px] text-gray-400 block mb-1">Stamp Format</span>
                       <div className="flex gap-1.5">
                         {(['date_only', 'date_and_time', 'time_only'] as DateStampFormat[]).map((fmt) => (
                           <button
@@ -364,11 +364,11 @@ export const FrameSelectorPanel: FC = () => {
                             type="button"
                             onClick={() => updateSettings({ dateStampFormat: fmt })}
                             data-testid={`date-format-${fmt}`}
-                            className={`flex-1 py-1 rounded text-[8px] uppercase tracking-tighter cursor-pointer ${
-                              settings.dateStampFormat === fmt
-                                ? 'bg-amber-400 text-black font-bold'
-                                : 'bg-neutral-800 text-gray-400 hover:text-white'
-                            }`}
+                            className={`flex-1 py-1 rounded text-xs tracking-tighter cursor-pointer ${
+ settings.dateStampFormat === fmt
+ ? 'bg-blush text-ink font-bold'
+ : 'bg-neutral-800 text-gray-400 hover:text-white'
+ }`}
                           >
                             {fmt.replace(/_/g, ' ')}
                           </button>
@@ -382,14 +382,14 @@ export const FrameSelectorPanel: FC = () => {
               {/* 7. CAMERA PROFILE LABEL */}
               {supported.cameraLabel && (
                 <div className="space-y-1.5 p-2.5 rounded-lg bg-neutral-900/60 border border-white/10">
-                  <label className="flex items-center justify-between text-[10px] text-gray-300 cursor-pointer">
-                    <span className="uppercase font-bold text-amber-300">Awwcam Profile Label</span>
+                  <label className="flex items-center justify-between text-[13px] text-gray-300 cursor-pointer">
+                    <span className="font-bold text-blush">Awwcam Profile Label</span>
                     <input
                       type="checkbox"
                       checked={settings.showCameraLabel}
                       onChange={(e) => updateSettings({ showCameraLabel: e.target.checked })}
                       data-testid="frame-show-label-toggle"
-                      className="accent-amber-400 w-3.5 h-3.5 cursor-pointer"
+                      className="w-3.5 h-3.5 cursor-pointer"
                     />
                   </label>
                   {settings.showCameraLabel && (
@@ -401,7 +401,7 @@ export const FrameSelectorPanel: FC = () => {
                       onChange={(e) => updateSettings({ cameraLabel: e.target.value })}
                       data-testid="frame-camera-label-input"
                       aria-label="Awwcam Camera Label"
-                      className="w-full px-2 py-1 rounded bg-neutral-900 border border-white/20 text-xs text-amber-300 font-mono tracking-wider focus:outline-none focus:border-amber-400 uppercase"
+                      className="w-full px-2 py-1 rounded bg-neutral-900 border border-white/20 text-xs text-blush focus:outline-none focus:border-accent"
                     />
                   )}
                 </div>
@@ -409,14 +409,14 @@ export const FrameSelectorPanel: FC = () => {
 
               {/* 8. FILM / REBATE MARKINGS */}
               {supported.markings && (
-                <label className="flex items-center justify-between text-[10px] text-gray-300 cursor-pointer">
+                <label className="flex items-center justify-between text-[13px] text-gray-300 cursor-pointer">
                   <span>Film Sprockets & DX Edge Codes</span>
                   <input
                     type="checkbox"
                     checked={settings.showMarkings}
                     onChange={(e) => updateSettings({ showMarkings: e.target.checked })}
                     data-testid="frame-show-markings-toggle"
-                    className="accent-amber-400 w-3.5 h-3.5 cursor-pointer"
+                    className="w-3.5 h-3.5 cursor-pointer"
                   />
                 </label>
               )}
@@ -424,9 +424,9 @@ export const FrameSelectorPanel: FC = () => {
               {/* 9. FRAME OPACITY */}
               {supported.opacity && (
                 <div className="space-y-1">
-                  <div className="flex justify-between text-[10px]">
+                  <div className="flex justify-between text-[13px]">
                     <span className="text-gray-300">Frame Opacity</span>
-                    <span className="text-amber-300">{Math.round(settings.frameOpacity * 100)}%</span>
+                    <span className="text-blush">{Math.round(settings.frameOpacity * 100)}%</span>
                   </div>
                   <input
                     type="range"
@@ -437,7 +437,7 @@ export const FrameSelectorPanel: FC = () => {
                     onChange={(e) => updateSettings({ frameOpacity: Number(e.target.value) })}
                     data-testid="frame-opacity-slider"
                     aria-label="Frame Opacity"
-                    className="w-full accent-amber-400 cursor-pointer h-1.5 bg-neutral-700 rounded-lg"
+                    className="w-full cursor-pointer h-7"
                   />
                 </div>
               )}
@@ -450,14 +450,14 @@ export const FrameSelectorPanel: FC = () => {
       {activeTab === 'guides' && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] uppercase tracking-wider text-gray-400">
+            <span className="text-[13px] text-gray-400">
               Viewfinder Composition Guides
             </span>
             <button
               type="button"
               onClick={() => setActiveGuideId('none')}
               data-testid="guides-turn-off-btn"
-              className="text-[9px] text-gray-400 hover:text-amber-300 underline tracking-wider cursor-pointer uppercase"
+              className="text-[13px] text-gray-400 hover:text-blush underline cursor-pointer"
             >
               Clear Guides
             </button>
@@ -476,18 +476,18 @@ export const FrameSelectorPanel: FC = () => {
                   aria-checked={isSelected}
                   role="radio"
                   className={`flex flex-col p-2.5 rounded-xl border text-left transition-all duration-150 cursor-pointer ${
-                    isSelected
-                      ? 'border-amber-400 bg-amber-500/10 shadow-[0_0_12px_rgba(251,191,36,0.15)] text-white'
-                      : 'border-white/10 hover:border-white/25 bg-white/5 hover:bg-white/10 text-gray-300'
-                  }`}
+ isSelected
+ ? 'border-accent bg-accent/10 text-white'
+ : 'border-white/10 hover:border-white/25 bg-white/5 hover:bg-white/10 text-gray-300'
+ }`}
                 >
                   <div className="flex items-center justify-between mb-1">
-                    <span className="font-bold text-[10px] tracking-tight">{guide.name}</span>
+                    <span className="font-bold text-[13px] tracking-tight">{guide.name}</span>
                     {isSelected && (
-                      <span className="w-2 h-2 rounded-full bg-amber-400 shadow" />
+                      <span className="w-2 h-2 rounded-full bg-accent shadow" />
                     )}
                   </div>
-                  <span className="text-[8px] text-gray-400 leading-tight">
+                  <span className="text-xs text-gray-400 leading-tight">
                     {guide.description}
                   </span>
                 </button>
@@ -498,7 +498,7 @@ export const FrameSelectorPanel: FC = () => {
           {/* Golden spiral orientation controls when active */}
           {settings.activeGuideId === 'golden_spiral' && (
             <div className="p-3 rounded-xl bg-neutral-900 border border-white/15 space-y-2">
-              <span className="text-[10px] font-bold text-amber-300 uppercase tracking-wide block">
+              <span className="text-[13px] font-bold text-blush block">
                 Golden Spiral Origin Corner
               </span>
               <div className="grid grid-cols-4 gap-1.5">
@@ -508,13 +508,13 @@ export const FrameSelectorPanel: FC = () => {
                     type="button"
                     onClick={() => updateSettings({ spiralDirection: dir })}
                     data-testid={`spiral-dir-${dir}`}
-                    className={`py-1.5 rounded text-[9px] font-bold uppercase transition-all cursor-pointer ${
-                      settings.spiralDirection === dir
-                        ? 'bg-amber-400 text-black shadow'
-                        : 'bg-neutral-800 text-gray-400 hover:text-white'
-                    }`}
+                    className={`py-1.5 rounded text-[13px] font-bold transition-all cursor-pointer ${
+ settings.spiralDirection === dir
+ ? 'bg-blush text-ink shadow'
+ : 'bg-neutral-800 text-gray-400 hover:text-white'
+ }`}
                   >
-                    {dir.toUpperCase()}
+                    {dir}
                   </button>
                 ))}
               </div>
@@ -522,24 +522,24 @@ export const FrameSelectorPanel: FC = () => {
           )}
 
           {/* Viewfinder Guide Composition Notice */}
-          <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[9px] text-amber-200 leading-relaxed">
-            <span className="font-bold uppercase tracking-wider block mb-1">Composition Assistance:</span>
+          <div className="p-3 rounded-xl bg-accent/10 border border-accent text-[13px] text-blush leading-relaxed">
+            <span className="font-bold block mb-1">Composition Assistance:</span>
             Viewfinder guides assist your live framing and composition. They are NOT baked into captured photographs unless you explicitly enable the print overlay option below.
           </div>
 
           {/* Bake Guide into Print Overlay Toggle */}
           <div className="p-3 rounded-xl bg-neutral-900 border border-white/15">
-            <label className="flex items-center justify-between text-[10px] text-gray-300 cursor-pointer">
+            <label className="flex items-center justify-between text-[13px] text-gray-300 cursor-pointer">
               <div>
                 <span className="font-bold text-white block">Bake Guide into Print</span>
-                <span className="text-[8px] text-gray-400">Include composition grid overlay on export</span>
+                <span className="text-xs text-gray-400">Include composition grid overlay on export</span>
               </div>
               <input
                 type="checkbox"
                 checked={settings.bakeGuideIntoExport}
                 onChange={(e) => setBakeGuideIntoExport(e.target.checked)}
                 data-testid="bake-guide-toggle"
-                className="accent-amber-400 w-4 h-4 cursor-pointer"
+                className="w-4 h-4 cursor-pointer"
               />
             </label>
           </div>

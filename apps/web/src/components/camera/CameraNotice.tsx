@@ -19,7 +19,7 @@ export const CameraNotice: FC = () => {
     <div
       role="status"
       data-testid="camera-notice"
-      className="pointer-events-none fixed left-1/2 top-[calc(env(safe-area-inset-top)+3.5rem)] z-50 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/75 px-4 py-2 font-mono text-[11px] font-bold tracking-wider text-white shadow-xl backdrop-blur-md"
+      className="pointer-events-none fixed left-1/2 top-[calc(env(safe-area-inset-top)+3.5rem)] z-50 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/75 px-4 py-2 text-xs font-bold text-white shadow-xl backdrop-blur-md"
     >
       {notice}
     </div>

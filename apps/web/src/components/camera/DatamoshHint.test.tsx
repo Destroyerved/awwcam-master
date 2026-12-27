@@ -20,7 +20,7 @@ describe('DatamoshHint Component', () => {
 
     const hint = screen.getByTestId('datamosh-hint');
     expect(hint).toBeInTheDocument();
-    expect(hint).toHaveTextContent('TIP: MOVE TO GENERATE CORRUPTION');
+    expect(hint).toHaveTextContent('Move the phone to make it glitch');
   });
 
   it('does not render when hasSeenDatamoshHint is true', () => {

@@ -171,10 +171,10 @@ describe('calculateOutputDimensions', () => {
 });
 
 describe('generateFilename', () => {
-  it('generates a filename matching the mono-YYYY-MM-DD-HH-mm-ss.jpg pattern', () => {
+  it('generates a filename matching the awwcam-YYYY-MM-DD-HH-mm-ss.jpg pattern', () => {
     const filename = generateFilename();
-    expect(filename).toMatch(/^mono-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}\.jpg$/);
-    expect(filename.startsWith('mono-')).toBe(true);
+    expect(filename).toMatch(/^awwcam-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}\.jpg$/);
+    expect(filename.startsWith('awwcam-')).toBe(true);
     expect(filename.endsWith('.jpg')).toBe(true);
   });
 });
