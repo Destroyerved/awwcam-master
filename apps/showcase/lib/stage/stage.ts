@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { lookById, lookTitle, type Look } from '../film/looks';
 import { stampDate } from '../segments';
 import type { StickerId } from '../stickers';
-import { canStick, Digicam, FRONT, SCREEN, type BodyColor } from './digicam';
+import { Digicam, FRONT, SCREEN, stickerSpot, type BodyColor } from './digicam';
 import { FilmPass } from './film-pass';
 import { Phone } from './phone';
 import { Strap, type CharmId } from './strap';
@@ -452,9 +452,10 @@ export class Stage {
   }
 
   private stick(x: number, y: number) {
-    if (!this.sticker || !canStick(x, y)) return false;
+    const spot = stickerSpot(x, y);
+    if (!this.sticker || !spot) return false;
     const mesh = this.makeSticker(this.sticker);
-    mesh.position.set(x, y, FRONT + 0.006 + this.stickers.length * 0.0007);
+    mesh.position.set(...spot, FRONT + 0.006 + this.stickers.length * 0.0007);
     mesh.renderOrder = 2 + this.stickers.length;
     mesh.rotation.z = (Math.sin(this.stickers.length * 12.9 + x * 7) * 0.5) / 1.4;
     this.digicam.group.add(mesh);
@@ -816,8 +817,9 @@ export class Stage {
       return;
     }
     const { x, y } = this.digicam.group.worldToLocal(front.point.clone());
-    ghost.visible = canStick(x, y);
-    ghost.position.set(x, y, FRONT + 0.05);
+    const spot = stickerSpot(x, y);
+    ghost.visible = spot !== null;
+    if (spot) ghost.position.set(...spot, FRONT + 0.05);
     this.canvas.style.cursor = ghost.visible ? 'none' : '';
   }
 

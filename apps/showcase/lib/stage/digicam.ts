@@ -10,9 +10,18 @@ const LENS = { x: 0.62, y: -0.06 };
 /** The screen on the back, in the camera's own space. */
 export const SCREEN = { width: 2, height: 1.5, x: 0.4, y: 0.02, z: -(DEPTH / 2 + 0.036) };
 
-/** Where stickers fit: the flat part of the front, without the lens. */
-export const canStick = (x: number, y: number) =>
-  Math.abs(x) < WIDTH / 2 - 0.3 && Math.abs(y) < HEIGHT / 2 - 0.27 && Math.hypot(x - LENS.x, y - LENS.y) > 1.02;
+/** The place on the front where a sticker lands: as close as possible, but next to the lens and not over an edge. */
+export const stickerSpot = (x: number, y: number): [number, number] | null => {
+  const inside = (value: number, most: number) => Math.min(most, Math.max(-most, value));
+  let left = inside(x, WIDTH / 2 - 0.3);
+  let up = inside(y, HEIGHT / 2 - 0.27);
+  const away = Math.hypot(left - LENS.x, up - LENS.y);
+  if (away < 0.75) return null;
+  const push = Math.max(1, 1.03 / away);
+  left = LENS.x + (left - LENS.x) * push;
+  up = LENS.y + (up - LENS.y) * push;
+  return Math.abs(left) < WIDTH / 2 - 0.28 && Math.abs(up) < HEIGHT / 2 - 0.25 ? [left, up] : null;
+};
 export const FRONT = DEPTH / 2;
 
 export const BODY_COLORS = [
