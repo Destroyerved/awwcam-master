@@ -137,6 +137,8 @@ export class Stage {
   private ghost: THREE.Mesh | null = null;
   private popped: { mesh: THREE.Mesh; age: number }[] = [];
 
+  private hold: ReturnType<typeof setTimeout> | undefined;
+
   private toneBusy = false;
   private levels = new Map<string, number>();
   private toneAt = 0;
@@ -511,7 +513,8 @@ export class Stage {
         const inside = (this.pose?.inside ?? 0) > 0.6;
         const grabbed = !inside && this.hit(this.digicam.group) !== null;
         this.drag = { x: event.clientX, y: event.clientY, time: performance.now(), moved: 0, grabbed };
-        if (inside) this.setPlain(true);
+        // A finger that starts to scroll isn't holding the picture
+        if (inside) this.hold = setTimeout(() => this.setPlain(true), event.pointerType === 'mouse' ? 0 : 180);
         else if (grabbed) canvas.setPointerCapture(event.pointerId);
       },
       { signal }
@@ -522,6 +525,7 @@ export class Stage {
         () => {
           const { drag } = this;
           this.drag = null;
+          clearTimeout(this.hold);
           this.setPlain(false);
           if (!drag?.grabbed) return;
           if (performance.now() - drag.time > 90) this.spinSpeed = 0;
@@ -865,6 +869,7 @@ export class Stage {
 
   dispose() {
     this.setRunning(false);
+    clearTimeout(this.hold);
     this.stopListening.abort();
     this.film.dispose();
     this.scene.environment?.dispose();
