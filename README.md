@@ -4,7 +4,7 @@
 
 Take photos that look like they came from a 2005 digicam or an old roll of film. You pick one of 18 looks, see it live, and shoot. It's free, for Android, iPhone and the web, and your photos never leave your device.
 
-**[Try the demo](https://destroyerved.github.io/awwcam-master/app/?demo=1)** · **[Download](https://github.com/Destroyerved/awwcam-master/releases/latest)** · [Website](https://destroyerved.github.io/awwcam-master/) · [Guide](https://destroyerved.github.io/awwcam-master/guide.html)
+**[Try the demo](https://destroyerved.github.io/awwcam-master/app/?demo=1)** · **[Download](https://github.com/Destroyerved/awwcam-master/releases/latest)** · [Website](https://destroyerved.github.io/awwcam-master/) · [3D website](https://awwcam.vercel.app) · [Guide](https://destroyerved.github.io/awwcam-master/guide.html)
 
 [![The Android app: swiping through the looks, taking a photo, giving it another look afterwards, and the gallery.](docs/images/demo.webp)](https://destroyerved.github.io/awwcam-master/app/?demo=1)
 
@@ -125,7 +125,7 @@ npm run dev:web
 | `npm run android:test` | runs the tests of the Android app |
 | `npm run typecheck`, `npm run lint` | check the types and the style of the code |
 
-The interactive website is a project of its own, a 3D camera that you scroll through: [apps/showcase](apps/showcase/README.md) says how to start it and put it on Vercel.
+The [interactive website](https://awwcam.vercel.app) is a project of its own, a 3D camera that you scroll through: [apps/showcase](apps/showcase/README.md) says how to start it and put it on Vercel.
 
 GitHub runs all of this [on every push](.github/workflows/ci.yml), and puts the website online when it passes.
 

@@ -2,7 +2,7 @@
 
 ## Next version
 
-- **New:** a second, interactive website. It's a 3D digital camera that you scroll into, dress up with stickers and charms, and take pictures with, and it has a photobooth. The whole page runs on the app's own looks. It's in `apps/showcase`, ready to host on Vercel.
+- **New:** a second, interactive website. It's a 3D digital camera that you scroll into, dress up with stickers and charms, and take pictures with, and it has a photobooth. The whole page runs on the app's own looks: https://awwcam.vercel.app
 
 ## 2.3.0, 27 December 2026
 
