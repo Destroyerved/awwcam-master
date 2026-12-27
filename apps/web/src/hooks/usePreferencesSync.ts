@@ -5,6 +5,7 @@ import { useFilterStore } from '../stores/filterStore';
 import { useCaptureStore } from '../stores/captureStore';
 import { useUIStore } from '../stores/uiStore';
 import { useCameraStore } from '../stores/cameraStore';
+import { requestedLook } from '../digicams/looks';
 import { useDigicamStore } from '../stores/digicamStore';
 import { useFrameStore } from '../stores/frameStore';
 
@@ -92,6 +93,8 @@ export function usePreferencesSync() {
         useCameraStore.getState().setMirrorSelfies(prefs.mirrorSelfies);
         if (prefs.outputResolution) useCaptureStore.getState().setOutputResolution(prefs.outputResolution);
         if (prefs.guide) useFrameStore.getState().setActiveGuideId(prefs.guide);
+        const wantedLook = requestedLook();
+        if (wantedLook) useDigicamStore.getState().setActiveDigicamId(wantedLook);
       } catch (err) {
         console.warn('[usePreferencesSync] Failed to load preferences:', err);
       } finally {

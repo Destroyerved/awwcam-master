@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { favoritesFirst, lookName, lookPicture, lookTitle, scenePicture } from './looks';
+import { favoritesFirst, lookName, lookPicture, lookTitle, requestedLook, scenePicture } from './looks';
 import { ALL_FILM_PROFILES } from './registry';
 import type { DigicamProfile } from './types';
 
@@ -29,5 +29,11 @@ describe('looks', () => {
     const sorted = favoritesFirst([...ALL_FILM_PROFILES], ['film-09', 'ccd-04']).map((profile) => profile.id);
     expect(sorted.slice(0, 3)).toEqual(['ccd-04', 'film-09', 'ccd-01']);
     expect(sorted).toHaveLength(ALL_FILM_PROFILES.length);
+  });
+
+  it('opens with the look of a link, if there is such a look', () => {
+    expect(requestedLook('?demo=1&look=film-08')).toBe('film-08');
+    expect(requestedLook('?look=nonsense')).toBeNull();
+    expect(requestedLook('')).toBeNull();
   });
 });

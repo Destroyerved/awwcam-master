@@ -1,3 +1,4 @@
+import { ALL_FILM_PROFILES } from './registry';
 import type { DigicamProfile } from './types';
 
 /** Pictures of the same scene in every look, shared with the Android app. */
@@ -41,4 +42,10 @@ export function lookTitle(name: string): string {
 export function favoritesFirst(looks: DigicamProfile[], favoriteIds: string[]): DigicamProfile[] {
   const isFavorite = (look: DigicamProfile) => favoriteIds.includes(look.id);
   return [...looks.filter(isFavorite), ...looks.filter((look) => !isFavorite(look))];
+}
+
+/** The look that a link asks for, such as `?look=film-08`. The website opens the app this way. */
+export function requestedLook(search = typeof window === 'undefined' ? '' : window.location.search): string | null {
+  const id = new URLSearchParams(search).get('look');
+  return ALL_FILM_PROFILES.some((look) => look.id === id) ? id : null;
 }
