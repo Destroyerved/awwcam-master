@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Behind the logo while the app opens -->
+    <color name="splash_background">#FA3A85</color>
+    <!-- Behind every screen; the same as bgCanvas in packages/design-tokens/tokens.json -->
+    <color name="window_background">#0D070A</color>
+</resources>

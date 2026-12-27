@@ -1,32 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <rect width="512" height="512" fill="#0A0A0A" />
-  
-  <!-- Outer Housing Ring -->
-  <circle cx="256" cy="256" r="210" fill="none" stroke="#222220" stroke-width="8" />
-  <circle cx="256" cy="256" r="185" fill="#141414" stroke="#333330" stroke-width="4" />
-  
-  <!-- Subtle HUD Framing Marks -->
-  <line x1="256" y1="40" x2="256" y2="60" stroke="#F5F5F0" stroke-width="4" />
-  <line x1="256" y1="452" x2="256" y2="472" stroke="#F5F5F0" stroke-width="4" />
-  <line x1="40" y1="256" x2="60" y2="256" stroke="#F5F5F0" stroke-width="4" />
-  <line x1="452" y1="256" x2="472" y2="256" stroke="#F5F5F0" stroke-width="4" />
-  
-  <!-- Aperture Blades -->
-  <g fill="none" stroke="#F5F5F0" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M256 120 L350 200" />
-    <path d="M350 200 L370 310" />
-    <path d="M370 310 L290 380" />
-    <path d="M290 380 L180 360" />
-    <path d="M180 360 L140 260" />
-    <path d="M140 260 L200 160" />
-    <path d="M200 160 L256 120" />
+  <title>Awwcam</title>
+  <linearGradient id="pink" x2=".6" y2="1">
+    <stop stop-color="#FF5A9D"/>
+    <stop offset="1" stop-color="#F5186C"/>
+  </linearGradient>
+  <rect width="512" height="512" rx="112" fill="url(#pink)"/>
+  <!-- An "a" that is also a lens, with lashes and a glint in its eye -->
+  <g transform="translate(25.60 0.64) scale(0.96)">
+    <g fill="#FFF0F5">
+      <path d="M274.1 162.3Q276.4 125.8 255.9 96.0Q248.1 122.8 244.3 159.1z"/>
+      <path d="M222.3 161.2Q208.6 124.4 172.1 103.9Q179.7 133.8 191.8 171.1z"/>
+      <path d="M173.6 181.7Q145.0 152.3 98.8 149.4Q122.4 172.6 149.8 203.1z"/>
+      <path d="M137.4 220.1Q100.1 205.3 57.0 223.7Q87.8 233.1 124.4 249.4z"/>
+      <circle cx="246" cy="286" r="140"/>
+      <path d="M336 178a32 32 0 0 1 64 0V394a32 32 0 0 1 -64 0z"/>
+    </g>
+    <circle cx="246" cy="286" r="100" fill="#2B0716"/>
+    <path fill="#FFF" d="M274 208Q282.0 250.0 324 258Q282.0 266.0 274 308Q266.0 266.0 224 258Q266.0 250.0 274 208z"/>
+    <circle cx="208" cy="324" r="12" fill="#FFF"/>
   </g>
-  
-  <!-- Center Sensor Element -->
-  <circle cx="256" cy="256" r="50" fill="#E8492A" />
-  <circle cx="256" cy="256" r="38" fill="#0A0A0A" />
-  <circle cx="256" cy="256" r="16" fill="#F5F5F0" />
-  
-  <!-- Lens Flare Specular Accent -->
-  <circle cx="225" cy="225" r="8" fill="#FFFFFF" opacity="0.8" />
 </svg>

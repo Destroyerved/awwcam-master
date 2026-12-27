@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The mark from apps/web/public/icon.svg, inside the launcher's safe zone -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.152"
+        android:scaleY="0.152"
+        android:translateX="17.520"
+        android:translateY="13.568">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M274.1 162.3Q276.4 125.8 255.9 96.0Q248.1 122.8 244.3 159.1zM222.3 161.2Q208.6 124.4 172.1 103.9Q179.7 133.8 191.8 171.1zM173.6 181.7Q145.0 152.3 98.8 149.4Q122.4 172.6 149.8 203.1zM137.4 220.1Q100.1 205.3 57.0 223.7Q87.8 233.1 124.4 249.4z" />
+        <path
+            android:fillColor="#FFFFFF" android:fillType="evenOdd"
+            android:pathData="M106 286a140 140 0 1 0 280 0a140 140 0 1 0 -280 0zM146 286a100 100 0 1 0 200 0a100 100 0 1 0 -200 0z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M336 178a32 32 0 0 1 64 0V394a32 32 0 0 1 -64 0V329.6A100 100 0 0 0 336 242.4z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M274 208Q282.0 250.0 324 258Q282.0 266.0 274 308Q266.0 266.0 224 258Q266.0 250.0 274 208z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M196 324a12 12 0 1 0 24 0a12 12 0 1 0 -24 0z" />
+    </group>
+</vector>
