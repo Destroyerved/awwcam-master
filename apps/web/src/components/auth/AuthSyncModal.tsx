@@ -117,7 +117,7 @@ export const AuthSyncModal: FC<AuthSyncModalProps> = ({ isOpen, onClose }) => {
       data-testid="auth-sync-modal"
       role="dialog"
       aria-modal="true"
-      aria-label="Optional Cloud Sync & Account"
+      aria-label="Backup to your own server"
       className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
       onClick={onClose}
     >
@@ -127,18 +127,18 @@ export const AuthSyncModal: FC<AuthSyncModalProps> = ({ isOpen, onClose }) => {
       >
         <div className="flex items-center justify-between border-b border-white/10 pb-3">
           <div>
-            <h3 className="text-xs font-black">
-              Optional cloud sync
+            <h3 className="font-display text-base font-bold">
+              Backup to your own server
             </h3>
             <p className="text-[13px] text-gray-400 mt-0.5">
-              Awwcam works 100% offline. Sign in only if you want multi-device backup.
+              Optional. Awwcam works without an account.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             data-testid="close-auth-sync-modal-btn"
-            aria-label="Close Sync Modal"
+            aria-label="Close"
             className="w-7 h-7 flex items-center justify-center border border-white/10 text-xs text-gray-400 hover:text-white cursor-pointer"
           >
             ✕
@@ -147,8 +147,7 @@ export const AuthSyncModal: FC<AuthSyncModalProps> = ({ isOpen, onClose }) => {
 
         {!cloudEnabled && (
           <div className="p-3 border border-amber-500/30 bg-amber-950/20 text-[13px] text-amber-200 leading-relaxed rounded-xl">
-            No sync backend URL is configured (`VITE_API_URL` is unset). Awwcam is running in pure
-            local-only mode — all photos, albums, and custom profiles stay exclusively in your browser&apos;s IndexedDB.
+            This copy of Awwcam isn&apos;t connected to a server. Your photos stay in this browser.
           </div>
         )}
 
@@ -181,7 +180,7 @@ export const AuthSyncModal: FC<AuthSyncModalProps> = ({ isOpen, onClose }) => {
                   data-testid="auth-sync-now-btn"
                   className="px-2.5 py-1 text-[13px] bg-accent-deep text-white font-bold cursor-pointer disabled:opacity-50"
                 >
-                  Sync now
+                  Back up now
                 </button>
                 <button
                   type="button"
@@ -198,7 +197,7 @@ export const AuthSyncModal: FC<AuthSyncModalProps> = ({ isOpen, onClose }) => {
             {quota && (
               <div className="p-3 border border-white/10 bg-black/40 space-y-1.5 rounded-xl">
                 <div className="flex items-center justify-between text-[13px] text-gray-300">
-                  <span>Cloud storage quota</span>
+                  <span>Space used</span>
                   <span>
                     {formatBytes(quota.usedBytes)} / {formatBytes(quota.maxStorageBytes)} ({quota.photoCount} photos)
                   </span>
@@ -242,13 +241,13 @@ export const AuthSyncModal: FC<AuthSyncModalProps> = ({ isOpen, onClose }) => {
             {mode === 'register' && (
               <div className="space-y-1">
                 <label className="text-[13px] text-gray-400">
-                  Display Name
+                  Name
                 </label>
                 <input
                   type="text"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="Darkroom Photographer"
+                  placeholder="Your name"
                   className="w-full bg-black border border-white/15 px-3 py-2 text-xs text-white outline-none focus:border-accent rounded-xl"
                 />
               </div>
@@ -288,7 +287,7 @@ export const AuthSyncModal: FC<AuthSyncModalProps> = ({ isOpen, onClose }) => {
                   data-testid="auth-password-hint"
                   className="text-[13px] text-gray-400"
                 >
-                  Minimum 10 characters required for account registration.
+                  At least 10 characters.
                 </p>
               )}
             </div>
@@ -299,7 +298,7 @@ export const AuthSyncModal: FC<AuthSyncModalProps> = ({ isOpen, onClose }) => {
               data-testid="auth-submit-btn"
               className="w-full py-2.5 bg-foreground text-black text-xs font-bold hover:bg-white cursor-pointer disabled:opacity-40"
             >
-              {submitting ? 'Connecting…' : mode === 'login' ? 'Sign in for sync' : 'Create sync account'}
+              {submitting ? 'Connecting…' : mode === 'login' ? 'Sign in' : 'Create account'}
             </button>
           </form>
         )}

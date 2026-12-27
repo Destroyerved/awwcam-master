@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { URL } from 'node:url';
 import plugin from 'tailwindcss/plugin.js';
 
 // The colors of both apps come from one file.
@@ -81,7 +82,6 @@ export default {
           950: '#241A0B',
         },
         gray: plum,
-        neutral: plum,
         neutral: plum,
       },
       fontFamily: {

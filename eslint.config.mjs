@@ -23,5 +23,14 @@ export default tseslint.config(
       ],
       'no-empty': ['error', { allowEmptyCatch: true }],
     },
+  },
+  {
+    // These run in the browser as they are, without a build
+    files: ['website/*.js'],
+    languageOptions: {
+      globals: Object.fromEntries(
+        ['Image', 'Response', 'URL', 'caches', 'document', 'fetch', 'self'].map((name) => [name, 'readonly'])
+      ),
+    },
   }
 );

@@ -126,7 +126,7 @@ describe('AuthSyncModal & Authenticated Sync Integration', () => {
 
     const pwInput = screen.getByTestId('auth-password-input');
     expect(pwInput).toHaveAttribute('minlength', '10');
-    expect(screen.getByTestId('auth-password-hint')).toHaveTextContent('Minimum 10 characters');
+    expect(screen.getByTestId('auth-password-hint')).toHaveTextContent('At least 10 characters');
 
     fireEvent.change(screen.getByTestId('auth-email-input'), {
       target: { value: 'new@awwcam.app' },
@@ -136,7 +136,8 @@ describe('AuthSyncModal & Authenticated Sync Integration', () => {
     fireEvent.submit(pwInput.closest('form')!);
 
     expect(registerSpy).not.toHaveBeenCalled();
-    expect(screen.getByText(/at least 10 characters/i)).toBeInTheDocument();
+    // The hint below the field, and the error message
+    expect(screen.getAllByText(/at least 10 characters/i)).toHaveLength(2);
 
     // 10 characters succeeds
     fireEvent.change(pwInput, { target: { value: '1234567890' } });
