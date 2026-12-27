@@ -5,31 +5,28 @@ import android.hardware.camera2.CaptureRequest
 import android.location.Location
 
 enum class CaptureMode(val label: String) {
-    PHOTO("PHOTO"),
-    PRO("PRO"),
-    NIGHT("NIGHT"),
-    PORTRAIT("PORTRAIT"),
-    VIDEO("VIDEO")
+    NIGHT("Night"),
+    PHOTO("Photo"),
+    VIDEO("Video"),
+    PRO("Pro")
 }
 
-enum class CaptureFormat(val label: String, val shortLabel: String) {
-    JPEG("JPEG", "JPG"),
-    HEIF("HEIF", "HEIF"),
-    RAW_DNG("RAW (DNG)", "RAW"),
-    RAW_PLUS_JPEG("RAW + JPEG", "R+J")
+enum class CaptureFormat(val label: String) {
+    JPEG("JPEG"),
+    RAW_PLUS_JPEG("RAW + JPEG")
 }
 
 enum class FlashSetting(val label: String) {
-    OFF("OFF"),
-    AUTO("AUTO"),
-    ON("ON"),
-    TORCH("TORCH")
+    OFF("Off"),
+    AUTO("Auto"),
+    ON("On"),
+    TORCH("Always lit")
 }
 
 enum class FocusModeSetting(val label: String) {
-    AUTO("AF-S"),
-    CONTINUOUS("AF-C"),
-    MANUAL("MF")
+    AUTO("Once"),
+    CONTINUOUS("Follow"),
+    MANUAL("By hand")
 }
 
 enum class WhiteBalancePreset(
@@ -37,17 +34,17 @@ enum class WhiteBalancePreset(
     val awbMode: Int,
     val approxKelvin: Int
 ) {
-    AUTO("AUTO", CaptureRequest.CONTROL_AWB_MODE_AUTO, 5500),
-    DAYLIGHT("DAY", CaptureRequest.CONTROL_AWB_MODE_DAYLIGHT, 5600),
-    CLOUDY("CLD", CaptureRequest.CONTROL_AWB_MODE_CLOUDY_DAYLIGHT, 6500),
-    TUNGSTEN("TNG", CaptureRequest.CONTROL_AWB_MODE_INCANDESCENT, 3200),
-    FLUORESCENT("FLR", CaptureRequest.CONTROL_AWB_MODE_FLUORESCENT, 4200),
-    MANUAL_KELVIN("K", CaptureRequest.CONTROL_AWB_MODE_OFF, 5500)
+    AUTO("Auto", CaptureRequest.CONTROL_AWB_MODE_AUTO, 5500),
+    DAYLIGHT("Daylight", CaptureRequest.CONTROL_AWB_MODE_DAYLIGHT, 5600),
+    CLOUDY("Cloudy", CaptureRequest.CONTROL_AWB_MODE_CLOUDY_DAYLIGHT, 6500),
+    TUNGSTEN("Lamp", CaptureRequest.CONTROL_AWB_MODE_INCANDESCENT, 3200),
+    FLUORESCENT("Tube light", CaptureRequest.CONTROL_AWB_MODE_FLUORESCENT, 4200),
+    MANUAL_KELVIN("Kelvin", CaptureRequest.CONTROL_AWB_MODE_OFF, 5500)
 }
 
 enum class GridOverlayMode(val label: String) {
     OFF("Off"),
-    THIRDS("3x3"),
+    THIRDS("3×3"),
     GOLDEN("Golden"),
     SQUARE("1:1")
 }
@@ -81,8 +78,8 @@ data class ActiveCameraParameters(
     val videoAspectRatio: String = "16:9",
     val timerSeconds: Int = 0,
     val mirrorFrontCamera: Boolean = true,
-    val gridOverlayMode: GridOverlayMode = GridOverlayMode.THIRDS,
-    val levelEnabled: Boolean = true,
+    val gridOverlayMode: GridOverlayMode = GridOverlayMode.OFF,
+    val levelEnabled: Boolean = false,
     val histogramEnabled: Boolean = false,
     val zebraEnabled: Boolean = false,
     val focusPeakingEnabled: Boolean = false,

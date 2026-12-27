@@ -1,39 +1,41 @@
 package app.awwcam.nativecamera.ui.camera
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.awwcam.nativecamera.camera.controller.GridOverlayMode
 import app.awwcam.nativecamera.camera.controller.LiveAnalysisMetrics
 import app.awwcam.nativecamera.ui.theme.DesignTokens
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 @Composable
 fun GridOverlay(mode: GridOverlayMode, modifier: Modifier = Modifier) {
@@ -66,9 +68,9 @@ fun GridOverlay(mode: GridOverlayMode, modifier: Modifier = Modifier) {
                 val left = (w - side) / 2f
                 val top = (h - side) / 2f
                 drawRect(
-                    color = DesignTokens.Colors.AccentFilmAmber.copy(alpha = 0.55f),
+                    color = Color.White.copy(alpha = 0.7f),
                     topLeft = Offset(left, top),
-                    size = androidx.compose.ui.geometry.Size(side, side),
+                    size = Size(side, side),
                     style = Stroke(width = 1.5.dp.toPx())
                 )
             }
@@ -77,52 +79,23 @@ fun GridOverlay(mode: GridOverlayMode, modifier: Modifier = Modifier) {
     }
 }
 
+/** A line that turns green as soon as the phone is straight. */
 @Composable
 fun HorizonLevelOverlay(rollDegrees: Float, modifier: Modifier = Modifier) {
     val isLevel = abs(rollDegrees) <= 1.2f
-    val color = if (isLevel) DesignTokens.Colors.StatusSuccess else DesignTokens.Colors.TextPrimary.copy(alpha = 0.85f)
+    val color = if (isLevel) DesignTokens.Colors.StatusSuccess else Color.White.copy(alpha = 0.9f)
 
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        Canvas(modifier = Modifier.size(120.dp, 36.dp)) {
-            val cx = size.width / 2f
-            val cy = size.height / 2f
-            val rad = Math.toRadians(rollDegrees.toDouble())
-            val halfSpan = 42.dp.toPx()
-            val gap = 12.dp.toPx()
-
-            // Fixed horizontal reference ticks
-            drawLine(
-                color = Color.White.copy(alpha = 0.35f),
-                start = Offset(cx - halfSpan - 8.dp.toPx(), cy),
-                end = Offset(cx - halfSpan, cy),
-                strokeWidth = 1.5.dp.toPx()
-            )
-            drawLine(
-                color = Color.White.copy(alpha = 0.35f),
-                start = Offset(cx + halfSpan, cy),
-                end = Offset(cx + halfSpan + 8.dp.toPx(), cy),
-                strokeWidth = 1.5.dp.toPx()
-            )
-
-            // Rotating horizon bar
-            val dx = (cos(rad) * halfSpan).toFloat()
-            val dy = (sin(rad) * halfSpan).toFloat()
-            val gx = (cos(rad) * gap).toFloat()
-            val gy = (sin(rad) * gap).toFloat()
-
-            drawLine(color, Offset(cx - dx, cy - dy), Offset(cx - gx, cy - gy), 2.dp.toPx())
-            drawLine(color, Offset(cx + gx, cy + gy), Offset(cx + dx, cy + dy), 2.dp.toPx())
-            drawCircle(color = color, radius = 2.5.dp.toPx(), center = Offset(cx, cy))
+    Canvas(modifier = modifier.size(150.dp, 90.dp)) {
+        val fixed = Color.White.copy(alpha = 0.45f)
+        val stroke = 2.dp.toPx()
+        val half = 44.dp.toPx()
+        val tick = 12.dp.toPx()
+        drawLine(fixed, Offset(center.x - half - tick, center.y), Offset(center.x - half, center.y), stroke, StrokeCap.Round)
+        drawLine(fixed, Offset(center.x + half, center.y), Offset(center.x + half + tick, center.y), stroke, StrokeCap.Round)
+        rotate(rollDegrees) {
+            val edge = half - 5.dp.toPx()
+            drawLine(color, Offset(center.x - edge, center.y), Offset(center.x + edge, center.y), stroke, StrokeCap.Round)
         }
-        Text(
-            text = "${if (rollDegrees > 0) "+" else ""}${"%.1f".format(rollDegrees)}°",
-            color = color,
-            fontSize = 9.sp,
-            fontFamily = FontFamily.Monospace,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(top = 24.dp)
-        )
     }
 }
 
@@ -134,7 +107,6 @@ fun LiveHistogramHud(
     Column(
         modifier = modifier
             .background(DesignTokens.Colors.BgCanvas.copy(alpha = 0.72f), RoundedCornerShape(DesignTokens.Radius.Md))
-            .border(1.dp, DesignTokens.Colors.BorderSubtle, RoundedCornerShape(DesignTokens.Radius.Md))
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -171,76 +143,65 @@ fun LiveHistogramHud(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "HI ${metrics.highlightClippingPercent.roundToInt()}%",
-                color = if (metrics.highlightClippingPercent > 5f) DesignTokens.Colors.AccentFilmAmber else DesignTokens.Colors.TextMuted,
-                fontSize = 9.sp,
-                fontFamily = FontFamily.Monospace
+                text = "Bright ${metrics.highlightClippingPercent.roundToInt()}%",
+                color = if (metrics.highlightClippingPercent > 5f) DesignTokens.Colors.AccentButter else DesignTokens.Colors.TextSecondary,
+                style = MaterialTheme.typography.labelSmall
             )
             Text(
-                text = "EDGE ${(metrics.focusPeakingScore * 100).roundToInt()}",
-                color = DesignTokens.Colors.AccentHudCyan,
-                fontSize = 9.sp,
-                fontFamily = FontFamily.Monospace
+                text = "Sharp ${(metrics.focusPeakingScore * 100).roundToInt()}",
+                color = DesignTokens.Colors.AccentIce,
+                style = MaterialTheme.typography.labelSmall
             )
         }
     }
 }
 
+/** Shows where the picture was tapped, and how much brighter or darker it was made since. */
 @Composable
 fun FocusReticleOverlay(
     tapPoint: Offset?,
     aeLocked: Boolean,
-    evLabel: String,
+    ev: Float,
     viewWidthPx: Float,
     viewHeightPx: Float
 ) {
     if (tapPoint == null) return
-    val xPx = (tapPoint.x * viewWidthPx).roundToInt()
-    val yPx = (tapPoint.y * viewHeightPx).roundToInt()
-    val boxColor = if (aeLocked) DesignTokens.Colors.AccentFilmAmber else DesignTokens.Colors.AccentHudCyan
+    val color = if (aeLocked) DesignTokens.Colors.AccentButter else Color.White
+    val scale = remember(tapPoint) { Animatable(1.35f) }
+    LaunchedEffect(tapPoint) { scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy)) }
+    val center = Offset(tapPoint.x * viewWidthPx, tapPoint.y * viewHeightPx)
 
-    Box(
-        modifier = Modifier
-            .offset { IntOffset(xPx - 44, yPx - 44) }
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .border(1.5.dp, boxColor, RoundedCornerShape(DesignTokens.Radius.Sm)),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .background(boxColor, RoundedCornerShape(50))
-                )
+    Canvas(Modifier.fillMaxSize()) {
+        val half = 34.dp.toPx() * scale.value
+        val corner = 11.dp.toPx()
+        val stroke = 2.dp.toPx()
+        // Only the corners of the square, so the subject stays visible
+        for (sx in listOf(-1f, 1f)) for (sy in listOf(-1f, 1f)) {
+            val x = center.x + sx * half
+            val y = center.y + sy * half
+            val path = Path().apply {
+                moveTo(x - sx * corner, y)
+                lineTo(x - sx * corner * 0.45f, y)
+                quadraticTo(x, y, x, y - sy * corner * 0.45f)
+                lineTo(x, y - sy * corner)
             }
-            Column(
-                modifier = Modifier
-                    .background(DesignTokens.Colors.BgCanvas.copy(alpha = 0.72f), RoundedCornerShape(DesignTokens.Radius.Sm))
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                if (aeLocked) {
-                    Text(
-                        text = "AE/AF",
-                        color = DesignTokens.Colors.AccentFilmAmber,
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
-                    )
-                }
-                Text(
-                    text = evLabel,
-                    color = boxColor,
-                    fontSize = 9.sp,
-                    fontFamily = FontFamily.Monospace
-                )
-            }
+            drawPath(path, color, style = Stroke(stroke, cap = StrokeCap.Round))
         }
+    }
+    val label = when {
+        aeLocked -> "Locked"
+        abs(ev) >= 0.05f -> "${if (ev > 0) "+" else ""}${"%.1f".format(ev)}"
+        else -> return
+    }
+    Box(
+        modifier = Modifier.offset {
+            val gap = 44.dp.roundToPx()
+            // Below the square, or above it when that would run off the picture
+            val y = if (center.y + gap * 2 < viewHeightPx) center.y + gap else center.y - gap * 1.7f
+            IntOffset(center.x.roundToInt() - 40.dp.roundToPx(), y.roundToInt())
+        }.width(80.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        StatusBadge(label, color)
     }
 }

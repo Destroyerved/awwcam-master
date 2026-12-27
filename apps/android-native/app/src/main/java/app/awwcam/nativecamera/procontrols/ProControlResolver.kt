@@ -74,14 +74,14 @@ object ProControlResolver {
                 ControlCategory.COMPOSITION,
                 ControlCategory.IMAGE_PROCESSING,
                 ControlCategory.CAPTURE -> ControlAvailability.Available()
-                else -> ControlAvailability.Unavailable("Camera hardware unavailable")
+                else -> ControlAvailability.Unavailable("The camera isn't ready.")
             }
         }
 
         return when (controlId) {
             ProControlId.ISO -> {
                 if (!lens.supportsManualExposure || lens.isoRange == null) {
-                    ControlAvailability.Unavailable("Manual ISO unsupported (${lens.hardwareLevel.name})")
+                    ControlAvailability.Unavailable("This camera only sets the ISO itself.")
                 } else {
                     ControlAvailability.Available("ISO ${lens.isoRange.min}-${lens.isoRange.max}")
                 }
@@ -89,7 +89,7 @@ object ProControlResolver {
 
             ProControlId.SHUTTER_SPEED -> {
                 if (!lens.supportsManualExposure || lens.exposureTimeNsRange == null) {
-                    ControlAvailability.Unavailable("Manual shutter unsupported (${lens.hardwareLevel.name})")
+                    ControlAvailability.Unavailable("This camera only sets the shutter speed itself.")
                 } else {
                     ControlAvailability.Available("Manual shutter supported")
                 }
@@ -98,11 +98,11 @@ object ProControlResolver {
             ProControlId.EV_COMPENSATION -> {
                 val ev = lens.evCompensationRange
                 if (ev == null || ev.min >= ev.max) {
-                    ControlAvailability.Unavailable("EV bias unsupported")
+                    ControlAvailability.Unavailable("This camera can't be made brighter or darker.")
                 } else if (runtimeState.isManualExposureActive) {
                     ControlAvailability.AutoOnly(
                         badge = "MANUAL",
-                        reason = "EV bias inactive while ISO & Shutter are both manual"
+                        reason = "Has no effect while you set both ISO and shutter speed."
                     )
                 } else {
                     ControlAvailability.Available("${ev.min}..${ev.max}")
@@ -113,7 +113,7 @@ object ProControlResolver {
 
             ProControlId.FOCUS_MODE -> {
                 if (lens.supportedAfModes.isEmpty()) {
-                    ControlAvailability.AutoOnly("FIXED", "Fixed-focus lens")
+                    ControlAvailability.AutoOnly("FIXED", "This lens has a fixed focus.")
                 } else {
                     ControlAvailability.Available()
                 }
@@ -121,7 +121,7 @@ object ProControlResolver {
 
             ProControlId.MANUAL_FOCUS_DISTANCE -> {
                 if (!lens.supportsManualFocus) {
-                    ControlAvailability.Unavailable("Manual focus unsupported on ${lens.label}")
+                    ControlAvailability.Unavailable("The ${lens.label} lens only focuses by itself.")
                 } else {
                     ControlAvailability.Available("0..${"%.1f".format(lens.minFocusDistanceDiopters ?: 0f)}D")
                 }
@@ -129,7 +129,7 @@ object ProControlResolver {
 
             ProControlId.WB_KELVIN, ProControlId.WB_TINT -> {
                 if (!lens.supportsKelvinWhiteBalance) {
-                    ControlAvailability.Unavailable("Manual Kelvin WB unsupported")
+                    ControlAvailability.Unavailable("This camera only sets the color temperature itself.")
                 } else {
                     ControlAvailability.Available()
                 }
@@ -137,7 +137,7 @@ object ProControlResolver {
 
             ProControlId.WB_PRESET -> {
                 if (lens.supportedAwbModes.isEmpty()) {
-                    ControlAvailability.AutoOnly("AUTO", "AWB preset switching unsupported")
+                    ControlAvailability.AutoOnly("AUTO", "This camera only sets the white balance itself.")
                 } else {
                     ControlAvailability.Available()
                 }
@@ -145,7 +145,7 @@ object ProControlResolver {
 
             ProControlId.LENS_SWITCHER -> {
                 if (allLenses.size <= 1) {
-                    ControlAvailability.AutoOnly("1 LENS", "Single camera lens detected")
+                    ControlAvailability.AutoOnly("1 LENS", "This side of the phone has one lens.")
                 } else {
                     ControlAvailability.Available("${allLenses.size} lenses")
                 }
@@ -153,7 +153,7 @@ object ProControlResolver {
 
             ProControlId.ZOOM_SLIDER -> {
                 if (lens.zoomRatioRange.max <= 1.05f && lens.zoomRatioRange.min >= 0.95f) {
-                    ControlAvailability.Unavailable("Fixed 1.0x zoom")
+                    ControlAvailability.Unavailable("This lens can't zoom.")
                 } else {
                     ControlAvailability.Available("${lens.zoomRatioRange.min}x-${lens.zoomRatioRange.max}x")
                 }
@@ -161,7 +161,7 @@ object ProControlResolver {
 
             ProControlId.FLASH_MODE -> {
                 if (!lens.supportsFlash) {
-                    ControlAvailability.Unavailable("No flash unit on ${lens.label}")
+                    ControlAvailability.Unavailable("The ${lens.label} lens has no flash.")
                 } else {
                     ControlAvailability.Available()
                 }
@@ -170,7 +170,6 @@ object ProControlResolver {
             ProControlId.CAPTURE_FORMAT -> {
                 val formats = buildList {
                     add("JPEG")
-                    if (lens.supportsHeif) add("HEIF")
                     if (lens.supportsRawSensor) add("RAW")
                 }.joinToString("/")
                 ControlAvailability.Available(formats)
@@ -178,7 +177,7 @@ object ProControlResolver {
 
             ProControlId.SHARPENING -> {
                 if (!lens.supportsEdgeMode) {
-                    ControlAvailability.AutoOnly("SW", "ISP edge mode unavailable; film post-sharp active")
+                    ControlAvailability.AutoOnly("SW", "This camera sharpens by itself. The look adds its own sharpening.")
                 } else {
                     ControlAvailability.Available()
                 }
@@ -186,7 +185,7 @@ object ProControlResolver {
 
             ProControlId.NOISE_REDUCTION -> {
                 if (!lens.supportsNoiseReductionMode) {
-                    ControlAvailability.AutoOnly("AUTO", "ISP NR control unavailable")
+                    ControlAvailability.AutoOnly("AUTO", "This camera only reduces noise by itself.")
                 } else {
                     ControlAvailability.Available()
                 }
@@ -196,7 +195,7 @@ object ProControlResolver {
             ProControlId.NIGHT_MULTI_FRAME,
             ProControlId.BURST_CAPTURE -> {
                 if (runtimeState.isVideoMode) {
-                    ControlAvailability.Unavailable("Still photo mode only")
+                    ControlAvailability.Unavailable("Only for photos.")
                 } else {
                     ControlAvailability.Available()
                 }

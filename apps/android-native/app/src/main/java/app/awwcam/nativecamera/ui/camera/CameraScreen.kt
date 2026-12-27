@@ -1,20 +1,20 @@
 package app.awwcam.nativecamera.ui.camera
 
 import android.app.Activity
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,22 +31,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Cameraswitch
-import androidx.compose.material.icons.filled.FlashAuto
-import androidx.compose.material.icons.filled.FlashOff
-import androidx.compose.material.icons.filled.FlashOn
-import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -63,35 +52,43 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.awwcam.nativecamera.R
+import app.awwcam.nativecamera.camera.capabilities.LensCapability
 import app.awwcam.nativecamera.camera.capabilities.LensFacing
 import app.awwcam.nativecamera.camera.controller.CaptureFormat
 import app.awwcam.nativecamera.camera.controller.CaptureMode
-import app.awwcam.nativecamera.camera.controller.FlashSetting
 import app.awwcam.nativecamera.camera.controller.FocusModeSetting
 import app.awwcam.nativecamera.camera.controller.ViewfinderFrame
 import app.awwcam.nativecamera.camera.controller.ViewfinderGeometry
 import app.awwcam.nativecamera.camera.controller.WhiteBalancePreset
-import app.awwcam.nativecamera.imaging.CameraFormats
 import app.awwcam.nativecamera.imaging.EditRecipe
 import app.awwcam.nativecamera.imaging.gl.LiveFilmPreviewView
 import app.awwcam.nativecamera.permissions.AppPermission
@@ -99,16 +96,21 @@ import app.awwcam.nativecamera.permissions.PermissionStatus
 import app.awwcam.nativecamera.procontrols.ProControlId
 import app.awwcam.nativecamera.ui.MainViewModel
 import app.awwcam.nativecamera.ui.PermissionUiPrompt
-import app.awwcam.nativecamera.ui.components.AwwcamChip
+import app.awwcam.nativecamera.ui.components.AwwcamSlider
+import app.awwcam.nativecamera.ui.components.PrimaryButton
+import app.awwcam.nativecamera.ui.components.displayName
 import app.awwcam.nativecamera.ui.theme.DesignTokens
-import coil.compose.rememberAsyncImagePainter
-import java.io.File
+import app.awwcam.nativecamera.ui.theme.titleStyle
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+
+private enum class OpenSheet { LOOKS, OPTIONS }
 
 @Composable
 fun CameraScreen(
     viewModel: MainViewModel,
+    onOpenPhoto: (String) -> Unit,
     onNavigateToGallery: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onNavigateToControlLayout: () -> Unit
@@ -121,9 +123,8 @@ fun CameraScreen(
     val capabilities by viewModel.capabilities.collectAsState()
     val activeLens by viewModel.activeLens.collectAsState()
     val params by viewModel.cameraParams.collectAsState()
-    val layout by viewModel.controlLayout.collectAsState()
     val resolvedControls by viewModel.resolvedControls.collectAsState()
-    val profiles by viewModel.filmProfiles.collectAsState()
+    val looks by viewModel.looks.collectAsState()
     val favoriteIds by viewModel.favoriteFilmIds.collectAsState()
     val metrics by viewModel.analysisMetrics.collectAsState()
     val rollDegrees by viewModel.rollDegrees.collectAsState()
@@ -136,15 +137,16 @@ fun CameraScreen(
     val permissions by viewModel.permissions.collectAsState()
     val activePrompt by viewModel.activePermissionPrompt.collectAsState()
     val photos by viewModel.photos.collectAsState()
-    val banner by viewModel.statusBanner.collectAsState()
 
     val cameraPermissionGranted = permissions.records[AppPermission.CAMERA]?.status == PermissionStatus.GRANTED
-    val activeProfile = profiles.firstOrNull { it.id == params.filmProfileId } ?: profiles.firstOrNull()
+    val activeProfile = looks.firstOrNull { it.id == params.filmProfileId } ?: looks.firstOrNull()
+    val activeLookId = activeProfile?.id.takeIf { params.filmStrength > 0f }
 
-    var showProSheet by remember { mutableStateOf(false) }
-    var proSheetControl by remember { mutableStateOf<ProControlId?>(null) }
+    var openSheet by remember { mutableStateOf<OpenSheet?>(null) }
+    var optionsControl by remember { mutableStateOf<ProControlId?>(null) }
     var showRatioPicker by remember { mutableStateOf(false) }
-    var showFilmSheet by remember { mutableStateOf(false) }
+    var showStrength by remember { mutableStateOf(false) }
+    var proControl by remember { mutableStateOf<ProControlId?>(null) }
     var focusTapNorm by remember { mutableStateOf<Offset?>(null) }
     var viewfinderSize by remember { mutableStateOf(IntSize(1080, 1440)) }
     var showShutterPulse by remember { mutableStateOf(false) }
@@ -156,9 +158,21 @@ fun CameraScreen(
     LaunchedEffect(shutterFlashTick) {
         if (shutterFlashTick > 0L) {
             showShutterPulse = true
-            kotlinx.coroutines.delay(140L)
+            delay(140L)
             showShutterPulse = false
         }
+    }
+
+    // The focus square leaves again once the picture has been set up.
+    LaunchedEffect(focusTapNorm, params.evIndex, params.aeLocked) {
+        if (focusTapNorm != null && !params.aeLocked) {
+            delay(3_000L)
+            focusTapNorm = null
+        }
+    }
+
+    LaunchedEffect(params.captureMode) {
+        if (params.captureMode != CaptureMode.PRO) proControl = null
     }
 
     LaunchedEffect(activeProfile, params.filmStrength, params.focusPeakingEnabled, params.zebraEnabled) {
@@ -243,16 +257,24 @@ fun CameraScreen(
         label = "shutterPulse"
     )
 
-    val hasActiveProSettings =
+    val optionsActive =
         params.manualIso != null ||
             params.manualExposureTimeNs != null ||
             params.focusMode == FocusModeSetting.MANUAL ||
             params.wbPreset == WhiteBalancePreset.MANUAL_KELVIN ||
             params.hdrEnabled ||
             params.nightMultiFrameEnabled ||
-            params.timerSeconds > 0 ||
-            params.aeLocked ||
+            params.dateStampEnabled ||
             params.captureFormat != CaptureFormat.JPEG
+
+    val pressShutter = {
+        if (!cameraPermissionGranted) {
+            viewModel.requestPermissionContextually(AppPermission.CAMERA, activity)
+        } else {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            viewModel.triggerCapture(burstCount = 1)
+        }
+    }
 
     BoxWithConstraints(
         modifier = Modifier
@@ -260,7 +282,7 @@ fun CameraScreen(
             .background(DesignTokens.Colors.BgCanvas)
     ) {
         val density = LocalDensity.current
-        val topBarHeight = WindowInsets.statusBars.getTop(density) + with(density) { 56.dp.roundToPx() }
+        val topBarHeight = WindowInsets.statusBars.getTop(density) + with(density) { TOP_BAR_HEIGHT.roundToPx() }
 
         // The viewfinder has the shape of the picture that will be saved.
         val frame = if (cameraPermissionGranted) {
@@ -272,14 +294,17 @@ fun CameraScreen(
                 aspect = pictureAspect
             )
         } else {
-            ViewfinderFrame(0, 0, constraints.maxWidth, constraints.maxHeight)
+            ViewfinderFrame(0, topBarHeight, constraints.maxWidth, constraints.maxHeight - topBarHeight - captureDeckHeight)
         }
 
-        // ── Viewfinder Stage ─────────────────────────────────────────────────
+        // ── Viewfinder ───────────────────────────────────────────────────────
         Box(
             modifier = Modifier
                 .offset { IntOffset(frame.left, frame.top) }
-                .size(with(density) { frame.width.toDp() }, with(density) { frame.height.toDp() })
+                .size(
+                    with(density) { frame.width.toDp() },
+                    with(density) { frame.height.coerceAtLeast(0).toDp() }
+                )
                 .clipToBounds()
                 .onSizeChanged { viewfinderSize = it }
                 .pointerInput(activeLens?.id, viewfinderSize, params.captureMode) {
@@ -288,6 +313,8 @@ fun CameraScreen(
                             val nx = (pos.x / viewfinderSize.width.coerceAtLeast(1)).coerceIn(0f, 1f)
                             val ny = (pos.y / viewfinderSize.height.coerceAtLeast(1)).coerceIn(0f, 1f)
                             focusTapNorm = Offset(nx, ny)
+                            showStrength = false
+                            proControl = null
                             viewModel.updateCameraParameters { it.copy(aeLocked = false) }
                             viewModel.cameraController.triggerTapToFocus(
                                 nx, ny, viewfinderSize.width.toFloat(), viewfinderSize.height.toFloat(), lockAe = false
@@ -334,90 +361,80 @@ fun CameraScreen(
                         }
                     },
                     onHorizontalSwipe = { dx ->
-                        if (abs(dx) > 120f) {
-                            val modes = CaptureMode.entries
-                            val next = modes.indexOf(params.captureMode) + if (dx < 0) 1 else -1
-                            viewModel.updateCameraParameters {
-                                it.copy(captureMode = modes[next.coerceIn(0, modes.lastIndex)])
-                            }
+                        if (abs(dx) > 120f && !isRecording) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            viewModel.stepLook(if (dx < 0) 1 else -1)
                         }
                     }
                 )
         ) {
             if (cameraPermissionGranted) {
-                AndroidView(
-                    factory = { previewView },
-                    modifier = Modifier.fillMaxSize()
-                )
+                AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
             } else {
-                CameraPermissionPlaceholder(
+                CameraWelcome(
                     status = permissions.records[AppPermission.CAMERA]?.status,
-                    onRequestOrOpenSettings = {
-                        viewModel.requestPermissionContextually(AppPermission.CAMERA, activity)
-                    }
+                    onTurnOn = { viewModel.requestPermissionContextually(AppPermission.CAMERA, activity) }
                 )
             }
 
-            // Overlays
             GridOverlay(mode = params.gridOverlayMode)
 
             if (params.levelEnabled && cameraPermissionGranted) {
-                HorizonLevelOverlay(
-                    rollDegrees = rollDegrees,
-                    modifier = Modifier.align(Alignment.Center)
-                )
+                HorizonLevelOverlay(rollDegrees = rollDegrees, modifier = Modifier.align(Alignment.Center))
             }
 
             FocusReticleOverlay(
                 tapPoint = focusTapNorm,
                 aeLocked = params.aeLocked,
-                evLabel = "${if (params.evIndex > 0) "+" else ""}${"%.1f".format(params.evIndex * (activeLens?.evCompensationStep ?: 0.33f))} EV",
+                ev = params.evIndex * (activeLens?.evCompensationStep ?: 0.33f),
                 viewWidthPx = viewfinderSize.width.toFloat(),
                 viewHeightPx = viewfinderSize.height.toFloat()
             )
 
-            // Shutter flash pulse
-            if (flashAlpha > 0f) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.White.copy(alpha = flashAlpha))
+            if (cameraPermissionGranted) {
+                Row(
+                    modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (params.histogramEnabled) LiveHistogramHud(metrics = metrics)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (params.captureFormat != CaptureFormat.JPEG) StatusBadge(params.captureFormat.label)
+                        if (params.aeLocked) StatusBadge("Focus locked")
+                        if (params.evIndex != 0 && focusTapNorm == null) {
+                            StatusBadge(evLabel(params.evIndex * (activeLens?.evCompensationStep ?: 0.33f)))
+                        }
+                        if (params.zebraEnabled && metrics.highlightClippingPercent > 0.5f) {
+                            StatusBadge("${metrics.highlightClippingPercent.roundToInt()}% too bright")
+                        }
+                    }
+                }
+                LookName(
+                    name = if (activeLookId == null) "No look" else activeProfile?.displayName.orEmpty(),
+                    note = activeProfile?.description?.takeIf { activeLookId != null }
                 )
             }
 
-            // Countdown Overlay
-            if (countdownSec > 0) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = countdownSec.toString(),
-                        color = DesignTokens.Colors.AccentFilmAmber,
-                        fontSize = 84.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
-                    )
-                }
+            if (flashAlpha > 0f) {
+                Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = flashAlpha)))
             }
+
+            if (countdownSec > 0) {
+                Text(
+                    text = countdownSec.toString(),
+                    color = Color.White,
+                    style = titleStyle(112.sp).copy(shadow = Shadow(DesignTokens.Colors.AccentPink, blurRadius = 48f)),
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
+
+            if (cameraPermissionGranted) RoundedPictureCorners()
         }
 
-        // ── Minimal Top HUD Bar ──────────────────────────────────────────────
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(DesignTokens.Colors.BgCanvas.copy(alpha = 0.84f), Color.Transparent)
-                    )
-                )
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            if (showRatioPicker) {
-                BackHandler { showRatioPicker = false }
-                RatioPicker(
+        // ── Top bar ──────────────────────────────────────────────────────────
+        Box(Modifier.fillMaxWidth().statusBarsPadding()) {
+            when {
+                isRecording -> RecordingTime(recordingMs)
+                showRatioPicker -> RatioPicker(
                     selected = params.activeAspectRatio,
                     onSelect = { ratio ->
                         viewModel.updateCameraParameters { it.withAspectRatio(ratio) }
@@ -425,575 +442,368 @@ fun CameraScreen(
                     },
                     onMore = {
                         showRatioPicker = false
-                        proSheetControl = ProControlId.ASPECT_RATIO
-                        showProSheet = true
+                        optionsControl = ProControlId.ASPECT_RATIO
+                        openSheet = OpenSheet.OPTIONS
+                    },
+                    onClose = { showRatioPicker = false }
+                )
+                else -> CameraTopBar(
+                    params = params,
+                    hasFlash = activeLens?.supportsFlash != false,
+                    optionsActive = optionsActive,
+                    onUpdateParams = viewModel::updateCameraParameters,
+                    onPickRatio = { showRatioPicker = true },
+                    onOpenOptions = {
+                        optionsControl = null
+                        openSheet = OpenSheet.OPTIONS
                     }
                 )
-            } else Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            }
+        }
+
+        // ── On the lower edge of the picture ─────────────────────────────────
+        // These sit on top of it, so they take no height away from it.
+        if (cameraPermissionGranted) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .offset { IntOffset(0, frame.top + frame.height - constraints.maxHeight) }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                contentAlignment = Alignment.BottomCenter
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    if (activeLens?.supportsFlash != false) {
-                        IconButton(
-                            onClick = {
-                                val order = FlashSetting.entries
-                                val next = order[(order.indexOf(params.flashSetting) + 1) % order.size]
-                                viewModel.updateCameraParameters { it.copy(flashSetting = next) }
-                            },
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                imageVector = when (params.flashSetting) {
-                                    FlashSetting.OFF -> Icons.Default.FlashOff
-                                    FlashSetting.AUTO -> Icons.Default.FlashAuto
-                                    else -> Icons.Default.FlashOn
-                                },
-                                contentDescription = "Flash",
-                                tint = if (params.flashSetting == FlashSetting.OFF) DesignTokens.Colors.TextSecondary
-                                else DesignTokens.Colors.AccentFilmAmber
-                            )
+                val control = proControl?.let { id -> resolvedControls.firstOrNull { it.id == id } }
+                when {
+                    control != null -> ControlPanel(
+                        control = control,
+                        activeLens = activeLens,
+                        allLenses = capabilities.lenses,
+                        params = params,
+                        onUpdateParams = viewModel::updateCameraParameters,
+                        onSelectLens = viewModel::switchLens,
+                        onClose = { proControl = null }
+                    )
+                    showStrength && activeLookId != null -> StrengthBar(params.filmStrength) { strength ->
+                        viewModel.updateCameraParameters { it.copy(filmStrength = strength) }
+                    }
+                    else -> LensRow(
+                        lenses = capabilities.lensesForFacing(activeLens?.facing ?: LensFacing.BACK),
+                        activeId = activeLens?.id,
+                        zoom = params.zoomRatio,
+                        onSelect = { lens ->
+                            if (lens.id == activeLens?.id) {
+                                viewModel.updateCameraParameters { it.copy(zoomRatio = 1f) }
+                            } else {
+                                viewModel.switchLens(lens.id)
+                            }
                         }
-                    }
-
-                    if (params.captureFormat != CaptureFormat.JPEG) {
-                        StatusBadge(
-                            text = params.captureFormat.shortLabel,
-                            color = DesignTokens.Colors.TextPrimary
-                        )
-                    }
-                    if (params.timerSeconds > 0) {
-                        StatusBadge(
-                            text = "TIMER ${params.timerSeconds}s",
-                            color = DesignTokens.Colors.AccentFilmAmber
-                        )
-                    }
-                    if (params.aeLocked) {
-                        StatusBadge(
-                            text = "AE LOCK",
-                            color = DesignTokens.Colors.AccentFilmAmber
-                        )
-                    }
-                    if (isRecording) {
-                        val secs = (recordingMs / 1000L).toInt()
-                        Text(
-                            text = "● REC %02d:%02d".format(secs / 60, secs % 60),
-                            color = DesignTokens.Colors.StatusDanger,
-                            fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(start = 4.dp)
-                        )
-                    }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val ratioLabel = CameraFormats.chipLabel(params.activeAspectRatio)
-                    Box(
-                        modifier = Modifier
-                            .defaultMinSize(
-                                minWidth = DesignTokens.Spacing.MinTouchTargetDp,
-                                minHeight = DesignTokens.Spacing.MinTouchTargetDp
-                            )
-                            .clip(RoundedCornerShape(DesignTokens.Radius.Pill))
-                            // Changing the shape would cut a running clip short.
-                            .clickable(enabled = !isRecording) { showRatioPicker = true }
-                            .semantics { contentDescription = "Aspect ratio $ratioLabel" }
-                            // Keeps the outline clear of the rounded touch area.
-                            .padding(horizontal = 5.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = ratioLabel,
-                            color = if (isRecording) DesignTokens.Colors.TextMuted else DesignTokens.Colors.TextPrimary,
-                            fontSize = 12.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .border(
-                                    1.5.dp,
-                                    if (isRecording) DesignTokens.Colors.TextMuted else DesignTokens.Colors.TextPrimary,
-                                    RoundedCornerShape(DesignTokens.Radius.Md)
-                                )
-                                .padding(horizontal = 6.dp, vertical = 3.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = {
-                            proSheetControl = null
-                            showProSheet = true
-                        },
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Tune,
-                            contentDescription = "Pro Controls",
-                            tint = if (hasActiveProSettings || showProSheet) DesignTokens.Colors.AccentFilmAmber
-                            else DesignTokens.Colors.TextPrimary
-                        )
-                    }
-                    IconButton(
-                        onClick = onNavigateToSettings,
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "Settings",
-                            tint = DesignTokens.Colors.TextPrimary
-                        )
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                if (params.histogramEnabled && cameraPermissionGranted) {
-                    LiveHistogramHud(metrics = metrics)
-                } else {
-                    Spacer(Modifier.width(1.dp))
-                }
-
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    val isOptical = activeLens?.opticalZoomStops?.any {
-                        abs(it - params.zoomRatio) < 0.08f
-                    } ?: (abs(params.zoomRatio - 1f) < 0.08f)
-                    if (abs(params.zoomRatio - 1f) > 0.05f || !isOptical) {
-                        Text(
-                            text = "${"%.1f".format(params.zoomRatio)}x ${if (isOptical) "OPT" else "DIG"}",
-                            color = if (isOptical) DesignTokens.Colors.TextPrimary else DesignTokens.Colors.AccentFilmAmber,
-                            fontSize = 10.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .background(
-                                    DesignTokens.Colors.BgCanvas.copy(alpha = 0.72f),
-                                    RoundedCornerShape(DesignTokens.Radius.Pill)
-                                )
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
-                    if (params.zebraEnabled && metrics.highlightClippingPercent > 0.5f) {
-                        Text(
-                            text = "ZEBRA ${metrics.highlightClippingPercent.roundToInt()}%",
-                            color = DesignTokens.Colors.AccentFilmAmber,
-                            fontSize = 9.sp,
-                            fontFamily = FontFamily.Monospace,
-                            modifier = Modifier
-                                .background(
-                                    DesignTokens.Colors.BgCanvas.copy(alpha = 0.75f),
-                                    RoundedCornerShape(DesignTokens.Radius.Pill)
-                                )
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
-                }
-            }
-
-            AnimatedVisibility(visible = banner != null, enter = fadeIn(), exit = fadeOut()) {
-                banner?.let { msg ->
-                    Text(
-                        text = msg,
-                        color = DesignTokens.Colors.TextPrimary,
-                        fontSize = 11.sp,
-                        modifier = Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .background(
-                                DesignTokens.Colors.BgSurfaceOverlay.copy(alpha = 0.94f),
-                                RoundedCornerShape(DesignTokens.Radius.Pill)
-                            )
-                            .padding(horizontal = 14.dp, vertical = 6.dp)
                     )
                 }
             }
         }
 
-        // ── Lens Buttons ─────────────────────────────────────────────────────
-        // Over the lower edge of the picture, so they don't take height away from it.
-        val facingLenses = capabilities.lensesForFacing(activeLens?.facing ?: LensFacing.BACK)
-        if (facingLenses.size > 1 && cameraPermissionGranted) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .offset { IntOffset(0, -captureDeckHeight) }
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                facingLenses.forEach { lens ->
-                    val selected = lens.id == activeLens?.id
-                    Box(
-                        modifier = Modifier
-                            .defaultMinSize(
-                                minWidth = DesignTokens.Spacing.MinTouchTargetDp,
-                                minHeight = DesignTokens.Spacing.MinTouchTargetDp
-                            )
-                            .clip(RoundedCornerShape(DesignTokens.Radius.Pill))
-                            .clickable { viewModel.switchLens(lens.id) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = lens.label,
-                            color = if (selected) DesignTokens.Colors.BgCanvas else DesignTokens.Colors.TextPrimary,
-                            fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(DesignTokens.Radius.Pill))
-                                .background(
-                                    if (selected) DesignTokens.Colors.AccentFilmAmber
-                                    else DesignTokens.Colors.BgSurfaceElevated.copy(alpha = 0.85f)
-                                )
-                                .padding(horizontal = 14.dp, vertical = 7.dp)
-                        )
-                    }
-                }
-            }
-        }
-
-        // ── Compact Bottom Capture Deck ──────────────────────────────────────
+        // ── Capture deck ─────────────────────────────────────────────────────
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .onSizeChanged { captureDeckHeight = it.height }
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color.Transparent, DesignTokens.Colors.BgCanvas.copy(alpha = 0.92f), DesignTokens.Colors.BgCanvas)
-                    )
-                )
+                .background(DesignTokens.Colors.BgCanvas)
+                .semantics { contentDescription = CAPTURE_DECK }
                 .navigationBarsPadding()
-                .padding(top = 8.dp, bottom = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(top = 10.dp, bottom = 12.dp)
         ) {
-            // Compact film strip; categories, favorites and mix live in the picker sheet
-            FilmStrip(
-                profiles = profiles,
-                selectedProfileId = params.filmProfileId,
-                filmStrength = params.filmStrength,
-                onSelectProfile = { viewModel.selectFilmProfile(it) },
-                onOpenPicker = { showFilmSheet = true }
+            if (params.captureMode == CaptureMode.PRO) {
+                ProControlStrip(
+                    controls = resolvedControls.filter { it.isPinnedQuickAccess },
+                    params = params,
+                    activeLens = activeLens,
+                    selectedId = proControl,
+                    onSelect = { id ->
+                        showStrength = false
+                        proControl = if (proControl == id) null else id
+                    },
+                    onOpenAll = {
+                        optionsControl = null
+                        openSheet = OpenSheet.OPTIONS
+                    },
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+            }
+            LookStrip(
+                looks = looks,
+                favoriteIds = favoriteIds,
+                selectedId = activeLookId,
+                onSelect = { look ->
+                    showStrength = false
+                    if (look == null) viewModel.clearLook() else viewModel.selectFilmProfile(look)
+                },
+                onAdjust = {
+                    proControl = null
+                    showStrength = !showStrength
+                },
+                onOpenAll = { openSheet = OpenSheet.LOOKS }
             )
-
-            // Capture Mode Selector
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                CaptureMode.entries.forEach { mode ->
-                    val active = params.captureMode == mode
-                    Box(
-                        modifier = Modifier
-                            .defaultMinSize(
-                                minWidth = DesignTokens.Spacing.MinTouchTargetDp,
-                                minHeight = DesignTokens.Spacing.MinTouchTargetDp
-                            )
-                            .clip(RoundedCornerShape(DesignTokens.Radius.Pill))
-                            .clickable {
-                                viewModel.updateCameraParameters { it.copy(captureMode = mode) }
-                                if (mode == CaptureMode.PRO) {
-                                    proSheetControl = null
-                                    showProSheet = true
-                                }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = mode.label,
-                            color = if (active) DesignTokens.Colors.AccentFilmAmber else DesignTokens.Colors.TextSecondary,
-                            fontSize = 12.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(DesignTokens.Radius.Pill))
-                                .background(
-                                    if (active) DesignTokens.Colors.BgSurfaceElevated
-                                    else Color.Transparent
-                                )
-                                .padding(horizontal = 14.dp, vertical = 7.dp)
-                        )
-                    }
-                }
-            }
-
-            // Bottom Shutter Deck
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Gallery Thumbnail
-                val latestPhoto = photos.firstOrNull()
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(DesignTokens.Radius.Md))
-                        .background(DesignTokens.Colors.BgSurfaceElevated)
-                        .border(1.dp, DesignTokens.Colors.BorderStrong, RoundedCornerShape(DesignTokens.Radius.Md))
-                        .clickable(onClick = onNavigateToGallery),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (latestPhoto != null && File(latestPhoto.thumbnailPath).exists()) {
-                        Image(
-                            painter = rememberAsyncImagePainter(File(latestPhoto.thumbnailPath)),
-                            contentDescription = "Gallery",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
+            ModeRow(
+                selected = params.captureMode,
+                enabled = !isRecording,
+                onSelect = { mode -> viewModel.updateCameraParameters { it.copy(captureMode = mode) } }
+            )
+            ShutterRow(
+                mode = params.captureMode,
+                isRecording = isRecording,
+                isBusy = isCapturing && countdownSec == 0,
+                photoCount = photos.size,
+                latestPhoto = photos.firstOrNull(),
+                onPress = pressShutter,
+                onHold = {
+                    if (cameraPermissionGranted && params.captureMode != CaptureMode.VIDEO) {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        viewModel.triggerCapture(burstCount = 4)
                     } else {
-                        Icon(
-                            imageVector = Icons.Default.PhotoLibrary,
-                            contentDescription = "Open Gallery",
-                            tint = DesignTokens.Colors.TextSecondary,
-                            modifier = Modifier.size(22.dp)
-                        )
+                        pressShutter()
                     }
-                }
-
-                // Tactile Shutter Button (tap = photo / toggle video; long-press = 4x burst)
-                val shutterColor = when {
-                    params.captureMode == CaptureMode.VIDEO && isRecording -> DesignTokens.Colors.StatusDanger
-                    params.captureMode == CaptureMode.VIDEO -> DesignTokens.Colors.AccentShutter
-                    else -> DesignTokens.Colors.TextPrimary
-                }
-                Box(
-                    modifier = Modifier
-                        .size(76.dp)
-                        .clip(CircleShape)
-                        .border(3.dp, DesignTokens.Colors.TextPrimary, CircleShape)
-                        .padding(6.dp)
-                        .clip(CircleShape)
-                        .background(if (isCapturing) DesignTokens.Colors.AccentFilmAmber else shutterColor)
-                        .pointerInput(cameraPermissionGranted, params.captureMode) {
-                            detectTapGestures(
-                                onTap = {
-                                    if (!cameraPermissionGranted) {
-                                        viewModel.requestPermissionContextually(AppPermission.CAMERA, activity)
-                                        return@detectTapGestures
-                                    }
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    viewModel.triggerCapture(burstCount = 1)
-                                },
-                                onLongPress = {
-                                    if (!cameraPermissionGranted) return@detectTapGestures
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    if (params.captureMode == CaptureMode.VIDEO) {
-                                        viewModel.toggleVideoRecording(activity)
-                                    } else {
-                                        viewModel.triggerCapture(burstCount = 4)
-                                    }
-                                }
-                            )
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (params.captureMode == CaptureMode.VIDEO && isRecording) {
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .background(DesignTokens.Colors.TextPrimary, RoundedCornerShape(4.dp))
-                        )
-                    }
-                }
-
-                // Front/Rear Camera Flip
-                IconButton(
-                    onClick = { viewModel.flipFrontBackCamera() },
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(DesignTokens.Colors.BgSurfaceElevated)
-                        .border(1.dp, DesignTokens.Colors.BorderSubtle, CircleShape)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Cameraswitch,
-                        contentDescription = "Switch Front/Back Camera",
-                        tint = DesignTokens.Colors.TextPrimary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            }
+                },
+                onOpenPhotos = { photos.firstOrNull()?.let { onOpenPhoto(it.id) } ?: onNavigateToGallery() },
+                onFlip = viewModel::flipFrontBackCamera
+            )
         }
     }
 
-    // ── Pro Controls Sheet ───────────────────────────────────────────────────
-    if (showProSheet) {
-        ProControlsSheet(
-            layout = layout,
+    when (openSheet) {
+        OpenSheet.OPTIONS -> CameraOptionsSheet(
             resolvedControls = resolvedControls,
             activeLens = activeLens,
             allLenses = capabilities.lenses,
             params = params,
-            initialControl = proSheetControl,
-            onDismiss = { showProSheet = false },
+            initialControl = optionsControl,
+            onDismiss = { openSheet = null },
+            onOpenSettings = {
+                openSheet = null
+                onNavigateToSettings()
+            },
             onOpenLayoutEditor = {
-                showProSheet = false
+                openSheet = null
                 onNavigateToControlLayout()
             },
-            onSelectPreset = viewModel::selectControlPreset,
             onUpdateParams = viewModel::updateCameraParameters,
             onSelectLens = viewModel::switchLens
         )
-    }
-
-    // ── Film Picker Sheet ────────────────────────────────────────────────────
-    if (showFilmSheet) {
-        FilmPickerSheet(
-            profiles = profiles,
+        OpenSheet.LOOKS -> LookPickerSheet(
+            looks = looks,
             favoriteIds = favoriteIds,
-            selectedProfileId = params.filmProfileId,
-            filmStrength = params.filmStrength,
-            onSelectProfile = { profile ->
-                viewModel.selectFilmProfile(profile)
-                showFilmSheet = false
+            selectedId = activeLookId,
+            strength = params.filmStrength,
+            onSelect = { look ->
+                viewModel.selectFilmProfile(look)
+                openSheet = null
             },
-            onToggleFavorite = { id -> viewModel.toggleFavoriteFilm(id) },
-            onStrengthChange = { strength ->
-                viewModel.updateCameraParameters { it.copy(filmStrength = strength) }
-            },
-            onDismiss = { showFilmSheet = false }
+            onToggleFavorite = viewModel::toggleFavoriteFilm,
+            onStrengthChange = { strength -> viewModel.updateCameraParameters { it.copy(filmStrength = strength) } },
+            onDismiss = { openSheet = null }
         )
+        null -> Unit
     }
 
-    // ── Contextual Permission Prompts ────────────────────────────────────────
-    activePrompt?.let { prompt ->
-        when (prompt) {
-            is PermissionUiPrompt.Rationale -> {
-                AlertDialog(
-                    onDismissRequest = { viewModel.dismissPermissionPrompt(prompt.permission, wasRationale = true) },
-                    containerColor = DesignTokens.Colors.BgSurfaceElevated,
-                    title = { Text(prompt.permission.title, color = DesignTokens.Colors.TextPrimary) },
-                    text = { Text(prompt.permission.rationale, color = DesignTokens.Colors.TextSecondary) },
-                    confirmButton = {
-                        Button(
-                            onClick = { viewModel.acceptPermissionRationale(prompt.permission) },
-                            colors = ButtonDefaults.buttonColors(containerColor = DesignTokens.Colors.AccentShutter)
-                        ) {
-                            Text("Continue")
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { viewModel.dismissPermissionPrompt(prompt.permission, wasRationale = true) }) {
-                            Text("Not Now", color = DesignTokens.Colors.TextSecondary)
-                        }
-                    }
-                )
-            }
-            is PermissionUiPrompt.SettingsGuidance -> {
-                AlertDialog(
-                    onDismissRequest = { viewModel.dismissPermissionPrompt(prompt.permission, wasRationale = false) },
-                    containerColor = DesignTokens.Colors.BgSurfaceElevated,
-                    title = { Text("${prompt.permission.title} Disabled", color = DesignTokens.Colors.TextPrimary) },
-                    text = { Text(prompt.permission.deniedGuidance, color = DesignTokens.Colors.TextSecondary) },
-                    confirmButton = {
-                        Button(
-                            onClick = { viewModel.openAppSettings() },
-                            colors = ButtonDefaults.buttonColors(containerColor = DesignTokens.Colors.AccentFilmAmber)
-                        ) {
-                            Text("Open Settings", color = DesignTokens.Colors.BgCanvas)
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { viewModel.dismissPermissionPrompt(prompt.permission, wasRationale = false) }) {
-                            Text("Keep Off", color = DesignTokens.Colors.TextSecondary)
-                        }
-                    }
-                )
-            }
-        }
-    }
+    activePrompt?.let { prompt -> PermissionDialog(prompt, viewModel) }
 }
 
-/** Everyday formats in place of the top bar, so the viewfinder stays in full view while choosing. */
+/** Marks the controls below the picture, so tests can tell where they begin. */
+internal const val CAPTURE_DECK = "Camera controls"
+
+internal fun evLabel(ev: Float): String = "${if (ev > 0) "+" else ""}${"%.1f".format(ev)} brightness"
+
+/** The name of a look, large on the picture for a moment after it was picked. */
 @Composable
-private fun RatioPicker(selected: String, onSelect: (String) -> Unit, onMore: () -> Unit) {
-    val ratios = CameraFormats.quickPicks.let { if (selected in it) it else listOf(selected) + it }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically
+private fun BoxScope.LookName(name: String, note: String?) {
+    var shown by remember { mutableStateOf(false) }
+    val previous = remember { arrayOf(name) }
+    LaunchedEffect(name) {
+        if (name == previous[0]) return@LaunchedEffect
+        previous[0] = name
+        shown = true
+        delay(1_300L)
+        shown = false
+    }
+    AnimatedVisibility(
+        visible = shown,
+        enter = fadeIn(tween(90)) + scaleIn(tween(160), initialScale = 0.92f),
+        exit = fadeOut(tween(260)),
+        modifier = Modifier.align(Alignment.Center)
     ) {
-        ratios.forEach { ratio ->
-            AwwcamChip(
-                label = CameraFormats.chipLabel(ratio),
-                selected = ratio == selected,
-                onClick = { onSelect(ratio) }
+        val shadow = Shadow(Color.Black.copy(alpha = 0.55f), Offset(0f, 2f), blurRadius = 22f)
+        Column(Modifier.padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                name,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                style = titleStyle(28.sp).copy(shadow = shadow)
             )
+            if (note != null) {
+                Text(
+                    note,
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodyMedium.copy(shadow = shadow, fontWeight = FontWeight.Medium),
+                    modifier = Modifier.padding(top = 6.dp).widthIn(max = 280.dp)
+                )
+            }
         }
-        AwwcamChip(label = "More", selected = false, onClick = onMore)
     }
 }
 
+/**
+ * Rounds the corners of the live picture. It is drawn on its own surface that cannot be
+ * clipped, so the corners are painted over in the colour of the background instead.
+ */
 @Composable
-private fun StatusBadge(text: String, color: Color) {
-    Text(
-        text = text,
-        color = color,
-        fontSize = 10.sp,
-        fontFamily = FontFamily.Monospace,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier
-            .clip(RoundedCornerShape(DesignTokens.Radius.Pill))
-            .background(DesignTokens.Colors.BgSurfaceElevated.copy(alpha = 0.85f))
-            .border(1.dp, DesignTokens.Colors.BorderSubtle, RoundedCornerShape(DesignTokens.Radius.Pill))
-            .padding(horizontal = 9.dp, vertical = 5.dp)
+private fun RoundedPictureCorners() {
+    Box(
+        Modifier.fillMaxSize().drawBehind {
+            val radius = CornerRadius(22.dp.toPx())
+            val corners = Path().apply {
+                fillType = PathFillType.EvenOdd
+                addRect(Rect(Offset(-1f, -1f), size.copy(size.width + 2f, size.height + 2f)))
+                addRoundRect(RoundRect(Rect(Offset.Zero, size), radius))
+            }
+            drawPath(corners, DesignTokens.Colors.BgCanvas)
+        }
     )
 }
 
 @Composable
-private fun CameraPermissionPlaceholder(
-    status: PermissionStatus?,
-    onRequestOrOpenSettings: () -> Unit
-) {
-    Column(
+private fun StrengthBar(strength: Float, onChange: (Float) -> Unit) {
+    Row(
         modifier = Modifier
-            .fillMaxSize()
-            .padding(32.dp),
+            .fillMaxWidth()
+            .clip(CircleShape)
+            .background(DesignTokens.Colors.BgCanvas.copy(alpha = 0.82f))
+            .padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("Strength", color = DesignTokens.Colors.TextPrimary, style = MaterialTheme.typography.labelMedium)
+        AwwcamSlider(
+            value = strength,
+            // Zero would be "no look", which has its own tile.
+            onValueChange = onChange,
+            valueRange = 0.05f..1f,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            "${(strength * 100).roundToInt()}%",
+            color = DesignTokens.Colors.TextPrimary,
+            textAlign = TextAlign.End,
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.width(38.dp)
+        )
+    }
+}
+
+/** One button per lens. The active one also shows how far the picture is zoomed in. */
+@Composable
+private fun LensRow(
+    lenses: List<LensCapability>,
+    activeId: String?,
+    zoom: Float,
+    onSelect: (LensCapability) -> Unit
+) {
+    val zoomed = abs(zoom - 1f) > 0.05f
+    val shown = if (lenses.size > 1) lenses else lenses.filter { zoomed }
+    if (shown.isEmpty()) return
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(DesignTokens.Colors.BgCanvas.copy(alpha = 0.55f))
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        shown.forEach { lens ->
+            val selected = lens.id == activeId
+            Box(
+                modifier = Modifier
+                    .defaultMinSize(
+                        minWidth = DesignTokens.Spacing.MinTouchTargetDp,
+                        minHeight = DesignTokens.Spacing.MinTouchTargetDp
+                    )
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button) { onSelect(lens) }
+                    .semantics { this.selected = selected },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (selected && zoomed) "${"%.1f".format(zoom)}×" else lens.label,
+                    color = if (selected) DesignTokens.Colors.Ink else DesignTokens.Colors.TextPrimary,
+                    style = MaterialTheme.typography.labelMedium,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(if (selected) DesignTokens.Colors.AccentBlush else Color.Transparent)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+            }
+        }
+    }
+}
+
+/** What the screen says before the camera may be used. */
+@Composable
+private fun CameraWelcome(status: PermissionStatus?, onTurnOn: () -> Unit) {
+    val turnedOff = status == PermissionStatus.PERMANENTLY_DENIED ||
+        status == PermissionStatus.DENIED ||
+        status == PermissionStatus.REVOKED_BY_OS
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 32.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        Image(
+            painterResource(R.drawable.ic_launcher_foreground),
+            contentDescription = null,
+            modifier = Modifier.size(190.dp)
+        )
         Text(
-            text = if (status == PermissionStatus.REVOKED_BY_OS) "Camera Access Revoked in Settings"
-            else "Camera Preview Unavailable",
+            text = "Pick a look.\nTake the shot.",
             color = DesignTokens.Colors.TextPrimary,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.SemiBold
+            textAlign = TextAlign.Center,
+            style = titleStyle(24.sp)
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(12.dp))
         Text(
-            text = "You can browse your Gallery or Settings anytime, or allow Camera access when ready.",
+            text = if (turnedOff) "The camera is turned off for Awwcam. You can turn it on in the phone's settings."
+            else "Awwcam needs your camera. Your photos stay on your phone.",
             color = DesignTokens.Colors.TextSecondary,
-            fontSize = 13.sp
+            textAlign = TextAlign.Center
         )
-        Spacer(Modifier.height(16.dp))
-        Button(
-            onClick = onRequestOrOpenSettings,
-            colors = ButtonDefaults.buttonColors(containerColor = DesignTokens.Colors.AccentShutter)
-        ) {
-            Text(
-                if (status == PermissionStatus.PERMANENTLY_DENIED ||
-                    status == PermissionStatus.DENIED ||
-                    status == PermissionStatus.REVOKED_BY_OS
-                ) "Open App Settings" else "Enable Camera"
-            )
-        }
+        Spacer(Modifier.height(22.dp))
+        PrimaryButton(if (turnedOff) "Open phone settings" else "Turn on camera", onTurnOn)
     }
+}
+
+@Composable
+private fun PermissionDialog(prompt: PermissionUiPrompt, viewModel: MainViewModel) {
+    val permission = when (prompt) {
+        is PermissionUiPrompt.Rationale -> prompt.permission
+        is PermissionUiPrompt.SettingsGuidance -> prompt.permission
+    }
+    val asksNow = prompt is PermissionUiPrompt.Rationale
+    val dismiss = { viewModel.dismissPermissionPrompt(permission, wasRationale = asksNow) }
+    AlertDialog(
+        onDismissRequest = dismiss,
+        containerColor = DesignTokens.Colors.BgSurfaceElevated,
+        title = { Text(if (asksNow) permission.title else "${permission.title} is off") },
+        text = {
+            Text(
+                if (asksNow) permission.rationale else permission.deniedGuidance,
+                color = DesignTokens.Colors.TextSecondary
+            )
+        },
+        confirmButton = {
+            if (asksNow) PrimaryButton("Continue", { viewModel.acceptPermissionRationale(permission) })
+            else PrimaryButton("Open settings", viewModel::openAppSettings)
+        },
+        dismissButton = {
+            TextButton(onClick = dismiss) { Text("Not now", color = DesignTokens.Colors.TextSecondary) }
+        }
+    )
 }

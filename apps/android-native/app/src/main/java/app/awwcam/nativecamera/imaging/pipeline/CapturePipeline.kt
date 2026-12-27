@@ -245,6 +245,38 @@ class CapturePipeline(
         }
     }
 
+    /** The unedited copy of a photo, no larger than [maxDim], or null when it was not kept. */
+    suspend fun loadOriginal(photo: PhotoEntity, maxDim: Int): Bitmap? = withContext(Dispatchers.IO) {
+        val file = photo.originalPath?.let(::File)?.takeIf { it.exists() } ?: return@withContext null
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, size)
+        val longEdge = maxOf(size.outWidth, size.outHeight)
+        var sample = 1
+        while (longEdge / (sample * 2) >= maxDim) sample *= 2
+        val decoded = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
+            ?: return@withContext null
+        val scale = maxDim.toFloat() / maxOf(decoded.width, decoded.height)
+        if (scale >= 1f) return@withContext decoded
+        val scaled = Bitmap.createScaledBitmap(
+            decoded,
+            (decoded.width * scale).roundToInt().coerceAtLeast(1),
+            (decoded.height * scale).roundToInt().coerceAtLeast(1),
+            true
+        )
+        decoded.recycleIfNot(scaled)
+        scaled
+    }
+
+    /** Develops [source] with the look, adjustments and date stamp of [recipe]. */
+    suspend fun render(source: Bitmap, recipe: EditRecipe, takenAt: Long): Bitmap {
+        val profile = filmRepository.getProfileById(recipe.filmProfileId)
+        val rendered = FilmEglRenderer.renderBitmap(source, profile, recipe)
+        if (recipe.dateStamp?.enabled != true || !profile.dateStampSupport) return rendered
+        return withContext(Dispatchers.Default) {
+            burnDateStamp(rendered, takenAt).also { rendered.recycleIfNot(it) }
+        }
+    }
+
     suspend fun reprocessPhotoNonDestructively(
         photoId: String,
         newRecipe: EditRecipe
@@ -266,13 +298,8 @@ class CapturePipeline(
         val sourceLocation = withContext(Dispatchers.IO) { readExifLocation(originalFile) }
         val keepLocation = sourceLocation.takeIf { preferencesRepository.getSnapshot().geotagPhotos }
 
-        var rendered = FilmEglRenderer.renderBitmap(sourceBmp, profile, newRecipe)
+        val rendered = render(sourceBmp, newRecipe, existing.captureTimestamp)
         sourceBmp.recycleIfNot(rendered)
-        if (newRecipe.dateStamp?.enabled == true && profile.dateStampSupport) {
-            val stamped = burnDateStamp(rendered, existing.captureTimestamp)
-            rendered.recycleIfNot(stamped)
-            rendered = stamped
-        }
 
         val processedFile = File(existing.processedPath)
         saveJpeg(rendered, processedFile, quality = 94)

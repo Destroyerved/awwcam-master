@@ -28,6 +28,7 @@ import app.awwcam.nativecamera.imaging.FilmProfile
 import app.awwcam.nativecamera.imaging.gl.LiveFilmPreviewView
 import app.awwcam.nativecamera.ui.MainActivity
 import app.awwcam.nativecamera.ui.MainViewModel
+import app.awwcam.nativecamera.ui.camera.CAPTURE_DECK
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -87,6 +88,23 @@ class CameraScreenDeviceTest {
 
         val zoom = viewModel.cameraParams.value.zoomRatio
         assertTrue("Pinching out should zoom in, but zoom is $zoom", zoom > 1.5f)
+    }
+
+    @Test
+    fun swipingWalksThroughTheLooks() {
+        val looks = viewModel.looks.value
+        onMain { viewModel.selectFilmProfile(looks.first()) }
+        swipe(from = 0.8f, to = 0.2f)
+        waitUntil("the next look") { viewModel.cameraParams.value.filmProfileId == looks[1].id }
+
+        swipe(from = 0.2f, to = 0.8f)
+        waitUntil("the first look again") { viewModel.cameraParams.value.filmProfileId == looks.first().id }
+
+        // Before the first look there is "no look", and picking one brings the colours back.
+        swipe(from = 0.2f, to = 0.8f)
+        waitUntil("no look") { viewModel.cameraParams.value.filmStrength == 0f }
+        onMain { viewModel.selectFilmProfile(looks[2]) }
+        assertTrue(viewModel.cameraParams.value.filmStrength > 0f)
     }
 
     @Test
@@ -162,7 +180,7 @@ class CameraScreenDeviceTest {
                 }
                 SystemClock.sleep(1_000)
                 val view = viewfinderBounds()
-                val controls = topOf("MIX")
+                val controls = topOf(CAPTURE_DECK)
                 assertEquals("$mode $ratio: $view", shapeOf(ratio), view.width().toFloat() / view.height(), 0.02f)
                 assertTrue("$mode $ratio: $view goes behind the controls at $controls", view.bottom <= controls)
             }
@@ -225,15 +243,15 @@ class CameraScreenDeviceTest {
         return bounds
     }
 
-    private fun topOf(text: String): Int {
+    private fun topOf(description: String): Int {
         // Compose does not answer findAccessibilityNodeInfosByText, so look through the tree.
         fun find(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? = when {
             node == null -> null
-            node.text?.toString() == text -> node
+            node.contentDescription?.toString() == description -> node
             else -> (0 until node.childCount).firstNotNullOfOrNull { find(node.getChild(it)) }
         }
         val bounds = Rect()
-        waitUntil("\"$text\" on screen") {
+        waitUntil("\"$description\" on screen") {
             find(automation.rootInActiveWindow)?.getBoundsInScreen(bounds) != null
         }
         return bounds.top
@@ -316,6 +334,25 @@ class CameraScreenDeviceTest {
             viewModel.photos.value.any { it.id !in before } && !viewModel.isCapturing.value
         }
         return viewModel.photos.value.first { it.id !in before }
+    }
+
+    /** One finger across the middle of the viewfinder, between two fractions of its width. */
+    private fun swipe(from: Float, to: Float, steps: Int = 12) {
+        val y = viewfinderBounds().exactCenterY()
+        val start = SystemClock.uptimeMillis()
+        for (step in 0..steps) {
+            val action = when (step) {
+                0 -> MotionEvent.ACTION_DOWN
+                steps -> MotionEvent.ACTION_UP
+                else -> MotionEvent.ACTION_MOVE
+            }
+            val x = width * (from + (to - from) * step / steps)
+            val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, x, y, 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            automation.injectInputEvent(event, true)
+            event.recycle()
+            SystemClock.sleep(16)
+        }
     }
 
     private fun pinch(startGap: Float, endGap: Float, steps: Int = 24) {

@@ -26,8 +26,8 @@ data class UserCameraPreferences(
     val defaultAspectRatio: String = "4:3",
     val aspectRatioChosen: Boolean = false,
     val videoAspectRatio: String = "16:9",
-    val gridOverlayMode: String = "THIRDS", // OFF, THIRDS, GOLDEN, SQUARE
-    val levelEnabled: Boolean = true,
+    val gridOverlayMode: String = "OFF", // OFF, THIRDS, GOLDEN, SQUARE
+    val levelEnabled: Boolean = false,
     val histogramEnabled: Boolean = false,
     val zebraEnabled: Boolean = false,
     val focusPeakingEnabled: Boolean = false,
@@ -78,8 +78,8 @@ class PreferencesRepository(private val context: Context) {
             defaultAspectRatio = prefs[Keys.DEFAULT_ASPECT_RATIO] ?: "4:3",
             aspectRatioChosen = prefs[Keys.ASPECT_RATIO_CHOSEN] ?: false,
             videoAspectRatio = prefs[Keys.VIDEO_ASPECT_RATIO] ?: "16:9",
-            gridOverlayMode = prefs[Keys.GRID_OVERLAY] ?: "THIRDS",
-            levelEnabled = prefs[Keys.LEVEL_ENABLED] ?: true,
+            gridOverlayMode = prefs[Keys.GRID_OVERLAY] ?: "OFF",
+            levelEnabled = prefs[Keys.LEVEL_ENABLED] ?: false,
             histogramEnabled = prefs[Keys.HISTOGRAM_ENABLED] ?: false,
             zebraEnabled = prefs[Keys.ZEBRA_ENABLED] ?: false,
             focusPeakingEnabled = prefs[Keys.FOCUS_PEAKING_ENABLED] ?: false,

@@ -602,8 +602,7 @@ class CameraSessionController(private val context: Context) {
 
         // Handle Camera2 RAW_SENSOR + DngCreator output when hardware supports RAW_SENSOR
         if (targetCount == 1 &&
-            (params.captureFormat == CaptureFormat.RAW_DNG ||
-                params.captureFormat == CaptureFormat.RAW_PLUS_JPEG) &&
+            params.captureFormat == CaptureFormat.RAW_PLUS_JPEG &&
             lens?.supportsRawSensor == true &&
             lens.rawSizes.isNotEmpty() &&
             lens.jpegSizes.isNotEmpty()

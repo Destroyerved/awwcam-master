@@ -8,39 +8,27 @@ import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -49,437 +37,329 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import app.awwcam.nativecamera.BuildConfig
 import app.awwcam.nativecamera.permissions.AppPermission
 import app.awwcam.nativecamera.permissions.PermissionStatus
 import app.awwcam.nativecamera.ui.MainViewModel
-import app.awwcam.nativecamera.ui.components.DarkroomCard
-import app.awwcam.nativecamera.ui.components.DarkroomSectionLabel
+import app.awwcam.nativecamera.ui.components.AwwcamCard
+import app.awwcam.nativecamera.ui.components.AwwcamSheet
+import app.awwcam.nativecamera.ui.components.AwwcamTopBar
+import app.awwcam.nativecamera.ui.components.GlassIconButton
+import app.awwcam.nativecamera.ui.components.PrimaryButton
+import app.awwcam.nativecamera.ui.components.SecondaryButton
+import app.awwcam.nativecamera.ui.components.SwitchRow
 import app.awwcam.nativecamera.ui.theme.DesignTokens
 
-@OptIn(ExperimentalMaterial3Api::class)
+private const val WEBSITE = "https://destroyerved.github.io/awwcam-master/"
+
 @Composable
 fun SettingsScreen(
     viewModel: MainViewModel,
     onBack: () -> Unit,
     onOpenControlLayout: () -> Unit
 ) {
-    val context = LocalContext.current
-    val activity = context as? Activity
+    val activity = LocalContext.current as? Activity
+    val uriHandler = LocalUriHandler.current
     val prefs by viewModel.userPrefs.collectAsState()
     val permissions by viewModel.permissions.collectAsState()
-    val capabilities by viewModel.capabilities.collectAsState()
-    val report by viewModel.capabilityReport.collectAsState()
-    val authSession by viewModel.authSession.collectAsState()
-    val authBusy by viewModel.authBusy.collectAsState()
-    val authError by viewModel.authError.collectAsState()
-    val quota by viewModel.quota.collectAsState()
-    val pendingSync by viewModel.pendingSyncCount.collectAsState()
-
-    var serverUrlInput by remember(prefs.apiBaseUrl) { mutableStateOf(prefs.apiBaseUrl) }
-    var emailInput by remember { mutableStateOf("") }
-    var passwordInput by remember { mutableStateOf("") }
-    var displayNameInput by remember { mutableStateOf("") }
-    var isRegisterMode by remember { mutableStateOf(false) }
-    var showAccountForm by remember { mutableStateOf(false) }
-    var showServerSettings by remember { mutableStateOf(false) }
-    var showDiagnostics by remember { mutableStateOf(false) }
-    var copiedReportBanner by remember { mutableStateOf(false) }
+    var showLicenses by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = DesignTokens.Colors.BgCanvas,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        "Settings",
-                        color = DesignTokens.Colors.TextPrimary,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = DesignTokens.Colors.TextPrimary)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = DesignTokens.Colors.BgSurface)
-            )
-        }
+        topBar = { AwwcamTopBar("Settings", onBack) }
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(padding)
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Camera control layout shortcut
-            DarkroomCard(contentPadding = 0.dp, onClick = onOpenControlLayout) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Tune,
-                        contentDescription = null,
-                        tint = DesignTokens.Colors.AccentFilmAmber,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            "Camera Control Layout",
-                            color = DesignTokens.Colors.TextPrimary,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            "Presets, reorder controls, quick-access pins",
-                            color = DesignTokens.Colors.TextMuted,
-                            fontSize = 11.sp
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.Default.ChevronRight,
-                        contentDescription = "Open control layout",
-                        tint = DesignTokens.Colors.TextMuted
-                    )
-                }
-            }
-
-            // Privacy & Storage
-            DarkroomCard(title = "PRIVACY & STORAGE") {
-                ToggleRow(
-                    title = "Geotag New Local Photos",
-                    subtitle = "Requests foreground location only when enabled.",
-                    checked = prefs.geotagPhotos,
-                    onCheckedChange = { viewModel.toggleGeotagging(it, activity) }
+            AwwcamCard(title = "Camera") {
+                LinkRow(
+                    title = "Camera tools",
+                    subtitle = "Choose which tools you see, and their order",
+                    onClick = onOpenControlLayout
                 )
-                ToggleRow(
-                    title = "Strip GPS on Cloud Upload",
-                    subtitle = "Keeps coordinates private during cloud sync.",
-                    checked = prefs.stripGpsOnUpload,
-                    onCheckedChange = viewModel::setStripGpsOnUpload
-                )
-                ToggleRow(
-                    title = "Preserve Original Unedited Copy",
-                    subtitle = "Enables Before/After comparison and non-destructive re-edits.",
+                SwitchRow(
+                    title = "Keep originals",
+                    subtitle = "Lets you change the look later. Takes about twice the space.",
                     checked = prefs.saveOriginalCopy,
                     onCheckedChange = viewModel::setSaveOriginalCopy
                 )
             }
 
-            // Permissions
-            DarkroomCard(title = "PERMISSIONS") {
+            AwwcamCard(title = "Privacy") {
+                SwitchRow(
+                    title = "Save where photos were taken",
+                    subtitle = "Asks for your location only when this is on.",
+                    checked = prefs.geotagPhotos,
+                    onCheckedChange = { viewModel.toggleGeotagging(it, activity) }
+                )
+                SwitchRow(
+                    title = "Leave the place out of backups",
+                    subtitle = "The place stays in the photos on this phone.",
+                    checked = prefs.stripGpsOnUpload,
+                    onCheckedChange = viewModel::setStripGpsOnUpload
+                )
+            }
+
+            AwwcamCard(title = "Permissions", verticalSpacing = 6.dp) {
                 AppPermission.entries
                     .filter { it != AppPermission.STORAGE || Build.VERSION.SDK_INT <= Build.VERSION_CODES.P }
-                    .forEach { perm ->
-                        val rec = permissions.records[perm]
-                        val status = rec?.status ?: PermissionStatus.NOT_REQUESTED
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                Text(
-                                    perm.title,
-                                    color = DesignTokens.Colors.TextPrimary,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                                Text(
-                                    text = permissionStatusLabel(status),
-                                    color = permissionStatusColor(status),
-                                    fontSize = 11.sp,
-                                    fontFamily = FontFamily.Monospace
-                                )
-                            }
-                            if (status != PermissionStatus.GRANTED) {
-                                OutlinedButton(onClick = { viewModel.openAppSettings() }) {
-                                    Text("App Settings", fontSize = 11.sp)
-                                }
-                            }
-                        }
+                    .forEach { permission ->
+                        PermissionRow(
+                            title = permission.title,
+                            status = permissions.records[permission]?.status ?: PermissionStatus.NOT_REQUESTED,
+                            onChange = viewModel::openAppSettings
+                        )
                     }
             }
 
-            // Cloud Sync & Account
-            DarkroomCard(title = "CLOUD SYNC & ACCOUNT") {
-                if (authSession != null) {
-                    val session = authSession!!
-                    Text(
-                        "Signed in as ${session.email}",
-                        color = DesignTokens.Colors.StatusSuccess,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        "Pending sync queue: $pendingSync item(s)",
-                        color = DesignTokens.Colors.TextSecondary,
-                        fontSize = 12.sp
-                    )
-                    quota?.let { q ->
-                        Text(
-                            "Quota: ${q.photoCount}/${q.maxPhotos} photos • ${q.usedBytes / (1024 * 1024)} MB used",
-                            color = DesignTokens.Colors.TextMuted,
-                            fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { viewModel.triggerSyncNow() }) {
-                            Text("Sync Now")
-                        }
-                        OutlinedButton(onClick = { viewModel.logout() }) {
-                            Text("Sign Out")
-                        }
-                    }
-                } else {
-                    Text(
-                        "Camera and local gallery work fully offline. Sign in only if you want multi-device cloud backup.",
-                        color = DesignTokens.Colors.TextMuted,
-                        fontSize = 12.sp
-                    )
-                    Button(
-                        onClick = { showAccountForm = !showAccountForm },
-                        colors = ButtonDefaults.buttonColors(containerColor = DesignTokens.Colors.AccentFilmAmber)
-                    ) {
-                        Text(
-                            text = if (showAccountForm) "Hide Sign In" else "Sign In or Register",
-                            color = DesignTokens.Colors.BgCanvas
-                        )
-                    }
+            BackupCard(viewModel)
+            DiagnosticsCard(viewModel)
 
-                    if (showAccountForm) {
-                        if (isRegisterMode) {
-                            OutlinedTextField(
-                                value = displayNameInput,
-                                onValueChange = { displayNameInput = it },
-                                label = { Text("Display Name") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                        OutlinedTextField(
-                            value = emailInput,
-                            onValueChange = { emailInput = it },
-                            label = { Text("Email") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        OutlinedTextField(
-                            value = passwordInput,
-                            onValueChange = { passwordInput = it },
-                            label = { Text("Password (min 10 chars for register)") },
-                            visualTransformation = PasswordVisualTransformation(),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        authError?.let {
-                            Text(it, color = DesignTokens.Colors.StatusDanger, fontSize = 12.sp)
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                enabled = !authBusy,
-                                onClick = {
-                                    if (isRegisterMode) viewModel.register(emailInput, passwordInput, displayNameInput)
-                                    else viewModel.login(emailInput, passwordInput)
-                                }
-                            ) {
-                                Text(if (isRegisterMode) "Create Account" else "Sign In")
-                            }
-                            OutlinedButton(onClick = { isRegisterMode = !isRegisterMode }) {
-                                Text(if (isRegisterMode) "Use Existing" else "Register")
-                            }
-                        }
-                    }
-                }
-
-                // Server URL stays reachable whether signed in or not.
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = DesignTokens.Spacing.MinTouchTargetDp)
-                        .clickable { showServerSettings = !showServerSettings }
-                        .padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        DarkroomSectionLabel("SYNC SERVER")
-                        Text(
-                            text = prefs.apiBaseUrl.ifBlank { "Not configured" },
-                            color = DesignTokens.Colors.TextMuted,
-                            fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Icon(
-                        imageVector = if (showServerSettings) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                        contentDescription = if (showServerSettings) "Collapse server settings" else "Expand server settings",
-                        tint = DesignTokens.Colors.TextMuted
-                    )
-                }
-                if (showServerSettings) {
-                    OutlinedTextField(
-                        value = serverUrlInput,
-                        onValueChange = { serverUrlInput = it },
-                        label = { Text("Sync Server URL") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedButton(onClick = { viewModel.setApiBaseUrl(serverUrlInput) }) {
-                        Text("Save Server URL")
-                    }
-                }
+            AwwcamCard(title = "About", verticalSpacing = 4.dp) {
+                LinkRow("Website and help", "How everything works", onClick = { uriHandler.openUri(WEBSITE) })
+                LinkRow("Licenses", "The fonts in this app", onClick = { showLicenses = true })
+                Text(
+                    "Awwcam ${BuildConfig.VERSION_NAME}",
+                    color = DesignTokens.Colors.TextMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
             }
-
-            // Diagnostics, collapsed by default
-            DarkroomCard(contentPadding = 0.dp) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showDiagnostics = !showDiagnostics }
-                        .padding(horizontal = 14.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Info,
-                        contentDescription = null,
-                        tint = DesignTokens.Colors.TextMuted,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            "Diagnostics",
-                            color = DesignTokens.Colors.TextPrimary,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            "Camera2 capability report, lens specs & export",
-                            color = DesignTokens.Colors.TextMuted,
-                            fontSize = 11.sp
-                        )
-                    }
-                    Icon(
-                        imageVector = if (showDiagnostics) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                        contentDescription = if (showDiagnostics) "Collapse diagnostics" else "Expand diagnostics",
-                        tint = DesignTokens.Colors.TextMuted
-                    )
-                }
-
-                if (showDiagnostics) {
-                    Column(
-                        modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                Text(
-                                    "${capabilities.manufacturer} ${capabilities.deviceModel}",
-                                    color = DesignTokens.Colors.AccentHudCyan,
-                                    fontSize = 12.sp,
-                                    fontFamily = FontFamily.Monospace
-                                )
-                                Text(
-                                    capabilities.hardwareLevel.name,
-                                    color = DesignTokens.Colors.TextMuted,
-                                    fontSize = 10.sp,
-                                    fontFamily = FontFamily.Monospace
-                                )
-                            }
-                            Row {
-                                IconButton(onClick = { viewModel.refreshCapabilities() }) {
-                                    Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = DesignTokens.Colors.TextSecondary)
-                                }
-                                IconButton(onClick = {
-                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                    cm?.setPrimaryClip(ClipData.newPlainText("Awwcam Capability Report", report.toPrettyJson()))
-                                    copiedReportBanner = true
-                                }) {
-                                    Icon(Icons.Default.ContentCopy, contentDescription = "Copy JSON", tint = DesignTokens.Colors.AccentFilmAmber)
-                                }
-                            }
-                        }
-                        if (copiedReportBanner) {
-                            Text("Copied JSON report to clipboard.", color = DesignTokens.Colors.StatusSuccess, fontSize = 11.sp)
-                        }
-                        Text(
-                            "Manual AE: ${capabilities.supportsManualExposure} • Manual Focus: ${capabilities.supportsManualFocus} • Kelvin WB: ${capabilities.supportsKelvinWhiteBalance} • RAW DNG: ${capabilities.supportsRawDng} • HEIF: ${capabilities.supportsHeif}",
-                            color = DesignTokens.Colors.TextSecondary,
-                            fontSize = 11.sp
-                        )
-                        capabilities.lenses.forEach { lens ->
-                            Text(
-                                "• ${lens.label} (${lens.facing.name}/${lens.lensType.name}) | ${lens.hardwareLevel.name} | ISO ${lens.isoRange?.min ?: "-"}-${lens.isoRange?.max ?: "-"} | RAW=${lens.supportsRawSensor}",
-                                color = DesignTokens.Colors.TextMuted,
-                                fontSize = 10.sp,
-                                fontFamily = FontFamily.Monospace
-                            )
-                        }
-                    }
-                }
-            }
-
             Spacer(Modifier.height(16.dp))
+        }
+    }
+
+    if (showLicenses) LicensesSheet(onDismiss = { showLicenses = false })
+}
+
+@Composable
+private fun PermissionRow(title: String, status: PermissionStatus, onChange: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(title, color = DesignTokens.Colors.TextPrimary, style = MaterialTheme.typography.titleSmall)
+            Text(
+                when (status) {
+                    PermissionStatus.GRANTED -> "On"
+                    PermissionStatus.NOT_REQUESTED -> "Not needed so far"
+                    else -> "Off"
+                },
+                color = if (status == PermissionStatus.GRANTED) DesignTokens.Colors.StatusSuccess else DesignTokens.Colors.TextMuted,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        if (status != PermissionStatus.GRANTED) SecondaryButton("Change", onChange)
+    }
+}
+
+/** Optional: photos can be copied to a server that somebody runs themselves. */
+@Composable
+private fun BackupCard(viewModel: MainViewModel) {
+    val prefs by viewModel.userPrefs.collectAsState()
+    val session by viewModel.authSession.collectAsState()
+    val isBusy by viewModel.authBusy.collectAsState()
+    val error by viewModel.authError.collectAsState()
+    val quota by viewModel.quota.collectAsState()
+    val pending by viewModel.pendingSyncCount.collectAsState()
+
+    var address by remember(prefs.apiBaseUrl) { mutableStateOf(prefs.apiBaseUrl) }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
+    var isNew by remember { mutableStateOf(false) }
+
+    ExpandableCard(
+        title = "Backup to your own server",
+        subtitle = session?.let { "Signed in as ${it.email}" } ?: "Optional. Awwcam works without an account.",
+        startsOpen = false
+    ) {
+        Text(
+            "Awwcam has no cloud. If you run the Awwcam server yourself, your photos can be copied to it.",
+            color = DesignTokens.Colors.TextSecondary,
+            style = MaterialTheme.typography.bodySmall
+        )
+        OutlinedTextField(
+            value = address,
+            onValueChange = { address = it },
+            label = { Text("Server address") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        if (address != prefs.apiBaseUrl) SecondaryButton("Save address", { viewModel.setApiBaseUrl(address) })
+
+        if (session != null) {
+            Text(
+                if (pending == 0) "Everything is backed up." else "$pending waiting to be backed up.",
+                color = DesignTokens.Colors.TextPrimary
+            )
+            quota?.let {
+                Text(
+                    "${it.photoCount} of ${it.maxPhotos} photos, ${it.usedBytes / (1024 * 1024)} MB",
+                    color = DesignTokens.Colors.TextMuted,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                PrimaryButton("Back up now", viewModel::triggerSyncNow)
+                SecondaryButton("Sign out", viewModel::logout)
+            }
+            return@ExpandableCard
+        }
+
+        if (isNew) {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Your name") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        OutlinedTextField(
+            value = email,
+            onValueChange = { email = it },
+            label = { Text("Email") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = password,
+            onValueChange = { password = it },
+            label = { Text(if (isNew) "Password, 10 characters or more" else "Password") },
+            visualTransformation = PasswordVisualTransformation(),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        error?.let { Text(it, color = DesignTokens.Colors.StatusDanger, style = MaterialTheme.typography.bodySmall) }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            PrimaryButton(
+                text = if (isNew) "Create account" else "Sign in",
+                enabled = !isBusy,
+                onClick = {
+                    if (isNew) viewModel.register(email, password, name) else viewModel.login(email, password)
+                }
+            )
+            SecondaryButton(if (isNew) "I have one" else "New account", { isNew = !isNew })
+        }
+    }
+}
+
+/** What Android says this camera can do, to add to a bug report. */
+@Composable
+private fun DiagnosticsCard(viewModel: MainViewModel) {
+    val context = LocalContext.current
+    val capabilities by viewModel.capabilities.collectAsState()
+    val report by viewModel.capabilityReport.collectAsState()
+    var copied by remember { mutableStateOf(false) }
+
+    ExpandableCard(title = "What this camera can do", subtitle = "Handy when you report a problem", startsOpen = false) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "${capabilities.manufacturer} ${capabilities.deviceModel}",
+                    color = DesignTokens.Colors.TextPrimary,
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Text(
+                    "Camera level ${capabilities.hardwareLevel.name}",
+                    color = DesignTokens.Colors.TextMuted,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            GlassIconButton(Icons.Rounded.Refresh, "Check again", viewModel::refreshCapabilities)
+            GlassIconButton(Icons.Rounded.ContentCopy, "Copy the full report", {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                clipboard?.setPrimaryClip(ClipData.newPlainText("Awwcam camera report", report.toPrettyJson()))
+                copied = true
+            })
+        }
+        if (copied) Text("Copied.", color = DesignTokens.Colors.StatusSuccess, style = MaterialTheme.typography.bodySmall)
+        listOf(
+            "Exposure by hand" to capabilities.supportsManualExposure,
+            "Focus by hand" to capabilities.supportsManualFocus,
+            "Color temperature" to capabilities.supportsKelvinWhiteBalance,
+            "RAW files" to capabilities.supportsRawDng
+        ).forEach { (label, supported) ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(label, color = DesignTokens.Colors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    if (supported) "Yes" else "No",
+                    color = if (supported) DesignTokens.Colors.StatusSuccess else DesignTokens.Colors.TextMuted,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+        capabilities.lenses.forEach { lens ->
+            Text(
+                "${lens.label} · ${lens.facing.name.lowercase()}, ${lens.lensType.name.lowercase().replace('_', '-')} · " +
+                    "ISO ${lens.isoRange?.min ?: "–"} to ${lens.isoRange?.max ?: "–"}" +
+                    if (lens.supportsRawSensor) " · RAW" else "",
+                color = DesignTokens.Colors.TextMuted,
+                style = MaterialTheme.typography.bodySmall
+            )
         }
     }
 }
 
 @Composable
-private fun ToggleRow(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-            Text(title, color = DesignTokens.Colors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            Text(subtitle, color = DesignTokens.Colors.TextMuted, fontSize = 11.sp)
+private fun LicensesSheet(onDismiss: () -> Unit) {
+    val assets = LocalContext.current.assets
+    val texts = remember {
+        assets.list("licenses").orEmpty().sorted().map { file ->
+            assets.open("licenses/$file").bufferedReader().use { it.readText() }
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(checkedThumbColor = DesignTokens.Colors.AccentFilmAmber)
-        )
+    }
+    AwwcamSheet(title = "Licenses", onDismiss = onDismiss) {
+        texts.forEach { Text(it, color = DesignTokens.Colors.TextSecondary, style = MaterialTheme.typography.bodySmall) }
     }
 }
 
-private fun permissionStatusLabel(status: PermissionStatus): String = when (status) {
-    PermissionStatus.NOT_REQUESTED -> "Not requested"
-    PermissionStatus.GRANTED -> "Granted"
-    PermissionStatus.DENIED -> "Denied"
-    PermissionStatus.PERMANENTLY_DENIED -> "Permanently denied"
-    PermissionStatus.REVOKED_BY_OS -> "Revoked by OS"
+@Composable
+private fun LinkRow(title: String, subtitle: String, onClick: () -> Unit) {
+    TitledRow(title, subtitle, Icons.AutoMirrored.Rounded.KeyboardArrowRight, onClick)
 }
 
-private fun permissionStatusColor(status: PermissionStatus): Color = when (status) {
-    PermissionStatus.GRANTED -> DesignTokens.Colors.StatusSuccess
-    PermissionStatus.REVOKED_BY_OS,
-    PermissionStatus.PERMANENTLY_DENIED,
-    PermissionStatus.DENIED -> DesignTokens.Colors.StatusDanger
-    PermissionStatus.NOT_REQUESTED -> DesignTokens.Colors.TextMuted
+@Composable
+private fun ExpandableCard(
+    title: String,
+    subtitle: String,
+    startsOpen: Boolean,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    var open by remember { mutableStateOf(startsOpen) }
+    AwwcamCard {
+        TitledRow(title, subtitle, if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, { open = !open })
+        if (open) content()
+    }
+}
+
+@Composable
+private fun TitledRow(title: String, subtitle: String, icon: ImageVector, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, color = DesignTokens.Colors.TextPrimary, style = MaterialTheme.typography.titleSmall)
+            Text(
+                subtitle,
+                color = DesignTokens.Colors.TextMuted,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Icon(icon, contentDescription = null, tint = DesignTokens.Colors.TextMuted)
+    }
 }

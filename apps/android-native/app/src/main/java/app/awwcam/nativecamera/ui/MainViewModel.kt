@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.graphics.Bitmap
 import android.location.Location
 import android.location.LocationManager
 import android.net.Uri
@@ -51,15 +52,15 @@ import app.awwcam.nativecamera.sync.SyncScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -72,6 +73,9 @@ sealed class PermissionUiPrompt {
     data class Rationale(val permission: AppPermission) : PermissionUiPrompt()
     data class SettingsGuidance(val permission: AppPermission) : PermissionUiPrompt()
 }
+
+internal fun favouritesFirst(films: List<FilmProfile>, favourites: Set<String>): List<FilmProfile> =
+    films.sortedByDescending { it.id in favourites }
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -105,8 +109,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _activePermissionPrompt = MutableStateFlow<PermissionUiPrompt?>(null)
     val activePermissionPrompt: StateFlow<PermissionUiPrompt?> = _activePermissionPrompt.asStateFlow()
 
-    private val _pendingOsPermissionRequest = MutableSharedFlow<Pair<AppPermission, Array<String>>>(extraBufferCapacity = 1)
-    val pendingOsPermissionRequest = _pendingOsPermissionRequest.asSharedFlow()
+    // A channel keeps the first request until the screen is there to show it.
+    private val _pendingOsPermissionRequest = Channel<Pair<AppPermission, Array<String>>>(Channel.BUFFERED)
+    val pendingOsPermissionRequest = _pendingOsPermissionRequest.receiveAsFlow()
 
     private val _isCapturing = MutableStateFlow(false)
     val isCapturing: StateFlow<Boolean> = _isCapturing.asStateFlow()
@@ -150,6 +155,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val favoriteFilmIds: StateFlow<Set<String>> = container.filmProfileRepository.observeFavoriteIds()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    /** Favourites come first, so the looks someone uses every day are one swipe away. */
+    val looks: StateFlow<List<FilmProfile>> = combine(filmProfiles, favoriteFilmIds, ::favouritesFirst)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, filmProfiles.value)
 
     val controlLayout: StateFlow<CameraControlLayout> = container.controlLayoutRepository
         .observeLayout(container.deviceKey)
@@ -217,7 +226,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val restoredMode = runCatching { CaptureMode.valueOf(saved.lastCaptureMode) }
                 .getOrDefault(CaptureMode.PHOTO)
             val restoredGrid = runCatching { GridOverlayMode.valueOf(saved.gridOverlayMode) }
-                .getOrDefault(GridOverlayMode.THIRDS)
+                .getOrDefault(GridOverlayMode.OFF)
 
             _cameraParams.value = ActiveCameraParameters(
                 selectedLensId = restoredLens?.id,
@@ -256,7 +265,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (camRec != null && camRec.status != PermissionStatus.GRANTED &&
                 !camRec.hasPromptedBefore && !camRec.rationaleDismissedByUser
             ) {
-                requestPermissionContextually(AppPermission.CAMERA, activity)
+                // A camera app needs no extra dialog to explain this one; the screen behind it does.
+                acceptPermissionRationale(AppPermission.CAMERA)
             }
         }
     }
@@ -298,7 +308,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             container.permissionManager.markRationaleAccepted(permission)
             val manifestPerms = container.permissionManager.manifestPermissionsFor(permission)
             if (manifestPerms.isNotEmpty()) {
-                _pendingOsPermissionRequest.tryEmit(permission to manifestPerms)
+                _pendingOsPermissionRequest.send(permission to manifestPerms)
             } else {
                 container.permissionManager.refreshFromOs()
             }
@@ -403,6 +413,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         updateCameraParameters {
             it.copy(
                 filmProfileId = profile.id,
+                filmStrength = if (it.filmStrength > 0f) it.filmStrength else profile.defaultStrength,
                 aspectRatio = CameraFormats.aspectRatioForFilmChange(
                     currentAspectRatio = current.aspectRatio,
                     chosenByUser = current.aspectRatioChosen,
@@ -410,6 +421,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     nextFilmFormat = profile.format
                 )
             )
+        }
+    }
+
+    /** Takes plain photos, until another look is picked. */
+    fun clearLook() = updateCameraParameters { it.copy(filmStrength = 0f) }
+
+    /** Moves along the strip of looks, which starts with "no look". */
+    fun stepLook(delta: Int) {
+        val looks = looks.value
+        val params = _cameraParams.value
+        val current = if (params.filmStrength > 0f) looks.indexOfFirst { it.id == params.filmProfileId } else -1
+        when (val next = (current + 1 + delta).mod(looks.size + 1) - 1) {
+            -1 -> clearLook()
+            else -> selectFilmProfile(looks[next])
         }
     }
 
@@ -442,11 +467,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 // countdown cannot apply stale camera parameters or bind state.
                 val params = _cameraParams.value
                 if (params.captureMode == CaptureMode.VIDEO) {
-                    showBanner("Capture cancelled: switched to video mode")
+                    showBanner("No photo taken: you switched to video")
                     return@launch
                 }
                 if (!cameraController.isBound.value) {
-                    showBanner("Camera is not ready yet")
+                    showBanner("The camera is still starting")
                     return@launch
                 }
 
@@ -464,15 +489,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     location = location
                 )
                 val saved = container.capturePipeline.processAndSaveCapture(frames, params)
-                val profileName = filmProfiles.value.firstOrNull { it.id == saved.filmProfileId }?.name ?: "Film"
-                val wantedRaw = params.captureFormat == CaptureFormat.RAW_DNG ||
-                    params.captureFormat == CaptureFormat.RAW_PLUS_JPEG
-                showBanner(
-                    if (wantedRaw && saved.dngPath == null) "Saved as JPEG only: no RAW file from this camera"
-                    else "Saved $profileName (${saved.width}×${saved.height})"
-                )
+                val wantedRaw = params.captureFormat == CaptureFormat.RAW_PLUS_JPEG
+                // The thumbnail next to the shutter button already shows that a photo was saved.
+                if (wantedRaw && saved.dngPath == null) showBanner("Saved as JPEG only: this camera gave no RAW file")
             } catch (t: Throwable) {
-                showBanner("Capture error: ${t.message ?: "unknown"}")
+                showBanner("That photo didn't save: ${t.message ?: "unknown error"}")
             } finally {
                 _countdownRemainingSec.value = 0
                 _isCapturing.value = false
@@ -502,9 +523,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         cameraController.startVideoRecording(withAudio = micGranted) { uri, err ->
             if (err != null) {
-                showBanner("Video failed: ${err.message}")
+                showBanner("That video didn't save: ${err.message}")
             } else if (uri != null) {
-                showBanner(if (micGranted) "Video saved to Movies/Awwcam" else "Silent video saved (mic off)")
+                showBanner(if (micGranted) "Video saved to your gallery" else "Video saved without sound (microphone is off)")
             }
         }
     }
@@ -549,14 +570,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun saveCustomControlPreset(name: String) {
         viewModelScope.launch {
             container.controlLayoutRepository.saveCustomPreset(container.deviceKey, name)
-            showBanner("Saved control preset '$name'")
+            showBanner("Saved “$name”")
         }
     }
 
     fun restoreDefaultControlLayout() {
         viewModelScope.launch {
             container.controlLayoutRepository.restoreDefault(container.deviceKey)
-            showBanner("Restored default Professional layout")
+            showBanner("Back to the standard tools")
         }
     }
 
@@ -571,26 +592,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun reprocessPhoto(photoId: String, newRecipe: EditRecipe) {
+    fun reprocessPhoto(photoId: String, newRecipe: EditRecipe): Job =
         viewModelScope.launch {
             _isCapturing.value = true
             try {
                 val updated = container.capturePipeline.reprocessPhotoNonDestructively(photoId, newRecipe)
                 if (updated != null) {
-                    showBanner("Updated non-destructive edit")
+                    showBanner("Edit saved")
                 } else {
-                    showBanner("Re-edit needs the preserved original copy")
+                    showBanner("This photo has no original to edit from")
                 }
             } finally {
                 _isCapturing.value = false
             }
         }
-    }
+
+    /** The unedited photo at screen size, or null when there is none to edit from. */
+    suspend fun loadOriginal(photo: PhotoEntity, maxDim: Int): Bitmap? =
+        container.capturePipeline.loadOriginal(photo, maxDim)
+
+    /** What [recipe] would make of [original], without saving anything. */
+    suspend fun previewEdit(original: Bitmap, recipe: EditRecipe, takenAt: Long): Bitmap =
+        container.capturePipeline.render(original, recipe, takenAt)
 
     fun exportPhotoToGallery(photoId: String) {
         viewModelScope.launch {
             val ok = container.capturePipeline.exportPhotoToMediaStore(photoId)
-            showBanner(if (ok) "Exported copy to Pictures/Awwcam" else "Export failed")
+            showBanner(if (ok) "Saved to your gallery" else "Couldn't save it to your gallery")
         }
     }
 
@@ -669,7 +697,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setApiBaseUrl(url: String) {
         viewModelScope.launch {
             container.preferencesRepository.setApiBaseUrl(url)
-            showBanner("Updated sync server URL")
+            showBanner("Backup server changed")
         }
     }
 
@@ -711,7 +739,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     container.apiService.registerDeviceCapabilities(_capabilityReport.value)
                     refreshStorageQuota()
                     SyncScheduler.triggerImmediateSync(awwcamApp)
-                    showBanner("Account created & device registered")
+                    showBanner("Account created")
                 }
                 is ApiResponse.Error -> _authError.value = res.message
             }
@@ -725,14 +753,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             container.apiService.logout()
             _quota.value = null
             _authBusy.value = false
-            showBanner("Signed out (local photos kept safely)")
+            showBanner("Signed out. Your photos are still on this phone.")
         }
     }
 
     fun triggerSyncNow() {
         viewModelScope.launch {
             if (!container.authTokenStore.isAuthenticated) {
-                showBanner("Sign in optionally in Settings to sync to cloud")
+                showBanner("Sign in first to back up your photos")
                 return@launch
             }
             photos.value.filter { it.syncStatus == SyncStatus.LOCAL || it.syncStatus == SyncStatus.FAILED }
@@ -744,7 +772,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     SyncScheduler.enqueuePhotoOperation(awwcamApp, container.database.syncQueueDao(), it.id, operation)
                 }
             SyncScheduler.triggerImmediateSync(awwcamApp)
-            showBanner("Background sync scheduled")
+            showBanner("Backing up your photos")
         }
     }
 

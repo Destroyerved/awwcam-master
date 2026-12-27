@@ -9,29 +9,29 @@ enum class AppPermission(
     val deniedGuidance: String
 ) {
     CAMERA(
-        title = "Camera Access",
-        rationale = "Awwcam needs camera access to preview live film profiles and capture photos or videos on your device.",
-        deniedGuidance = "Camera access was declined. You can still browse your Gallery and Settings, or enable Camera in App Settings."
+        title = "Camera",
+        rationale = "Awwcam needs your camera to take photos and videos. They stay on your phone.",
+        deniedGuidance = "Without the camera Awwcam can only show the photos you already took. You can turn it on in the phone's settings."
     ),
     MICROPHONE(
-        title = "Microphone Access",
-        rationale = "Allow microphone access to record audio with your video clips. Video can also be recorded silently without it.",
-        deniedGuidance = "Microphone access is off. Video recording will proceed silently unless you enable Microphone in App Settings."
+        title = "Microphone",
+        rationale = "Records sound with your videos. Without it, videos are silent.",
+        deniedGuidance = "Your videos are recorded without sound until you turn on the microphone in the phone's settings."
     ),
     LOCATION(
-        title = "Photo Geotagging",
-        rationale = "Allow precise location only to embed GPS coordinates into local photos when Geotagging is enabled. Location is stripped on cloud upload by default.",
-        deniedGuidance = "Location permission is off. Photos will be saved without GPS coordinates. Enable in App Settings anytime."
+        title = "Location",
+        rationale = "Saves in each photo where it was taken. It is left out of backups unless you change that.",
+        deniedGuidance = "Your photos are saved without the place. You can turn on location in the phone's settings."
     ),
     NOTIFICATIONS(
-        title = "Sync Notifications",
-        rationale = "Allow notifications for cloud upload progress and background sync completion alerts.",
-        deniedGuidance = "Notifications are disabled. Photos still sync quietly in the background without alerts."
+        title = "Notifications",
+        rationale = "Tells you how the backup to your own server is going.",
+        deniedGuidance = "Backups still run, just without telling you."
     ),
     STORAGE(
-        title = "Storage Access (Android 8–9)",
-        rationale = "Android 8 and 9 require storage access to save photos in Pictures/Awwcam and videos in Movies/Awwcam. Android 10 and newer do not need this permission.",
-        deniedGuidance = "Storage access is off. Captures stay in the app's private gallery; enable Storage in App Settings to also export them to Pictures and Movies."
+        title = "Storage",
+        rationale = "This version of Android needs it to put your photos and videos in the phone's gallery.",
+        deniedGuidance = "Your photos stay inside Awwcam until you turn on storage in the phone's settings."
     )
 }
 
