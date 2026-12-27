@@ -30,6 +30,7 @@ import { zoomFromPinch, formatZoom } from '../../camera/zoom';
 import { canTapToFocus, focusAt, screenToCameraPoint } from '../../camera/focus';
 import { LiveFrameOverlay } from './LiveFrameOverlay';
 import { ViewfinderGuidesOverlay } from './ViewfinderGuidesOverlay';
+import { useViewfinderLayout } from '../../hooks/useViewfinderLayout';
 
 export interface CameraViewportProps {
   stream: MediaStream | null;
@@ -60,6 +61,11 @@ export const CameraViewport = forwardRef<CameraViewHandle, CameraViewportProps>(
 
     useImperativeHandle(ref, () => localRef.current!, []);
     useImperativeHandle(videoRef, () => localRef.current!, []);
+
+    // The video element exists from the first render on, but refs are only set after it.
+    const [videoElement, setVideoElement] = useState<HTMLVideoElement | null>(null);
+    useEffect(() => setVideoElement(localRef.current?.getVideoElement?.() ?? null), []);
+    const feed = useViewfinderLayout(videoElement)?.feed;
 
     useEffect(() => {
       return () => {
@@ -157,6 +163,10 @@ export const CameraViewport = forwardRef<CameraViewHandle, CameraViewportProps>(
       if (rect.width <= 0 || rect.height <= 0) return;
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
+      const shown = feed ?? { left: 0, top: 0, width: rect.width, height: rect.height };
+      const feedX = x - shown.left;
+      const feedY = y - shown.top;
+      if (feedX < 0 || feedY < 0 || feedX > shown.width || feedY > shown.height) return;
 
       const track = stream?.getVideoTracks?.()[0];
       const trackCaps = inspectTrackCapabilities(track);
@@ -171,8 +181,8 @@ export const CameraViewport = forwardRef<CameraViewHandle, CameraViewportProps>(
       const videoEl = localRef.current?.getVideoElement?.();
       const renderer = localRef.current?.getRenderer?.() as { getDigitalZoom?: () => number } | null;
       const point = screenToCameraPoint(
-        { x, y },
-        { width: rect.width, height: rect.height },
+        { x: feedX, y: feedY },
+        { width: shown.width, height: shown.height },
         {
           width: videoEl?.videoWidth || rect.width,
           height: videoEl?.videoHeight || rect.height,
@@ -217,24 +227,19 @@ export const CameraViewport = forwardRef<CameraViewHandle, CameraViewportProps>(
           stream={stream}
           facingMode={facingMode}
           paused={false}
+          feedBox={feed}
           className="w-full h-full"
         />
-        <FramingGuide videoElement={localRef.current?.getVideoElement?.()} />
-        {aspectRatio === 'original' && (
+        <FramingGuide videoElement={videoElement} />
+        {aspectRatio === 'original' && feed && (
           <>
-            <LiveFrameOverlay
-              frameBounds={{
-                left: 0,
-                top: 0,
-                width: typeof window !== 'undefined' ? window.innerWidth : 1920,
-                height: typeof window !== 'undefined' ? window.innerHeight : 1080,
-              }}
-            />
-            <ViewfinderGuidesOverlay />
+            <LiveFrameOverlay frameBounds={feed} />
+            <ViewfinderGuidesOverlay frameBounds={feed} />
+            {/* Every other format shows the date imprint inside its frame */}
+            <CameraDateStamp />
           </>
         )}
         <CountdownOverlay />
-        <CameraDateStamp />
 
         {/* Tap-to-focus / metering reticle */}
         {focusReticle && (

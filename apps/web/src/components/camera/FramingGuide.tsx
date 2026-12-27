@@ -1,8 +1,7 @@
-import { type FC, useMemo, useEffect, useState } from 'react';
+import { type FC, useMemo } from 'react';
 import { useCaptureStore } from '../../stores/captureStore';
-import { useCameraStore } from '../../stores/cameraStore';
-import { computeFrameGeometry } from '../../capture/frameGeometry';
 import { getFormatPreset } from '../../capture/formatPresets';
+import { useViewfinderLayout } from '../../hooks/useViewfinderLayout';
 import { LiveFrameOverlay } from './LiveFrameOverlay';
 import { ViewfinderGuidesOverlay } from './ViewfinderGuidesOverlay';
 import { CameraDateStamp } from './CameraDateStamp';
@@ -14,44 +13,7 @@ export interface FramingGuideProps {
 
 export const FramingGuide: FC<FramingGuideProps> = ({ className = '', videoElement }) => {
   const { aspectRatio, customDimensions } = useCaptureStore();
-  const { trackResolution } = useCameraStore();
-
-  const [windowDimensions, setWindowDimensions] = useState({
-    width: typeof window !== 'undefined' ? window.innerWidth : 1920,
-    height: typeof window !== 'undefined' ? window.innerHeight : 1080,
-  });
-
-  useEffect(() => {
-    const handleResize = () => {
-      setWindowDimensions({
-        width: window.innerWidth,
-        height: window.innerHeight,
-      });
-    };
-    window.addEventListener('resize', handleResize);
-    window.addEventListener('orientationchange', handleResize);
-    return () => {
-      window.removeEventListener('resize', handleResize);
-      window.removeEventListener('orientationchange', handleResize);
-    };
-  }, []);
-
-  // Compute video dimensions (from element, trackResolution, or fallback 1920x1080)
-  const videoDims = useMemo(() => {
-    if (videoElement && videoElement.videoWidth > 0 && videoElement.videoHeight > 0) {
-      return { width: videoElement.videoWidth, height: videoElement.videoHeight };
-    }
-    if (trackResolution && trackResolution.width > 0 && trackResolution.height > 0) {
-      return trackResolution;
-    }
-    return { width: 1920, height: 1080 };
-  }, [videoElement, trackResolution]);
-
-  // Compute framing box in screen coordinates
-  const frameGeometry = useMemo(
-    () => computeFrameGeometry(windowDimensions, videoDims, aspectRatio, customDimensions),
-    [windowDimensions, videoDims, aspectRatio, customDimensions]
-  );
+  const frameGeometry = useViewfinderLayout(videoElement)?.frame;
 
   // Format label badge text
   const preset = getFormatPreset(aspectRatio);

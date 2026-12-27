@@ -1,6 +1,7 @@
 import { useEffect, useRef, useCallback, useState, forwardRef, useImperativeHandle } from 'react';
 import type { ToneParameters } from '../../rendering/WebGL2Renderer';
 import { CameraFacingMode } from '../../types/camera';
+import type { Box } from '../../capture/frameGeometry';
 import { WebGL2Renderer } from '../../rendering/WebGL2Renderer';
 import { Canvas2DFallback } from '../../rendering/Canvas2DFallback';
 import { useFilterStore } from '../../stores/filterStore';
@@ -31,6 +32,8 @@ interface CameraViewProps {
   facingMode?: CameraFacingMode;
   className?: string;
   paused?: boolean;
+  /** Where to draw the feed, in screen pixels. Without it the feed fills the screen */
+  feedBox?: Box;
   onVideoReady?: (video: HTMLVideoElement) => void;
   onRendererType?: (type: 'webgl2' | 'canvas2d') => void;
 }
@@ -54,6 +57,7 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       facingMode = 'environment',
       className = '',
       paused = false,
+      feedBox,
       onVideoReady,
       onRendererType,
     },
@@ -520,9 +524,7 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
         className={`camera-viewport-fullscreen select-none pointer-events-none ${className}`}
         style={{
           position: 'fixed',
-          inset: 0,
-          width: '100%',
-          height: '100dvh',
+          ...(feedBox ? { inset: 'auto', ...feedBox } : { inset: 0, width: '100%', height: '100dvh' }),
           backgroundColor: '#0A0A0A',
         }}
         data-testid="camera-view-container"
@@ -566,8 +568,8 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
 
         {/*
           Active WebGL2 / 2D Canvas Viewport.
-          Genuine fullscreen coverage: fills viewport edge-to-edge with object-cover,
-          mirrored on front-facing camera, without stretching or black letterbox/pillarbox margins.
+          Fills its container edge-to-edge with object-cover, mirrored on front-facing camera and
+          never stretched. The container is the whole screen unless the picture would not fit on it.
         */}
         <canvas
           ref={canvasRef}
