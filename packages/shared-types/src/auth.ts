@@ -53,14 +53,14 @@ export const DeviceRegistrationSchema = z.object({
   model: z.string().trim().max(120).optional(),
   osVersion: z.string().trim().max(64).optional(),
   appVersion: z.string().trim().max(32).optional(),
-  capabilitiesJson: z.record(z.unknown()).optional(),
+  capabilitiesJson: z.record(z.string(), z.unknown()).optional(),
 });
 export type DeviceRegistration = z.infer<typeof DeviceRegistrationSchema>;
 
 export const DeviceUpdateSchema = z.object({
   deviceName: z.string().trim().min(1).max(100).optional(),
   appVersion: z.string().trim().max(32).optional(),
-  capabilitiesJson: z.record(z.unknown()).optional(),
+  capabilitiesJson: z.record(z.string(), z.unknown()).optional(),
 });
 export type DeviceUpdate = z.infer<typeof DeviceUpdateSchema>;
 
@@ -72,7 +72,7 @@ export const DeviceRecordSchema = z.object({
   model: z.string().nullable().optional(),
   osVersion: z.string().nullable().optional(),
   appVersion: z.string().nullable().optional(),
-  capabilitiesJson: z.record(z.unknown()).nullable().optional(),
+  capabilitiesJson: z.record(z.string(), z.unknown()).nullable().optional(),
   lastSeenAt: z.number().int(),
   revokedAt: z.number().int().nullable().optional(),
   createdAt: z.number().int(),

@@ -58,7 +58,7 @@ export const customFilmProfileCreateSchema = z
       .optional(),
     name: z.string().trim().min(1).max(64),
     category: FilmCategorySchema.default('experimental'),
-    definition: z.record(z.unknown()).optional(),
+    definition: z.record(z.string(), z.unknown()).optional(),
   })
   .passthrough()
   .transform((data) => {
@@ -76,7 +76,7 @@ export const customFilmProfileUpdateSchema = z
     baseVersion: z.number().int().positive().optional(),
     name: z.string().trim().min(1).max(64).optional(),
     category: FilmCategorySchema.optional(),
-    definition: z.record(z.unknown()).optional(),
+    definition: z.record(z.string(), z.unknown()).optional(),
   })
   .passthrough()
   .transform((data) => {

@@ -81,7 +81,7 @@ export const createPhotoBodySchema = z.object({
   look: z.string().max(64).optional(),
   palette: z.string().max(64).optional(),
   mirrorSelfie: z.preprocess(optionalBoolPreprocess, z.boolean().optional()),
-  adjustments: z.preprocess(jsonFieldPreprocess, z.record(z.unknown()).optional()),
+  adjustments: z.preprocess(jsonFieldPreprocess, z.record(z.string(), z.unknown()).optional()),
 });
 
 export const listPhotosQuerySchema = z.object({

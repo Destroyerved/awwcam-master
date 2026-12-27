@@ -63,7 +63,7 @@ const envSchema = rawEnvSchema.superRefine((val, ctx) => {
   if (val.NODE_ENV === 'production') {
     if (secret.length < 32) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['JWT_SECRET'],
         message: 'JWT_SECRET is required in production and must be at least 32 characters.',
       });
@@ -86,7 +86,7 @@ export function getEnv(overrideEnv?: Record<string, string | undefined>): EnvCon
   const parsed = envSchema.safeParse(raw);
 
   if (!parsed.success) {
-    console.error('❌ Invalid environment configuration:', parsed.error.format());
+    console.error('❌ Invalid environment configuration:', z.treeifyError(parsed.error));
     throw new Error(`Invalid environment configuration: ${parsed.error.message}`);
   }
 
