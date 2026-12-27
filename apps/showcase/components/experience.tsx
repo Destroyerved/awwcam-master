@@ -1,5 +1,6 @@
 'use client';
 
+import type Lenis from 'lenis';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { lookById, lookTitle } from '@/lib/film/looks';
 import { LINKS, REPO } from '@/lib/links';
@@ -214,6 +215,35 @@ export function Experience({ version }: { version: string | null }) {
       stage.current = null;
     };
   }, [pickLook]);
+
+  // The wheel of a mouse moves in steps, so the page glides from one to the next. Fingers already scroll smoothly.
+  const glide = useRef<Lenis>(null);
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse)').matches) return;
+    let gone = false;
+    void import('lenis').then(({ default: Glide }) => {
+      if (!gone) glide.current = new Glide({ autoRaf: true, lerp: 0.13 });
+    });
+    return () => {
+      gone = true;
+      glide.current?.destroy();
+      glide.current = null;
+    };
+  }, []);
+
+  // A link to another part of the page is a flash and you're there, instead of a race through everything in between
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || !(event.target as HTMLElement).closest?.('a[href^="#"]')) return;
+      setFlashes((n) => n + 1);
+      glide.current?.stop();
+      glide.current?.start();
+      // The browser has jumped by then
+      requestAnimationFrame(() => stage.current?.land());
+    };
+    document.addEventListener('click', onClick);
+    return () => document.removeEventListener('click', onClick);
+  }, []);
 
   // Arrow keys change the look, like a swipe in the app
   const arrows = useRef<(by: 1 | -1) => void>(() => {});

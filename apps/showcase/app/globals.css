@@ -16,7 +16,7 @@
 :root[data-tone='dark'] { --fg: var(--paper); }
 
 * { box-sizing: border-box; margin: 0; }
-html { scroll-behavior: smooth; background: #ffadc9; -webkit-text-size-adjust: 100%; }
+html { background: #ffadc9; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 body { font: 500 1.125rem/1.5 var(--font-sans), system-ui, sans-serif; color: var(--fg); overflow-x: clip; }
 img, svg, canvas { display: block; }
 h1, h2, h3 { font-family: var(--font-display), system-ui, sans-serif; font-weight: 800; letter-spacing: -0.025em; text-wrap: balance; }
@@ -351,7 +351,6 @@ footer { display: grid; gap: 4px; padding: 70px var(--edge) 0; font-size: 1rem; 
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; }
   .page-flash, .flash { display: none; }
 }

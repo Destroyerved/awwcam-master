@@ -51,7 +51,7 @@ export function Dock({ look, hidden, left, prints, tray, onLook, onShoot }: Prop
         </span>
       </a>
 
-      <div id="all-looks" className="all-looks" popover="auto" ref={panel}>
+      <div id="all-looks" className="all-looks" popover="auto" ref={panel} data-lenis-prevent>
         <fieldset>
           <legend>Pick a look for this page</legend>
           <div className="look-grid">
