@@ -287,7 +287,7 @@ export function Experience({ version }: { version: string | null }) {
               <p>The look is already on the screen while you shoot, so there&apos;s nothing to fix later.</p>
             </div>
             <div className="tour-look" key={look.id}>
-              <h3>{lookTitle(look)}</h3>
+              <h3><span>{lookTitle(look)}</span></h3>
               <p>{look.description}</p>
             </div>
             <p className="tour-hint">Hold the picture to see it without the look</p>
