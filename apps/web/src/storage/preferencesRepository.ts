@@ -2,6 +2,7 @@ import { getDB } from './db';
 import { AspectRatio, OutputResolution } from '../types/capture';
 import type { GuideId } from '../types/frame';
 import { CustomPaletteValues } from '../types/filter';
+import { getFormatPreset } from '../capture/formatPresets';
 import { DEFAULT_FILTER_ID } from '../filters/registry';
 import {
   DEFAULT_TINT_ID,
@@ -129,7 +130,9 @@ export const preferencesRepository = {
           };
         } else if (
           rec.key === 'aspectRatio' &&
-          (rec.value === '1:1' || rec.value === '4:3' || rec.value === '3:2' || rec.value === '16:9')
+          typeof rec.value === 'string' &&
+          rec.value !== 'custom' &&
+          getFormatPreset(rec.value)
         ) {
           result.aspectRatio = rec.value;
         } else if (rec.key === 'sound' && typeof rec.value === 'boolean') {

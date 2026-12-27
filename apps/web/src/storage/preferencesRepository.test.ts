@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { FORMAT_PRESETS } from '../capture/formatPresets';
 import { preferencesRepository, DEFAULT_PREFERENCES } from './preferencesRepository';
 import { getDB, closeDB } from './db';
 
@@ -177,5 +178,12 @@ describe('preferencesRepository', () => {
       terminalTheme: 'cyan',
       terminalAccent: 'cyan',
     });
+  });
+
+  it('remembers every format you can pick', async () => {
+    for (const { id } of FORMAT_PRESETS.filter((preset) => preset.id !== 'custom')) {
+      await preferencesRepository.savePreference('aspectRatio', id);
+      expect((await preferencesRepository.getPreferences()).aspectRatio, id).toBe(id);
+    }
   });
 });

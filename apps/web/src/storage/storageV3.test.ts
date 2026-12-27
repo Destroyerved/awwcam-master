@@ -108,7 +108,7 @@ describe('IndexedDB v3 Storage (Albums, Custom Profiles, Edit Recipes, Favorites
     await customProfileRepository.saveCustomProfile(custom);
     const list = await customProfileRepository.listCustomProfiles();
     expect(list).toHaveLength(1);
-    expect(list[0].name).toBe('POCKET WARM BLOOM');
+    expect(list[0].name).toBe('Pocket Warm Bloom');
     expect(list[0].bloom?.strength).toBe(0.35);
   });
 });
