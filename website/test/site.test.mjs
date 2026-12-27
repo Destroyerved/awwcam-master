@@ -9,6 +9,8 @@ const dist = path.join(root, 'website/dist');
 const read = (file) => fs.readFileSync(path.join(dist, file), 'utf8');
 const PAGES = ['index.html', 'guide.html', '404.html'];
 const REPO = 'https://github.com/Destroyerved/awwcam-master';
+// Where the site was built for, such as /awwcam-master/ on GitHub Pages
+const BASE = read('404.html').match(/<base href="([^"]+)"/)[1];
 
 const attributes = (html, name) => [...html.matchAll(new RegExp(`\\s${name}="([^"]*)"`, 'g'))].map((match) => match[1]);
 const tags = (html, name) => html.match(new RegExp(`<${name}\\b[^>]*>`, 'g')) ?? [];
@@ -19,7 +21,8 @@ test('every link and picture on the site leads somewhere', () => {
     for (const address of [...attributes(html, 'href'), ...attributes(html, 'src')]) {
       if (/^https?:/.test(address)) continue;
       const [file, anchor] = address.replaceAll('&amp;', '&').split('#');
-      const name = file.split('?')[0].replace(/^\//, '');
+      const pathOnly = file.split('?')[0];
+      const name = pathOnly.startsWith(BASE) ? pathOnly.slice(BASE.length) : pathOnly;
       const target = path.join(dist, name === '' || name.endsWith('/') ? `${name}index.html` : name);
       assert.ok(fs.existsSync(target), `${page}: ${address} does not exist`);
       if (anchor) {

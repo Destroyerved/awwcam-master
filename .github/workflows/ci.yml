@@ -33,6 +33,8 @@ jobs:
       - run: npm run test:packages
       - run: npm run test:web
       - name: Build the website with the web app
+        env:
+          SITE_BASE: /${{ github.event.repository.name }}/
         run: npm run build:site
       - run: npm run test:site
 
