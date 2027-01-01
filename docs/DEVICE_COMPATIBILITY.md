@@ -61,18 +61,18 @@ Because automated tests run on headless Node/JVM/jsdom environments, the followi
 
 ### Automated Android Device Tests
 
-`CameraScreenDeviceTest` and `FullSizeMergeDeviceTest` drive the real camera screen on a connected phone or an emulator: pinch zoom, sideways photos and videos, RAW, the film look in video, lens fallback, and full-size Night/HDR merges. Tests a device cannot run are skipped. They are not part of CI.
+`CameraScreenDeviceTest` and `FullSizeMergeDeviceTest` drive the real camera screen on a connected phone or an emulator: pinch zoom, sideways photos and videos, RAW, the film look in video, lens fallback, and full-size Night/HDR merges. `EveryButtonDeviceTest` presses every button on every screen and lists those that do nothing. `SamplePicturesDeviceTest` develops one scene with every look and camera. Tests a device cannot run are skipped. They are not part of CI.
 
 ```bash
 cd apps/android-native
-./gradlew :app:connectedDebugAndroidTest
+./gradlew :app:connectedDebugAndroidTest -PfastDeviceTests
 ```
 
 An emulator needs `-camera-back virtualscene -camera-front emulated`, and `-gpu host` to finish in a reasonable time. It has no flash or real optics, so the checklist below still needs a phone.
 
 ### Native Android Physical Devices (Target: Pixel `LEVEL_3`, Samsung Galaxy Multi-Cam, Mid-Range `LIMITED`/`LEGACY`)
 - [ ] Install signed `app-release.apk` (`adb install`) and verify cold start lands on live GLES3 viewfinder `< 1.5s` without forced login.
-- [ ] Verify all 18 film profiles render live at smooth frame rate without green/black frame artifacts or OES orientation inversion in portrait, landscape-left, landscape-right, and 180°.
+- [ ] Verify all film profiles and cameras render live at smooth frame rate without green/black frame artifacts or OES orientation inversion in portrait, landscape-left, landscape-right, and 180°.
 - [ ] Verify physical multi-lens switching (`0.5x` Ultra-Wide, `1x` Wide, `2x/3x/5x` Telephoto) and confirm `OPT` vs `DIG` badge accuracy.
 - [ ] Test manual `ISO`, `Shutter Speed`, `Manual Focus` (+ Focus Peaking cyan overlay), and `Kelvin WB` on `FULL`/`LEVEL_3` device; verify unsupported controls show `AUTO`/lock on `LEGACY`/`LIMITED` device.
 - [ ] Capture `RAW + JPEG` on a `CAPABILITY_RAW` device and verify the generated `.dng` opens cleanly in Adobe Lightroom / Snapseed with valid `DngCreator` metadata and orientation.

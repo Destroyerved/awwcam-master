@@ -13,6 +13,7 @@ The native Android client (`app.awwcam.nativecamera`) is a standalone **Kotlin +
 | **Live GPU Viewfinder** | `GLSurfaceView` (`GLES30` + `GL_OES_EGL_image_external_essl3`) rendering 3-pass film shader live | `LiveFilmPreviewView.kt`, `FilmOesRenderer.kt`, `FilmShaderProgram.kt`, `ViewfinderGeometry.kt` |
 | **Film Look in Video** | CameraX `CameraEffect` that grades every recorded frame on the GPU before it reaches the encoder | `FilmVideoEffect.kt`, `FilmOesRenderer.kt` |
 | **Still Capture & Computational Imaging** | MFNR burst alignment, Mertens HDR fusion, H/S recovery, Camera2 `RAW_SENSOR` + `DngCreator` | `CapturePipeline.kt`, `MultiFrameProcessor.kt`, `DngCaptureSupport.kt`, `FilmEglRenderer.kt` |
+| **Cameras and Prints** | 30 cameras and eight extra looks from `cameras.json`, real pixel counts, prints and the date stamp | `FilmProfileModels.kt`, `FilmDetail.kt`, `PrintFrame.kt`, `DateStamp.kt`, `CameraPickerSheet.kt` |
 | **Configurable Pro Controls** | 31 controls across 8 categories, 5 built-in presets + custom presets, hardware capability gating | `ControlLayoutModels.kt`, `ProControlResolver.kt`, `ControlLayoutRepository.kt`, `CameraOptionsSheet.kt`, `ControlLayoutEditorScreen.kt` |
 | **Local Persistence & Gallery** | Room (`AwwcamDatabase` v1), DataStore Preferences, `MediaStoreRepository` (`Pictures/Awwcam`, `Movies/Awwcam`), `FileProvider` | `AwwcamDatabase.kt`, `AwwcamEntities.kt`, `MediaStoreRepository.kt`, `GalleryScreen.kt`, `PhotoScreen.kt`, `PhotoEditor.kt` |
 | **Optional Cloud Sync** | Android Keystore AES-256-GCM token encryption (`AuthTokenStore`), OkHttp single-flight JWT refresh, WorkManager queue | `AuthTokenStore.kt`, `AwwcamApiService.kt`, `PhotoSyncWorker.kt` |
@@ -44,20 +45,42 @@ The native Android client (`app.awwcam.nativecamera`) is a standalone **Kotlin +
 | **Viewfinder** | Double Tap | Flip front ↔ rear camera (`flipFrontBackCamera()`) | `detectTapGestures` (`onDoubleTap`) |
 | **Viewfinder** | Pinch | Smooth optical/digital zoom clamped to `lens.zoomRatioRange` | A second finger always means pinch; the gesture can no longer change the look |
 | **Viewfinder** | Vertical Drag (when focus reticle active) | Adjust EV compensation index step-by-step | One finger, mostly vertical, and `focusTapNorm != null` |
-| **Viewfinder** | Horizontal Swipe | Next or previous look | One finger, mostly horizontal; ignored while recording |
-| **Shutter Button** | Tap | Single capture (or start/stop video in `VIDEO` mode) | `detectTapGestures` (`onTap`) |
-| **Shutter Button** | Long Press | 4-frame burst MFNR capture (still modes) or toggle recording (`VIDEO` mode) | `detectTapGestures` (`onLongPress`) |
+| **Viewfinder** | Horizontal Swipe | Next or previous look, or the next camera when one is in use | One finger, mostly horizontal; ignored while recording |
+| **Shutter Button** | Tap | Single capture (or start/stop video in `VIDEO` mode), or cancel a running countdown | `detectTapGestures` (`onTap`) |
+| **Shutter Button** | Long Press | Four separate photos in a row (still modes) or toggle recording (`VIDEO` mode) | `detectTapGestures` (`onLongPress`) |
 
 ### Picture Format on Screen
 
 - The viewfinder always shows the whole picture in the shape it will be saved in, between the top bar and the capture controls (`ViewfinderGeometry.fit`). Tall formats such as 16:9 get side margins instead of running under the controls.
-- The format button in the top bar offers 4:3, 3:2, 16:9, 1:1 and 4:5. **More** opens every other format. The button is off while a clip is recording.
+- The shape button in the top bar offers 4:3, 3:2, 1:1, 16:9 and IMAX 1.43 with one tap each. **More** opens a list with every format, each drawn in its own shape (`ShapeSheet.kt`). The button is off while a clip is recording.
 - Photos and videos remember their own format. Videos are cut to it by the CameraX `ViewPort`, photos after capture.
 - A film brings its own format until one is picked by hand. From then on the picked format stays when the film changes.
+- A camera always brings its own format, and so does a camcorder for videos. Choosing a look instead of a camera gives back the format from before.
 
 ---
 
-## 4. Expert RAW Configurable Control Architecture
+## 4. Cameras
+
+A camera is a film profile with a `camera` block (year, kind, print, color of the date) and a `digital` block for what its sensor or tape did wrong. `packages/film-profiles/art/cameras.mjs` holds them in short form and writes `packages/film-profiles/data/cameras.json`; `scripts/sync-shared-assets.mjs` copies it into the app.
+
+- **Real pixels.** `detail` is how many pixels the short side of the picture has while it is graded (`FilmDetail.gradeSize`). Noise, soft edges and JPEG blocks are as large as these pixels, in the viewfinder and in the photo. The photo is then saved with a short side of at least 1600 pixels, or as many as the phone took.
+- **Steps in the shader.** Colored noise and JPEG blocks belong to pass 1. Running colors, streaks below lamps, scan lines and flicker belong to pass 3.
+- **Prints.** `PrintFrame` adds the white paper after grading, and the viewfinder shows the same paper (`PrintOverlays.kt`).
+- **Names.** Names and models of real cameras belong to their makers. Ours have their own, and `tests/cameras.test.ts` looks for the names of makers.
+
+### New pictures after a change
+
+```bash
+node packages/film-profiles/art/cameras.mjs          # the recipes
+node packages/film-profiles/art/render.mjs           # the models, needs Chrome, and npm ci in apps/showcase
+node scripts/sync-shared-assets.mjs                  # into the app
+```
+
+`SamplePicturesDeviceTest` develops one scene with every look and camera, on a phone or an emulator, and leaves the results in `Android/data/app.awwcam.nativecamera.debug/files/samples`. Turned into WebP files, they are `pictures/looks` and `pictures/shots` in `packages/film-profiles`.
+
+---
+
+## 5. Expert RAW Configurable Control Architecture
 
 Defined in `ControlLayoutModels.kt` and `ProControlResolver.kt`:
 
@@ -78,7 +101,7 @@ Defined in `ControlLayoutModels.kt` and `ProControlResolver.kt`:
 
 ---
 
-## 5. Computational Photography Pipeline
+## 6. Computational Photography Pipeline
 
 Implemented across `CameraSessionController.kt`, `MultiFrameProcessor.kt`, `DngCaptureSupport.kt`, and `CapturePipeline.kt`:
 
@@ -108,7 +131,7 @@ The screen is locked to portrait. `OrientationSensor` follows how the phone is h
 
 ---
 
-## 6. OpenGL ES 3.0 Shared Film Shaders
+## 7. OpenGL ES 3.0 Shared Film Shaders
 
 `FilmShaderProgram.kt`, `LiveFilmPreviewView.kt`, and `FilmEglRenderer.kt` load `app/src/main/assets/film_profiles.json` (synced from `packages/film-profiles/data/profiles.json`) and execute the exact 3-pass GLSL ES 3.00 pipeline matching WebGL2/WebGPU and `@awwcam/image-reference-tests`:
 
