@@ -39,7 +39,7 @@ val FilmProfile.displayName: String
         else word.split('-').joinToString("-") { it.lowercase().replaceFirstChar(Char::uppercase) }
     }
 
-private val ABBREVIATIONS = setOf("CCD", "JPEG")
+private val ABBREVIATIONS = setOf("CCD", "JPEG", "DSLR", "DV")
 
 fun lookCategoryLabel(category: String): String = when (category) {
     "retro" -> "Retro CCD"

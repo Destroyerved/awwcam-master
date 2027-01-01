@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +70,7 @@ import app.awwcam.nativecamera.imaging.DateStampRecipe
 import app.awwcam.nativecamera.imaging.EditRecipe
 import app.awwcam.nativecamera.imaging.EditRecipeSerializer
 import app.awwcam.nativecamera.imaging.FilmProfile
+import app.awwcam.nativecamera.imaging.PrintFrame
 import app.awwcam.nativecamera.ui.MainViewModel
 import app.awwcam.nativecamera.ui.components.AwwcamChip
 import app.awwcam.nativecamera.ui.components.GlassIconButton
@@ -77,15 +79,14 @@ import app.awwcam.nativecamera.ui.components.LookPicture
 import app.awwcam.nativecamera.ui.components.NO_LOOK_PICTURE
 import app.awwcam.nativecamera.ui.components.PhotoPicture
 import app.awwcam.nativecamera.ui.components.PrimaryButton
-import app.awwcam.nativecamera.ui.components.SwitchRow
+import app.awwcam.nativecamera.ui.components.ProfilePicture
 import app.awwcam.nativecamera.ui.components.displayName
-import app.awwcam.nativecamera.ui.components.pictureId
 import app.awwcam.nativecamera.ui.theme.DesignTokens
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 
-private enum class EditTab(val label: String) { LOOK("Look"), LIGHT("Light"), TEXTURE("Texture") }
+private enum class EditTab(val label: String) { LOOK("Looks"), CAMERA("Cameras"), LIGHT("Light"), TEXTURE("Texture") }
 
 private const val PREVIEW_SIZE = 1080
 private const val TILE_SIZE = 180
@@ -97,6 +98,7 @@ private const val TILE_SIZE = 180
 @Composable
 internal fun PhotoEditor(photo: PhotoEntity, viewModel: MainViewModel, onClose: () -> Unit) {
     val looks by viewModel.looks.collectAsState()
+    val cameras by viewModel.cameras.collectAsState()
     val isBusy by viewModel.isCapturing.collectAsState()
     val scope = rememberCoroutineScope()
 
@@ -105,7 +107,9 @@ internal fun PhotoEditor(photo: PhotoEntity, viewModel: MainViewModel, onClose: 
     var original by remember(photo.id) { mutableStateOf<Bitmap?>(null) }
     var preview by remember(photo.id) { mutableStateOf<ImageBitmap?>(null) }
     val tiles = remember(photo.id) { mutableStateMapOf<String, ImageBitmap>() }
-    var tab by remember { mutableStateOf(EditTab.LOOK) }
+    var tab by remember {
+        mutableStateOf(if (viewModel.cameras.value.any { it.id == saved.filmProfileId }) EditTab.CAMERA else EditTab.LOOK)
+    }
     var comparing by remember { mutableStateOf(false) }
     var askDiscard by remember { mutableStateOf(false) }
 
@@ -113,14 +117,23 @@ internal fun PhotoEditor(photo: PhotoEntity, viewModel: MainViewModel, onClose: 
         val source = viewModel.loadOriginal(photo, PREVIEW_SIZE) ?: return@LaunchedEffect
         original = source
         // Skips the steps in between when the finger moves faster than a preview takes.
-        snapshotFlow { recipe }.conflate().collect { wanted ->
+        // Next to the original, the picture has to have the same size, so the paper comes off.
+        snapshotFlow { if (comparing) recipe.copy(frameStyle = PrintFrame.NONE) else recipe }.conflate().collect { wanted ->
             preview = viewModel.previewEdit(source, wanted, photo.captureTimestamp).asImageBitmap()
         }
     }
-    LaunchedEffect(photo.id) {
+    // Only the row that is looked at is developed, as there are many.
+    val tileRow = when (tab) {
+        EditTab.LOOK -> looks
+        EditTab.CAMERA -> cameras
+        else -> emptyList()
+    }
+    LaunchedEffect(photo.id, tab) {
+        val missing = tileRow.filter { it.id !in tiles }
+        if (missing.isEmpty()) return@LaunchedEffect
         val source = viewModel.loadOriginal(photo, TILE_SIZE) ?: return@LaunchedEffect
         tiles[NO_LOOK_PICTURE] = source.asImageBitmap()
-        viewModel.looks.value.forEach { look ->
+        missing.forEach { look ->
             val plain = EditRecipe(filmProfileId = look.id, filmStrength = look.defaultStrength)
             tiles[look.id] = viewModel.previewEdit(source, plain, photo.captureTimestamp).asImageBitmap()
         }
@@ -189,7 +202,8 @@ internal fun PhotoEditor(photo: PhotoEntity, viewModel: MainViewModel, onClose: 
         // As tall as its tallest tab, so the picture keeps its size when switching.
         Box(Modifier.fillMaxWidth().height(232.dp).padding(bottom = 10.dp)) {
             when (tab) {
-                EditTab.LOOK -> LookTab(looks, tiles, recipe, onChange = { recipe = it })
+                EditTab.LOOK -> key(tab) { LookTab("No look", looks, tiles, recipe, onChange = { recipe = it }) }
+                EditTab.CAMERA -> key(tab) { LookTab("No camera", cameras, tiles, recipe, onChange = { recipe = it }) }
                 EditTab.LIGHT -> LightTab(recipe.adjustments) { recipe = recipe.copy(adjustments = it) }
                 EditTab.TEXTURE -> TextureTab(recipe.adjustments) { recipe = recipe.copy(adjustments = it) }
             }
@@ -210,13 +224,15 @@ internal fun PhotoEditor(photo: PhotoEntity, viewModel: MainViewModel, onClose: 
 
 @Composable
 private fun LookTab(
+    noneLabel: String,
     looks: List<FilmProfile>,
     tiles: Map<String, ImageBitmap>,
     recipe: EditRecipe,
     onChange: (EditRecipe) -> Unit
 ) {
     val current = looks.firstOrNull { it.id == recipe.filmProfileId }
-    val hasLook = recipe.filmStrength > 0f
+    // False as well while the photo has a look from the other tab
+    val hasLook = recipe.filmStrength > 0f && current != null
     val start = remember { if (hasLook) looks.indexOf(current).coerceAtLeast(0) else 0 }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -226,16 +242,17 @@ private fun LookTab(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             item {
-                LookTile("No look", tiles[NO_LOOK_PICTURE], NO_LOOK_PICTURE, selected = !hasLook) {
-                    onChange(recipe.copy(filmStrength = 0f))
+                LookTile(noneLabel, tiles[NO_LOOK_PICTURE], null, selected = recipe.filmStrength <= 0f) {
+                    onChange(recipe.copy(filmStrength = 0f, frameStyle = PrintFrame.NONE))
                 }
             }
             items(looks, key = { it.id }) { look ->
-                LookTile(look.displayName, tiles[look.id], look.pictureId, hasLook && look.id == current?.id) {
+                LookTile(look.displayName, tiles[look.id], look, hasLook && look.id == current?.id) {
                     onChange(
                         recipe.copy(
                             filmProfileId = look.id,
-                            filmStrength = if (hasLook) recipe.filmStrength else look.defaultStrength
+                            filmStrength = if (hasLook) recipe.filmStrength else look.defaultStrength,
+                            frameStyle = look.camera?.frame ?: PrintFrame.NONE
                         )
                     )
                 }
@@ -251,12 +268,18 @@ private fun LookTab(
                     onChange = { onChange(recipe.copy(filmStrength = it)) }
                 )
             }
-            if (current?.dateStampSupport == true) {
-                SwitchRow(
-                    title = "Date stamp",
-                    checked = recipe.dateStamp?.enabled == true,
-                    onCheckedChange = { onChange(recipe.copy(dateStamp = DateStampRecipe(enabled = it))) }
-                )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val stamped = recipe.dateStamp?.enabled == true
+                AwwcamChip("Date stamp", selected = stamped, onClick = {
+                    onChange(recipe.copy(dateStamp = DateStampRecipe(enabled = !stamped)))
+                })
+                val paper = current?.camera?.frame?.takeIf { hasLook && it != PrintFrame.NONE }
+                if (paper != null) {
+                    val printed = recipe.frameStyle != PrintFrame.NONE
+                    AwwcamChip("White border", selected = printed, onClick = {
+                        onChange(recipe.copy(frameStyle = if (printed) PrintFrame.NONE else paper))
+                    })
+                }
             }
         }
     }
@@ -267,7 +290,7 @@ private fun LookTab(
 private fun LookTile(
     label: String,
     picture: ImageBitmap?,
-    placeholder: String,
+    look: FilmProfile?,
     selected: Boolean,
     onClick: () -> Unit
 ) {
@@ -289,8 +312,10 @@ private fun LookTile(
         ) {
             if (picture != null) {
                 Image(picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            } else if (look != null) {
+                ProfilePicture(look, Modifier.fillMaxSize())
             } else {
-                LookPicture(placeholder, Modifier.fillMaxSize())
+                LookPicture(NO_LOOK_PICTURE, Modifier.fillMaxSize())
             }
         }
         Text(

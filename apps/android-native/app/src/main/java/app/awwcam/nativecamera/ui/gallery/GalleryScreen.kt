@@ -228,9 +228,9 @@ fun GalleryScreen(
                 AwwcamChip("Newest first", selected = !oldestFirst, onClick = { oldestFirst = false })
                 AwwcamChip("Oldest first", selected = oldestFirst, onClick = { oldestFirst = true })
             }
-            SectionTitle("Look")
+            SectionTitle("Look or camera")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                AwwcamChip("All looks", selected = lookId == null, onClick = { lookId = null })
+                AwwcamChip("All", selected = lookId == null, onClick = { lookId = null })
                 usedLooks.forEach { look ->
                     AwwcamChip(look.displayName, selected = lookId == look.id, onClick = {
                         lookId = if (lookId == look.id) null else look.id
