@@ -79,6 +79,9 @@ android {
             isMinifyEnabled = false
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            // `-PfastDeviceTests`: a phone runs a debuggable app many times slower, and the
+            // device tests only need the key and the name of the debug version.
+            isDebuggable = !providers.gradleProperty("fastDeviceTests").isPresent
         }
         release {
             isMinifyEnabled = true
@@ -105,6 +108,8 @@ android {
 
     // The pictures of the looks are shared with the web app and the website.
     sourceSets.getByName("main").assets.srcDir("../../../packages/film-profiles/pictures")
+    // The scenes from the web demo, to develop with every look
+    sourceSets.getByName("androidTest").assets.srcDir("../../web/src/capture/demo")
 
     packaging {
         resources {
