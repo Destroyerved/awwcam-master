@@ -643,7 +643,7 @@ fun CameraScreen(
             selectedId = activeLookId,
             strength = params.filmStrength,
             onSelect = { look ->
-                viewModel.selectFilmProfile(look)
+                if (look == null) viewModel.clearLook() else viewModel.selectFilmProfile(look)
                 openSheet = null
             },
             onToggleFavorite = viewModel::toggleFavoriteFilm,
@@ -657,7 +657,7 @@ fun CameraScreen(
             strength = params.filmStrength,
             printFrame = params.printFrame,
             onSelect = { camera ->
-                viewModel.selectFilmProfile(camera)
+                if (camera == null) viewModel.clearLook() else viewModel.selectFilmProfile(camera)
                 openSheet = null
             },
             onToggleFavorite = viewModel::toggleFavoriteFilm,

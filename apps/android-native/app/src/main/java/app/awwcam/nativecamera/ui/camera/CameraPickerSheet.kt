@@ -73,7 +73,8 @@ internal fun CameraPickerSheet(
     selectedId: String?,
     strength: Float,
     printFrame: Boolean,
-    onSelect: (FilmProfile) -> Unit,
+    /** Null puts the camera away. */
+    onSelect: (FilmProfile?) -> Unit,
     onToggleFavorite: (String) -> Unit,
     onStrengthChange: (Float) -> Unit,
     onPrintFrameChange: (Boolean) -> Unit,
@@ -111,7 +112,22 @@ internal fun CameraPickerSheet(
         }
 
         if (selected != null) {
-            InHand(selected, strength, printFrame, onStrengthChange, onPrintFrameChange)
+            InUse(selected, onPutAway = { onSelect(null) }) {
+                if (selected.camera?.frame != PrintFrame.NONE) {
+                    SwitchRow(
+                        title = "White paper border",
+                        checked = printFrame,
+                        onCheckedChange = onPrintFrameChange
+                    )
+                }
+                LabelledSlider(
+                    label = "Strength",
+                    valueText = "${(strength * 100).roundToInt()}%",
+                    value = strength,
+                    range = 0.05f..1f,
+                    onChange = onStrengthChange
+                )
+            }
         }
 
         if (visible.isEmpty()) {
@@ -138,46 +154,6 @@ internal fun CameraPickerSheet(
                 }
             }
         }
-    }
-}
-
-/** The camera in use, with what can be changed about it. */
-@Composable
-private fun InHand(
-    camera: FilmProfile,
-    strength: Float,
-    printFrame: Boolean,
-    onStrengthChange: (Float) -> Unit,
-    onPrintFrameChange: (Boolean) -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(DesignTokens.Radius.Md))
-            .background(DesignTokens.Colors.BgSurfaceElevated)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-    ) {
-        Text(camera.displayName, color = DesignTokens.Colors.TextPrimary, style = MaterialTheme.typography.titleMedium)
-        Text(
-            camera.description,
-            color = DesignTokens.Colors.TextSecondary,
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(bottom = 8.dp)
-        )
-        if (camera.camera?.frame != PrintFrame.NONE) {
-            SwitchRow(
-                title = "White paper border",
-                checked = printFrame,
-                onCheckedChange = onPrintFrameChange
-            )
-        }
-        LabelledSlider(
-            label = "Strength",
-            valueText = "${(strength * 100).roundToInt()}%",
-            value = strength,
-            range = 0.05f..1f,
-            onChange = onStrengthChange
-        )
     }
 }
 

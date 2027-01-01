@@ -7,11 +7,13 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -23,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,7 +63,8 @@ fun LookPickerSheet(
     favoriteIds: Set<String>,
     selectedId: String?,
     strength: Float,
-    onSelect: (FilmProfile) -> Unit,
+    /** Null puts the look away. */
+    onSelect: (FilmProfile?) -> Unit,
     onToggleFavorite: (String) -> Unit,
     onStrengthChange: (Float) -> Unit,
     onDismiss: () -> Unit
@@ -89,24 +93,7 @@ fun LookPickerSheet(
         }
 
         if (selected != null) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(DesignTokens.Radius.Md))
-                    .background(DesignTokens.Colors.BgSurfaceElevated)
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                Text(
-                    selected.displayName,
-                    color = DesignTokens.Colors.TextPrimary,
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Text(
-                    selected.description,
-                    color = DesignTokens.Colors.TextSecondary,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
+            InUse(selected, onPutAway = { onSelect(null) }) {
                 LabelledSlider(
                     label = "Strength",
                     valueText = "${(strength * 100).roundToInt()}%",
@@ -141,6 +128,36 @@ fun LookPickerSheet(
                 }
             }
         }
+    }
+}
+
+/** The look or camera you have now, with what can be changed about it. */
+@Composable
+internal fun InUse(profile: FilmProfile, onPutAway: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(DesignTokens.Radius.Md))
+            .background(DesignTokens.Colors.BgSurfaceElevated)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                Text(
+                    profile.displayName,
+                    color = DesignTokens.Colors.TextPrimary,
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    profile.description,
+                    color = DesignTokens.Colors.TextSecondary,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            TextButton(onClick = onPutAway) { Text("Put away", color = DesignTokens.Colors.AccentPink) }
+        }
+        Spacer(Modifier.height(8.dp))
+        content()
     }
 }
 
