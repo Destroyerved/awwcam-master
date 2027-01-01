@@ -64,6 +64,9 @@ async function takePhoto() {
 
 try {
   shell('logcat -c');
+  // On a slow emulator, "Pixel Launcher isn't responding" would cover the app. If Awwcam itself
+  // hangs or closes, there is no photo.
+  shell('settings put global hide_error_dialogs 1');
   if (oldApk) {
     adb('install', oldApk);
     console.log(`✓ Installed ${version()}`);
