@@ -1,0 +1,87 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Camera art</title>
+<style>
+  @font-face { font-family: Unbounded; src: url(/fonts/unbounded.woff2); font-weight: 200 900; }
+  @font-face { font-family: Figtree; src: url(/fonts/figtree.woff2); font-weight: 300 900; }
+  body { margin: 0; background: #1a1016; }
+</style>
+<script type="importmap">{ "imports": { "three": "/three/build/three.module.js", "three/addons/": "/three/examples/jsm/" } }</script>
+<script type="module">
+  import * as THREE from 'three';
+  import { studioLight } from './studio.js';
+  import { BODIES } from './bodies.js';
+
+  const W = 480, H = 400, SCALE = 3;
+  await Promise.all(['800 20px Unbounded', '900 20px Unbounded', '700 20px Figtree'].map((font) => document.fonts.load(font)));
+  const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+  renderer.setSize(W * SCALE, H * SCALE, false);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.92;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  const environment = studioLight(renderer);
+
+  function draw(id) {
+    const scene = new THREE.Scene();
+    scene.environment = environment;
+    const body = BODIES[id]();
+    body.rotation.set(0.16, body.yaw ?? -0.42, 0, 'XYZ');
+    scene.add(body);
+    body.updateMatrixWorld(true);
+
+    const camera = new THREE.PerspectiveCamera(20, W / H, 1, 400);
+    const middle = new THREE.Box3().setFromObject(body, true).getCenter(new THREE.Vector3());
+    // Steps back until every corner of every part is in the picture, then centres it.
+    let distance = 20;
+    const corner = new THREE.Vector3();
+    const extent = () => {
+      camera.updateMatrixWorld();
+      const seen = new THREE.Box2();
+      body.traverse((mesh) => {
+        if (!mesh.isMesh) return;
+        const points = mesh.geometry.attributes.position;
+        for (let i = 0; i < points.count; i += 3) {
+          corner.fromBufferAttribute(points, i).applyMatrix4(mesh.matrixWorld).project(camera);
+          seen.expandByPoint(corner);
+        }
+      });
+      return seen;
+    };
+    for (let i = 0; i < 10; i++) {
+      camera.position.set(middle.x, middle.y, middle.z + distance);
+      const seen = extent();
+      const centre = seen.getCenter(new THREE.Vector2());
+      const reach = Math.tan(THREE.MathUtils.degToRad(10)) * distance;
+      middle.x += centre.x * reach * (W / H);
+      middle.y += centre.y * reach;
+      const size = seen.getSize(new THREE.Vector2());
+      distance *= Math.max(size.x, size.y) / 2 / 0.93;
+    }
+    camera.position.set(middle.x, middle.y, middle.z + distance);
+
+    const key = new THREE.DirectionalLight('#fff6f0', 2.1);
+    key.position.set(middle.x - 14, middle.y + 26, middle.z + 30);
+    key.target.position.copy(middle);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.radius = 5;
+    key.shadow.bias = -0.0006;
+    key.shadow.normalBias = 0.05;
+    Object.assign(key.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 100 });
+    const rim = new THREE.DirectionalLight('#ff9cc8', 0.9);
+    rim.position.set(middle.x + 22, middle.y + 6, middle.z - 12);
+    rim.target.position.copy(middle);
+    scene.add(key, key.target, rim, rim.target);
+    renderer.render(scene, camera);
+
+    const small = Object.assign(document.createElement('canvas'), { width: W, height: H });
+    const ctx = small.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(renderer.domElement, 0, 0, W, H);
+    return small;
+  }
+  window.ids = Object.keys(BODIES);
+  window.shoot = (id) => draw(id).toDataURL('image/webp', 0.9).split(',')[1];
+  window.ready = true;
+</script>

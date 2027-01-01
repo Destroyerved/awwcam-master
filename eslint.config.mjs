@@ -33,5 +33,14 @@ export default tseslint.config(
         ['Image', 'Response', 'URL', 'caches', 'document', 'fetch', 'self'].map((name) => [name, 'readonly'])
       ),
     },
+  },
+  {
+    // Builds the models of the cameras, partly in Node and partly in a browser
+    files: ['packages/film-profiles/art/*.{js,mjs}'],
+    languageOptions: {
+      globals: Object.fromEntries(
+        ['Buffer', 'URL', 'WebSocket', 'document', 'fetch', 'structuredClone'].map((name) => [name, 'readonly'])
+      ),
+    },
   }
 );
