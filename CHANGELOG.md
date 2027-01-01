@@ -1,6 +1,6 @@
 # Changes
 
-## Next version
+## 2.4.0, 1 January 2027
 
 - **New (Android):** pick a camera, not only a look. There are 30 of them, from a cardboard box camera of 1925 to digicams, DSLRs, instant cameras, camcorders and a flip phone. Each one has a picture of the model and a photo it took, and brings its own colors, sharpness, noise, photo shape and print.
 - **New (Android):** eight more looks: Chrome Blue, Mall Flash, Purple Fringe, Blog 2005, Club Night, Summer 06, Photo Booth and Yearbook.
