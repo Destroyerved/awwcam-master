@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -30,6 +33,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +62,7 @@ import app.awwcam.nativecamera.ui.components.PrimaryButton
 import app.awwcam.nativecamera.ui.components.SecondaryButton
 import app.awwcam.nativecamera.ui.components.SwitchRow
 import app.awwcam.nativecamera.ui.theme.DesignTokens
+import kotlinx.coroutines.delay
 
 private const val WEBSITE = "https://destroyerved.github.io/awwcam-master/"
 
@@ -341,6 +346,7 @@ private fun LinkRow(title: String, subtitle: String, onClick: () -> Unit) {
     TitledRow(title, subtitle, Icons.AutoMirrored.Rounded.KeyboardArrowRight, onClick)
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ExpandableCard(
     title: String,
@@ -349,9 +355,27 @@ private fun ExpandableCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     var open by remember { mutableStateOf(startsOpen) }
+    var tapped by remember { mutableStateOf(false) }
+    val intoView = remember { BringIntoViewRequester() }
+    // At the bottom of the screen, a card would open below the edge and seem to do nothing.
+    LaunchedEffect(open) {
+        if (!open || !tapped) return@LaunchedEffect
+        // Once it has its size
+        delay(60)
+        intoView.bringIntoView()
+    }
     AwwcamCard {
-        TitledRow(title, subtitle, if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, { open = !open })
-        if (open) content()
+        TitledRow(title, subtitle, if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, {
+            tapped = true
+            open = !open
+        })
+        if (open) {
+            Column(
+                modifier = Modifier.bringIntoViewRequester(intoView),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                content = content
+            )
+        }
     }
 }
 
