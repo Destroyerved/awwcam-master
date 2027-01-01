@@ -1,0 +1,5149 @@
+{
+  "schemaVersion": 1,
+  "looks": [
+    {
+      "id": "ccd-19",
+      "code": "19",
+      "name": "CHROME BLUE",
+      "title": "19 — CHROME BLUE",
+      "mark": "chrome-blue",
+      "category": "retro",
+      "engineGroup": "ccd",
+      "description": "Icy blue and shiny, like a 2001 music video.",
+      "aspectRatio": 1.3333333333333333,
+      "format": "4:3",
+      "colorMatrix": [
+        1.04,
+        -0.02,
+        0,
+        -0.02,
+        1.06,
+        0.02,
+        -0.04,
+        0.06,
+        1.14
+      ],
+      "whiteBalance": [
+        0.86,
+        1,
+        1.2
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": -0.1,
+        "midtones": 0.1,
+        "highlights": 0.2,
+        "fade": 0
+      },
+      "contrast": 1.26,
+      "saturation": 0.82,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0,
+        "size": 1,
+        "roughness": 0.5
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0.3,
+        "threshold": 0.82,
+        "radius": 14
+      },
+      "vignette": {
+        "strength": 0.16,
+        "radius": 0.55,
+        "softness": 0.45
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        -0.01,
+        0.006,
+        0.04
+      ],
+      "highlightTint": [
+        0,
+        0,
+        0
+      ],
+      "sharpening": 0.7,
+      "noise": 0.03,
+      "jpegStrength": 0,
+      "lensDistortion": 0,
+      "chromaticAberration": 0.004,
+      "flashProfile": 0,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 1400,
+      "digital": {
+        "softness": 0,
+        "chromaNoise": 0.04,
+        "bleed": 0,
+        "smear": 0.12,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "linear-gradient(160deg, #6FA8DC 0%, #16263C 100%)",
+        "label": "CHROME BLUE",
+        "ink": "#F5F5F0"
+      }
+    },
+    {
+      "id": "ccd-20",
+      "code": "20",
+      "name": "MALL FLASH",
+      "title": "20 — MALL FLASH",
+      "mark": "mall-flash",
+      "category": "retro",
+      "engineGroup": "ccd",
+      "description": "Flash straight in your face, dark mall behind you.",
+      "aspectRatio": 1.3333333333333333,
+      "format": "4:3",
+      "colorMatrix": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "whiteBalance": [
+        1.05,
+        1,
+        0.97
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": -0.22,
+        "midtones": 0.1,
+        "highlights": 0.08,
+        "fade": 0
+      },
+      "contrast": 1.3,
+      "saturation": 1.18,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0,
+        "size": 1,
+        "roughness": 0.5
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8
+      },
+      "vignette": {
+        "strength": 0.42,
+        "radius": 0.55,
+        "softness": 0.45
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0,
+        0,
+        0
+      ],
+      "highlightTint": [
+        0.02,
+        0.006,
+        0
+      ],
+      "sharpening": 0.9,
+      "noise": 0.05,
+      "jpegStrength": 0.12,
+      "lensDistortion": 0,
+      "chromaticAberration": 0,
+      "flashProfile": 0.56,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 1300,
+      "digital": {
+        "softness": 0,
+        "chromaNoise": 0.06,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "linear-gradient(160deg, #FFD9B8 0%, #2B1416 100%)",
+        "label": "MALL FLASH",
+        "ink": "#F5F5F0"
+      }
+    },
+    {
+      "id": "ccd-21",
+      "code": "21",
+      "name": "PURPLE FRINGE",
+      "title": "21 — PURPLE FRINGE",
+      "mark": "purple-fringe",
+      "category": "retro",
+      "engineGroup": "ccd",
+      "description": "Purple edges and lilac light from a cheap lens.",
+      "aspectRatio": 1.3333333333333333,
+      "format": "4:3",
+      "colorMatrix": [
+        1.08,
+        -0.02,
+        0.02,
+        -0.03,
+        1,
+        0.01,
+        0.02,
+        -0.02,
+        1.12
+      ],
+      "whiteBalance": [
+        1.02,
+        0.95,
+        1.12
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": 0,
+        "midtones": 0.14,
+        "highlights": 0.16,
+        "fade": 0
+      },
+      "contrast": 1.14,
+      "saturation": 1.14,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0,
+        "size": 1,
+        "roughness": 0.5
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0.22,
+        "threshold": 0.8,
+        "radius": 14
+      },
+      "vignette": {
+        "strength": 0.16,
+        "radius": 0.55,
+        "softness": 0.45
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0.01,
+        0,
+        0.03
+      ],
+      "highlightTint": [
+        0.02,
+        -0.01,
+        0.05
+      ],
+      "sharpening": 0.6,
+      "noise": 0.03,
+      "jpegStrength": 0,
+      "lensDistortion": 0,
+      "chromaticAberration": 0.009,
+      "flashProfile": 0,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 1300,
+      "digital": {
+        "softness": 0.5,
+        "chromaNoise": 0.05,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "linear-gradient(160deg, #C79BFF 0%, #24123A 100%)",
+        "label": "PURPLE FRINGE",
+        "ink": "#F5F5F0"
+      }
+    },
+    {
+      "id": "ccd-22",
+      "code": "22",
+      "name": "BLOG 2005",
+      "title": "22 — BLOG 2005",
+      "mark": "blog-2005",
+      "category": "retro",
+      "engineGroup": "ccd",
+      "description": "Washed, grainy and honest. Profile picture, 2005.",
+      "aspectRatio": 1.3333333333333333,
+      "format": "4:3",
+      "colorMatrix": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "whiteBalance": [
+        0.99,
+        1.03,
+        0.97
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": 0.16,
+        "midtones": 0.12,
+        "highlights": 0.16,
+        "fade": 0.06
+      },
+      "contrast": 1.1,
+      "saturation": 0.76,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0,
+        "size": 1,
+        "roughness": 0.5
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8
+      },
+      "vignette": {
+        "strength": 0.18,
+        "radius": 0.55,
+        "softness": 0.45
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0,
+        0.014,
+        0.006
+      ],
+      "highlightTint": [
+        0,
+        0,
+        0
+      ],
+      "sharpening": 1.1,
+      "noise": 0.08,
+      "jpegStrength": 0.36,
+      "lensDistortion": 0,
+      "chromaticAberration": 0.005,
+      "flashProfile": 0,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 760,
+      "digital": {
+        "softness": 0.5,
+        "chromaNoise": 0.1,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "linear-gradient(160deg, #C9C6B0 0%, #2E3230 100%)",
+        "label": "BLOG 2005",
+        "ink": "#F5F5F0"
+      }
+    },
+    {
+      "id": "ccd-23",
+      "code": "23",
+      "name": "CLUB NIGHT",
+      "title": "23 — CLUB NIGHT",
+      "mark": "club-night",
+      "category": "retro",
+      "engineGroup": "ccd",
+      "description": "Red and blue light, loud noise, no sleep.",
+      "aspectRatio": 1.3333333333333333,
+      "format": "4:3",
+      "colorMatrix": [
+        1.2,
+        -0.08,
+        0,
+        -0.06,
+        0.98,
+        0,
+        0.02,
+        -0.06,
+        1.2
+      ],
+      "whiteBalance": [
+        1.1,
+        0.9,
+        1.12
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": -0.14,
+        "midtones": 0.14,
+        "highlights": 0.16,
+        "fade": 0
+      },
+      "contrast": 1.3,
+      "saturation": 1.34,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0,
+        "size": 1,
+        "roughness": 0.5
+      },
+      "halation": {
+        "strength": 0.3,
+        "threshold": 0.78,
+        "radius": 14,
+        "color": [
+          1,
+          0.12,
+          0.42
+        ]
+      },
+      "bloom": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8
+      },
+      "vignette": {
+        "strength": 0.36,
+        "radius": 0.55,
+        "softness": 0.45
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0.012,
+        -0.01,
+        0.045
+      ],
+      "highlightTint": [
+        0.03,
+        0,
+        0.01
+      ],
+      "sharpening": 0.5,
+      "noise": 0.13,
+      "jpegStrength": 0.2,
+      "lensDistortion": 0,
+      "chromaticAberration": 0,
+      "flashProfile": 0.3,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 1000,
+      "digital": {
+        "softness": 0.7,
+        "chromaNoise": 0.18,
+        "bleed": 0,
+        "smear": 0.2,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "linear-gradient(160deg, #FF2E7E 0%, #120A33 100%)",
+        "label": "CLUB NIGHT",
+        "ink": "#F5F5F0"
+      }
+    },
+    {
+      "id": "ccd-24",
+      "code": "24",
+      "name": "SUMMER 06",
+      "title": "24 — SUMMER 06",
+      "mark": "summer-06",
+      "category": "retro",
+      "engineGroup": "ccd",
+      "description": "Too much sun and zero worries.",
+      "aspectRatio": 1.3333333333333333,
+      "format": "4:3",
+      "colorMatrix": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "whiteBalance": [
+        1.1,
+        1.02,
+        0.9
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": 0.1,
+        "midtones": 0.26,
+        "highlights": 0.26,
+        "fade": 0
+      },
+      "contrast": 1.08,
+      "saturation": 1.22,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0,
+        "size": 1,
+        "roughness": 0.5
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0.42,
+        "threshold": 0.78,
+        "radius": 18
+      },
+      "vignette": {
+        "strength": 0.08,
+        "radius": 0.55,
+        "softness": 0.45
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0,
+        0,
+        0
+      ],
+      "highlightTint": [
+        0.04,
+        0.02,
+        -0.02
+      ],
+      "sharpening": 0.5,
+      "noise": 0.025,
+      "jpegStrength": 0,
+      "lensDistortion": 0,
+      "chromaticAberration": 0,
+      "flashProfile": 0,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 1400,
+      "digital": {
+        "softness": 0.6,
+        "chromaNoise": 0.03,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "linear-gradient(160deg, #FFE08A 0%, #D86A4A 100%)",
+        "label": "SUMMER 06",
+        "ink": "#F5F5F0"
+      }
+    },
+    {
+      "id": "film-25",
+      "code": "25",
+      "name": "PHOTO BOOTH",
+      "title": "25 — PHOTO BOOTH",
+      "mark": "photo-booth",
+      "category": "black-and-white",
+      "engineGroup": "film",
+      "description": "Four flashes, big grin, strong black and white.",
+      "aspectRatio": 0.8,
+      "format": "4:5",
+      "colorMatrix": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "whiteBalance": [
+        1.08,
+        1,
+        0.9
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": -0.2,
+        "midtones": 0.22,
+        "highlights": 0.2,
+        "fade": 0
+      },
+      "contrast": 1.36,
+      "saturation": 0,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0.06,
+        "size": 1.7,
+        "roughness": 0.7
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8
+      },
+      "vignette": {
+        "strength": 0.22,
+        "radius": 0.55,
+        "softness": 0.45
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0,
+        0,
+        0
+      ],
+      "highlightTint": [
+        0,
+        0,
+        0
+      ],
+      "sharpening": 0,
+      "noise": 0,
+      "jpegStrength": 0,
+      "lensDistortion": 0,
+      "chromaticAberration": 0,
+      "flashProfile": 0.45,
+      "dateStampSupport": true,
+      "monochrome": true,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 1300,
+      "digital": {
+        "softness": 0.8,
+        "chromaNoise": 0,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1.04,
+          1,
+          0.95
+        ]
+      },
+      "swatch": {
+        "background": "linear-gradient(160deg, #E9E6E1 0%, #17161A 100%)",
+        "label": "PHOTO BOOTH",
+        "ink": "#F5F5F0"
+      }
+    },
+    {
+      "id": "film-26",
+      "code": "26",
+      "name": "YEARBOOK",
+      "title": "26 — YEARBOOK",
+      "mark": "yearbook",
+      "category": "vintage",
+      "engineGroup": "film",
+      "description": "Soft studio light and faded color. Say cheese.",
+      "aspectRatio": 0.8,
+      "format": "4:5",
+      "colorMatrix": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "whiteBalance": [
+        1.05,
+        1,
+        0.97
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": 0.18,
+        "midtones": 0.12,
+        "highlights": -0.06,
+        "fade": 0.08
+      },
+      "contrast": 1.02,
+      "saturation": 0.88,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0.045,
+        "size": 1.8,
+        "roughness": 0.7
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0.36,
+        "threshold": 0.7,
+        "radius": 20
+      },
+      "vignette": {
+        "strength": 0.26,
+        "radius": 0.6,
+        "softness": 0.6
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0.008,
+        0.008,
+        0.03
+      ],
+      "highlightTint": [
+        0.03,
+        0.012,
+        0.004
+      ],
+      "sharpening": 0,
+      "noise": 0,
+      "jpegStrength": 0,
+      "lensDistortion": 0,
+      "chromaticAberration": 0,
+      "flashProfile": 0,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 1400,
+      "digital": {
+        "softness": 1.2,
+        "chromaNoise": 0,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "linear-gradient(160deg, #A9C3D9 0%, #6B4E5A 100%)",
+        "label": "YEARBOOK",
+        "ink": "#F5F5F0"
+      }
+    }
+  ],
+  "cameras": [
+    {
+      "id": "cam-steel-shot",
+      "code": "2004",
+      "name": "STEEL SHOT",
+      "title": "2004 — STEEL SHOT",
+      "mark": "cam-steel-shot",
+      "category": "retro",
+      "engineGroup": "ccd",
+      "description": "Icy whites, hard flash and a little purple on the edges. The 2004 night-out camera.",
+      "aspectRatio": 1.3333333333333333,
+      "format": "4:3",
+      "colorMatrix": [
+        1.1,
+        -0.06,
+        -0.02,
+        -0.03,
+        1.06,
+        -0.01,
+        -0.04,
+        0,
+        1.12
+      ],
+      "whiteBalance": [
+        0.97,
+        1,
+        1.1
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": -0.06,
+        "midtones": 0.14,
+        "highlights": 0.16,
+        "fade": 0
+      },
+      "contrast": 1.2,
+      "saturation": 1.14,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0,
+        "size": 1,
+        "roughness": 0.5
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0.1,
+        "threshold": 0.9,
+        "radius": 10
+      },
+      "vignette": {
+        "strength": 0.14,
+        "radius": 0.55,
+        "softness": 0.45
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0,
+        0,
+        0
+      ],
+      "highlightTint": [
+        0.01,
+        0,
+        0.03
+      ],
+      "sharpening": 0.75,
+      "noise": 0.05,
+      "jpegStrength": 0.1,
+      "lensDistortion": 0,
+      "chromaticAberration": 0.005,
+      "flashProfile": 0.34,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 1200,
+      "digital": {
+        "softness": 0.5,
+        "chromaNoise": 0.07,
+        "bleed": 0,
+        "smear": 0.14,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "#8FB7E8",
+        "label": "STEEL SHOT",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 2004,
+        "group": "digicam",
+        "kind": "5 MP pocket digicam",
+        "glow": "#8FB7E8",
+        "frame": "none",
+        "stampColor": "#FF8A24"
+      }
+    },
+    {
+      "id": "cam-bubblegum",
+      "code": "2006",
+      "name": "BUBBLEGUM SLIM",
+      "title": "2006 — BUBBLEGUM SLIM",
+      "mark": "cam-bubblegum",
+      "category": "retro",
+      "engineGroup": "ccd",
+      "description": "Glowy skin, pink cheeks and bright skies. Made for mirror selfies.",
+      "aspectRatio": 1.3333333333333333,
+      "format": "4:3",
+      "colorMatrix": [
+        1.12,
+        -0.04,
+        -0.02,
+        -0.03,
+        1.06,
+        -0.02,
+        0,
+        -0.04,
+        1.08
+      ],
+      "whiteBalance": [
+        1.06,
+        0.99,
+        1.02
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": 0.08,
+        "midtones": 0.24,
+        "highlights": 0.1,
+        "fade": 0
+      },
+      "contrast": 1.12,
+      "saturation": 1.24,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0,
+        "size": 1,
+        "roughness": 0.5
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0.26,
+        "threshold": 0.8,
+        "radius": 14
+      },
+      "vignette": {
+        "strength": 0.08,
+        "radius": 0.55,
+        "softness": 0.45
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0,
+        0,
+        0
+      ],
+      "highlightTint": [
+        0.03,
+        0,
+        0.015
+      ],
+      "sharpening": 0.5,
+      "noise": 0.03,
+      "jpegStrength": 0.08,
+      "lensDistortion": 0,
+      "chromaticAberration": 0.003,
+      "flashProfile": 0.24,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 1300,
+      "digital": {
+        "softness": 0.7,
+        "chromaNoise": 0.05,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "#FF8FBE",
+        "label": "BUBBLEGUM SLIM",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 2006,
+        "group": "digicam",
+        "kind": "6 MP card-size digicam",
+        "glow": "#FF8FBE",
+        "frame": "none",
+        "stampColor": "#FF8A24"
+      }
+    },
+    {
+      "id": "cam-weekend-zoom",
+      "code": "2005",
+      "name": "WEEKEND ZOOM",
+      "title": "2005 — WEEKEND ZOOM",
+      "mark": "cam-weekend-zoom",
+      "category": "retro",
+      "engineGroup": "ccd",
+      "description": "Warm, sunny and a bit too sharp, like every holiday folder from 2005.",
+      "aspectRatio": 1.3333333333333333,
+      "format": "4:3",
+      "colorMatrix": [
+        1.1,
+        -0.03,
+        -0.03,
+        -0.02,
+        1.08,
+        -0.04,
+        -0.03,
+        -0.02,
+        1.06
+      ],
+      "whiteBalance": [
+        1.07,
+        1.01,
+        0.92
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": 0,
+        "midtones": 0.1,
+        "highlights": 0.12,
+        "fade": 0
+      },
+      "contrast": 1.18,
+      "saturation": 1.2,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0,
+        "size": 1,
+        "roughness": 0.5
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8
+      },
+      "vignette": {
+        "strength": 0.16,
+        "radius": 0.55,
+        "softness": 0.45
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0,
+        0,
+        0
+      ],
+      "highlightTint": [
+        0,
+        0,
+        0
+      ],
+      "sharpening": 1,
+      "noise": 0.04,
+      "jpegStrength": 0.14,
+      "lensDistortion": 0.03,
+      "chromaticAberration": 0.004,
+      "flashProfile": 0.18,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 1150,
+      "digital": {
+        "softness": 0.3,
+        "chromaNoise": 0.06,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "#F4C27A",
+        "label": "WEEKEND ZOOM",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 2005,
+        "group": "digicam",
+        "kind": "4 MP family digicam",
+        "glow": "#F4C27A",
+        "frame": "none",
+        "stampColor": "#FF8A24"
+      }
+    },
+    {
+      "id": "cam-twist",
+      "code": "2000",
+      "name": "TWIST CAM",
+      "title": "2000 — TWIST CAM",
+      "mark": "cam-twist",
+      "category": "retro",
+      "engineGroup": "ccd",
+      "description": "Greenish shadows and pale skin from the year 2000. Strange and great.",
+      "aspectRatio": 1.3333333333333333,
+      "format": "4:3",
+      "colorMatrix": [
+        1,
+        0.02,
+        -0.02,
+        -0.04,
+        1.08,
+        0,
+        0.02,
+        0.02,
+        0.94
+      ],
+      "whiteBalance": [
+        0.95,
+        1.05,
+        0.98
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": 0.1,
+        "midtones": 0.06,
+        "highlights": 0,
+        "fade": 0.03
+      },
+      "contrast": 1.12,
+      "saturation": 0.86,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0,
+        "size": 1,
+        "roughness": 0.5
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8
+      },
+      "vignette": {
+        "strength": 0.2,
+        "radius": 0.55,
+        "softness": 0.45
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        -0.01,
+        0.018,
+        0.01
+      ],
+      "highlightTint": [
+        0,
+        0,
+        0
+      ],
+      "sharpening": 0.9,
+      "noise": 0.06,
+      "jpegStrength": 0.2,
+      "lensDistortion": 0.05,
+      "chromaticAberration": 0.006,
+      "flashProfile": 0.22,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 960,
+      "digital": {
+        "softness": 0.5,
+        "chromaNoise": 0.09,
+        "bleed": 0,
+        "smear": 0.1,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "#9FD6C4",
+        "label": "TWIST CAM",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 2000,
+        "group": "digicam",
+        "kind": "3 MP swivel digicam",
+        "glow": "#9FD6C4",
+        "frame": "none",
+        "stampColor": "#FFC93A"
+      }
+    },
+    {
+      "id": "cam-disk",
+      "code": "1998",
+      "name": "DISK CAM",
+      "title": "1998 — DISK CAM",
+      "mark": "cam-disk",
+      "category": "retro",
+      "engineGroup": "ccd",
+      "description": "Chunky pixels and hazy color. The first digital photos, as they really were.",
+      "aspectRatio": 1.3333333333333333,
+      "format": "4:3",
+      "colorMatrix": [
+        0.98,
+        0.03,
+        0,
+        0.01,
+        1,
+        0,
+        0.02,
+        0.03,
+        0.95
+      ],
+      "whiteBalance": [
+        1.02,
+        1,
+        1.02
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": 0.12,
+        "midtones": 0.08,
+        "highlights": 0.2,
+        "fade": 0.05
+      },
+      "contrast": 1.08,
+      "saturation": 0.78,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0,
+        "size": 1,
+        "roughness": 0.5
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0.18,
+        "threshold": 0.82,
+        "radius": 10
+      },
+      "vignette": {
+        "strength": 0.18,
+        "radius": 0.55,
+        "softness": 0.45
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0,
+        0,
+        0
+      ],
+      "highlightTint": [
+        0,
+        0,
+        0
+      ],
+      "sharpening": 1.1,
+      "noise": 0.07,
+      "jpegStrength": 0.42,
+      "lensDistortion": 0.06,
+      "chromaticAberration": 0.008,
+      "flashProfile": 0.2,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 560,
+      "digital": {
+        "softness": 0.4,
+        "chromaNoise": 0.1,
+        "bleed": 0.35,
+        "smear": 0.3,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "#B7B3D9",
+        "label": "DISK CAM",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 1998,
+        "group": "digicam",
+        "kind": "0.8 MP, saves on a floppy disk",
+        "glow": "#B7B3D9",
+        "frame": "none",
+        "stampColor": "#FFC93A"
+      }
+    },
+    {
+      "id": "cam-long-zoom",
+      "code": "2007",
+      "name": "LONG ZOOM",
+      "title": "2007 — LONG ZOOM",
+      "mark": "cam-long-zoom",
+      "category": "retro",
+      "engineGroup": "ccd",
+      "description": "Punchy and crisp, with purple edges where the light is hard. The dad-at-the-concert camera.",
+      "aspectRatio": 1.3333333333333333,
+      "format": "4:3",
+      "colorMatrix": [
+        1.12,
+        -0.06,
+        -0.02,
+        -0.04,
+        1.1,
+        -0.04,
+        -0.02,
+        -0.05,
+        1.12
+      ],
+      "whiteBalance": [
+        1,
+        1,
+        1.03
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": -0.12,
+        "midtones": 0,
+        "highlights": 0.08,
+        "fade": 0
+      },
+      "contrast": 1.26,
+      "saturation": 1.16,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0,
+        "size": 1,
+        "roughness": 0.5
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8
+      },
+      "vignette": {
+        "strength": 0.2,
+        "radius": 0.55,
+        "softness": 0.45
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0,
+        0,
+        0
+      ],
+      "highlightTint": [
+        0,
+        0,
+        0
+      ],
+      "sharpening": 1.05,
+      "noise": 0.05,
+      "jpegStrength": 0.1,
+      "lensDistortion": 0,
+      "chromaticAberration": 0.009,
+      "flashProfile": 0,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 1400,
+      "digital": {
+        "softness": 0.2,
+        "chromaNoise": 0.07,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "#9AA3B8",
+        "label": "LONG ZOOM",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 2007,
+        "group": "digicam",
+        "kind": "7 MP superzoom",
+        "glow": "#9AA3B8",
+        "frame": "none",
+        "stampColor": "#FF8A24"
+      }
+    },
+    {
+      "id": "cam-splash",
+      "code": "2008",
+      "name": "SPLASH CAM",
+      "title": "2008 — SPLASH CAM",
+      "mark": "cam-splash",
+      "category": "retro",
+      "engineGroup": "ccd",
+      "description": "Pool blue, sun glare and wet-lens softness. Summer 2008 in one button.",
+      "aspectRatio": 1.3333333333333333,
+      "format": "4:3",
+      "colorMatrix": [
+        1.06,
+        -0.02,
+        0,
+        -0.02,
+        1.08,
+        0.02,
+        -0.06,
+        0.06,
+        1.14
+      ],
+      "whiteBalance": [
+        0.95,
+        1.03,
+        1.1
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": 0,
+        "midtones": 0.2,
+        "highlights": 0.2,
+        "fade": 0
+      },
+      "contrast": 1.14,
+      "saturation": 1.34,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0,
+        "size": 1,
+        "roughness": 0.5
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0.3,
+        "threshold": 0.84,
+        "radius": 16
+      },
+      "vignette": {
+        "strength": 0.1,
+        "radius": 0.55,
+        "softness": 0.45
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0,
+        0,
+        0
+      ],
+      "highlightTint": [
+        0,
+        0,
+        0
+      ],
+      "sharpening": 0.6,
+      "noise": 0.03,
+      "jpegStrength": 0.08,
+      "lensDistortion": 0.08,
+      "chromaticAberration": 0.004,
+      "flashProfile": 0,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 1300,
+      "digital": {
+        "softness": 0.8,
+        "chromaNoise": 0.04,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "#56C7F2",
+        "label": "SPLASH CAM",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 2008,
+        "group": "digicam",
+        "kind": "8 MP waterproof digicam",
+        "glow": "#56C7F2",
+        "frame": "none",
+        "stampColor": "#FF8A24"
+      }
+    },
+    {
+      "id": "cam-campus",
+      "code": "2004",
+      "name": "CAMPUS DSLR",
+      "title": "2004 — CAMPUS DSLR",
+      "mark": "cam-campus",
+      "category": "natural",
+      "engineGroup": "ccd",
+      "description": "Clean and honest with soft highlights. What the one friend with a real camera shot.",
+      "aspectRatio": 1.5,
+      "format": "3:2",
+      "colorMatrix": [
+        1.06,
+        -0.03,
+        -0.01,
+        -0.02,
+        1.05,
+        -0.02,
+        -0.02,
+        -0.02,
+        1.05
+      ],
+      "whiteBalance": [
+        1.03,
+        1,
+        0.97
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": -0.05,
+        "midtones": 0.05,
+        "highlights": -0.05,
+        "fade": 0
+      },
+      "contrast": 1.12,
+      "saturation": 1.06,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0,
+        "size": 1,
+        "roughness": 0.5
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8
+      },
+      "vignette": {
+        "strength": 0.12,
+        "radius": 0.55,
+        "softness": 0.45
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0,
+        0,
+        0
+      ],
+      "highlightTint": [
+        0.01,
+        0.005,
+        -0.01
+      ],
+      "sharpening": 0.4,
+      "noise": 0.015,
+      "jpegStrength": 0,
+      "lensDistortion": 0,
+      "chromaticAberration": 0,
+      "flashProfile": 0,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 1800,
+      "digital": {
+        "softness": 0.2,
+        "chromaNoise": 0.02,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "#B9B2A8",
+        "label": "CAMPUS DSLR",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 2004,
+        "group": "dslr",
+        "kind": "6 MP starter DSLR",
+        "glow": "#B9B2A8",
+        "frame": "none",
+        "stampColor": "#FF8A24"
+      }
+    },
+    {
+      "id": "cam-studio",
+      "code": "2009",
+      "name": "STUDIO DSLR",
+      "title": "2009 — STUDIO DSLR",
+      "mark": "cam-studio",
+      "category": "natural",
+      "engineGroup": "ccd",
+      "description": "Deep color, creamy skin and dark corners from a fast portrait lens.",
+      "aspectRatio": 1.5,
+      "format": "3:2",
+      "colorMatrix": [
+        1.1,
+        -0.06,
+        -0.02,
+        -0.02,
+        1.06,
+        -0.02,
+        -0.02,
+        -0.04,
+        1.08
+      ],
+      "whiteBalance": [
+        1.05,
+        1,
+        0.95
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": -0.14,
+        "midtones": 0.12,
+        "highlights": -0.06,
+        "fade": 0
+      },
+      "contrast": 1.2,
+      "saturation": 1.1,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0,
+        "size": 1,
+        "roughness": 0.5
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0.12,
+        "threshold": 0.88,
+        "radius": 18
+      },
+      "vignette": {
+        "strength": 0.34,
+        "radius": 0.6,
+        "softness": 0.6
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0,
+        0.004,
+        0.012
+      ],
+      "highlightTint": [
+        0.02,
+        0.008,
+        -0.012
+      ],
+      "sharpening": 0.3,
+      "noise": 0,
+      "jpegStrength": 0,
+      "lensDistortion": 0,
+      "chromaticAberration": 0,
+      "flashProfile": 0,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 3000,
+      "digital": {
+        "softness": 0,
+        "chromaNoise": 0,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "#C9A06A",
+        "label": "STUDIO DSLR",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 2009,
+        "group": "dslr",
+        "kind": "21 MP full-frame DSLR",
+        "glow": "#C9A06A",
+        "frame": "none",
+        "stampColor": "#FF8A24"
+      }
+    },
+    {
+      "id": "cam-cream",
+      "code": "2011",
+      "name": "CREAM MIRRORLESS",
+      "title": "2011 — CREAM MIRRORLESS",
+      "mark": "cam-cream",
+      "category": "natural",
+      "engineGroup": "ccd",
+      "description": "Airy, pastel and bright. The camera of every travel blog in 2011.",
+      "aspectRatio": 1.5,
+      "format": "3:2",
+      "colorMatrix": [
+        1.02,
+        0,
+        0,
+        0,
+        1.02,
+        0,
+        0,
+        0.02,
+        1
+      ],
+      "whiteBalance": [
+        1.03,
+        1,
+        0.99
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": 0.2,
+        "midtones": 0.22,
+        "highlights": 0.02,
+        "fade": 0.06
+      },
+      "contrast": 1,
+      "saturation": 0.94,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0,
+        "size": 1,
+        "roughness": 0.5
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0.14,
+        "threshold": 0.82,
+        "radius": 16
+      },
+      "vignette": {
+        "strength": 0,
+        "radius": 0.55,
+        "softness": 0.45
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0,
+        0.008,
+        0.014
+      ],
+      "highlightTint": [
+        0.02,
+        0.01,
+        0
+      ],
+      "sharpening": 0.3,
+      "noise": 0,
+      "jpegStrength": 0,
+      "lensDistortion": 0,
+      "chromaticAberration": 0,
+      "flashProfile": 0,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 2400,
+      "digital": {
+        "softness": 0,
+        "chromaNoise": 0,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "#E9D3B4",
+        "label": "CREAM MIRRORLESS",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 2011,
+        "group": "dslr",
+        "kind": "12 MP retro mirrorless",
+        "glow": "#E9D3B4",
+        "frame": "none",
+        "stampColor": "#FF8A24"
+      }
+    },
+    {
+      "id": "cam-sunset",
+      "code": "1977",
+      "name": "SUNSET INSTANT",
+      "title": "1977 — SUNSET INSTANT",
+      "mark": "cam-sunset",
+      "category": "vintage",
+      "engineGroup": "film",
+      "description": "Creamy, low contrast and a little too warm, in a white print with a wide bottom.",
+      "aspectRatio": 1,
+      "format": "1:1",
+      "colorMatrix": [
+        1.02,
+        0.04,
+        -0.02,
+        0,
+        0.99,
+        0.02,
+        0.02,
+        0.06,
+        0.88
+      ],
+      "whiteBalance": [
+        1.07,
+        1.01,
+        0.88
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": 0.2,
+        "midtones": 0.08,
+        "highlights": -0.08,
+        "fade": 0.09
+      },
+      "contrast": 0.98,
+      "saturation": 0.94,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0.03,
+        "size": 2,
+        "roughness": 0.7
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0.16,
+        "threshold": 0.78,
+        "radius": 14
+      },
+      "vignette": {
+        "strength": 0.3,
+        "radius": 0.5,
+        "softness": 0.55
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0.01,
+        0.02,
+        0.03
+      ],
+      "highlightTint": [
+        0.03,
+        0.015,
+        -0.02
+      ],
+      "sharpening": 0,
+      "noise": 0,
+      "jpegStrength": 0,
+      "lensDistortion": 0,
+      "chromaticAberration": 0,
+      "flashProfile": 0.14,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 1100,
+      "digital": {
+        "softness": 1.1,
+        "chromaNoise": 0,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "#F2A65A",
+        "label": "SUNSET INSTANT",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 1977,
+        "group": "instant",
+        "kind": "Instant camera, square prints",
+        "glow": "#F2A65A",
+        "frame": "instant",
+        "stampColor": "#FF8A24"
+      }
+    },
+    {
+      "id": "cam-leather-fold",
+      "code": "1972",
+      "name": "LEATHER FOLD",
+      "title": "1972 — LEATHER FOLD",
+      "mark": "cam-leather-fold",
+      "category": "vintage",
+      "engineGroup": "film",
+      "description": "Faded blues, golden skin and a dreamy softness. In a white print, too.",
+      "aspectRatio": 1,
+      "format": "1:1",
+      "colorMatrix": [
+        0.96,
+        0.06,
+        0,
+        0.03,
+        0.97,
+        0.03,
+        0.02,
+        0.12,
+        0.9
+      ],
+      "whiteBalance": [
+        0.97,
+        1.03,
+        0.95
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": 0.22,
+        "midtones": 0.08,
+        "highlights": -0.1,
+        "fade": 0.1
+      },
+      "contrast": 0.96,
+      "saturation": 0.78,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0.035,
+        "size": 2.2,
+        "roughness": 0.7
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0.24,
+        "threshold": 0.74,
+        "radius": 16
+      },
+      "vignette": {
+        "strength": 0.36,
+        "radius": 0.5,
+        "softness": 0.6
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        -0.01,
+        0.03,
+        0.05
+      ],
+      "highlightTint": [
+        0.04,
+        0.035,
+        -0.02
+      ],
+      "sharpening": 0,
+      "noise": 0,
+      "jpegStrength": 0,
+      "lensDistortion": 0,
+      "chromaticAberration": 0,
+      "flashProfile": 0,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 1000,
+      "digital": {
+        "softness": 1.5,
+        "chromaNoise": 0,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "#B5794A",
+        "label": "LEATHER FOLD",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 1972,
+        "group": "instant",
+        "kind": "Folding instant SLR",
+        "glow": "#B5794A",
+        "frame": "instant",
+        "stampColor": "#FF8A24"
+      }
+    },
+    {
+      "id": "cam-mini-instant",
+      "code": "2012",
+      "name": "MINI INSTANT",
+      "title": "2012 — MINI INSTANT",
+      "mark": "cam-mini-instant",
+      "category": "vintage",
+      "engineGroup": "film",
+      "description": "Bright faces, mint shadows and a tiny white print to stick on your mirror.",
+      "aspectRatio": 0.75,
+      "format": "3:4",
+      "colorMatrix": [
+        1.06,
+        -0.01,
+        -0.01,
+        -0.01,
+        1.03,
+        0,
+        0,
+        0.03,
+        1
+      ],
+      "whiteBalance": [
+        1,
+        1.01,
+        1.03
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": 0.06,
+        "midtones": 0.2,
+        "highlights": 0.12,
+        "fade": 0.05
+      },
+      "contrast": 1.14,
+      "saturation": 1.06,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0.025,
+        "size": 1.8,
+        "roughness": 0.7
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8
+      },
+      "vignette": {
+        "strength": 0.28,
+        "radius": 0.55,
+        "softness": 0.5
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        -0.012,
+        0.018,
+        0.02
+      ],
+      "highlightTint": [
+        0.015,
+        0.01,
+        0
+      ],
+      "sharpening": 0,
+      "noise": 0,
+      "jpegStrength": 0,
+      "lensDistortion": 0,
+      "chromaticAberration": 0,
+      "flashProfile": 0.4,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 1000,
+      "digital": {
+        "softness": 0.9,
+        "chromaNoise": 0,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "#A6E3E0",
+        "label": "MINI INSTANT",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 2012,
+        "group": "instant",
+        "kind": "Mini instant camera",
+        "glow": "#A6E3E0",
+        "frame": "instant",
+        "stampColor": "#FF8A24"
+      }
+    },
+    {
+      "id": "cam-party",
+      "code": "1999",
+      "name": "PARTY DISPOSABLE",
+      "title": "1999 — PARTY DISPOSABLE",
+      "mark": "cam-party",
+      "category": "analog",
+      "engineGroup": "film",
+      "description": "Blown-out flash, black background, red cheeks. You get 27 tries.",
+      "aspectRatio": 1.5,
+      "format": "3:2",
+      "colorMatrix": [
+        1.12,
+        -0.03,
+        -0.03,
+        -0.03,
+        1.06,
+        0,
+        -0.03,
+        0,
+        1.02
+      ],
+      "whiteBalance": [
+        1.06,
+        1,
+        0.94
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": -0.12,
+        "midtones": 0.1,
+        "highlights": 0.12,
+        "fade": 0.035
+      },
+      "contrast": 1.24,
+      "saturation": 1.2,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0.085,
+        "size": 1.7,
+        "roughness": 0.7
+      },
+      "halation": {
+        "strength": 0.22,
+        "threshold": 0.84,
+        "radius": 10,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8
+      },
+      "vignette": {
+        "strength": 0.42,
+        "radius": 0.5,
+        "softness": 0.5
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0,
+        0.014,
+        0.012
+      ],
+      "highlightTint": [
+        0.02,
+        0.008,
+        0
+      ],
+      "sharpening": 0,
+      "noise": 0,
+      "jpegStrength": 0,
+      "lensDistortion": 0.06,
+      "chromaticAberration": 0.006,
+      "flashProfile": 0.72,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 1300,
+      "digital": {
+        "softness": 1.1,
+        "chromaNoise": 0,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "#FFCF3F",
+        "label": "PARTY DISPOSABLE",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 1999,
+        "group": "film",
+        "kind": "Disposable with flash",
+        "glow": "#FFCF3F",
+        "frame": "none",
+        "stampColor": "#FF8A24"
+      }
+    },
+    {
+      "id": "cam-night-compact",
+      "code": "1996",
+      "name": "NIGHT COMPACT",
+      "title": "1996 — NIGHT COMPACT",
+      "mark": "cam-night-compact",
+      "category": "analog",
+      "engineGroup": "film",
+      "description": "Glossy flash portraits with deep shadows. Every 90s backstage photo.",
+      "aspectRatio": 1.5,
+      "format": "3:2",
+      "colorMatrix": [
+        1.1,
+        -0.05,
+        -0.02,
+        -0.04,
+        1.08,
+        -0.02,
+        -0.02,
+        -0.03,
+        1.08
+      ],
+      "whiteBalance": [
+        1.02,
+        1,
+        0.99
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": -0.18,
+        "midtones": 0.12,
+        "highlights": 0.02,
+        "fade": 0
+      },
+      "contrast": 1.26,
+      "saturation": 1.12,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0.055,
+        "size": 1.4,
+        "roughness": 0.6
+      },
+      "halation": {
+        "strength": 0.18,
+        "threshold": 0.86,
+        "radius": 9,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8
+      },
+      "vignette": {
+        "strength": 0.3,
+        "radius": 0.55,
+        "softness": 0.5
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0,
+        0.01,
+        0.018
+      ],
+      "highlightTint": [
+        0,
+        0,
+        0
+      ],
+      "sharpening": 0,
+      "noise": 0,
+      "jpegStrength": 0,
+      "lensDistortion": 0,
+      "chromaticAberration": 0,
+      "flashProfile": 0.5,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 1800,
+      "digital": {
+        "softness": 0.4,
+        "chromaNoise": 0,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "#6E7C96",
+        "label": "NIGHT COMPACT",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 1996,
+        "group": "film",
+        "kind": "Pocket film camera",
+        "glow": "#6E7C96",
+        "frame": "none",
+        "stampColor": "#FF8A24"
+      }
+    },
+    {
+      "id": "cam-classic-slr",
+      "code": "1982",
+      "name": "CLASSIC SLR",
+      "title": "1982 — CLASSIC SLR",
+      "mark": "cam-classic-slr",
+      "category": "analog",
+      "engineGroup": "film",
+      "description": "Warm color film with fine grain and a gentle red glow around lights.",
+      "aspectRatio": 1.5,
+      "format": "3:2",
+      "colorMatrix": [
+        1.06,
+        -0.01,
+        -0.02,
+        -0.01,
+        1.03,
+        0,
+        -0.02,
+        0.03,
+        0.98
+      ],
+      "whiteBalance": [
+        1.05,
+        1,
+        0.93
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": 0.04,
+        "midtones": 0.06,
+        "highlights": -0.1,
+        "fade": 0.03
+      },
+      "contrast": 1.1,
+      "saturation": 1.08,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0.06,
+        "size": 1.5,
+        "roughness": 0.6
+      },
+      "halation": {
+        "strength": 0.3,
+        "threshold": 0.84,
+        "radius": 12,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8
+      },
+      "vignette": {
+        "strength": 0.22,
+        "radius": 0.55,
+        "softness": 0.45
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0,
+        0.01,
+        0.012
+      ],
+      "highlightTint": [
+        0.02,
+        0.01,
+        -0.01
+      ],
+      "sharpening": 0,
+      "noise": 0,
+      "jpegStrength": 0,
+      "lensDistortion": 0,
+      "chromaticAberration": 0,
+      "flashProfile": 0,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 2000,
+      "digital": {
+        "softness": 0,
+        "chromaNoise": 0,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "#D98E5F",
+        "label": "CLASSIC SLR",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 1982,
+        "group": "film",
+        "kind": "35mm film SLR",
+        "glow": "#D98E5F",
+        "frame": "none",
+        "stampColor": "#FF8A24"
+      }
+    },
+    {
+      "id": "cam-half-frame",
+      "code": "1963",
+      "name": "HALF FRAME",
+      "title": "1963 — HALF FRAME",
+      "mark": "cam-half-frame",
+      "category": "analog",
+      "engineGroup": "film",
+      "description": "Small upright pictures with big grain and soft pastel color.",
+      "aspectRatio": 0.75,
+      "format": "3:4",
+      "colorMatrix": [
+        1,
+        0.02,
+        0,
+        0,
+        1.01,
+        0,
+        0,
+        0.05,
+        0.94
+      ],
+      "whiteBalance": [
+        1.05,
+        1.01,
+        0.94
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": 0.14,
+        "midtones": 0.06,
+        "highlights": -0.12,
+        "fade": 0.07
+      },
+      "contrast": 1.04,
+      "saturation": 0.9,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0.11,
+        "size": 2.2,
+        "roughness": 0.75
+      },
+      "halation": {
+        "strength": 0.16,
+        "threshold": 0.82,
+        "radius": 10,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8
+      },
+      "vignette": {
+        "strength": 0.3,
+        "radius": 0.55,
+        "softness": 0.45
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0,
+        0.018,
+        0.014
+      ],
+      "highlightTint": [
+        0.025,
+        0.014,
+        -0.01
+      ],
+      "sharpening": 0,
+      "noise": 0,
+      "jpegStrength": 0,
+      "lensDistortion": 0,
+      "chromaticAberration": 0,
+      "flashProfile": 0,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 1200,
+      "digital": {
+        "softness": 0.8,
+        "chromaNoise": 0,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "#A9C6A4",
+        "label": "HALF FRAME",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 1963,
+        "group": "film",
+        "kind": "Half-frame 35mm camera",
+        "glow": "#A9C6A4",
+        "frame": "none",
+        "stampColor": "#FF8A24"
+      }
+    },
+    {
+      "id": "cam-toy",
+      "code": "1985",
+      "name": "PLASTIC TOY",
+      "title": "1985 — PLASTIC TOY",
+      "mark": "cam-toy",
+      "category": "analog",
+      "engineGroup": "film",
+      "description": "Light leaks, wild corners and colors that do what they want.",
+      "aspectRatio": 1,
+      "format": "1:1",
+      "colorMatrix": [
+        1.16,
+        -0.06,
+        -0.02,
+        -0.05,
+        1.14,
+        -0.02,
+        -0.04,
+        0.04,
+        1.06
+      ],
+      "whiteBalance": [
+        1.04,
+        1.02,
+        0.92
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": -0.1,
+        "midtones": 0.1,
+        "highlights": 0.1,
+        "fade": 0
+      },
+      "contrast": 1.3,
+      "saturation": 1.34,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0.06,
+        "size": 1.8,
+        "roughness": 0.7
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8
+      },
+      "vignette": {
+        "strength": 0.8,
+        "radius": 0.45,
+        "softness": 0.5
+      },
+      "lightLeak": {
+        "strength": 0.34,
+        "color": [
+          1,
+          0.36,
+          0.12
+        ],
+        "corner": 1
+      },
+      "shadowTint": [
+        -0.01,
+        0.02,
+        0.04
+      ],
+      "highlightTint": [
+        0.03,
+        0.02,
+        -0.03
+      ],
+      "sharpening": 0,
+      "noise": 0,
+      "jpegStrength": 0,
+      "lensDistortion": 0.12,
+      "chromaticAberration": 0.009,
+      "flashProfile": 0,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 1100,
+      "digital": {
+        "softness": 1.6,
+        "chromaNoise": 0,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "#5FD0B8",
+        "label": "PLASTIC TOY",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 1985,
+        "group": "film",
+        "kind": "Plastic medium-format camera",
+        "glow": "#5FD0B8",
+        "frame": "none",
+        "stampColor": "#FF8A24"
+      }
+    },
+    {
+      "id": "cam-pocket-110",
+      "code": "1975",
+      "name": "POCKET 110",
+      "title": "1975 — POCKET 110",
+      "mark": "cam-pocket-110",
+      "category": "analog",
+      "engineGroup": "film",
+      "description": "Fuzzy, orange and grainy, straight out of a shoebox of family photos.",
+      "aspectRatio": 1.3333333333333333,
+      "format": "4:3",
+      "colorMatrix": [
+        1.02,
+        0.05,
+        0,
+        0.02,
+        0.97,
+        0,
+        0.02,
+        0.07,
+        0.82
+      ],
+      "whiteBalance": [
+        1.13,
+        1,
+        0.8
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": 0.16,
+        "midtones": 0.06,
+        "highlights": -0.1,
+        "fade": 0.08
+      },
+      "contrast": 1.04,
+      "saturation": 0.96,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0.13,
+        "size": 2.4,
+        "roughness": 0.8
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8
+      },
+      "vignette": {
+        "strength": 0.34,
+        "radius": 0.55,
+        "softness": 0.45
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0.03,
+        0.012,
+        0
+      ],
+      "highlightTint": [
+        0.03,
+        0.012,
+        -0.03
+      ],
+      "sharpening": 0,
+      "noise": 0,
+      "jpegStrength": 0,
+      "lensDistortion": 0,
+      "chromaticAberration": 0,
+      "flashProfile": 0,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 900,
+      "digital": {
+        "softness": 1.7,
+        "chromaNoise": 0,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "#E38B4F",
+        "label": "POCKET 110",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 1975,
+        "group": "film",
+        "kind": "Tiny cartridge camera",
+        "glow": "#E38B4F",
+        "frame": "border",
+        "stampColor": "#FF8A24"
+      }
+    },
+    {
+      "id": "cam-box",
+      "code": "1925",
+      "name": "BOX CAMERA",
+      "title": "1925 — BOX CAMERA",
+      "mark": "cam-box",
+      "category": "black-and-white",
+      "engineGroup": "film",
+      "description": "Sepia, soft edges and dark corners. Your great-grandmother would pose for it.",
+      "aspectRatio": 0.8,
+      "format": "4:5",
+      "colorMatrix": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "whiteBalance": [
+        0.72,
+        1.08,
+        1.16
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": 0.12,
+        "midtones": 0.08,
+        "highlights": -0.1,
+        "fade": 0.06
+      },
+      "contrast": 1.06,
+      "saturation": 0,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0.1,
+        "size": 2.4,
+        "roughness": 0.8
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0.24,
+        "threshold": 0.72,
+        "radius": 16
+      },
+      "vignette": {
+        "strength": 0.72,
+        "radius": 0.48,
+        "softness": 0.55
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0,
+        0,
+        0
+      ],
+      "highlightTint": [
+        0,
+        0,
+        0
+      ],
+      "sharpening": 0,
+      "noise": 0,
+      "jpegStrength": 0,
+      "lensDistortion": 0.08,
+      "chromaticAberration": 0,
+      "flashProfile": 0,
+      "dateStampSupport": false,
+      "monochrome": true,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 900,
+      "digital": {
+        "softness": 1.9,
+        "chromaNoise": 0,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1.24,
+          1,
+          0.72
+        ]
+      },
+      "swatch": {
+        "background": "#A88A62",
+        "label": "BOX CAMERA",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 1925,
+        "group": "vintage",
+        "kind": "Cardboard box camera",
+        "glow": "#A88A62",
+        "frame": "border",
+        "stampColor": "#FF8A24"
+      }
+    },
+    {
+      "id": "cam-bellows",
+      "code": "1938",
+      "name": "BELLOWS",
+      "title": "1938 — BELLOWS",
+      "mark": "cam-bellows",
+      "category": "black-and-white",
+      "engineGroup": "film",
+      "description": "Silvery black and white with glowing skies and a warm touch.",
+      "aspectRatio": 1.5,
+      "format": "3:2",
+      "colorMatrix": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "whiteBalance": [
+        0.86,
+        1.04,
+        1.1
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": 0.06,
+        "midtones": 0.1,
+        "highlights": -0.06,
+        "fade": 0.04
+      },
+      "contrast": 1.12,
+      "saturation": 0,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0.08,
+        "size": 2,
+        "roughness": 0.75
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0.26,
+        "threshold": 0.72,
+        "radius": 18
+      },
+      "vignette": {
+        "strength": 0.5,
+        "radius": 0.5,
+        "softness": 0.55
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0,
+        0,
+        0
+      ],
+      "highlightTint": [
+        0,
+        0,
+        0
+      ],
+      "sharpening": 0,
+      "noise": 0,
+      "jpegStrength": 0,
+      "lensDistortion": 0,
+      "chromaticAberration": 0,
+      "flashProfile": 0,
+      "dateStampSupport": false,
+      "monochrome": true,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 1200,
+      "digital": {
+        "softness": 1.2,
+        "chromaNoise": 0,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1.08,
+          1,
+          0.9
+        ]
+      },
+      "swatch": {
+        "background": "#8C8577",
+        "label": "BELLOWS",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 1938,
+        "group": "vintage",
+        "kind": "Folding bellows camera",
+        "glow": "#8C8577",
+        "frame": "border",
+        "stampColor": "#FF8A24"
+      }
+    },
+    {
+      "id": "cam-press",
+      "code": "1948",
+      "name": "PRESS FLASH",
+      "title": "1948 — PRESS FLASH",
+      "mark": "cam-press",
+      "category": "black-and-white",
+      "engineGroup": "film",
+      "description": "One giant flash bulb, hard shadows, front-page drama.",
+      "aspectRatio": 0.8,
+      "format": "4:5",
+      "colorMatrix": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "whiteBalance": [
+        0.9,
+        1.04,
+        1.06
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": -0.2,
+        "midtones": 0.06,
+        "highlights": 0.02,
+        "fade": 0
+      },
+      "contrast": 1.34,
+      "saturation": 0,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0.08,
+        "size": 1.8,
+        "roughness": 0.7
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0.14,
+        "threshold": 0.84,
+        "radius": 12
+      },
+      "vignette": {
+        "strength": 0.6,
+        "radius": 0.5,
+        "softness": 0.5
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0,
+        0,
+        0
+      ],
+      "highlightTint": [
+        0,
+        0,
+        0
+      ],
+      "sharpening": 0,
+      "noise": 0,
+      "jpegStrength": 0,
+      "lensDistortion": 0,
+      "chromaticAberration": 0,
+      "flashProfile": 0.54,
+      "dateStampSupport": false,
+      "monochrome": true,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 1700,
+      "digital": {
+        "softness": 0.6,
+        "chromaNoise": 0,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "#C7C2B8",
+        "label": "PRESS FLASH",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 1948,
+        "group": "vintage",
+        "kind": "Press camera with flash bulb",
+        "glow": "#C7C2B8",
+        "frame": "none",
+        "stampColor": "#FF8A24"
+      }
+    },
+    {
+      "id": "cam-rangefinder",
+      "code": "1954",
+      "name": "STREET RANGEFINDER",
+      "title": "1954 — STREET RANGEFINDER",
+      "mark": "cam-rangefinder",
+      "category": "black-and-white",
+      "engineGroup": "film",
+      "description": "Crisp, quiet black and white with real grain. For streets and cafés.",
+      "aspectRatio": 1.5,
+      "format": "3:2",
+      "colorMatrix": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "whiteBalance": [
+        1.05,
+        1,
+        0.92
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": -0.08,
+        "midtones": 0.06,
+        "highlights": -0.04,
+        "fade": 0
+      },
+      "contrast": 1.26,
+      "saturation": 0,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0.095,
+        "size": 1.5,
+        "roughness": 0.65
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8
+      },
+      "vignette": {
+        "strength": 0.3,
+        "radius": 0.55,
+        "softness": 0.45
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0,
+        0,
+        0
+      ],
+      "highlightTint": [
+        0,
+        0,
+        0
+      ],
+      "sharpening": 0.3,
+      "noise": 0,
+      "jpegStrength": 0,
+      "lensDistortion": 0,
+      "chromaticAberration": 0,
+      "flashProfile": 0,
+      "dateStampSupport": false,
+      "monochrome": true,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 2000,
+      "digital": {
+        "softness": 0,
+        "chromaNoise": 0,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "#A7A9AE",
+        "label": "STREET RANGEFIND",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 1954,
+        "group": "vintage",
+        "kind": "35mm rangefinder",
+        "glow": "#A7A9AE",
+        "frame": "none",
+        "stampColor": "#FF8A24"
+      }
+    },
+    {
+      "id": "cam-twin-lens",
+      "code": "1957",
+      "name": "TWIN LENS",
+      "title": "1957 — TWIN LENS",
+      "mark": "cam-twin-lens",
+      "category": "vintage",
+      "engineGroup": "film",
+      "description": "Square, soft and slightly green, like a fashion page from 1957.",
+      "aspectRatio": 1,
+      "format": "1:1",
+      "colorMatrix": [
+        0.96,
+        0.05,
+        0,
+        0.01,
+        1,
+        0.01,
+        0,
+        0.08,
+        0.88
+      ],
+      "whiteBalance": [
+        1,
+        1.02,
+        0.93
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": 0.12,
+        "midtones": 0.08,
+        "highlights": -0.12,
+        "fade": 0.06
+      },
+      "contrast": 1.06,
+      "saturation": 0.72,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0.04,
+        "size": 1.6,
+        "roughness": 0.6
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0.16,
+        "threshold": 0.78,
+        "radius": 18
+      },
+      "vignette": {
+        "strength": 0.3,
+        "radius": 0.55,
+        "softness": 0.6
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0,
+        0.018,
+        0.016
+      ],
+      "highlightTint": [
+        0.028,
+        0.02,
+        -0.006
+      ],
+      "sharpening": 0,
+      "noise": 0,
+      "jpegStrength": 0,
+      "lensDistortion": 0,
+      "chromaticAberration": 0,
+      "flashProfile": 0,
+      "dateStampSupport": false,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 2000,
+      "digital": {
+        "softness": 0.5,
+        "chromaNoise": 0,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "#7F9C8B",
+        "label": "TWIN LENS",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 1957,
+        "group": "vintage",
+        "kind": "Twin-lens reflex",
+        "glow": "#7F9C8B",
+        "frame": "none",
+        "stampColor": "#FF8A24"
+      }
+    },
+    {
+      "id": "cam-super-8",
+      "code": "1971",
+      "name": "SUPER 8",
+      "title": "1971 — SUPER 8",
+      "mark": "cam-super-8",
+      "category": "cinematic",
+      "engineGroup": "film",
+      "description": "Flickery warm film with a burning edge. Best for video.",
+      "aspectRatio": 1.3333333333333333,
+      "format": "4:3",
+      "colorMatrix": [
+        1.06,
+        0.03,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0.08,
+        0.84
+      ],
+      "whiteBalance": [
+        1.12,
+        1,
+        0.82
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": 0.1,
+        "midtones": 0.06,
+        "highlights": 0.06,
+        "fade": 0.06
+      },
+      "contrast": 1.16,
+      "saturation": 1.12,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0.15,
+        "size": 2.6,
+        "roughness": 0.8
+      },
+      "halation": {
+        "strength": 0.35,
+        "threshold": 0.8,
+        "radius": 12,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8
+      },
+      "vignette": {
+        "strength": 0.55,
+        "radius": 0.5,
+        "softness": 0.45
+      },
+      "lightLeak": {
+        "strength": 0.26,
+        "color": [
+          1,
+          0.5,
+          0.16
+        ],
+        "corner": 2
+      },
+      "shadowTint": [
+        0,
+        0,
+        0
+      ],
+      "highlightTint": [
+        0.03,
+        0.015,
+        -0.02
+      ],
+      "sharpening": 0,
+      "noise": 0,
+      "jpegStrength": 0,
+      "lensDistortion": 0,
+      "chromaticAberration": 0,
+      "flashProfile": 0,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 720,
+      "digital": {
+        "softness": 1.6,
+        "chromaNoise": 0,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0.6,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "#E0A04A",
+        "label": "SUPER 8",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 1971,
+        "group": "video",
+        "kind": "Home movie camera",
+        "glow": "#E0A04A",
+        "frame": "none",
+        "stampColor": "#FF8A24"
+      }
+    },
+    {
+      "id": "cam-tape",
+      "code": "1993",
+      "name": "TAPE CAM",
+      "title": "1993 — TAPE CAM",
+      "mark": "cam-tape",
+      "category": "cinematic",
+      "engineGroup": "film",
+      "description": "Smeared color, scan lines and that birthday-video blur.",
+      "aspectRatio": 1.3333333333333333,
+      "format": "4:3",
+      "colorMatrix": [
+        1.08,
+        0,
+        0,
+        0,
+        1,
+        0.02,
+        0.02,
+        0,
+        1.04
+      ],
+      "whiteBalance": [
+        1.03,
+        1,
+        1.03
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": 0.12,
+        "midtones": 0.04,
+        "highlights": 0.12,
+        "fade": 0.05
+      },
+      "contrast": 1.1,
+      "saturation": 1.18,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0,
+        "size": 1,
+        "roughness": 0.5
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8
+      },
+      "vignette": {
+        "strength": 0.16,
+        "radius": 0.55,
+        "softness": 0.45
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0.008,
+        0,
+        0.022
+      ],
+      "highlightTint": [
+        0,
+        0,
+        0
+      ],
+      "sharpening": 1.2,
+      "noise": 0.06,
+      "jpegStrength": 0,
+      "lensDistortion": 0,
+      "chromaticAberration": 0.004,
+      "flashProfile": 0,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 480,
+      "digital": {
+        "softness": 0.9,
+        "chromaNoise": 0.1,
+        "bleed": 0.95,
+        "smear": 0.2,
+        "scanlines": 0.55,
+        "flicker": 0.12,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "#7D86D9",
+        "label": "TAPE CAM",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 1993,
+        "group": "video",
+        "kind": "VHS camcorder",
+        "glow": "#7D86D9",
+        "frame": "none",
+        "stampColor": "#F4F4F4"
+      }
+    },
+    {
+      "id": "cam-handy",
+      "code": "2003",
+      "name": "HANDY DV",
+      "title": "2003 — HANDY DV",
+      "mark": "cam-handy",
+      "category": "cinematic",
+      "engineGroup": "film",
+      "description": "Cool, shiny video color with bright streaks. School trip footage.",
+      "aspectRatio": 1.7777777777777777,
+      "format": "16:9",
+      "colorMatrix": [
+        1.06,
+        -0.02,
+        0,
+        -0.02,
+        1.06,
+        0,
+        -0.03,
+        0,
+        1.08
+      ],
+      "whiteBalance": [
+        0.96,
+        1.01,
+        1.07
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": 0,
+        "midtones": 0.1,
+        "highlights": 0.18,
+        "fade": 0
+      },
+      "contrast": 1.16,
+      "saturation": 1.1,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0,
+        "size": 1,
+        "roughness": 0.5
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8
+      },
+      "vignette": {
+        "strength": 0.08,
+        "radius": 0.55,
+        "softness": 0.45
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0,
+        0,
+        0
+      ],
+      "highlightTint": [
+        0,
+        0,
+        0
+      ],
+      "sharpening": 1.2,
+      "noise": 0.04,
+      "jpegStrength": 0.06,
+      "lensDistortion": 0,
+      "chromaticAberration": 0,
+      "flashProfile": 0,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 576,
+      "digital": {
+        "softness": 0.4,
+        "chromaNoise": 0.06,
+        "bleed": 0.5,
+        "smear": 0.34,
+        "scanlines": 0.2,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "#79C3D6",
+        "label": "HANDY DV",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 2003,
+        "group": "video",
+        "kind": "MiniDV camcorder",
+        "glow": "#79C3D6",
+        "frame": "none",
+        "stampColor": "#F4F4F4"
+      }
+    },
+    {
+      "id": "cam-flip",
+      "code": "2005",
+      "name": "FLIP PHONE",
+      "title": "2005 — FLIP PHONE",
+      "mark": "cam-flip",
+      "category": "cinematic",
+      "engineGroup": "film",
+      "description": "Blurry, pinkish and perfect. Sent by Bluetooth in 2005.",
+      "aspectRatio": 1.3333333333333333,
+      "format": "4:3",
+      "colorMatrix": [
+        0.94,
+        0.06,
+        0.02,
+        0.02,
+        0.96,
+        0.02,
+        0.04,
+        0.02,
+        0.96
+      ],
+      "whiteBalance": [
+        1.05,
+        0.98,
+        1.05
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": 0.14,
+        "midtones": 0.08,
+        "highlights": 0.14,
+        "fade": 0.05
+      },
+      "contrast": 1.1,
+      "saturation": 0.82,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0,
+        "size": 1,
+        "roughness": 0.5
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8
+      },
+      "vignette": {
+        "strength": 0.3,
+        "radius": 0.55,
+        "softness": 0.45
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0,
+        0,
+        0
+      ],
+      "highlightTint": [
+        0.015,
+        0,
+        0.02
+      ],
+      "sharpening": 1.3,
+      "noise": 0.08,
+      "jpegStrength": 0.34,
+      "lensDistortion": 0.05,
+      "chromaticAberration": 0,
+      "flashProfile": 0,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 600,
+      "digital": {
+        "softness": 1.3,
+        "chromaNoise": 0.14,
+        "bleed": 0,
+        "smear": 0.2,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "#FF6FA8",
+        "label": "FLIP PHONE",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 2005,
+        "group": "video",
+        "kind": "1.3 MP phone camera",
+        "glow": "#FF6FA8",
+        "frame": "none",
+        "stampColor": "#FF8A24"
+      }
+    },
+    {
+      "id": "cam-webcam",
+      "code": "2003",
+      "name": "DESK WEBCAM",
+      "title": "2003 — DESK WEBCAM",
+      "mark": "cam-webcam",
+      "category": "cinematic",
+      "engineGroup": "film",
+      "description": "Lit by a monitor at 2 a.m. The original profile picture.",
+      "aspectRatio": 1.3333333333333333,
+      "format": "4:3",
+      "colorMatrix": [
+        0.96,
+        0.02,
+        0.02,
+        0,
+        1,
+        0,
+        0,
+        0.04,
+        1
+      ],
+      "whiteBalance": [
+        0.92,
+        1.02,
+        1.12
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": 0.16,
+        "midtones": 0.14,
+        "highlights": 0.18,
+        "fade": 0.06
+      },
+      "contrast": 1.06,
+      "saturation": 0.74,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0,
+        "size": 1,
+        "roughness": 0.5
+      },
+      "halation": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8
+      },
+      "vignette": {
+        "strength": 0.22,
+        "radius": 0.55,
+        "softness": 0.45
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        0,
+        0.01,
+        0.03
+      ],
+      "highlightTint": [
+        0,
+        0,
+        0
+      ],
+      "sharpening": 1,
+      "noise": 0.1,
+      "jpegStrength": 0.5,
+      "lensDistortion": 0.07,
+      "chromaticAberration": 0,
+      "flashProfile": 0,
+      "dateStampSupport": true,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 440,
+      "digital": {
+        "softness": 0.8,
+        "chromaNoise": 0.16,
+        "bleed": 0.4,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "#86B7FF",
+        "label": "DESK WEBCAM",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 2003,
+        "group": "video",
+        "kind": "0.3 MP webcam",
+        "glow": "#86B7FF",
+        "frame": "none",
+        "stampColor": "#FF8A24"
+      }
+    },
+    {
+      "id": "cam-big-screen",
+      "code": "1970",
+      "name": "BIG SCREEN 70",
+      "title": "1970 — BIG SCREEN 70",
+      "mark": "cam-big-screen",
+      "category": "cinematic",
+      "engineGroup": "film",
+      "description": "The tall giant-screen picture: rich, clean and huge.",
+      "aspectRatio": 1.43,
+      "format": "1.43:1",
+      "colorMatrix": [
+        1.08,
+        -0.04,
+        -0.01,
+        -0.02,
+        1.06,
+        -0.02,
+        -0.03,
+        0,
+        1.08
+      ],
+      "whiteBalance": [
+        1.02,
+        1,
+        1
+      ],
+      "toneCurve": {
+        "blackPoint": 0,
+        "whitePoint": 1,
+        "gamma": 1,
+        "shadows": -0.1,
+        "midtones": 0.08,
+        "highlights": -0.12,
+        "fade": 0
+      },
+      "contrast": 1.2,
+      "saturation": 1.12,
+      "highlightResponse": 1,
+      "shadowResponse": 0,
+      "grain": {
+        "amount": 0.02,
+        "size": 1.2,
+        "roughness": 0.5
+      },
+      "halation": {
+        "strength": 0.16,
+        "threshold": 0.88,
+        "radius": 14,
+        "color": [
+          1,
+          0.32,
+          0.12
+        ]
+      },
+      "bloom": {
+        "strength": 0,
+        "threshold": 0.85,
+        "radius": 8
+      },
+      "vignette": {
+        "strength": 0.14,
+        "radius": 0.7,
+        "softness": 0.6
+      },
+      "lightLeak": {
+        "strength": 0,
+        "color": [
+          1,
+          0.45,
+          0.15
+        ],
+        "corner": 0
+      },
+      "shadowTint": [
+        -0.006,
+        0.008,
+        0.02
+      ],
+      "highlightTint": [
+        0.02,
+        0.01,
+        -0.01
+      ],
+      "sharpening": 0,
+      "noise": 0,
+      "jpegStrength": 0,
+      "lensDistortion": 0,
+      "chromaticAberration": 0,
+      "flashProfile": 0,
+      "dateStampSupport": false,
+      "monochrome": false,
+      "lutRef": null,
+      "defaultStrength": 1,
+      "supportedStages": [
+        "colorMatrix",
+        "whiteBalance",
+        "toneCurve",
+        "halation",
+        "bloom",
+        "grain",
+        "vignette",
+        "lightLeak",
+        "chromaticAberration",
+        "lensDistortion",
+        "sharpening",
+        "jpegArtifacts",
+        "dateStamp"
+      ],
+      "detail": 3000,
+      "digital": {
+        "softness": 0,
+        "chromaNoise": 0,
+        "bleed": 0,
+        "smear": 0,
+        "scanlines": 0,
+        "flicker": 0,
+        "monoTint": [
+          1,
+          1,
+          1
+        ]
+      },
+      "swatch": {
+        "background": "#5E8FD0",
+        "label": "BIG SCREEN 70",
+        "ink": "#F5F5F0"
+      },
+      "camera": {
+        "year": 1970,
+        "group": "video",
+        "kind": "Giant-screen 70mm film camera",
+        "glow": "#5E8FD0",
+        "frame": "none",
+        "stampColor": "#FF8A24"
+      }
+    }
+  ]
+}

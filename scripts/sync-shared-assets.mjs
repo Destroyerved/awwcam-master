@@ -2,7 +2,8 @@
 /**
  * Writes the files that are made from shared sources:
  *   1. packages/film-profiles/data/profiles.json -> apps/android-native/app/src/main/assets/film_profiles.json
- *   2. packages/design-tokens/tokens.json -> DesignTokens.kt for Android, tokens.css and src/index.ts for the web
+ *   2. packages/film-profiles/data/cameras.json -> apps/android-native/app/src/main/assets/cameras.json
+ *   3. packages/design-tokens/tokens.json -> DesignTokens.kt for Android, tokens.css and src/index.ts for the web
  *
  * Usage:
  *   node scripts/sync-shared-assets.mjs           # write synced assets
@@ -20,11 +21,13 @@ const rootDir = path.resolve(__dirname, '..');
 
 const SOURCES = {
   profiles: path.join(rootDir, 'packages/film-profiles/data/profiles.json'),
+  cameras: path.join(rootDir, 'packages/film-profiles/data/cameras.json'),
   tokens: path.join(rootDir, 'packages/design-tokens/tokens.json'),
 };
 
 const TARGETS = {
   androidProfiles: path.join(rootDir, 'apps/android-native/app/src/main/assets/film_profiles.json'),
+  androidCameras: path.join(rootDir, 'apps/android-native/app/src/main/assets/cameras.json'),
   androidDesignTokensKt: path.join(
     rootDir,
     'apps/android-native/app/src/main/java/app/awwcam/nativecamera/ui/theme/DesignTokens.kt'
@@ -240,6 +243,7 @@ function main() {
 
   const outputs = [
     [TARGETS.androidProfiles, normalizedProfilesContent],
+    [TARGETS.androidCameras, fs.readFileSync(SOURCES.cameras, 'utf8')],
     [TARGETS.androidDesignTokensKt, designTokensKt],
     [TARGETS.webTokensCss, renderTokensCss(parsedTokens)],
     [TARGETS.webTokensTs, renderTokensTs(parsedTokens)],
