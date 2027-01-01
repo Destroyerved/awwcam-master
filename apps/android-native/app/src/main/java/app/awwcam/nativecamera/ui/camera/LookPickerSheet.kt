@@ -80,7 +80,7 @@ fun LookPickerSheet(
     }
     val selected = shownLooks.firstOrNull { it.id == selectedId }
 
-    AwwcamSheet(title = "Looks", onDismiss = onDismiss) {
+    AwwcamSheet(title = "Looks", onDismiss = onDismiss, isTall = true) {
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)

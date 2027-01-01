@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -201,6 +202,8 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 fun AwwcamSheet(
     title: String,
     onDismiss: () -> Unit,
+    /** Stays as tall as the screen, so that nothing moves when a filter leaves only a few things. */
+    isTall: Boolean = false,
     action: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -212,6 +215,7 @@ fun AwwcamSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(if (isTall) Modifier.fillMaxHeight() else Modifier)
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)

@@ -164,6 +164,18 @@ class EveryButtonDeviceTest : CameraDeviceTest() {
     }
 
     @Test
+    fun theFiltersStayInPlaceWhenFewCamerasAreLeft() {
+        press("Pick a camera")
+        waitUntil("the cameras") { find("Instant") != null }
+        settle()
+        val before = find("Instant")!!.bounds
+        press("Instant")
+        waitUntil("only instant cameras") { find("Instant")?.isOn == true }
+        settle()
+        assertEquals(before, find("Instant")!!.bounds)
+    }
+
+    @Test
     fun swipingWalksThroughTheCameras() {
         val cameras = viewModel.cameras.value
         onMain { viewModel.selectFilmProfile(cameras[0]) }

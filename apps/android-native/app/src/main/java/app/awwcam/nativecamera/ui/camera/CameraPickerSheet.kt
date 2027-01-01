@@ -99,7 +99,7 @@ internal fun CameraPickerSheet(
         }
     }
 
-    AwwcamSheet(title = "Pick your camera", onDismiss = onDismiss) {
+    AwwcamSheet(title = "Pick your camera", onDismiss = onDismiss, isTall = true) {
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
