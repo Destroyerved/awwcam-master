@@ -196,8 +196,16 @@ class CameraSessionController(private val context: Context) {
             for (attempt in plan.attempts) {
                 provider.unbindAll()
                 val attemptResult = runCatching {
-                    bindSessionAttempt(provider, lifecycleOwner, surfaceProvider, params, attempt)
-                        .also { if (attempt.physicalCameraId != null) requireStreaming(it) }
+                    val session = try {
+                        bindSessionAttempt(provider, lifecycleOwner, surfaceProvider, params, attempt)
+                    } catch (error: IllegalArgumentException) {
+                        // A simple camera can't film and measure the light at the same time.
+                        // Without the meter, the viewfinder works at least.
+                        Log.w(TAG, "No light meter with '${attempt.label}': ${error.message}")
+                        provider.unbindAll()
+                        bindSessionAttempt(provider, lifecycleOwner, surfaceProvider, params, attempt, withMeter = false)
+                    }
+                    session.also { if (attempt.physicalCameraId != null) requireStreaming(it) }
                 }
                 (attemptResult.exceptionOrNull() as? CancellationException)?.let { throw it }
                 val session = attemptResult.getOrNull()
@@ -235,6 +243,7 @@ class CameraSessionController(private val context: Context) {
             lastBoundCaptureFormat.value = params.captureFormat
             // The parent camera starts on its main lens, so zoom to the one that was asked for.
             fallbackZoom = if (session.physicalLensFailed) parentZoomFor(lens, session.camera) else 1f
+            if (session.imageAnalysis == null) _analysisMetrics.value = LiveAnalysisMetrics()
             _isBound.value = true
             resetParameterCaches()
             applyParameters(params, lens)
@@ -305,7 +314,7 @@ class CameraSessionController(private val context: Context) {
         val camera: Camera,
         val preview: Preview,
         val imageCapture: ImageCapture?,
-        val imageAnalysis: ImageAnalysis,
+        val imageAnalysis: ImageAnalysis?,
         val videoCapture: VideoCapture<Recorder>?,
         val firstFrame: CompletableDeferred<Unit>,
         val streamAspect: Float,
@@ -317,7 +326,8 @@ class CameraSessionController(private val context: Context) {
         lifecycleOwner: LifecycleOwner,
         surfaceProvider: Preview.SurfaceProvider,
         params: ActiveCameraParameters,
-        attempt: LensBindingAttempt
+        attempt: LensBindingAttempt,
+        withMeter: Boolean = true
     ): BoundCameraSession {
         val selector = buildCameraSelector(attempt)
         val isVideo = params.captureMode == CaptureMode.VIDEO
@@ -397,7 +407,7 @@ class CameraSessionController(private val context: Context) {
                 UseCaseGroup.Builder()
                     .addUseCase(preview)
                     .addUseCase(videoCapture)
-                    .addUseCase(analysis)
+                    .apply { if (withMeter) addUseCase(analysis) }
                     .addEffect(filmVideoEffect.value)
                     // Cuts the clip to the chosen format. Photos are cut after capture.
                     .setViewPort(
@@ -409,14 +419,15 @@ class CameraSessionController(private val context: Context) {
                     .build()
             )
         } else {
-            provider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture, analysis)
+            val useCases = listOfNotNull(preview, imageCapture, analysis.takeIf { withMeter })
+            provider.bindToLifecycle(lifecycleOwner, selector, *useCases.toTypedArray())
         }
 
         return BoundCameraSession(
             camera = camera,
             preview = preview,
             imageCapture = imageCapture.takeIf { videoCapture == null },
-            imageAnalysis = analysis,
+            imageAnalysis = analysis.takeIf { withMeter },
             videoCapture = videoCapture,
             firstFrame = firstFrame,
             streamAspect = streamAspect,
