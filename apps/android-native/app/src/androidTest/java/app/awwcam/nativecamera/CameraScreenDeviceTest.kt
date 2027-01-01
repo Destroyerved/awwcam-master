@@ -1,10 +1,7 @@
 package app.awwcam.nativecamera
 
-import android.Manifest
-import android.app.UiAutomation
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.graphics.Rect
 import android.hardware.camera2.CaptureRequest
 import android.media.MediaMetadataRetriever
 import android.net.Uri
@@ -12,29 +9,15 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.InputDevice
 import android.view.MotionEvent
-import android.view.View
-import android.view.ViewGroup
-import android.view.accessibility.AccessibilityNodeInfo
-import androidx.lifecycle.ViewModelProvider
-import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import app.awwcam.nativecamera.camera.capabilities.LensCapability
 import app.awwcam.nativecamera.camera.controller.CaptureFormat
 import app.awwcam.nativecamera.camera.controller.CaptureMode
-import app.awwcam.nativecamera.data.db.PhotoEntity
-import app.awwcam.nativecamera.imaging.CameraFormats
 import app.awwcam.nativecamera.imaging.FilmProfile
-import app.awwcam.nativecamera.imaging.gl.LiveFilmPreviewView
-import app.awwcam.nativecamera.ui.MainActivity
-import app.awwcam.nativecamera.ui.MainViewModel
 import app.awwcam.nativecamera.ui.camera.CAPTURE_DECK
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -45,40 +28,7 @@ import java.util.concurrent.atomic.AtomicReference
  * `./gradlew :app:connectedDebugAndroidTest`.
  */
 @RunWith(AndroidJUnit4::class)
-class CameraScreenDeviceTest {
-
-    private val automation: UiAutomation =
-        InstrumentationRegistry.getInstrumentation().uiAutomation
-    private lateinit var scenario: ActivityScenario<MainActivity>
-    private lateinit var viewModel: MainViewModel
-    private var width = 0
-    private var height = 0
-
-    @Before
-    fun openCamera() {
-        val pkg = InstrumentationRegistry.getInstrumentation().targetContext.packageName
-        listOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO).forEach {
-            automation.grantRuntimePermission(pkg, it)
-        }
-        scenario = ActivityScenario.launch(MainActivity::class.java)
-        scenario.onActivity { activity ->
-            viewModel = ViewModelProvider(activity)[MainViewModel::class.java]
-            width = activity.resources.displayMetrics.widthPixels
-            height = activity.resources.displayMetrics.heightPixels
-        }
-        waitUntil("camera to bind") { viewModel.isCameraBound.value }
-        onMain {
-            viewModel.updateCameraParameters {
-                it.copy(captureMode = CaptureMode.PHOTO, captureFormat = CaptureFormat.JPEG, zoomRatio = 1f)
-            }
-        }
-        SystemClock.sleep(1_500)
-    }
-
-    @After
-    fun close() {
-        scenario.close()
-    }
+class CameraScreenDeviceTest : CameraDeviceTest() {
 
     @Test
     fun pinchingOutZoomsIn() {
@@ -225,38 +175,6 @@ class CameraScreenDeviceTest {
         assertEquals("3:2", viewModel.cameraParams.value.aspectRatio)
     }
 
-    /** Width / height a format has while the phone is held upright. */
-    private fun shapeOf(ratio: String) = CameraFormats.sceneCropRatio(ratio, sceneIsPortrait = true)!!
-
-    private fun viewfinderBounds(): Rect {
-        val bounds = Rect()
-        scenario.onActivity { activity ->
-            fun find(view: View): View? = when (view) {
-                is LiveFilmPreviewView -> view
-                is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it)) }
-                else -> null
-            }
-            val at = IntArray(2)
-            val view = find(activity.window.decorView)!!.apply { getLocationOnScreen(at) }
-            bounds.set(at[0], at[1], at[0] + view.width, at[1] + view.height)
-        }
-        return bounds
-    }
-
-    private fun topOf(description: String): Int {
-        // Compose does not answer findAccessibilityNodeInfosByText, so look through the tree.
-        fun find(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? = when {
-            node == null -> null
-            node.contentDescription?.toString() == description -> node
-            else -> (0 until node.childCount).firstNotNullOfOrNull { find(node.getChild(it)) }
-        }
-        val bounds = Rect()
-        waitUntil("\"$description\" on screen") {
-            find(automation.rootInActiveWindow)?.getBoundsInScreen(bounds) != null
-        }
-        return bounds.top
-    }
-
     /** Records a short clip with [film]. */
     private fun recordClip(film: FilmProfile, ratio: String = "16:9"): Uri {
         onMain {
@@ -317,44 +235,6 @@ class CameraScreenDeviceTest {
         }.average().toFloat()
     }
 
-    /** Switches to the first lens that qualifies, or skips the test when there is none. */
-    private fun useLens(feature: String, supports: (LensCapability) -> Boolean) {
-        val lens = viewModel.capabilities.value.lenses.firstOrNull(supports)
-        assumeTrue("No lens on this device supports $feature", lens != null)
-        if (lens!!.id == viewModel.activeLens.value?.id) return
-        onMain { viewModel.switchLens(lens.id) }
-        SystemClock.sleep(3_000)
-        waitUntil("camera to bind") { viewModel.isCameraBound.value }
-    }
-
-    private fun takePhoto(): PhotoEntity {
-        val before = viewModel.photos.value.map { it.id }.toSet()
-        onMain { viewModel.triggerCapture() }
-        waitUntil("photo to be saved", timeoutMs = 45_000) {
-            viewModel.photos.value.any { it.id !in before } && !viewModel.isCapturing.value
-        }
-        return viewModel.photos.value.first { it.id !in before }
-    }
-
-    /** One finger across the middle of the viewfinder, between two fractions of its width. */
-    private fun swipe(from: Float, to: Float, steps: Int = 12) {
-        val y = viewfinderBounds().exactCenterY()
-        val start = SystemClock.uptimeMillis()
-        for (step in 0..steps) {
-            val action = when (step) {
-                0 -> MotionEvent.ACTION_DOWN
-                steps -> MotionEvent.ACTION_UP
-                else -> MotionEvent.ACTION_MOVE
-            }
-            val x = width * (from + (to - from) * step / steps)
-            val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, x, y, 0)
-            event.source = InputDevice.SOURCE_TOUCHSCREEN
-            automation.injectInputEvent(event, true)
-            event.recycle()
-            SystemClock.sleep(16)
-        }
-    }
-
     private fun pinch(startGap: Float, endGap: Float, steps: Int = 24) {
         val cx = width / 2f
         val cy = height * 0.4f
@@ -391,15 +271,5 @@ class CameraScreenDeviceTest {
         send(MotionEvent.ACTION_POINTER_UP or second, 2, endGap)
         send(MotionEvent.ACTION_UP, 1, endGap)
         SystemClock.sleep(500)
-    }
-
-    private fun onMain(block: () -> Unit) = scenario.onActivity { block() }
-
-    private fun waitUntil(what: String, timeoutMs: Long = 20_000, condition: () -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + timeoutMs
-        while (!condition()) {
-            if (SystemClock.uptimeMillis() > deadline) throw AssertionError("Timed out waiting for $what")
-            SystemClock.sleep(100)
-        }
     }
 }
