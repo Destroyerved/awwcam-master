@@ -6,11 +6,11 @@ package app.awwcam.nativecamera.imaging
  * crop" (native sensor field of view).
  */
 enum class FormatCategory(val title: String) {
-    PHOTO("Photo"),
-    PORTRAIT("Portrait"),
-    CLASSIC_CINEMA("Classic Cinema"),
+    PHOTO("Everyday"),
+    PORTRAIT("Always upright"),
     IMAX("IMAX"),
-    WIDE_CINEMA("Wide Cinema"),
+    CLASSIC_CINEMA("Cinema"),
+    WIDE_CINEMA("Extra wide"),
     OTHER("Other")
 }
 
@@ -63,8 +63,8 @@ object CameraFormats {
 
     private val byId: Map<String, FormatPreset> = presets.associateBy { it.id }
 
-    /** Everyday formats offered straight on the camera screen. */
-    val quickPicks: List<String> = listOf("4:3", "3:2", "16:9", "1:1", "4:5")
+    /** One tap away on the camera screen. */
+    val quickPicks: List<String> = listOf("4:3", "3:2", "1:1", "16:9", "1.43:1")
 
     private val alwaysWide = setOf(
         FormatCategory.CLASSIC_CINEMA,
@@ -125,7 +125,7 @@ object CameraFormats {
     fun chipLabel(aspectRatio: String): String {
         val preset = byId[aspectRatio] ?: return aspectRatio
         return when {
-            preset.id == "original" -> "NATIVE"
+            preset.id == "original" -> "Full"
             preset.category == FormatCategory.IMAX -> "IMAX ${preset.ratio.removeSuffix(":1")}"
             else -> preset.ratio
         }

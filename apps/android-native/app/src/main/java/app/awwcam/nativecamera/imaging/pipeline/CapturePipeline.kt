@@ -4,10 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Matrix
-import android.graphics.Paint
-import android.graphics.Typeface
 import android.location.Location
 import androidx.exifinterface.media.ExifInterface
 import app.awwcam.nativecamera.camera.controller.ActiveCameraParameters
@@ -19,12 +16,14 @@ import app.awwcam.nativecamera.data.db.PhotoEntity
 import app.awwcam.nativecamera.data.db.SyncQueueDao
 import app.awwcam.nativecamera.data.db.SyncStatus
 import app.awwcam.nativecamera.imaging.CameraFormats
+import app.awwcam.nativecamera.imaging.DateStamp
 import app.awwcam.nativecamera.imaging.DateStampRecipe
 import app.awwcam.nativecamera.imaging.EditRecipe
 import app.awwcam.nativecamera.imaging.EditRecipeSerializer
 import app.awwcam.nativecamera.imaging.ExifMetadata
 import app.awwcam.nativecamera.imaging.FilmProfile
 import app.awwcam.nativecamera.imaging.FilmProfileRepository
+import app.awwcam.nativecamera.imaging.PrintFrame
 import app.awwcam.nativecamera.imaging.computational.FrameBuffer
 import app.awwcam.nativecamera.imaging.computational.MergeKind
 import app.awwcam.nativecamera.imaging.computational.MergeMemoryBudget
@@ -60,7 +59,15 @@ class CapturePipeline(
     private val dngDir = File(context.filesDir, "dng").apply { mkdirs() }
     private val thumbsDir = File(context.filesDir, "thumbs").apply { mkdirs() }
 
-    suspend fun processAndSaveCapture(
+    /** Saves every photo of a burst, or the one photo that the frames are joined into. */
+    suspend fun saveCapture(captured: CapturedFrameSet, params: ActiveCameraParameters): List<PhotoEntity> =
+        if (captured.isBurst) {
+            captured.frames.map { processAndSaveCapture(captured.copy(frames = listOf(it)), params) }
+        } else {
+            listOf(processAndSaveCapture(captured, params))
+        }
+
+    private suspend fun processAndSaveCapture(
         captured: CapturedFrameSet,
         params: ActiveCameraParameters
     ): PhotoEntity = withContext(Dispatchers.Default) {
@@ -107,9 +114,6 @@ class CapturePipeline(
                     )
                 }
             }
-            captured.isMultiFrameNr && captured.frames.size >= 2 -> {
-                runProcessor(MergeKind.BURST) { MultiFrameProcessor.mergeNoiseReductionFrames(it) }
-            }
             else -> captured.frames.first()
         }
         // The source captures are no longer needed once fusion has produced a
@@ -150,18 +154,14 @@ class CapturePipeline(
             filmStrength = params.filmStrength,
             photoMode = params.captureMode.name.lowercase(),
             aspectRatio = params.aspectRatio,
+            frameStyle = profile.camera?.frame?.takeIf { params.printFrame && params.filmStrength > 0f }
+                ?: PrintFrame.NONE,
             dateStamp = DateStampRecipe(enabled = params.dateStampEnabled),
             mirrorSelfie = captured.telemetry.isFrontFacing && params.mirrorFrontCamera
         )
-        var processedBitmap = FilmEglRenderer.renderBitmap(baseBitmap, profile, recipe)
+        // Stage 6: The date in the corner and the paper of a print come with it
+        val processedBitmap = render(baseBitmap, recipe, now)
         baseBitmap.recycleIfNot(processedBitmap)
-
-        // Stage 6: Retro amber LED date stamp
-        if (params.dateStampEnabled && profile.dateStampSupport) {
-            val stamped = burnDateStamp(processedBitmap, now)
-            processedBitmap.recycleIfNot(stamped)
-            processedBitmap = stamped
-        }
 
         // Stage 7: Save processed JPEG
         val processedFile = File(photosDir, "$photoId.jpg")
@@ -195,7 +195,7 @@ class CapturePipeline(
         processedBitmap.recycle()
 
         // Stage 11: Checksum, MediaStore export, DB persistence
-        val dateStampName = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(now))
+        val dateStampName = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date(now))
         return@withContext withContext(Dispatchers.IO) {
             val sha256 = computeSha256(processedFile)
             val mediaUri = mediaStoreRepository.saveImageToGallery(
@@ -267,13 +267,23 @@ class CapturePipeline(
         scaled
     }
 
-    /** Develops [source] with the look, adjustments and date stamp of [recipe]. */
+    /** Develops [source] with the look, adjustments, date stamp and print frame of [recipe]. */
     suspend fun render(source: Bitmap, recipe: EditRecipe, takenAt: Long): Bitmap {
         val profile = filmRepository.getProfileById(recipe.filmProfileId)
         val rendered = FilmEglRenderer.renderBitmap(source, profile, recipe)
-        if (recipe.dateStamp?.enabled != true || !profile.dateStampSupport) return rendered
+        val stampWanted = recipe.dateStamp?.enabled == true
+        val frame = PrintFrame.of(recipe.frameStyle)
+        if (!stampWanted && frame == null) return rendered
         return withContext(Dispatchers.Default) {
-            burnDateStamp(rendered, takenAt).also { rendered.recycleIfNot(it) }
+            var picture = rendered
+            if (stampWanted) {
+                if (!picture.isMutable) picture = picture.copy(Bitmap.Config.ARGB_8888, true).also { rendered.recycle() }
+                DateStamp.draw(
+                    Canvas(picture), picture.width.toFloat(), picture.height.toFloat(), takenAt,
+                    DateStamp.parseColor(profile.camera?.stampColor)
+                )
+            }
+            frame?.print(picture)?.also { picture.recycle() } ?: picture
         }
     }
 
@@ -389,34 +399,6 @@ class CapturePipeline(
         }
         val matrix = Matrix().apply { postScale(-1f, 1f) }
         return Bitmap.createBitmap(source, cropX, cropY, cropW, cropH, matrix, true)
-    }
-
-    private fun burnDateStamp(bitmap: Bitmap, timestampMs: Long): Bitmap {
-        // The renderer already hands us an owned mutable bitmap; draw in place
-        // instead of allocating another full-resolution ARGB copy.
-        val mutable = if (bitmap.isMutable) bitmap else bitmap.copy(Bitmap.Config.ARGB_8888, true)
-        val canvas = Canvas(mutable)
-        val stamp = SimpleDateFormat("''yy MM dd", Locale.US).format(Date(timestampMs))
-        val textSize = (mutable.width.coerceAtMost(mutable.height) * 0.036f).coerceIn(22f, 96f)
-        val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(110, 255, 92, 16)
-            this.textSize = textSize
-            typeface = Typeface.MONOSPACE
-            isFakeBoldText = true
-            textAlign = Paint.Align.RIGHT
-        }
-        val corePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(255, 138, 36)
-            this.textSize = textSize
-            typeface = Typeface.MONOSPACE
-            isFakeBoldText = true
-            textAlign = Paint.Align.RIGHT
-        }
-        val marginX = mutable.width * 0.055f
-        val marginY = mutable.height * 0.055f
-        canvas.drawText(stamp, mutable.width - marginX + 2f, mutable.height - marginY + 2f, glowPaint)
-        canvas.drawText(stamp, mutable.width - marginX, mutable.height - marginY, corePaint)
-        return mutable
     }
 
     private fun saveJpeg(bitmap: Bitmap, file: File, quality: Int) {

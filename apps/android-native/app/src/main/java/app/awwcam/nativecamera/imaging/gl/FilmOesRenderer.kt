@@ -27,6 +27,7 @@ internal class FilmOesRenderer {
     private val vbo = IntArray(1)
     private var gradeWidth = 0
     private var gradeHeight = 0
+    private var frame = 0
 
     private val identityMatrix = FloatArray(16).apply { Matrix.setIdentityM(this, 0) }
 
@@ -66,9 +67,11 @@ internal class FilmOesRenderer {
 
     /**
      * Sets the size the film grading runs at. The viewfinder uses half its own size
-     * to stay smooth; recordings use full size to keep their detail.
+     * to stay smooth; recordings use full size to keep their detail. Neither is larger
+     * than what the camera of [profile] had.
      */
-    fun setGradeSize(width: Int, height: Int) {
+    fun setGradeSize(fullWidth: Int, fullHeight: Int, profile: FilmProfile) {
+        val (width, height) = FilmDetail.gradeSize(fullWidth, fullHeight, profile)
         if (width == gradeWidth && height == gradeHeight) return
         gradeWidth = width
         gradeHeight = height
@@ -107,6 +110,9 @@ internal class FilmOesRenderer {
         if (!isReady) return
 
         val strength = recipe.filmStrength.coerceIn(0f, 1f)
+        // Grain and noise are different in every frame
+        frame = frame % 240 + 1
+        val seed = frame * 0.731f
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo[0])
 
         // Pass 1: grade the camera picture and extract the highlight masks
@@ -117,7 +123,7 @@ internal class FilmOesRenderer {
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, cameraTexture)
         GLES30.glUniform1i(grade["uSourceTex"], 0)
-        FilmEglRenderer.bindPass1Uniforms(grade, cameraMatrix, gradeWidth, gradeHeight, profile, recipe, strength)
+        FilmEglRenderer.bindPass1Uniforms(grade, cameraMatrix, gradeWidth, gradeHeight, profile, recipe, strength, seed)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
 
         // Pass 2: blur the masks into the halation and bloom glow
@@ -176,7 +182,9 @@ internal class FilmOesRenderer {
             recipe = recipe,
             strength = strength,
             focusPeaking = focusPeaking,
-            zebra = zebra
+            zebra = zebra,
+            bottomUp = true,
+            seed = seed
         )
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }

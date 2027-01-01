@@ -20,6 +20,7 @@ import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -64,9 +65,18 @@ object FilmEglRenderer {
 
         if (eglResult != null) return@withContext eglResult
 
-        val frame = source.toFrameBuffer()
+        val size = photoSize(source, profile, strength)
+        val fitted = if (size.width == source.width && size.height == source.height) source
+        else Bitmap.createScaledBitmap(source, size.width, size.height, true)
+        val frame = fitted.toFrameBuffer()
+        if (fitted !== source) fitted.recycle()
         renderCpuReference(frame, profile, recipe, strength).toBitmap()
     }
+
+    private fun photoSize(source: Bitmap, profile: FilmProfile, strength: Float) =
+        // Without a look, a photo keeps every pixel of the phone.
+        if (strength <= 0f) FilmDetail.Size(source.width, source.height)
+        else FilmDetail.photoSize(source.width, source.height, profile)
 
     private fun renderWithEgl3(
         source: Bitmap,
@@ -74,9 +84,8 @@ object FilmEglRenderer {
         recipe: EditRecipe,
         strength: Float
     ): Bitmap? {
-        val width = source.width
-        val height = source.height
-        if (width <= 0 || height <= 0) return null
+        if (source.width <= 0 || source.height <= 0) return null
+        val photo = photoSize(source, profile, strength)
 
         var display: EGLDisplay = EGL14.EGL_NO_DISPLAY
         var context: EGLContext = EGL14.EGL_NO_CONTEXT
@@ -120,8 +129,8 @@ object FilmEglRenderer {
             if (context == EGL14.EGL_NO_CONTEXT) return null
 
             val pbufferAttribs = intArrayOf(
-                EGL14.EGL_WIDTH, width,
-                EGL14.EGL_HEIGHT, height,
+                EGL14.EGL_WIDTH, photo.width,
+                EGL14.EGL_HEIGHT, photo.height,
                 EGL14.EGL_NONE
             )
             surface = EGL14.eglCreatePbufferSurface(display, config, pbufferAttribs, 0)
@@ -131,11 +140,11 @@ object FilmEglRenderer {
 
             val maxTex = IntArray(1)
             GLES30.glGetIntegerv(GLES30.GL_MAX_TEXTURE_SIZE, maxTex, 0)
-            if (width > maxTex[0] || height > maxTex[0]) {
+            if (source.width > maxTex[0] || source.height > maxTex[0]) {
                 return null
             }
 
-            return executeGlPasses(source, profile, recipe, strength)
+            return executeGlPasses(source, photo, profile, recipe, strength)
         } finally {
             if (display != EGL14.EGL_NO_DISPLAY) {
                 EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
@@ -148,12 +157,15 @@ object FilmEglRenderer {
 
     private fun executeGlPasses(
         source: Bitmap,
+        photo: FilmDetail.Size,
         profile: FilmProfile,
         recipe: EditRecipe,
         strength: Float
     ): Bitmap? {
-        val w = source.width
-        val h = source.height
+        // The film is developed at the size of the old camera, then enlarged to the photo.
+        val grade = if (strength <= 0f) photo else FilmDetail.gradeSize(source.width, source.height, profile)
+        val w = grade.width
+        val h = grade.height
 
         val prog1 = FilmShaderProgram.compileProgram(
             FilmShaderProgram.VERTEX_SHADER,
@@ -190,6 +202,13 @@ object FilmEglRenderer {
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texIds[0])
             configureClampLinear(texIds[0])
             GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, source, 0)
+            if (w < source.width) {
+                // Every source pixel counts when the photo gets smaller, or edges would flicker into steps.
+                GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+                GLES30.glTexParameteri(
+                    GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR
+                )
+            }
 
             allocateTexture(texIds[1], w, h)
             allocateTexture(texIds[2], w, h)
@@ -280,6 +299,7 @@ object FilmEglRenderer {
 
             // ── Pass 3: Final Composite to Default Pbuffer ───────────────────
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+            GLES30.glViewport(0, 0, photo.width, photo.height)
             GLES30.glUseProgram(prog3)
             bindQuadAttribs()
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
@@ -298,8 +318,8 @@ object FilmEglRenderer {
                 uniforms = u3,
                 texMatrix = identity,
                 origTexMatrix = identity,
-                width = w,
-                height = h,
+                width = photo.width,
+                height = photo.height,
                 profile = profile,
                 recipe = recipe,
                 strength = strength,
@@ -310,11 +330,13 @@ object FilmEglRenderer {
             GLES30.glFinish()
 
             // Read pixels back into Bitmap
-            val pixelBuf = ByteBuffer.allocateDirect(w * h * 4).order(ByteOrder.nativeOrder())
-            GLES30.glReadPixels(0, 0, w, h, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, pixelBuf)
+            val pixelBuf = ByteBuffer.allocateDirect(photo.width * photo.height * 4).order(ByteOrder.nativeOrder())
+            GLES30.glReadPixels(
+                0, 0, photo.width, photo.height, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, pixelBuf
+            )
             pixelBuf.rewind()
 
-            val outBmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val outBmp = Bitmap.createBitmap(photo.width, photo.height, Bitmap.Config.ARGB_8888)
             outBmp.copyPixelsFromBuffer(pixelBuf)
             return outBmp
         } finally {
@@ -342,7 +364,8 @@ object FilmEglRenderer {
         height: Int,
         profile: FilmProfile,
         recipe: EditRecipe,
-        strength: Float
+        strength: Float,
+        seed: Float = 0f
     ) {
         val adj = recipe.adjustments
         val grainScale = (adj.grain / 100f).coerceIn(0f, 2f)
@@ -382,7 +405,7 @@ object FilmEglRenderer {
         GLES30.glUniform1f(uniforms["uShadowResponse"], profile.shadowResponse)
         GLES30.glUniform1f(uniforms["uHighlightResponse"], profile.highlightResponse)
         GLES30.glUniform1f(uniforms["uSharpening"], profile.sharpening + sharpAdd)
-        GLES30.glUniform1f(uniforms["uNoise"], profile.noise)
+        GLES30.glUniform1f(uniforms["uNoise"], profile.noise * grainScale)
         GLES30.glUniform1f(uniforms["uMonochrome"], if (profile.monochrome) 1f else 0f)
         GLES30.glUniform1f(uniforms["uGrainAmount"], profile.grain.amount * grainScale)
         GLES30.glUniform1f(uniforms["uGrainSize"], profile.grain.size)
@@ -391,7 +414,7 @@ object FilmEglRenderer {
         GLES30.glUniform1f(uniforms["uHalationStrength"], profile.halation.strength)
         GLES30.glUniform1f(uniforms["uBloomThreshold"], profile.bloom.threshold)
         GLES30.glUniform1f(uniforms["uBloomStrength"], profile.bloom.strength)
-        val exposureScale = if (kotlin.math.abs(adj.exposure) > 0.001f) {
+        val exposureScale = if (abs(adj.exposure) > 0.001f) {
             2f.pow(adj.exposure)
         } else {
             1f
@@ -399,6 +422,17 @@ object FilmEglRenderer {
         GLES30.glUniform1f(uniforms["uExposureScale"], exposureScale)
         GLES30.glUniform1f(uniforms["uTemperatureAdjust"], adj.temperature / 100f)
         GLES30.glUniform1f(uniforms["uTintAdjust"], adj.tint / 100f)
+
+        val scale = FilmDetail.effectScale(width, height, profile)
+        GLES30.glUniform1f(uniforms["uSeed"], seed)
+        GLES30.glUniform1f(uniforms["uSoftness"], profile.digital.softness * scale)
+        GLES30.glUniform1f(uniforms["uChromaNoise"], profile.digital.chromaNoise * grainScale)
+        GLES30.glUniform1f(uniforms["uChromaCell"], (5f * scale).coerceAtLeast(2f))
+        GLES30.glUniform1f(
+            uniforms["uBlocks"],
+            if (profile.detail > 0) (profile.jpegStrength * 1.6f).coerceAtMost(1f) else 0f
+        )
+        GLES30.glUniform1f(uniforms["uBlockSize"], (8f * scale).coerceAtLeast(4f))
     }
 
     internal fun bindPass2Uniforms(
@@ -431,7 +465,9 @@ object FilmEglRenderer {
         recipe: EditRecipe,
         strength: Float,
         focusPeaking: Boolean,
-        zebra: Boolean
+        zebra: Boolean,
+        bottomUp: Boolean = false,
+        seed: Float = 0f
     ) {
         val adj = recipe.adjustments
         val vigScale = (adj.vignette / 100f).coerceIn(0f, 2f)
@@ -482,6 +518,24 @@ object FilmEglRenderer {
         GLES30.glUniform1f(uniforms["uRecipeSaturation"], adj.saturation / 100f)
         GLES30.glUniform1f(uniforms["uFocusPeakingEnabled"], if (focusPeaking) 1f else 0f)
         GLES30.glUniform1f(uniforms["uZebraEnabled"], if (zebra) 1f else 0f)
+
+        val digital = profile.digital
+        GLES30.glUniform1f(uniforms["uBottomUp"], if (bottomUp) 1f else 0f)
+        GLES30.glUniform1f(uniforms["uSeed"], seed)
+        GLES30.glUniform1f(uniforms["uBleed"], digital.bleed)
+        GLES30.glUniform1f(uniforms["uSmear"], digital.smear)
+        GLES30.glUniform1f(uniforms["uScanlines"], digital.scanlines)
+        GLES30.glUniform1f(uniforms["uLines"], (profile.detail / 2f).coerceIn(120f, 288f))
+        // Only moving pictures flicker
+        GLES30.glUniform1f(uniforms["uFlicker"], if (seed == 0f) 0f else digital.flicker)
+        GLES30.glUniform3f(uniforms["uMonoTint"], digital.monoTint[0], digital.monoTint[1], digital.monoTint[2])
+        GLES30.glUniform1f(uniforms["uExposureScale"], if (abs(adj.exposure) > 0.001f) 2f.pow(adj.exposure) else 1f)
+        GLES30.glUniform1f(uniforms["uTemperatureAdjust"], adj.temperature / 100f)
+        GLES30.glUniform1f(uniforms["uTintAdjust"], adj.tint / 100f)
+        // Above 100% there is something to see even on a look that has no grain or dark corners
+        GLES30.glUniform1f(uniforms["uExtraGrain"], ((adj.grain - 100f) / 100f).coerceIn(0f, 1f) * 0.09f)
+        GLES30.glUniform1f(uniforms["uGrainCell"], min(width, height) / 900f)
+        GLES30.glUniform1f(uniforms["uExtraVignette"], ((adj.vignette - 100f) / 100f).coerceIn(0f, 1f) * 0.45f)
     }
 
     internal fun allocateTexture(texId: Int, width: Int, height: Int) {
@@ -548,6 +602,7 @@ object FilmEglRenderer {
         val vigInner = max(0.05f, profile.vignette.radius * 0.6f)
         val vigOuter = max(vigInner + 0.05f, profile.vignette.radius * 0.6f + profile.vignette.softness * 0.85f)
         val monochrome = profile.monochrome
+        val monoTint = profile.digital.monoTint
         val tc = profile.toneCurve
         val tcDenom = max(tc.whitePoint - tc.blackPoint, 0.0001f)
         val tcInvGamma = 1f / max(tc.gamma, 0.0001f)
@@ -653,9 +708,9 @@ object FilmEglRenderer {
                 b = b.coerceIn(0f, 1f)
                 if (monochrome) {
                     val ml = (0.2126f * r + 0.7152f * g + 0.0722f * b).coerceIn(0f, 1f)
-                    r = ml
-                    g = ml
-                    b = ml
+                    r = (ml * monoTint[0]).coerceAtMost(1f)
+                    g = (ml * monoTint[1]).coerceAtMost(1f)
+                    b = (ml * monoTint[2]).coerceAtMost(1f)
                 }
                 gradedR[idx] = r
                 gradedG[idx] = g

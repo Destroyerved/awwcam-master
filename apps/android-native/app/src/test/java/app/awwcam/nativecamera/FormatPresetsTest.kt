@@ -72,7 +72,7 @@ class FormatPresetsTest {
     fun `IMAX and native formats have clear compact labels`() {
         assertEquals("IMAX 1.43", CameraFormats.chipLabel("1.43:1"))
         assertEquals("IMAX 1.90", CameraFormats.chipLabel("1.90:1"))
-        assertEquals("NATIVE", CameraFormats.chipLabel("original"))
+        assertEquals("Full", CameraFormats.chipLabel("original"))
         assertEquals("4:3", CameraFormats.chipLabel("4:3"))
         assertEquals("NATIVE", CameraFormats.readout("original"))
         assertEquals("1.43:1 IMAX Full Frame", CameraFormats.label("1.43:1"))
@@ -138,5 +138,11 @@ class FormatPresetsTest {
     @Test
     fun `quick picks are real formats`() {
         for (id in CameraFormats.quickPicks) assertNotNull(id, CameraFormats.preset(id))
+    }
+
+    @Test
+    fun `IMAX is one tap away from 4 to 3`() {
+        assertTrue("4:3" in CameraFormats.quickPicks)
+        assertTrue(CameraFormats.quickPicks.any { CameraFormats.categoryOf(it) == FormatCategory.IMAX })
     }
 }

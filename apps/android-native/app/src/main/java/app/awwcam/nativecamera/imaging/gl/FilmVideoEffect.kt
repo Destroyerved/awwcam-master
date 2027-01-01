@@ -153,7 +153,7 @@ internal class FilmVideoProcessor : SurfaceProcessor {
             output.updateTransformMatrix(outputMatrix, cameraMatrix)
             // The encoder can drop its surface at any moment while a clip is ending.
             if (!EGL14.eglMakeCurrent(display, surface, surface, context)) continue
-            renderer.setGradeSize(size.width, size.height)
+            renderer.setGradeSize(size.width, size.height, profile)
             renderer.draw(cameraTexture, outputMatrix, size.width, size.height, profile, current.recipe)
             EGLExt.eglPresentationTimeANDROID(display, surface, frame.timestamp)
             EGL14.eglSwapBuffers(display, surface)

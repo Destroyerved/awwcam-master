@@ -58,6 +58,29 @@ data class SwatchConfig(
     val ink: String = "#F5F5F0"
 )
 
+/** What a small sensor, a tape or a cheap lens does to a picture. */
+@Serializable
+data class DigitalConfig(
+    val softness: Float = 0f,
+    val chromaNoise: Float = 0f,
+    val bleed: Float = 0f,
+    val smear: Float = 0f,
+    val scanlines: Float = 0f,
+    val flicker: Float = 0f,
+    val monoTint: List<Float> = listOf(1f, 1f, 1f)
+)
+
+/** Set for a look that is a whole camera: it brings its own shape, print and date along. */
+@Serializable
+data class CameraInfo(
+    val year: Int,
+    val group: String,
+    val kind: String,
+    val glow: String,
+    val frame: String = PrintFrame.NONE,
+    val stampColor: String = DateStamp.AMBER
+)
+
 @Serializable
 data class FilmProfile(
     val id: String,
@@ -97,13 +120,25 @@ data class FilmProfile(
     val supportedStages: List<String> = emptyList(),
     val swatch: SwatchConfig = SwatchConfig(),
     val isCustom: Boolean = false,
-    val baseProfileId: String? = null
+    val baseProfileId: String? = null,
+    /** How many pixels the short side really has, or 0 for the usual detail of its kind. */
+    val detail: Int = 0,
+    val digital: DigitalConfig = DigitalConfig(),
+    val camera: CameraInfo? = null
 )
 
 @Serializable
 data class FilmProfileCatalog(
     val schemaVersion: Int,
     val profiles: List<FilmProfile>
+)
+
+/** The cameras, and the looks that came with them (packages/film-profiles/data/cameras.json). */
+@Serializable
+data class CameraCatalog(
+    val schemaVersion: Int,
+    val looks: List<FilmProfile>,
+    val cameras: List<FilmProfile>
 )
 
 @Serializable
@@ -198,6 +233,7 @@ object FilmProfileParser {
     }
 
     private val ZERO_RGB = listOf(0f, 0f, 0f)
+    private val ONE_RGB = listOf(1f, 1f, 1f)
     private val DEFAULT_HALATION_COLOR = listOf(1f, 0.32f, 0.12f)
     private val DEFAULT_LIGHT_LEAK_COLOR = listOf(1f, 0.45f, 0.15f)
 
@@ -213,6 +249,11 @@ object FilmProfileParser {
             }
         }
         return catalog.copy(profiles = catalog.profiles.map(::normalize))
+    }
+
+    fun parseCameras(jsonString: String): CameraCatalog {
+        val catalog = json.decodeFromString<CameraCatalog>(jsonString)
+        return catalog.copy(looks = catalog.looks.map(::normalize), cameras = catalog.cameras.map(::normalize))
     }
 
     /**
@@ -236,7 +277,8 @@ object FilmProfileParser {
                 corner = profile.lightLeak.corner.coerceIn(0, 3)
             ),
             shadowTint = normalizeRgb(profile.shadowTint, ZERO_RGB),
-            highlightTint = normalizeRgb(profile.highlightTint, ZERO_RGB)
+            highlightTint = normalizeRgb(profile.highlightTint, ZERO_RGB),
+            digital = profile.digital.copy(monoTint = normalizeRgb(profile.digital.monoTint, ONE_RGB))
         )
     }
 

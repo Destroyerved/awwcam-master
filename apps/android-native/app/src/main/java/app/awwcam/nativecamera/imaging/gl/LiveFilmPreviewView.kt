@@ -71,6 +71,8 @@ class LiveFilmPreviewView(context: Context) : GLSurfaceView(context) {
 
         private var viewWidth = 1080
         private var viewHeight = 1440
+        private var gradeWidth = 0
+        private var gradeHeight = 0
         private var bufferWidth = 0
         private var bufferHeight = 0
 
@@ -125,10 +127,8 @@ class LiveFilmPreviewView(context: Context) : GLSurfaceView(context) {
             // Both sides scale together, or grain would be stretched in wide formats.
             val scale = (360f / min(viewWidth, viewHeight)).coerceAtLeast(0.5f)
                 .coerceAtMost(min(1f, 1440f / max(viewWidth, viewHeight)))
-            film.setGradeSize(
-                (viewWidth * scale).roundToInt().coerceAtLeast(1),
-                (viewHeight * scale).roundToInt().coerceAtLeast(1)
-            )
+            gradeWidth = (viewWidth * scale).roundToInt().coerceAtLeast(1)
+            gradeHeight = (viewHeight * scale).roundToInt().coerceAtLeast(1)
         }
 
         override fun onDrawFrame(gl: GL10?) {
@@ -146,6 +146,7 @@ class LiveFilmPreviewView(context: Context) : GLSurfaceView(context) {
             Matrix.multiplyMM(cameraMatrix, 0, streamMatrix, 0, cropMatrix, 0)
 
             val profile = activeProfile.get()
+            if (profile != null && gradeWidth > 0) film.setGradeSize(gradeWidth, gradeHeight, profile)
             if (profile == null || !film.isReady) {
                 GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
                 GLES30.glViewport(0, 0, viewWidth, viewHeight)

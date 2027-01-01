@@ -11,6 +11,7 @@ import android.util.Log
  * - Pass 2 (Separable Gaussian): Horizontal + vertical blur for halation & bloom masks.
  * - Pass 3 (Composite): Halation, bloom, split tint, matte fade, screen light leak, vignette,
  *   monochrome collapse, strength mix with original, fine recipe adjustments, and optional focus peaking / zebra HUD.
+ *   Cameras add what their sensor or tape did: running color, smear, scan lines and flicker.
  */
 object FilmShaderProgram {
     private const val TAG = "FilmShaderProgram"
@@ -78,6 +79,12 @@ object FilmShaderProgram {
             uniform float uGammaInv;
             uniform float uTemperatureAdjust;
             uniform float uTintAdjust;
+            uniform float uSeed;
+            uniform float uSoftness;
+            uniform float uChromaNoise;
+            uniform float uChromaCell;
+            uniform float uBlocks;
+            uniform float uBlockSize;
 
             layout(location = 0) out vec4 outGraded;
             layout(location = 1) out vec4 outMasks;
@@ -88,6 +95,35 @@ object FilmShaderProgram {
 
             float detHash(vec2 p, vec2 s) {
                 return fract(sin(dot(p, s)) * 43758.5453) * 2.0 - 1.0;
+            }
+
+            float smoothHash(vec2 p, vec2 s) {
+                vec2 i = floor(p);
+                vec2 f = fract(p);
+                f = f * f * (3.0 - 2.0 * f);
+                return mix(
+                    mix(detHash(i, s), detHash(i + vec2(1.0, 0.0), s), f.x),
+                    mix(detHash(i + vec2(0.0, 1.0), s), detHash(i + vec2(1.0, 1.0), s), f.x),
+                    f.y
+                );
+            }
+
+            // The scene the way the lens of the camera draws it
+            vec3 lens(vec2 uv) {
+                vec3 c = texture(uSourceTex, clamp(uv, vec2(0.0), vec2(1.0))).rgb;
+                if (uSoftness < 0.15) return c;
+                vec2 p = uSoftness / max(uResolution, vec2(1.0));
+                vec2 d = p * 0.707;
+                c *= 2.0;
+                c += texture(uSourceTex, clamp(uv + vec2(p.x, 0.0), vec2(0.0), vec2(1.0))).rgb;
+                c += texture(uSourceTex, clamp(uv - vec2(p.x, 0.0), vec2(0.0), vec2(1.0))).rgb;
+                c += texture(uSourceTex, clamp(uv + vec2(0.0, p.y), vec2(0.0), vec2(1.0))).rgb;
+                c += texture(uSourceTex, clamp(uv - vec2(0.0, p.y), vec2(0.0), vec2(1.0))).rgb;
+                c += texture(uSourceTex, clamp(uv + d, vec2(0.0), vec2(1.0))).rgb;
+                c += texture(uSourceTex, clamp(uv - d, vec2(0.0), vec2(1.0))).rgb;
+                c += texture(uSourceTex, clamp(uv + vec2(d.x, -d.y), vec2(0.0), vec2(1.0))).rgb;
+                c += texture(uSourceTex, clamp(uv + vec2(-d.x, d.y), vec2(0.0), vec2(1.0))).rgb;
+                return c * 0.1;
             }
 
             float applyToneCurveCh(float v) {
@@ -120,7 +156,7 @@ object FilmShaderProgram {
                     tcu += cc * d2 * (lensDist * 0.8);
                 }
 
-                if (jpegStr > 0.0001) {
+                if (jpegStr > 0.0001 && uBlocks < 0.0001) {
                     vec2 gridRes = uResolution / (1.0 + jpegStr * 3.0);
                     tcu = floor(tcu * gridRes) / gridRes;
                 }
@@ -133,11 +169,19 @@ object FilmShaderProgram {
                     vec2 dir = normalize(cc + vec2(0.0001));
                     float dist = length(cc);
                     vec2 off = dir * dist * ca * 2.0;
-                    src.r = texture(uSourceTex, clamp(safeUv + off, vec2(0.0), vec2(1.0))).r;
-                    src.g = texture(uSourceTex, safeUv).g;
-                    src.b = texture(uSourceTex, clamp(safeUv - off, vec2(0.0), vec2(1.0))).b;
+                    src.r = lens(safeUv + off).r;
+                    src.g = lens(safeUv).g;
+                    src.b = lens(safeUv - off).b;
                 } else {
-                    src = texture(uSourceTex, safeUv).rgb;
+                    src = lens(safeUv);
+                }
+
+                // Old JPEGs keep their color in large blocks
+                if (uBlocks > 0.0001) {
+                    vec2 cell = uBlockSize / max(uResolution, vec2(1.0));
+                    vec3 block = texture(uSourceTex, clamp((floor(safeUv / cell) + 0.5) * cell, vec2(0.0), vec2(1.0))).rgb;
+                    vec3 shift = (block - vec3(rec709Lum(block))) - (src - vec3(rec709Lum(src)));
+                    src = clamp(src + shift * uBlocks * uStrength, 0.0, 1.0);
                 }
 
                 // Recipe exposure + temperature/tint pre-balance
@@ -195,7 +239,7 @@ object FilmShaderProgram {
 
                 // 7. 4-tap unsharp mask sharpening
                 if (uSharpening > 0.0001) {
-                    vec2 px = 1.0 / max(uResolution, vec2(1.0));
+                    vec2 px = (1.0 + uSoftness) / max(uResolution, vec2(1.0));
                     vec3 pR = texture(uSourceTex, clamp(safeUv + vec2(px.x, 0.0), 0.0, 1.0)).rgb;
                     vec3 pL = texture(uSourceTex, clamp(safeUv - vec2(px.x, 0.0), 0.0, 1.0)).rgb;
                     vec3 pD = texture(uSourceTex, clamp(safeUv + vec2(0.0, px.y), 0.0, 1.0)).rgb;
@@ -208,21 +252,30 @@ object FilmShaderProgram {
                 if (uNoise > 0.0001) {
                     float nMask = 1.0 - smoothstep(0.1, 0.8, lum);
                     float scale = uNoise * (0.5 + nMask * 0.5) * uStrength;
-                    float n1 = detHash(u + 1.0, vec2(12.9898, 78.233));
+                    float n1 = detHash(u + 1.0 + uSeed, vec2(12.9898, 78.233));
                     if (uMonochrome > 0.5) {
                         col += vec3(n1 * scale);
                     } else {
-                        float n2 = detHash(u + 1.5, vec2(39.346, 11.135));
-                        float n3 = detHash(u + 2.0, vec2(73.156, 52.235));
+                        float n2 = detHash(u + 1.5 + uSeed, vec2(39.346, 11.135));
+                        float n3 = detHash(u + 2.0 + uSeed, vec2(73.156, 52.235));
                         col += vec3(n1, n2, n3) * scale;
                     }
+                }
+
+                // Blotches of false color, as from a tiny sensor in the dark
+                if (uChromaNoise > 0.0001 && uMonochrome < 0.5) {
+                    vec2 p = u * uResolution / uChromaCell + uSeed * 37.0;
+                    float k = uChromaNoise * (1.0 - 0.65 * smoothstep(0.1, 0.8, lum)) * uStrength;
+                    float red = smoothHash(p, vec2(41.31, 17.77)) + 0.5 * smoothHash(p * 2.3, vec2(23.17, 61.93));
+                    float blue = smoothHash(p + 11.0, vec2(15.73, 47.19)) + 0.5 * smoothHash(p * 2.3 + 5.0, vec2(71.93, 29.41));
+                    col += (vec3(0.62, -0.28, -0.1) * red + vec3(-0.06, -0.14, 0.74) * blue) * k;
                 }
 
                 if (uGrainAmount > 0.0001) {
                     vec2 pix = u * uResolution;
                     vec2 gCell = floor(pix / max(uGrainSize, 0.5));
-                    float fine = detHash(pix + vec2(3.1, 7.3), vec2(12.9898, 78.233));
-                    float clumped = detHash(gCell + vec2(1.618, 2.718), vec2(24.197, 57.319));
+                    float fine = detHash(pix + vec2(3.1, 7.3) + uSeed, vec2(12.9898, 78.233));
+                    float clumped = detHash(gCell + vec2(1.618, 2.718) + uSeed, vec2(24.197, 57.319));
                     float gVal = mix(fine, clumped, uGrainRoughness);
                     col += vec3(gVal * uGrainAmount * uStrength);
                 }
@@ -310,6 +363,20 @@ object FilmShaderProgram {
             uniform float uFocusPeakingEnabled;
             uniform float uZebraEnabled;
             uniform mat4 uOrigTexMatrix;
+            uniform float uBottomUp;
+            uniform float uSeed;
+            uniform float uBleed;
+            uniform float uSmear;
+            uniform float uScanlines;
+            uniform float uLines;
+            uniform float uFlicker;
+            uniform vec3 uMonoTint;
+            uniform float uExposureScale;
+            uniform float uTemperatureAdjust;
+            uniform float uTintAdjust;
+            uniform float uExtraGrain;
+            uniform float uGrainCell;
+            uniform float uExtraVignette;
 
             out vec4 fragColor;
 
@@ -317,10 +384,51 @@ object FilmShaderProgram {
                 return dot(c, vec3(0.2126, 0.7152, 0.0722));
             }
 
+            float detHash(vec2 p, vec2 s) {
+                return fract(sin(dot(p, s)) * 43758.5453) * 2.0 - 1.0;
+            }
+
             void main() {
-                vec4 graded = texture(uGradedTex, vTexCoord);
+                // The same way up for a photo, the live picture and a clip
+                vec2 place = vec2(vTexCoord.x, uBottomUp > 0.5 ? 1.0 - vTexCoord.y : vTexCoord.y);
                 vec4 glow = texture(uGlowTex, vTexCoord);
-                vec3 col = graded.rgb;
+                vec3 col;
+
+                if (uBleed > 0.001) {
+                    // Tape: every line sways a little, and color runs to the right of it
+                    float sway = detHash(vec2(floor(place.y * uLines), uSeed), vec2(12.9898, 78.233));
+                    vec2 at = vec2(clamp(vTexCoord.x + sway * 0.0011 * uBleed, 0.0, 1.0), vTexCoord.y);
+                    vec3 sharp = texture(uGradedTex, at).rgb;
+                    vec3 run = vec3(0.0);
+                    float total = 0.0;
+                    for (int i = 0; i < 9; i++) {
+                        float t = float(i) / 8.0;
+                        float k = 1.0 - t * 0.7;
+                        vec2 uv = vec2(clamp(at.x - (t * 1.3 - 0.25) * 0.026 * uBleed, 0.0, 1.0), at.y);
+                        run += texture(uGradedTex, uv).rgb * k;
+                        total += k;
+                    }
+                    run /= total;
+                    col = run + vec3(rec709Lum(sharp) - rec709Lum(run));
+                } else {
+                    col = texture(uGradedTex, vTexCoord).rgb;
+                }
+
+                // A lamp that is too bright for the sensor draws a thin line from top to bottom.
+                // Only something narrow does, so a bright wall or the sky leaves the picture alone.
+                if (uSmear > 0.001) {
+                    float lit = 0.0;
+                    for (int i = 0; i < 20; i++) {
+                        float y = (float(i) + 0.5) / 20.0;
+                        float here = smoothstep(0.94, 1.0, rec709Lum(texture(uGradedTex, vec2(vTexCoord.x, y)).rgb));
+                        if (here > 0.3) {
+                            float left = rec709Lum(texture(uGradedTex, vec2(vTexCoord.x - 0.03, y)).rgb);
+                            float right = rec709Lum(texture(uGradedTex, vec2(vTexCoord.x + 0.03, y)).rgb);
+                            lit += here * (1.0 - smoothstep(0.7, 0.9, max(left, right)));
+                        }
+                    }
+                    col += vec3(1.0, 0.9, 1.06) * (min(lit * 0.5, 1.0) * uSmear);
+                }
 
                 // Halation & bloom
                 col += uHalationColor * (glow.r * uHalationStrength * 0.9);
@@ -339,10 +447,10 @@ object FilmShaderProgram {
 
                 // Light leak (screen blend)
                 if (uLightLeakStrength > 0.0001) {
-                    vec2 d = (vTexCoord - uLightLeakOrigin) * vec2(1.0, 1.4);
+                    vec2 d = (place - uLightLeakOrigin) * vec2(1.0, 1.4);
                     float leakBloom = exp(-dot(d, d) * 5.0);
-                    float streak = exp(-pow(abs(vTexCoord.x - uLightLeakOrigin.x), 2.0) * 60.0) *
-                        (0.6 + 0.4 * sin(vTexCoord.y * 9.0 + uLightLeakOrigin.y * 3.0));
+                    float streak = exp(-pow(abs(place.x - uLightLeakOrigin.x), 2.0) * 60.0) *
+                        (0.6 + 0.4 * sin(place.y * 9.0 + uLightLeakOrigin.y * 3.0));
                     float leak = clamp(leakBloom + streak * 0.5, 0.0, 1.0) * uLightLeakStrength;
                     vec3 leakCol = uLightLeakColor * leak;
                     col = 1.0 - (1.0 - clamp(col, 0.0, 1.0)) * (1.0 - leakCol);
@@ -363,22 +471,47 @@ object FilmShaderProgram {
                 // Monochrome collapse
                 if (uMonochrome > 0.5) {
                     float mL = clamp(rec709Lum(col), 0.0, 1.0);
-                    col = vec3(mL);
+                    col = clamp(vec3(mL) * uMonoTint, 0.0, 1.0);
                 }
 
-                // Fine editor contrast & saturation adjustments
-                if (abs(uRecipeContrast) > 0.001) {
-                    col = clamp((col - 0.5) * (1.0 + uRecipeContrast) + 0.5, 0.0, 1.0);
+                if (uScanlines > 0.001) {
+                    col *= 1.0 - uScanlines * 0.34 * (0.5 + 0.5 * cos(6.2831853 * place.y * uLines));
                 }
-                if (abs(uRecipeSaturation) > 0.001 && uMonochrome < 0.5) {
-                    float cLum = rec709Lum(col);
-                    col = clamp(vec3(cLum) + (col - vec3(cLum)) * (1.0 + uRecipeSaturation), 0.0, 1.0);
+                if (uFlicker > 0.001) {
+                    col = clamp(col * (1.0 + uFlicker * 0.14 * detHash(vec2(uSeed, 1.7), vec2(12.9898, 78.233))), 0.0, 1.0);
                 }
 
                 // Blend with original by film strength
                 vec2 origUv = (uOrigTexMatrix * vec4(vTexCoord, 0.0, 1.0)).xy;
                 vec3 orig = texture(uOrigTex, clamp(origUv, 0.0, 1.0)).rgb;
+                if (abs(uExposureScale - 1.0) > 0.00001) {
+                    orig = clamp(orig * uExposureScale, 0.0, 1.0);
+                }
+                if (abs(uTemperatureAdjust) > 0.001 || abs(uTintAdjust) > 0.001) {
+                    orig.r = clamp(orig.r * (1.0 + uTemperatureAdjust * 0.25), 0.0, 1.0);
+                    orig.g = clamp(orig.g * (1.0 - uTintAdjust * 0.15), 0.0, 1.0);
+                    orig.b = clamp(orig.b * (1.0 - uTemperatureAdjust * 0.25), 0.0, 1.0);
+                }
                 vec3 finalCol = clamp(mix(orig, col, uStrength), 0.0, 1.0);
+
+                // What the editor changes, which also works on a photo without a look
+                if (abs(uRecipeContrast) > 0.001) {
+                    finalCol = clamp((finalCol - 0.5) * (1.0 + uRecipeContrast) + 0.5, 0.0, 1.0);
+                }
+                if (abs(uRecipeSaturation) > 0.001) {
+                    float cLum = rec709Lum(finalCol);
+                    finalCol = clamp(vec3(cLum) + (finalCol - vec3(cLum)) * (1.0 + uRecipeSaturation), 0.0, 1.0);
+                }
+                if (uExtraGrain > 0.0001) {
+                    vec2 pix = vTexCoord * uResolution / max(uGrainCell, 1.0);
+                    float fine = detHash(pix + vec2(5.3, 2.9) + uSeed, vec2(12.9898, 78.233));
+                    float clumped = detHash(floor(pix) + vec2(1.618, 2.718) + uSeed, vec2(24.197, 57.319));
+                    finalCol = clamp(finalCol + vec3(mix(fine, clumped, 0.6) * uExtraGrain), 0.0, 1.0);
+                }
+                if (uExtraVignette > 0.0001) {
+                    float dist = length((vTexCoord - 0.5) * vec2(1.15, 1.0));
+                    finalCol *= 1.0 - smoothstep(0.33, 0.72, dist) * uExtraVignette;
+                }
 
                 // Live viewfinder HUD overlays (preview only)
                 if (uFocusPeakingEnabled > 0.5) {

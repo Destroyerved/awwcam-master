@@ -30,12 +30,16 @@ class FilmProfileRepository(
 
     fun getBundledProfiles(): List<FilmProfile> {
         cachedBundled?.let { return it }
-        val raw = context.assets.open("film_profiles.json").bufferedReader().use { it.readText() }
-        val catalog = FilmProfileParser.parseCatalog(raw)
-        cachedBundledById = catalog.profiles.associateBy { it.id }
-        cachedBundled = catalog.profiles
-        return catalog.profiles
+        val catalog = FilmProfileParser.parseCatalog(readAsset("film_profiles.json"))
+        val cameras = FilmProfileParser.parseCameras(readAsset("cameras.json"))
+        val all = catalog.profiles + cameras.looks + cameras.cameras
+        cachedBundledById = all.associateBy { it.id }
+        cachedBundled = all
+        return all
     }
+
+    private fun readAsset(name: String): String =
+        context.assets.open(name).bufferedReader().use { it.readText() }
 
     fun observeAllProfiles(): Flow<List<FilmProfile>> {
         val bundledFlow = flow { emit(getBundledProfiles()) }
@@ -95,7 +99,8 @@ class FilmProfileRepository(
             grain = baseProfile.grain.copy(amount = grainAmount.coerceIn(0f, 0.3f)),
             vignette = baseProfile.vignette.copy(strength = vignetteStrength.coerceIn(0f, 1f)),
             isCustom = true,
-            baseProfileId = baseProfile.id
+            baseProfileId = baseProfile.id,
+            camera = null
         )
         customFilmDao.upsert(
             CustomFilmProfileEntity(
