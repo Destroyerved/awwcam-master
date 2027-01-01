@@ -1,12 +1,18 @@
 import { ALL_FILM_PROFILES } from './registry';
 import type { DigicamProfile } from './types';
 
-/** Pictures of the same scene in every look, shared with the Android app. */
-const PICTURES = import.meta.glob<string>('../../../../packages/film-profiles/pictures/looks/*.webp', {
-  eager: true,
-  query: '?url',
-  import: 'default',
-});
+/** Pictures of the same scene in every look, shared with the Android app. It has more looks than the web app. */
+const PICTURES = import.meta.glob<string>(
+  [
+    '../../../../packages/film-profiles/pictures/looks/*.webp',
+    '!../../../../packages/film-profiles/pictures/looks/{ccd-19,ccd-2*,film-25,film-26}.webp',
+  ],
+  {
+    eager: true,
+    query: '?url',
+    import: 'default',
+  }
+);
 
 function picture(id: string): string | undefined {
   return Object.entries(PICTURES).find(([path]) => path.endsWith(`/${id}.webp`))?.[1];

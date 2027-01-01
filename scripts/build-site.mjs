@@ -41,7 +41,11 @@ for (const name of ['index.html', 'guide.html', '404.html', 'site.css', 'site.js
 }
 fs.cpSync(path.join(root, 'apps/web/dist'), path.join(out, 'app'), { recursive: true });
 fs.copyFileSync(path.join(root, 'apps/web/public/icon.svg'), path.join(out, 'icon.svg'));
-fs.cpSync(path.join(root, 'packages/film-profiles/pictures/looks'), path.join(out, 'images/looks'), { recursive: true });
+// Only the looks of both apps. The pictures of the ones that are only on Android stay out.
+const films = JSON.parse(fs.readFileSync(path.join(root, 'packages/film-profiles/data/profiles.json'), 'utf8')).profiles;
+for (const id of ['none', ...films.map((film) => film.id)]) {
+  fs.cpSync(path.join(root, `packages/film-profiles/pictures/looks/${id}.webp`), path.join(out, `images/looks/${id}.webp`));
+}
 
 const modules = path.join(root, 'node_modules');
 fs.mkdirSync(path.join(out, 'fonts'));
@@ -53,10 +57,9 @@ for (const font of [
 }
 
 const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-const films = JSON.parse(fs.readFileSync(path.join(root, 'packages/film-profiles/data/profiles.json'), 'utf8'));
 edit(path.join(out, 'index.html'), [
-  ['<!-- look strip -->', lookStrip(films.profiles ?? films)],
-  ['<!-- film shelf -->', filmShelf(films.profiles ?? films)],
+  ['<!-- look strip -->', lookStrip(films)],
+  ['<!-- film shelf -->', filmShelf(films)],
   ['%VERSION%', version],
 ]);
 // This page is shown for addresses at any depth, so its links need the full path.
