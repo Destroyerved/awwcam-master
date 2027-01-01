@@ -56,10 +56,10 @@ enum class ProControlId(
     // 5. IMAGE_FORMAT
     CAPTURE_FORMAT("File type", "File type", ControlCategory.IMAGE_FORMAT, true, "JPEG, or RAW and JPEG together"),
     ASPECT_RATIO("Photo shape", "Shape", ControlCategory.IMAGE_FORMAT, false, "4:3, 1:1, 16:9, cinema formats and more"),
-    DATE_STAMP("Date stamp", "Date stamp", ControlCategory.IMAGE_FORMAT, false, "Orange date in the corner, like old cameras"),
+    DATE_STAMP("Date stamp", "Date stamp", ControlCategory.IMAGE_FORMAT, false, "A glowing date in the corner, like on old photos"),
 
     // 6. IMAGE_PROCESSING
-    FILM_PROFILE("Look", "Look", ControlCategory.IMAGE_PROCESSING, false, "18 looks made after old cameras and films"),
+    FILM_PROFILE("Look", "Look", ControlCategory.IMAGE_PROCESSING, false, "The cameras and looks that color your photos"),
     FILM_STRENGTH("Look strength", "Strength", ControlCategory.IMAGE_PROCESSING, false, "How strongly the look is applied"),
     SHARPENING("Sharpening", "Sharpening", ControlCategory.IMAGE_PROCESSING, true, "How much the phone sharpens"),
     NOISE_REDUCTION("Noise reduction", "Noise", ControlCategory.IMAGE_PROCESSING, true, "How much the phone smooths out noise"),
@@ -100,6 +100,23 @@ data class CameraControlLayout(
     ),
     val hideAdvancedControls: Boolean = false
 )
+
+/** Swaps [id] with the one before or after it that [counts], and leaves all others where they are. */
+internal fun List<ProControlId>.movedPast(
+    id: ProControlId,
+    delta: Int,
+    counts: (ProControlId) -> Boolean
+): List<ProControlId> {
+    val from = indexOf(id)
+    if (from < 0 || delta == 0) return this
+    val step = if (delta < 0) -1 else 1
+    val to = generateSequence(from + step) { it + step }.takeWhile { it in indices }.firstOrNull { counts(this[it]) }
+        ?: return this
+    return toMutableList().apply {
+        this[from] = this@movedPast[to]
+        this[to] = id
+    }
+}
 
 @Serializable
 data class ControlLayoutStorageSnapshot(

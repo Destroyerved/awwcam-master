@@ -35,6 +35,7 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
+import androidx.camera.core.MirrorMode
 import androidx.camera.core.Preview
 import androidx.camera.core.UseCaseGroup
 import androidx.camera.core.ViewPort
@@ -376,6 +377,9 @@ class CameraSessionController(private val context: Context) {
                 .build()
             VideoCapture.Builder(recorder)
                 .setTargetRotation(targetRotation)
+                .setMirrorMode(
+                    if (params.mirrorFrontCamera) MirrorMode.MIRROR_MODE_ON_FRONT_ONLY else MirrorMode.MIRROR_MODE_OFF
+                )
                 .build()
         } else {
             null
@@ -554,7 +558,9 @@ class CameraSessionController(private val context: Context) {
         val telemetry = buildTelemetry(params, lens, rotationDegrees, location)
 
         // HDR exposure bracketing: dark, normal, bright
-        if (params.hdrEnabled && params.captureMode != CaptureMode.NIGHT) {
+        val isNight = params.captureMode == CaptureMode.NIGHT
+        val isBurst = burstCount > 1 && !isNight
+        if (params.hdrEnabled && !isNight && !isBurst) {
             val exposure = activeCamera?.cameraInfo?.exposureState
             val evRange = exposure?.exposureCompensationRange
             val canStepEv = evRange != null && evRange.lower < evRange.upper &&
@@ -593,10 +599,11 @@ class CameraSessionController(private val context: Context) {
             )
         }
 
-        // Night Burst or Explicit Burst / MFNR
+        // A burst gives photos of their own; night and low light join theirs into one.
+        val isJoined = isNight || (params.nightMultiFrameEnabled && !isBurst)
         val targetCount = when {
-            params.captureMode == CaptureMode.NIGHT || params.nightMultiFrameEnabled -> 4
-            burstCount > 1 -> burstCount.coerceAtMost(5)
+            isBurst -> burstCount.coerceAtMost(5)
+            isJoined -> 4
             else -> 1
         }
 
@@ -678,8 +685,8 @@ class CameraSessionController(private val context: Context) {
         return CapturedFrameSet(
             frames = captured,
             telemetry = telemetry,
-            isNightBurst = params.captureMode == CaptureMode.NIGHT || params.nightMultiFrameEnabled,
-            isMultiFrameNr = targetCount > 1 && params.captureMode != CaptureMode.NIGHT
+            isNightBurst = isJoined,
+            isBurst = isBurst
         )
     }
 
@@ -703,6 +710,9 @@ class CameraSessionController(private val context: Context) {
     ) {
         val videoCapture = videoCaptureUseCase ?: return
         if (activeRecording != null) return
+        // The button answers at once, although the first frame can take a moment.
+        _recordingDurationMs.value = 0L
+        _isRecording.value = true
 
         val name = "AWWCAM_VID_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.mp4"
         val values = android.content.ContentValues().apply {
@@ -717,35 +727,35 @@ class CameraSessionController(private val context: Context) {
             android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI
         ).setContentValues(values).build()
 
-        var pending = videoCapture.output.prepareRecording(context, outputOptions)
-        if (withAudio) {
-            pending = pending.withAudioEnabled()
+        val started = runCatching {
+            var pending = videoCapture.output.prepareRecording(context, outputOptions)
+            if (withAudio) pending = pending.withAudioEnabled()
+            pending.start(ContextCompat.getMainExecutor(context)) { event -> onRecordEvent(event, onFinished) }
         }
+        activeRecording = started.getOrNull()
+        started.onFailure {
+            _isRecording.value = false
+            onFinished(null, it)
+        }
+    }
 
-        activeRecording = pending.start(ContextCompat.getMainExecutor(context)) { event ->
-            when (event) {
-                is VideoRecordEvent.Start -> {
-                    _isRecording.value = true
-                    _recordingDurationMs.value = 0L
+    private fun onRecordEvent(event: VideoRecordEvent, onFinished: (android.net.Uri?, Throwable?) -> Unit) {
+        when (event) {
+            is VideoRecordEvent.Status -> {
+                _recordingDurationMs.value = event.recordingStats.recordedDurationNanos / 1_000_000L
+            }
+            is VideoRecordEvent.Finalize -> {
+                _isRecording.value = false
+                _recordingDurationMs.value = 0L
+                activeRecording = null
+                // Pick up any turn of the phone that was ignored while recording.
+                setDeviceRotation(deviceRotationDegrees)
+                val error = when (event.error) {
+                    in SAVED_CLIP_ERRORS -> null
+                    VideoRecordEvent.Finalize.ERROR_NO_VALID_DATA -> IllegalStateException("it was too short")
+                    else -> event.cause ?: IllegalStateException("recording error ${event.error}")
                 }
-                is VideoRecordEvent.Status -> {
-                    _recordingDurationMs.value = event.recordingStats.recordedDurationNanos / 1_000_000L
-                }
-                is VideoRecordEvent.Finalize -> {
-                    _isRecording.value = false
-                    _recordingDurationMs.value = 0L
-                    activeRecording = null
-                    // Pick up any turn of the phone that was ignored while recording.
-                    setDeviceRotation(deviceRotationDegrees)
-                    if (event.error in SAVED_CLIP_ERRORS) {
-                        onFinished(event.outputResults.outputUri, null)
-                    } else {
-                        onFinished(
-                            null,
-                            event.cause ?: IllegalStateException("recording error ${event.error}")
-                        )
-                    }
-                }
+                onFinished(event.outputResults.outputUri.takeIf { error == null }, error)
             }
         }
     }

@@ -2,6 +2,7 @@ package app.awwcam.nativecamera.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -26,12 +27,15 @@ data class UserCameraPreferences(
     val defaultAspectRatio: String = "4:3",
     val aspectRatioChosen: Boolean = false,
     val videoAspectRatio: String = "16:9",
+    val shapeBeforeCamera: String? = null,
+    val clipShapeBeforeCamera: String? = null,
     val gridOverlayMode: String = "OFF", // OFF, THIRDS, GOLDEN, SQUARE
     val levelEnabled: Boolean = false,
     val histogramEnabled: Boolean = false,
     val zebraEnabled: Boolean = false,
     val focusPeakingEnabled: Boolean = false,
     val dateStampEnabled: Boolean = false,
+    val printFrame: Boolean = true,
     val mirrorFrontCamera: Boolean = true,
     val geotagPhotos: Boolean = false,
     val stripGpsOnUpload: Boolean = true,
@@ -62,12 +66,15 @@ class PreferencesRepository(private val context: Context) {
         val DEFAULT_ASPECT_RATIO = stringPreferencesKey("default_aspect_ratio")
         val ASPECT_RATIO_CHOSEN = booleanPreferencesKey("aspect_ratio_chosen")
         val VIDEO_ASPECT_RATIO = stringPreferencesKey("video_aspect_ratio")
+        val SHAPE_BEFORE_CAMERA = stringPreferencesKey("shape_before_camera")
+        val CLIP_SHAPE_BEFORE_CAMERA = stringPreferencesKey("clip_shape_before_camera")
         val GRID_OVERLAY = stringPreferencesKey("grid_overlay_mode")
         val LEVEL_ENABLED = booleanPreferencesKey("level_enabled")
         val HISTOGRAM_ENABLED = booleanPreferencesKey("histogram_enabled")
         val ZEBRA_ENABLED = booleanPreferencesKey("zebra_enabled")
         val FOCUS_PEAKING_ENABLED = booleanPreferencesKey("focus_peaking_enabled")
         val DATE_STAMP_ENABLED = booleanPreferencesKey("date_stamp_enabled")
+        val PRINT_FRAME = booleanPreferencesKey("print_frame")
         val MIRROR_FRONT = booleanPreferencesKey("mirror_front_camera")
         val GEOTAG_PHOTOS = booleanPreferencesKey("geotag_photos")
         val STRIP_GPS_UPLOAD = booleanPreferencesKey("strip_gps_on_upload")
@@ -88,12 +95,15 @@ class PreferencesRepository(private val context: Context) {
             defaultAspectRatio = prefs[Keys.DEFAULT_ASPECT_RATIO] ?: "4:3",
             aspectRatioChosen = prefs[Keys.ASPECT_RATIO_CHOSEN] ?: false,
             videoAspectRatio = prefs[Keys.VIDEO_ASPECT_RATIO] ?: "16:9",
+            shapeBeforeCamera = prefs[Keys.SHAPE_BEFORE_CAMERA],
+            clipShapeBeforeCamera = prefs[Keys.CLIP_SHAPE_BEFORE_CAMERA],
             gridOverlayMode = prefs[Keys.GRID_OVERLAY] ?: "OFF",
             levelEnabled = prefs[Keys.LEVEL_ENABLED] ?: false,
             histogramEnabled = prefs[Keys.HISTOGRAM_ENABLED] ?: false,
             zebraEnabled = prefs[Keys.ZEBRA_ENABLED] ?: false,
             focusPeakingEnabled = prefs[Keys.FOCUS_PEAKING_ENABLED] ?: false,
             dateStampEnabled = prefs[Keys.DATE_STAMP_ENABLED] ?: false,
+            printFrame = prefs[Keys.PRINT_FRAME] ?: true,
             mirrorFrontCamera = prefs[Keys.MIRROR_FRONT] ?: true,
             geotagPhotos = prefs[Keys.GEOTAG_PHOTOS] ?: false,
             stripGpsOnUpload = prefs[Keys.STRIP_GPS_UPLOAD] ?: true,
@@ -124,12 +134,15 @@ class PreferencesRepository(private val context: Context) {
         aspectRatio: String,
         aspectRatioChosen: Boolean,
         videoAspectRatio: String,
+        shapeBeforeCamera: String?,
+        clipShapeBeforeCamera: String?,
         gridMode: String,
         levelEnabled: Boolean,
         histogramEnabled: Boolean,
         zebraEnabled: Boolean,
         focusPeakingEnabled: Boolean,
         dateStampEnabled: Boolean,
+        printFrame: Boolean,
         mirrorFrontCamera: Boolean
     ) {
         context.prefsDataStore.edit { prefs ->
@@ -140,14 +153,21 @@ class PreferencesRepository(private val context: Context) {
             prefs[Keys.DEFAULT_ASPECT_RATIO] = aspectRatio
             prefs[Keys.ASPECT_RATIO_CHOSEN] = aspectRatioChosen
             prefs[Keys.VIDEO_ASPECT_RATIO] = videoAspectRatio
+            prefs.setOrRemove(Keys.SHAPE_BEFORE_CAMERA, shapeBeforeCamera)
+            prefs.setOrRemove(Keys.CLIP_SHAPE_BEFORE_CAMERA, clipShapeBeforeCamera)
             prefs[Keys.GRID_OVERLAY] = gridMode
             prefs[Keys.LEVEL_ENABLED] = levelEnabled
             prefs[Keys.HISTOGRAM_ENABLED] = histogramEnabled
             prefs[Keys.ZEBRA_ENABLED] = zebraEnabled
             prefs[Keys.FOCUS_PEAKING_ENABLED] = focusPeakingEnabled
             prefs[Keys.DATE_STAMP_ENABLED] = dateStampEnabled
+            prefs[Keys.PRINT_FRAME] = printFrame
             prefs[Keys.MIRROR_FRONT] = mirrorFrontCamera
         }
+    }
+
+    private fun MutablePreferences.setOrRemove(key: Preferences.Key<String>, value: String?) {
+        if (value != null) this[key] = value else remove(key)
     }
 
     suspend fun setGeotagPhotos(enabled: Boolean) {

@@ -1,5 +1,6 @@
 package app.awwcam.nativecamera
 
+import app.awwcam.nativecamera.procontrols.ControlCategory
 import app.awwcam.nativecamera.procontrols.ControlLayoutRepository
 import app.awwcam.nativecamera.procontrols.ControlPresetId
 import app.awwcam.nativecamera.procontrols.InMemoryControlLayoutStore
@@ -39,6 +40,19 @@ class ControlLayoutRepositoryTest {
         val moved = repo.moveControl(deviceA, ProControlId.SHUTTER_SPEED, -1)
         assertEquals((beforeIdx - 1).coerceAtLeast(0), moved.orderedControls.indexOf(ProControlId.SHUTTER_SPEED))
         assertTrue(moved.quickAccessControls.contains(ProControlId.ISO))
+
+        // A tool trades places with its neighbor on the screen, which is in the same group
+        val last = repo.getLayout(deviceA).orderedControls.last { it.category == ControlCategory.EXPOSURE }
+        assertEquals(
+            repo.getLayout(deviceA).orderedControls,
+            repo.moveControl(deviceA, last, +1).orderedControls
+        )
+
+        // Pinned tools have an order of their own, across all groups
+        val pins = repo.getLayout(deviceA).quickAccessControls
+        val swapped = repo.movePinned(deviceA, ProControlId.GRID_OVERLAY, -1).quickAccessControls
+        assertEquals(pins.toSet(), swapped.toSet())
+        assertEquals(pins.indexOf(ProControlId.GRID_OVERLAY) - 1, swapped.indexOf(ProControlId.GRID_OVERLAY))
 
         // Save as custom preset, reset to Night, then reapply custom preset
         repo.saveCustomPreset(deviceA, "Street Night Hybrid")

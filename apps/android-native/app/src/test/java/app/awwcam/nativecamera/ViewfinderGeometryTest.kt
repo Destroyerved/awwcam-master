@@ -3,6 +3,7 @@ package app.awwcam.nativecamera
 import app.awwcam.nativecamera.camera.controller.ViewfinderFrame
 import app.awwcam.nativecamera.camera.controller.ViewfinderGeometry
 import app.awwcam.nativecamera.imaging.CameraFormats
+import app.awwcam.nativecamera.imaging.PrintFrame
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -16,6 +17,33 @@ class ViewfinderGeometryTest {
         assertEquals(2f / 3f, aspect("3:2", rotation = 0), 0.001f)
         assertEquals(1f, aspect("1:1", rotation = 0), 0.001f)
         assertEquals(3f / 4f, aspect("original", rotation = 0), 0.001f)
+    }
+
+    @Test
+    fun `a print fits on the screen and the picture on it keeps its shape`() {
+        val margins = PrintFrame.INSTANT.margins
+        for (aspect in listOf(0.75f, 1f, 1.43f)) {
+            val (paper, picture) = ViewfinderGeometry.fitPrint(1080, 2340, 200, 760, aspect, margins)
+            assertTrue("$paper", paper.width <= 1080 && paper.top >= 200 && paper.top + paper.height <= 2340 - 760)
+            assertEquals(aspect, picture.width.toFloat() / picture.height, 0.01f)
+            assertTrue(picture.left > paper.left && picture.top > paper.top)
+            val below = paper.top + paper.height - picture.top - picture.height
+            assertTrue("The wide border belongs below the picture", below > 2 * (picture.top - paper.top))
+        }
+    }
+
+    @Test
+    fun `the wide border of a print stays below the scene when the phone is turned`() {
+        val margins = PrintFrame.INSTANT.margins
+        assertEquals(margins, margins.onScreen(0))
+        // Turned to the left, the left edge of the phone points down; turned to the right, the right edge does.
+        assertEquals(margins.bottom, margins.onScreen(270).left, 0f)
+        assertEquals(margins.bottom, margins.onScreen(90).right, 0f)
+        assertEquals(margins.bottom, margins.onScreen(180).top, 0f)
+        for (turn in listOf(0, 90, 180, 270)) {
+            val all = margins.onScreen(turn).let { listOf(it.left, it.top, it.right, it.bottom) }
+            assertEquals(listOf(margins.left, margins.top, margins.right, margins.bottom).sorted(), all.sorted())
+        }
     }
 
     @Test

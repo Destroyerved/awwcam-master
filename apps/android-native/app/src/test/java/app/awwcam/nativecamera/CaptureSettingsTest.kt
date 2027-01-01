@@ -10,6 +10,7 @@ import app.awwcam.nativecamera.camera.capabilities.CameraCapabilityMapper
 import app.awwcam.nativecamera.camera.capabilities.RawCameraCharacteristicsInput
 import app.awwcam.nativecamera.camera.controller.ActiveCameraParameters
 import app.awwcam.nativecamera.camera.controller.CaptureMath
+import app.awwcam.nativecamera.camera.controller.CaptureMode
 import app.awwcam.nativecamera.camera.controller.CaptureOverrides
 import app.awwcam.nativecamera.camera.controller.FlashSetting
 import app.awwcam.nativecamera.camera.controller.FocusModeSetting
@@ -39,6 +40,34 @@ class CaptureSettingsTest {
             noiseReductionModes = listOf(0, 1, 2)
         )
     )
+
+    @Test
+    fun `the flash button only offers what gives light`() {
+        val withFlash = lens.copy(supportsFlash = true)
+        assertEquals(FlashSetting.entries, FlashSetting.choices(withFlash, CaptureMode.PHOTO))
+        assertEquals(listOf(FlashSetting.OFF, FlashSetting.TORCH), FlashSetting.choices(withFlash, CaptureMode.VIDEO))
+
+        // The screen lights up selfies, so there is no lamp to leave on and nothing for a video.
+        val selfie = lens.copy(supportsFlash = false, facing = LensFacing.FRONT)
+        assertEquals(
+            listOf(FlashSetting.OFF, FlashSetting.AUTO, FlashSetting.ON),
+            FlashSetting.choices(selfie, CaptureMode.PHOTO)
+        )
+        assertTrue(FlashSetting.choices(selfie, CaptureMode.VIDEO).isEmpty())
+        assertTrue(FlashSetting.choices(lens.copy(supportsFlash = false), CaptureMode.PHOTO).isEmpty())
+        assertTrue(FlashSetting.choices(null, CaptureMode.PHOTO).isEmpty())
+    }
+
+    @Test
+    fun `only one of HDR and low light can be on`() {
+        val hdr = ActiveCameraParameters(nightMultiFrameEnabled = true).withHdr(true)
+        assertTrue(hdr.hdrEnabled)
+        assertFalse(hdr.nightMultiFrameEnabled)
+        val lowLight = hdr.withLowLight(true)
+        assertTrue(lowLight.nightMultiFrameEnabled)
+        assertFalse(lowLight.hdrEnabled)
+        assertTrue(lowLight.withHdr(false).nightMultiFrameEnabled)
+    }
 
     @Test
     fun `automatic settings force nothing so flash and tap to focus keep working`() {

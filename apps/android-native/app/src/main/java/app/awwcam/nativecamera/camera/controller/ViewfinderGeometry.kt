@@ -1,6 +1,7 @@
 package app.awwcam.nativecamera.camera.controller
 
 import app.awwcam.nativecamera.imaging.CameraFormats
+import app.awwcam.nativecamera.imaging.PaperMargins
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -53,6 +54,30 @@ object ViewfinderGeometry {
             top = topBar + (clearHeight - height) / 2,
             width = width,
             height = height
+        )
+    }
+
+    /** Where the paper of a print and the picture on it go when they have to fit together. */
+    fun fitPrint(
+        screenWidth: Int,
+        screenHeight: Int,
+        topBar: Int,
+        bottomDeck: Int,
+        aspect: Float,
+        margins: PaperMargins
+    ): Pair<ViewfinderFrame, ViewfinderFrame> {
+        // Measured in short sides of the picture, like the margins.
+        val width = if (aspect >= 1f) aspect else 1f
+        val height = if (aspect >= 1f) 1f else 1f / aspect
+        val paperWidth = width + margins.left + margins.right
+        val paperHeight = height + margins.top + margins.bottom
+        val paper = fit(screenWidth, screenHeight, topBar, bottomDeck, paperWidth / paperHeight)
+        val unit = paper.width / paperWidth
+        return paper to ViewfinderFrame(
+            left = paper.left + (margins.left * unit).roundToInt(),
+            top = paper.top + (margins.top * unit).roundToInt(),
+            width = (width * unit).roundToInt().coerceAtLeast(1),
+            height = (height * unit).roundToInt().coerceAtLeast(1)
         )
     }
 

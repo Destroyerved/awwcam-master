@@ -1,11 +1,15 @@
 package app.awwcam.nativecamera.procontrols
 
 import app.awwcam.nativecamera.camera.capabilities.LensCapability
+import app.awwcam.nativecamera.camera.controller.CaptureMode
+import app.awwcam.nativecamera.camera.controller.FlashSetting
 
 sealed class ControlAvailability {
     data class Available(val summary: String? = null) : ControlAvailability()
     data class AutoOnly(val badge: String = "AUTO", val reason: String) : ControlAvailability()
-    data class Unavailable(val shortReason: String) : ControlAvailability()
+
+    /** [value] is what its button says instead of a setting. */
+    data class Unavailable(val shortReason: String, val value: String = "Auto") : ControlAvailability()
 
     val isInteractive: Boolean
         get() = this is Available || this is AutoOnly
@@ -16,7 +20,8 @@ data class ProControlRuntimeState(
     val isManualFocusActive: Boolean = false,
     val isManualKelvinWbActive: Boolean = false,
     val totalDeviceLenses: Int = 1,
-    val isVideoMode: Boolean = false
+    val isVideoMode: Boolean = false,
+    val isNightMode: Boolean = false
 )
 
 data class ResolvedProControl(
@@ -27,6 +32,10 @@ data class ResolvedProControl(
     val isVisibleInTray: Boolean,
     val modeBadge: String
 )
+
+/** The pinned tools in the order people gave them. */
+fun List<ResolvedProControl>.pinned(layout: CameraControlLayout): List<ResolvedProControl> =
+    filter { it.isPinnedQuickAccess }.sortedBy { layout.quickAccessControls.indexOf(it.id) }
 
 object ProControlResolver {
 
@@ -160,14 +169,16 @@ object ProControlResolver {
             }
 
             ProControlId.FLASH_MODE -> {
-                if (!lens.supportsFlash) {
-                    ControlAvailability.Unavailable("The ${lens.label} lens has no flash.")
+                val mode = if (runtimeState.isVideoMode) CaptureMode.VIDEO else CaptureMode.PHOTO
+                if (FlashSetting.choices(lens, mode).isEmpty()) {
+                    ControlAvailability.Unavailable("The ${lens.label} lens has no light for this.")
                 } else {
                     ControlAvailability.Available()
                 }
             }
 
             ProControlId.CAPTURE_FORMAT -> {
+                if (runtimeState.isVideoMode) return ControlAvailability.Unavailable("Only for photos.", "Photos only")
                 val formats = buildList {
                     add("JPEG")
                     if (lens.supportsRawSensor) add("RAW")
@@ -194,19 +205,24 @@ object ProControlResolver {
             ProControlId.HDR_BRACKETING,
             ProControlId.NIGHT_MULTI_FRAME,
             ProControlId.BURST_CAPTURE -> {
-                if (runtimeState.isVideoMode) {
-                    ControlAvailability.Unavailable("Only for photos.")
-                } else {
-                    ControlAvailability.Available()
+                when {
+                    runtimeState.isVideoMode -> ControlAvailability.Unavailable("Only for photos.", "Photos only")
+                    runtimeState.isNightMode ->
+                        ControlAvailability.Unavailable("Night already joins four photos into one.", "In Photo")
+                    else -> ControlAvailability.Available()
                 }
+            }
+
+            ProControlId.DATE_STAMP,
+            ProControlId.HIGHLIGHT_SHADOW_RECOVERY -> {
+                if (runtimeState.isVideoMode) ControlAvailability.Unavailable("Only for photos.", "Photos only")
+                else ControlAvailability.Available()
             }
 
             ProControlId.FOCUS_PEAKING,
             ProControlId.ASPECT_RATIO,
-            ProControlId.DATE_STAMP,
             ProControlId.FILM_PROFILE,
             ProControlId.FILM_STRENGTH,
-            ProControlId.HIGHLIGHT_SHADOW_RECOVERY,
             ProControlId.GRID_OVERLAY,
             ProControlId.HORIZON_LEVEL,
             ProControlId.LIVE_HISTOGRAM,

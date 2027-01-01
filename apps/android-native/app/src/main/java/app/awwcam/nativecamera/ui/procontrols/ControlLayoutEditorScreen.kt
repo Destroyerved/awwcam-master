@@ -48,6 +48,7 @@ import app.awwcam.nativecamera.procontrols.ControlAvailability
 import app.awwcam.nativecamera.procontrols.ControlCategory
 import app.awwcam.nativecamera.procontrols.ControlPresetId
 import app.awwcam.nativecamera.procontrols.ResolvedProControl
+import app.awwcam.nativecamera.procontrols.pinned
 import app.awwcam.nativecamera.ui.MainViewModel
 import app.awwcam.nativecamera.ui.components.AwwcamCard
 import app.awwcam.nativecamera.ui.components.AwwcamChip
@@ -122,10 +123,24 @@ fun ControlLayoutEditorScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                         }
                     }
                     Text(
-                        "Pinned tools are on the camera screen in Pro mode.",
+                        "Pinned tools are on the camera screen in Pro mode, in the order you see here.",
                         color = DesignTokens.Colors.TextMuted,
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+                    )
+                }
+            }
+            val pinned = controls.pinned(layout)
+            if (category == null && pinned.isNotEmpty()) {
+                item(key = "title_pinned") {
+                    SectionTitle("Pinned", Modifier.padding(start = 4.dp, top = 10.dp))
+                }
+                items(pinned, key = { "pinned_${it.id.name}" }) { control ->
+                    ToolRow(
+                        control = control,
+                        onMove = { delta -> viewModel.movePinnedControl(control.id, delta) },
+                        onTogglePin = { viewModel.toggleQuickAccessPin(control.id) },
+                        onToggleShown = { shown -> viewModel.toggleControlEnabled(control.id, shown) }
                     )
                 }
             }

@@ -121,17 +121,34 @@ class ControlLayoutRepository(
         delta: Int
     ): CameraControlLayout {
         return updateDeviceLayout(deviceKey) { current ->
-            val list = (current.orderedControls + ProControlId.allOrdered).distinct().toMutableList()
-            val idx = list.indexOf(controlId)
-            if (idx < 0) return@updateDeviceLayout current
-            val targetIdx = (idx + delta).coerceIn(0, list.lastIndex)
-            if (targetIdx == idx) return@updateDeviceLayout current
-            val item = list.removeAt(idx)
-            list.add(targetIdx, item)
+            // The list on the screen is in groups, so a tool only trades places within its own.
+            val all = (current.orderedControls + ProControlId.allOrdered).distinct()
+            val moved = all.movedPast(controlId, delta) { it.category == controlId.category }
+            if (moved == all) return@updateDeviceLayout current
             current.copy(
                 presetId = ControlPresetId.CUSTOM,
                 presetName = "Custom",
-                orderedControls = list
+                orderedControls = moved
+            )
+        }
+    }
+
+    /** Changes the order of the pinned tools on the camera screen. */
+    suspend fun movePinned(
+        deviceKey: String,
+        controlId: ProControlId,
+        delta: Int
+    ): CameraControlLayout {
+        return updateDeviceLayout(deviceKey) { current ->
+            // Hidden tools are not on the screen, so moving past one would look like nothing happened.
+            val moved = current.quickAccessControls.movedPast(controlId, delta) { id ->
+                id in current.enabledControls && !(current.hideAdvancedControls && id.isAdvanced)
+            }
+            if (moved == current.quickAccessControls) return@updateDeviceLayout current
+            current.copy(
+                presetId = ControlPresetId.CUSTOM,
+                presetName = "Custom",
+                quickAccessControls = moved
             )
         }
     }

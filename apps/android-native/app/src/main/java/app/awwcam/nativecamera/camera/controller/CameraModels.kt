@@ -3,6 +3,10 @@ package app.awwcam.nativecamera.camera.controller
 import android.graphics.Bitmap
 import android.hardware.camera2.CaptureRequest
 import android.location.Location
+import app.awwcam.nativecamera.camera.capabilities.LensCapability
+import app.awwcam.nativecamera.camera.capabilities.LensFacing
+import app.awwcam.nativecamera.imaging.CameraFormats
+import app.awwcam.nativecamera.imaging.FilmProfile
 
 enum class CaptureMode(val label: String) {
     NIGHT("Night"),
@@ -20,7 +24,20 @@ enum class FlashSetting(val label: String) {
     OFF("Off"),
     AUTO("Auto"),
     ON("On"),
-    TORCH("Always lit")
+    TORCH("Always lit");
+
+    companion object {
+        /**
+         * What the flash button can do with this lens, starting with "off", or nothing. Selfie
+         * cameras have no light of their own, so the screen lights up. A video only knows a lamp.
+         */
+        fun choices(lens: LensCapability?, mode: CaptureMode): List<FlashSetting> = when {
+            lens == null -> emptyList()
+            lens.supportsFlash -> if (mode == CaptureMode.VIDEO) listOf(OFF, TORCH) else entries
+            lens.facing == LensFacing.FRONT && mode != CaptureMode.VIDEO -> listOf(OFF, AUTO, ON)
+            else -> emptyList()
+        }
+    }
 }
 
 enum class FocusModeSetting(val label: String) {
@@ -76,6 +93,9 @@ data class ActiveCameraParameters(
     val aspectRatioChosen: Boolean = false,
     /** Video remembers its own shape, so square photos don't turn every clip square. */
     val videoAspectRatio: String = "16:9",
+    /** The shapes from before a camera was picked, which brings its own. Null without one. */
+    val shapeBeforeCamera: String? = null,
+    val clipShapeBeforeCamera: String? = null,
     val timerSeconds: Int = 0,
     val mirrorFrontCamera: Boolean = true,
     val gridOverlayMode: GridOverlayMode = GridOverlayMode.OFF,
@@ -83,7 +103,9 @@ data class ActiveCameraParameters(
     val histogramEnabled: Boolean = false,
     val zebraEnabled: Boolean = false,
     val focusPeakingEnabled: Boolean = false,
-    val dateStampEnabled: Boolean = false
+    val dateStampEnabled: Boolean = false,
+    /** The white paper around photos of instant cameras and old prints. */
+    val printFrame: Boolean = true
 ) {
     /** Shape of what the shutter button takes in the current mode. */
     val activeAspectRatio: String
@@ -91,7 +113,54 @@ data class ActiveCameraParameters(
 
     fun withAspectRatio(ratio: String): ActiveCameraParameters =
         if (captureMode == CaptureMode.VIDEO) copy(videoAspectRatio = ratio)
-        else copy(aspectRatio = ratio, aspectRatioChosen = true)
+        // A shape picked for one camera does not stay for the looks.
+        else copy(aspectRatio = ratio, aspectRatioChosen = aspectRatioChosen || shapeBeforeCamera == null)
+
+    /** HDR and low light each join photos in their own way, so only one of them can be on. */
+    fun withHdr(on: Boolean) = copy(hdrEnabled = on, nightMultiFrameEnabled = nightMultiFrameEnabled && !on)
+
+    fun withLowLight(on: Boolean) = copy(nightMultiFrameEnabled = on, hdrEnabled = hdrEnabled && !on)
+
+    /** Puts [next] in. A film suggests a shape, a camera always brings its own along. */
+    fun withFilm(previous: FilmProfile?, next: FilmProfile): ActiveCameraParameters {
+        val strength = if (filmStrength > 0f) filmStrength else next.defaultStrength
+        val camera = next.camera
+        if (camera == null) {
+            val looks = withoutCamera()
+            return looks.copy(
+                filmProfileId = next.id,
+                filmStrength = strength,
+                aspectRatio = CameraFormats.aspectRatioForFilmChange(
+                    currentAspectRatio = looks.aspectRatio,
+                    chosenByUser = looks.aspectRatioChosen,
+                    previousFilmFormat = if (previous?.camera != null) looks.aspectRatio else previous?.format,
+                    nextFilmFormat = next.format
+                )
+            )
+        }
+        val clipShape = clipShapeBeforeCamera ?: videoAspectRatio
+        val isVideoCamera = camera.group == VIDEO_CAMERAS
+        return copy(
+            filmProfileId = next.id,
+            filmStrength = if (shapeBeforeCamera == null) next.defaultStrength else strength,
+            aspectRatio = next.format,
+            shapeBeforeCamera = shapeBeforeCamera ?: aspectRatio,
+            videoAspectRatio = if (isVideoCamera) next.format else clipShape,
+            clipShapeBeforeCamera = clipShape.takeIf { isVideoCamera }
+        )
+    }
+
+    /** Back to the shapes from before a camera was picked. */
+    fun withoutCamera() = copy(
+        aspectRatio = shapeBeforeCamera ?: aspectRatio,
+        videoAspectRatio = clipShapeBeforeCamera ?: videoAspectRatio,
+        shapeBeforeCamera = null,
+        clipShapeBeforeCamera = null
+    )
+
+    private companion object {
+        const val VIDEO_CAMERAS = "video"
+    }
 }
 
 data class LiveAnalysisMetrics(
@@ -127,5 +196,6 @@ data class CapturedFrameSet(
     val telemetry: CapturedSensorTelemetry,
     val isHdrBracket: Boolean = false,
     val isNightBurst: Boolean = false,
-    val isMultiFrameNr: Boolean = false
+    /** Photos of their own, taken by holding the shutter button. */
+    val isBurst: Boolean = false
 )
