@@ -2,6 +2,21 @@
 
 ## Next version
 
+- **New (Android):** pick a camera, not only a look. There are 30 of them, from a cardboard box camera of 1925 to digicams, DSLRs, instant cameras, camcorders and a flip phone. Each one has a picture of the model and a photo it took, and brings its own colors, sharpness, noise, photo shape and print.
+- **New (Android):** eight more looks: Chrome Blue, Mall Flash, Purple Fringe, Blog 2005, Club Night, Summer 06, Photo Booth and Yearbook.
+- **New (Android):** photos get what makes an old picture look old: few real pixels, colored noise, colors that run, light streaks below lamps, scan lines and flicker. Before, every look started from a perfect phone photo.
+- **New (Android):** white prints with a wide bottom, and a glowing date like on an old digicam. Both show in the viewfinder already, and the editor can add or remove them later.
+- **New (Android):** selfies have a flash. The screen lights up for a moment.
+- **Changed (Android):** photos with a look are saved with about as many pixels as such a camera had, so they are smaller than before. "No look" and Daylight Natural keep every pixel of your phone.
+- **Changed (Android):** holding the shutter saves four photos in a row. Before, it merged them into one.
+- **Fixed (Android):** one tap on IMAX changes the shape of the photo. Before, it only opened another row. All shapes are in one list now, drawn the way the photo will look.
+- **Fixed (Android):** the timer also works for videos, and the shutter button cancels the countdown.
+- **Fixed (Android):** a video starts by itself after you allow the microphone, and the button answers at once.
+- **Fixed (Android):** on phones with a simple camera, the viewfinder could stay black in Video, even after you opened the app again. It now films there without measuring the light.
+- **Fixed (Android):** Look, Burst and Video in the list of tools do something. Tools that only work for photos say so in Video instead of staying on without any effect, and HDR and Low light turn each other off.
+- **Fixed (Android):** "Auto" for ISO also gives back the shutter time, "Move up" and "Move down" move a tool by one place on the screen, and the mirror setting counts for videos.
+- **Fixed (Android):** a card at the bottom of the settings opened below the edge of the screen, as if nothing had happened. It now scrolls into view.
+- **Fixed (Android):** the live picture showed light leaks upside down.
 - **New:** a second, interactive website. It's a 3D digital camera that you scroll into, dress up with stickers and charms, and take pictures with, and it has a photobooth. The whole page runs on the app's own looks: https://awwcam.vercel.app
 - **Fixed:** on Android phones, the interactive website stayed an empty pink page, without its 3D camera.
 - **Changed:** the interactive website scrolls more smoothly, starts faster, and keeps up on slower phones.
