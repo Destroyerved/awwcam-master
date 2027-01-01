@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,24 +52,28 @@ internal val TOP_BAR_HEIGHT = 56.dp
 @Composable
 internal fun CameraTopBar(
     params: ActiveCameraParameters,
-    hasFlash: Boolean,
+    flashChoices: List<FlashSetting>,
     optionsActive: Boolean,
     onUpdateParams: ((ActiveCameraParameters) -> ActiveCameraParameters) -> Unit,
     onPickRatio: () -> Unit,
     onOpenOptions: () -> Unit
 ) {
     TopRow {
-        if (hasFlash) {
+        if (flashChoices.isNotEmpty()) {
+            val flash = params.flashSetting.takeIf { it in flashChoices } ?: FlashSetting.OFF
             GlassIconButton(
-                icon = when (params.flashSetting) {
+                icon = when (flash) {
                     FlashSetting.OFF -> Icons.Rounded.FlashOff
                     FlashSetting.AUTO -> Icons.Rounded.FlashAuto
                     FlashSetting.ON -> Icons.Rounded.FlashOn
                     FlashSetting.TORCH -> Icons.Rounded.FlashlightOn
                 },
-                label = "Flash: " + params.flashSetting.label.lowercase(),
-                tint = activeTint(params.flashSetting != FlashSetting.OFF),
-                onClick = { onUpdateParams { it.copy(flashSetting = it.flashSetting.next()) } }
+                label = "Flash: " + flash.label.lowercase(),
+                tint = activeTint(flash != FlashSetting.OFF),
+                onClick = {
+                    val next = flashChoices[(flashChoices.indexOf(flash) + 1) % flashChoices.size]
+                    onUpdateParams { it.copy(flashSetting = next) }
+                }
             )
         } else {
             Spacer(Modifier.size(48.dp))
@@ -138,6 +143,12 @@ internal fun RecordingTime(durationMs: Long) {
     }
 }
 
+/** Says how to get out of the countdown, in place of buttons that would get in its way. */
+@Composable
+internal fun CountdownHint() {
+    TopRow(Arrangement.Center) { StatusBadge("Tap the shutter to cancel") }
+}
+
 /** Small reminder of a setting that changes the photo and is easy to forget. */
 @Composable
 internal fun StatusBadge(text: String, color: Color = DesignTokens.Colors.AccentButter) {
@@ -169,7 +180,8 @@ private fun TopRow(
 private fun RatioButton(label: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .size(width = 64.dp, height = 48.dp)
+            .height(48.dp)
+            .widthIn(min = 64.dp)
             .clip(CircleShape)
             .clickable(onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = "Photo shape: $label" },
@@ -189,8 +201,6 @@ private fun RatioButton(label: String, onClick: () -> Unit) {
 
 private fun activeTint(active: Boolean) =
     if (active) DesignTokens.Colors.AccentButter else DesignTokens.Colors.TextPrimary
-
-private fun FlashSetting.next(): FlashSetting = FlashSetting.entries.let { it[(it.indexOf(this) + 1) % it.size] }
 
 private fun nextTimer(seconds: Int): Int = when (seconds) {
     0 -> 3

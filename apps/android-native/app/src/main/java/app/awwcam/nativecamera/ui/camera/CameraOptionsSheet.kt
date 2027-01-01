@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarToday
@@ -51,12 +53,12 @@ import androidx.compose.ui.unit.dp
 import app.awwcam.nativecamera.camera.capabilities.LensCapability
 import app.awwcam.nativecamera.camera.controller.ActiveCameraParameters
 import app.awwcam.nativecamera.camera.controller.CaptureFormat
+import app.awwcam.nativecamera.camera.controller.CaptureMode
 import app.awwcam.nativecamera.camera.controller.FlashSetting
 import app.awwcam.nativecamera.camera.controller.FocusModeSetting
 import app.awwcam.nativecamera.camera.controller.GridOverlayMode
 import app.awwcam.nativecamera.camera.controller.WhiteBalancePreset
 import app.awwcam.nativecamera.imaging.CameraFormats
-import app.awwcam.nativecamera.imaging.FormatCategory
 import app.awwcam.nativecamera.procontrols.ControlAvailability
 import app.awwcam.nativecamera.procontrols.ControlCategory
 import app.awwcam.nativecamera.procontrols.ProControlId
@@ -69,26 +71,34 @@ import app.awwcam.nativecamera.ui.components.SectionTitle
 import app.awwcam.nativecamera.ui.theme.DesignTokens
 import kotlin.math.roundToInt
 
+/** What tools do that are more than a setting. */
+internal class ToolActions(
+    val openLooks: () -> Unit,
+    val openCameras: () -> Unit,
+    val openShapes: () -> Unit,
+    val takeBurst: () -> Unit
+)
+
 /**
  * Everything else the camera can do: switches for the things many people use, and below
  * them every single control, for whoever wants to set up the photo by hand.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CameraOptionsSheet(
+internal fun CameraOptionsSheet(
     resolvedControls: List<ResolvedProControl>,
     activeLens: LensCapability?,
     allLenses: List<LensCapability>,
     params: ActiveCameraParameters,
-    initialControl: ProControlId? = null,
+    actions: ToolActions,
     onDismiss: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenLayoutEditor: () -> Unit,
     onUpdateParams: ((ActiveCameraParameters) -> ActiveCameraParameters) -> Unit,
     onSelectLens: (String) -> Unit
 ) {
-    var selectedId by remember { mutableStateOf(initialControl) }
-    var category by remember { mutableStateOf(initialControl?.category ?: ControlCategory.EXPOSURE) }
+    var selectedId by remember { mutableStateOf<ProControlId?>(null) }
+    var category by remember { mutableStateOf(ControlCategory.EXPOSURE) }
     val selected = resolvedControls.firstOrNull { it.id == selectedId }
 
     AwwcamSheet(
@@ -150,6 +160,7 @@ fun CameraOptionsSheet(
                 activeLens = activeLens,
                 allLenses = allLenses,
                 params = params,
+                actions = actions,
                 onUpdateParams = onUpdateParams,
                 onSelectLens = onSelectLens,
                 onClose = { selectedId = null }
@@ -192,9 +203,12 @@ private fun QuickOptions(
     params: ActiveCameraParameters,
     onUpdateParams: ((ActiveCameraParameters) -> ActiveCameraParameters) -> Unit
 ) {
+    val onlyPhotos = "Photos only".takeIf { params.captureMode == CaptureMode.VIDEO }
+    // Night always joins four photos, which leaves no room for HDR.
+    val night = params.captureMode == CaptureMode.NIGHT
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QuickOption(Icons.Rounded.CalendarToday, "Date stamp", params.dateStampEnabled) {
+            QuickOption(Icons.Rounded.CalendarToday, "Date stamp", params.dateStampEnabled, onlyPhotos) {
                 onUpdateParams { it.copy(dateStampEnabled = !it.dateStampEnabled) }
             }
             QuickOption(Icons.Rounded.Flip, "Mirror selfies", params.mirrorFrontCamera) {
@@ -212,32 +226,54 @@ private fun QuickOptions(
             QuickOption(Icons.Rounded.Straighten, "Level", params.levelEnabled) {
                 onUpdateParams { it.copy(levelEnabled = !it.levelEnabled) }
             }
-            QuickOption(Icons.Rounded.Contrast, "HDR", params.hdrEnabled) {
-                onUpdateParams { it.copy(hdrEnabled = !it.hdrEnabled) }
+            QuickOption(Icons.Rounded.Contrast, "HDR", params.hdrEnabled, onlyPhotos ?: "Not in Night".takeIf { night }) {
+                onUpdateParams { it.withHdr(!it.hdrEnabled) }
             }
-            QuickOption(Icons.Rounded.NightsStay, "Low light", params.nightMultiFrameEnabled) {
-                onUpdateParams { it.copy(nightMultiFrameEnabled = !it.nightMultiFrameEnabled) }
+            QuickOption(
+                Icons.Rounded.NightsStay,
+                "Low light",
+                params.nightMultiFrameEnabled,
+                onlyPhotos ?: "Always in Night".takeIf { night }
+            ) {
+                onUpdateParams { it.withLowLight(!it.nightMultiFrameEnabled) }
             }
         }
     }
 }
 
+/** A switch as a tile. [notNow] says why it can't be used at the moment, if so. */
 @Composable
-private fun RowScope.QuickOption(icon: ImageVector, label: String, on: Boolean, onClick: () -> Unit) {
-    val content = if (on) DesignTokens.Colors.Ink else DesignTokens.Colors.TextPrimary
+private fun RowScope.QuickOption(
+    icon: ImageVector,
+    label: String,
+    on: Boolean,
+    notNow: String? = null,
+    onClick: () -> Unit
+) {
+    val active = on && notNow == null
+    val content = when {
+        active -> DesignTokens.Colors.Ink
+        notNow != null -> DesignTokens.Colors.TextMuted
+        else -> DesignTokens.Colors.TextPrimary
+    }
     Column(
         modifier = Modifier
             .weight(1f)
-            .heightIn(min = 78.dp)
+            // Room for a second line, so that all tiles are equally tall
+            .heightIn(min = 92.dp)
             .clip(RoundedCornerShape(DesignTokens.Radius.Md))
-            .background(if (on) DesignTokens.Colors.AccentBlush else DesignTokens.Colors.BgSurfaceElevated)
-            .clickable(role = Role.Switch, onClick = onClick)
-            .semantics(mergeDescendants = true) { selected = on }
+            .background(if (active) DesignTokens.Colors.AccentBlush else DesignTokens.Colors.BgSurfaceElevated)
+            .toggleable(active, enabled = notNow == null, role = Role.Switch) { onClick() }
             .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(22.dp))
-        Text(label, color = content, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        Column {
+            Text(label, color = content, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            if (notNow != null) {
+                Text(notNow, color = content, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            }
+        }
     }
 }
 
@@ -245,7 +281,7 @@ private fun GridOverlayMode.next() = GridOverlayMode.entries.let { it[(it.indexO
 
 @Composable
 private fun ControlChip(control: ResolvedProControl, value: String, selected: Boolean, onClick: () -> Unit) {
-    val unavailable = control.availability is ControlAvailability.Unavailable
+    val unavailable = control.availability as? ControlAvailability.Unavailable
     val shape = RoundedCornerShape(DesignTokens.Radius.Sm)
     Column(
         modifier = Modifier
@@ -261,18 +297,18 @@ private fun ControlChip(control: ResolvedProControl, value: String, selected: Bo
     ) {
         Text(control.id.shortLabel, color = DesignTokens.Colors.TextMuted, style = MaterialTheme.typography.labelSmall)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (unavailable) {
+            if (unavailable != null) {
                 Icon(
                     Icons.Rounded.Lock,
-                    contentDescription = "Not on this phone",
+                    contentDescription = "Not available",
                     tint = DesignTokens.Colors.TextMuted,
                     modifier = Modifier.size(12.dp)
                 )
             }
             Text(
-                text = if (unavailable) "Auto" else value,
+                text = unavailable?.value ?: value,
                 color = when {
-                    unavailable -> DesignTokens.Colors.TextMuted
+                    unavailable != null -> DesignTokens.Colors.TextMuted
                     control.modeBadge == "MAN" || control.modeBadge == "MF" -> DesignTokens.Colors.AccentButter
                     else -> DesignTokens.Colors.TextPrimary
                 },
@@ -290,6 +326,7 @@ internal fun ControlPanel(
     activeLens: LensCapability?,
     allLenses: List<LensCapability>,
     params: ActiveCameraParameters,
+    actions: ToolActions,
     onUpdateParams: ((ActiveCameraParameters) -> ActiveCameraParameters) -> Unit,
     onSelectLens: (String) -> Unit,
     onClose: () -> Unit
@@ -344,7 +381,8 @@ internal fun ControlPanel(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         OptionChip("Auto", params.manualIso == null) {
-                            onUpdateParams { it.copy(manualIso = null) }
+                            // Both are set by hand, or neither is.
+                            onUpdateParams { it.copy(manualIso = null, manualExposureTimeNs = null) }
                         }
                         val current = (params.manualIso ?: range.min).toFloat()
                         AwwcamSlider(
@@ -371,7 +409,7 @@ internal fun ControlPanel(
                     ).filter { it in expRange.min..expRange.max }
                     ChipRow {
                         OptionChip("Auto", params.manualExposureTimeNs == null) {
-                            onUpdateParams { it.copy(manualExposureTimeNs = null) }
+                            onUpdateParams { it.copy(manualExposureTimeNs = null, manualIso = null) }
                         }
                         stopsNs.forEach { ns ->
                             OptionChip(formatShutterNs(ns), params.manualExposureTimeNs == ns) {
@@ -491,10 +529,38 @@ internal fun ControlPanel(
             }
 
             ProControlId.FLASH_MODE -> {
+                val choices = FlashSetting.choices(activeLens, params.captureMode)
+                val flash = params.flashSetting.takeIf { it in choices } ?: FlashSetting.OFF
                 ChipRow {
-                    FlashSetting.entries.forEach { fs ->
-                        OptionChip(fs.label, params.flashSetting == fs) {
+                    choices.forEach { fs ->
+                        OptionChip(fs.label, flash == fs) {
                             onUpdateParams { it.copy(flashSetting = fs) }
+                        }
+                    }
+                }
+            }
+
+            ProControlId.FILM_PROFILE -> {
+                ChipRow {
+                    OptionChip("Looks", false, actions.openLooks)
+                    OptionChip("Cameras", false, actions.openCameras)
+                }
+            }
+
+            ProControlId.BURST_CAPTURE -> {
+                Text(
+                    control.id.description,
+                    color = DesignTokens.Colors.TextSecondary,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                ChipRow { OptionChip("Take 4 photos now", false, actions.takeBurst) }
+            }
+
+            ProControlId.VIDEO_RECORDING -> {
+                ChipRow {
+                    listOf(CaptureMode.PHOTO, CaptureMode.VIDEO).forEach { mode ->
+                        OptionChip(mode.label, params.captureMode == mode) {
+                            onUpdateParams { it.copy(captureMode = mode) }
                         }
                     }
                 }
@@ -514,30 +580,19 @@ internal fun ControlPanel(
             }
 
             ProControlId.ASPECT_RATIO -> {
-                // More than twenty shapes, so they are grouped instead of filling one endless row.
                 val ratio = params.activeAspectRatio
-                var formatCategory by remember(ratio) {
-                    mutableStateOf(CameraFormats.categoryOf(ratio) ?: FormatCategory.PHOTO)
-                }
-                // Wraps instead of scrolling, so no category is hidden off the edge.
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                // Every shape in one row, so one tap is enough. A camera can have a shape of its own.
+                val shapes = CameraFormats.presets.map { it.id }.let { if (ratio in it) it else listOf(ratio) + it }
+                LazyRow(
+                    state = rememberLazyListState(initialFirstVisibleItemIndex = (shapes.indexOf(ratio) - 1).coerceAtLeast(0)),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    FormatCategory.entries.forEach { category ->
-                        OptionChip(category.title, formatCategory == category) {
-                            formatCategory = category
+                    item { OptionChip("See all", false, actions.openShapes) }
+                    items(shapes, key = { it }) { shape ->
+                        OptionChip(CameraFormats.chipLabel(shape), ratio == shape) {
+                            onUpdateParams { it.withAspectRatio(shape) }
                         }
                     }
-                }
-                ChipRow {
-                    CameraFormats.presets
-                        .filter { it.category == formatCategory }
-                        .forEach { preset ->
-                            OptionChip(preset.ratio, ratio == preset.id) {
-                                onUpdateParams { it.withAspectRatio(preset.id) }
-                            }
-                        }
                 }
                 val selectedPreset = CameraFormats.preset(ratio)
                 Text(
@@ -603,13 +658,13 @@ internal fun ControlPanel(
 
             ProControlId.HDR_BRACKETING -> {
                 OptionChip(onOff(params.hdrEnabled), params.hdrEnabled) {
-                    onUpdateParams { it.copy(hdrEnabled = !it.hdrEnabled) }
+                    onUpdateParams { it.withHdr(!it.hdrEnabled) }
                 }
             }
 
             ProControlId.NIGHT_MULTI_FRAME -> {
                 OptionChip(onOff(params.nightMultiFrameEnabled), params.nightMultiFrameEnabled) {
-                    onUpdateParams { it.copy(nightMultiFrameEnabled = !it.nightMultiFrameEnabled) }
+                    onUpdateParams { it.withLowLight(!it.nightMultiFrameEnabled) }
                 }
             }
 
@@ -657,9 +712,6 @@ internal fun ControlPanel(
                 }
             }
 
-            else -> {
-                Text(text = control.id.description, color = DesignTokens.Colors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-            }
         }
     }
 }
@@ -697,11 +749,15 @@ fun formatControlReadout(
     ProControlId.MANUAL_FOCUS_DISTANCE -> params.manualFocusDiopters?.let { "${"%.1f".format(it)}D" } ?: "Auto"
     ProControlId.FOCUS_PEAKING -> if (params.focusPeakingEnabled) "On" else "Off"
     ProControlId.WB_PRESET -> params.wbPreset.label
-    ProControlId.WB_KELVIN -> "${params.manualKelvin}K"
-    ProControlId.WB_TINT -> "${(params.manualTint * 100).roundToInt()}"
+    // Kelvin and tint only count once white balance is set by hand.
+    ProControlId.WB_KELVIN ->
+        if (params.wbPreset == WhiteBalancePreset.MANUAL_KELVIN) "${params.manualKelvin}K" else "Auto"
+    ProControlId.WB_TINT ->
+        if (params.wbPreset == WhiteBalancePreset.MANUAL_KELVIN) "${(params.manualTint * 100).roundToInt()}" else "Auto"
     ProControlId.LENS_SWITCHER -> lens?.label?.take(8) ?: "1x"
     ProControlId.ZOOM_SLIDER -> "${"%.1f".format(params.zoomRatio)}x"
-    ProControlId.FLASH_MODE -> params.flashSetting.label
+    ProControlId.FLASH_MODE ->
+        (params.flashSetting.takeIf { it in FlashSetting.choices(lens, params.captureMode) } ?: FlashSetting.OFF).label
     ProControlId.CAPTURE_FORMAT -> params.captureFormat.label
     ProControlId.ASPECT_RATIO -> CameraFormats.chipLabel(params.activeAspectRatio)
     ProControlId.DATE_STAMP -> if (params.dateStampEnabled) "On" else "Off"
@@ -718,7 +774,7 @@ fun formatControlReadout(
     ProControlId.ZEBRA_STRIPES -> if (params.zebraEnabled) "On" else "Off"
     ProControlId.SHUTTER_TIMER -> if (params.timerSeconds == 0) "Off" else "${params.timerSeconds} s"
     ProControlId.BURST_CAPTURE -> "4x"
-    ProControlId.VIDEO_RECORDING -> "MP4"
+    ProControlId.VIDEO_RECORDING -> if (params.captureMode == CaptureMode.VIDEO) "On" else "Off"
     ProControlId.MIRROR_FRONT_CAMERA -> if (params.mirrorFrontCamera) "On" else "Off"
 }
 

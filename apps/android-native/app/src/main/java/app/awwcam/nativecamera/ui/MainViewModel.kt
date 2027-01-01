@@ -31,7 +31,6 @@ import app.awwcam.nativecamera.data.db.AlbumEntity
 import app.awwcam.nativecamera.data.db.AlbumPhotoCrossRef
 import app.awwcam.nativecamera.data.db.PhotoEntity
 import app.awwcam.nativecamera.data.db.SyncStatus
-import app.awwcam.nativecamera.imaging.CameraFormats
 import app.awwcam.nativecamera.imaging.EditRecipe
 import app.awwcam.nativecamera.imaging.FilmProfile
 import app.awwcam.nativecamera.permissions.AppPermission
@@ -119,6 +118,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _countdownRemainingSec = MutableStateFlow(0)
     val countdownRemainingSec: StateFlow<Int> = _countdownRemainingSec.asStateFlow()
 
+    private var countdownJob: Job? = null
+
+    private val _screenFlash = MutableStateFlow(false)
+
+    /** True while the screen lights up a selfie. */
+    val screenFlash: StateFlow<Boolean> = _screenFlash.asStateFlow()
+
+    /** Recording goes on by itself once the question about the microphone is answered. */
+    private var recordAfterMicrophone = false
+
     private val _shutterFlashTick = MutableStateFlow(0L)
     val shutterFlashTick: StateFlow<Long> = _shutterFlashTick.asStateFlow()
 
@@ -157,8 +166,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     /** Favourites come first, so the looks someone uses every day are one swipe away. */
-    val looks: StateFlow<List<FilmProfile>> = combine(filmProfiles, favoriteFilmIds, ::favouritesFirst)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, filmProfiles.value)
+    val looks: StateFlow<List<FilmProfile>> = profiles { it.camera == null }
+
+    /** Whole cameras, which also bring their shape, print and date along. */
+    val cameras: StateFlow<List<FilmProfile>> = profiles { it.camera != null }
+
+    private fun profiles(belongs: (FilmProfile) -> Boolean): StateFlow<List<FilmProfile>> =
+        combine(filmProfiles, favoriteFilmIds) { all, favourites -> favouritesFirst(all.filter(belongs), favourites) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, filmProfiles.value.filter(belongs))
+
+    private val _choosingCameras = MutableStateFlow(false)
+
+    /** Whether the strip above the shutter shows cameras or looks. It follows what was picked last. */
+    val choosingCameras: StateFlow<Boolean> = _choosingCameras.asStateFlow()
 
     val controlLayout: StateFlow<CameraControlLayout> = container.controlLayoutRepository
         .observeLayout(container.deviceKey)
@@ -205,7 +225,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             isManualKelvinWbActive = lens?.supportsKelvinWhiteBalance == true &&
                 params.wbPreset == WhiteBalancePreset.MANUAL_KELVIN,
             totalDeviceLenses = caps.lenses.size,
-            isVideoMode = params.captureMode == CaptureMode.VIDEO
+            isVideoMode = params.captureMode == CaptureMode.VIDEO,
+            isNightMode = params.captureMode == CaptureMode.NIGHT
         )
         ProControlResolver.resolveAll(layout, lens, caps.lenses, runtime)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -236,14 +257,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 aspectRatio = saved.defaultAspectRatio,
                 aspectRatioChosen = saved.aspectRatioChosen,
                 videoAspectRatio = saved.videoAspectRatio,
+                shapeBeforeCamera = saved.shapeBeforeCamera,
+                clipShapeBeforeCamera = saved.clipShapeBeforeCamera,
                 gridOverlayMode = restoredGrid,
                 levelEnabled = saved.levelEnabled,
                 histogramEnabled = saved.histogramEnabled,
                 zebraEnabled = saved.zebraEnabled,
                 focusPeakingEnabled = saved.focusPeakingEnabled,
                 dateStampEnabled = saved.dateStampEnabled,
+                printFrame = saved.printFrame,
                 mirrorFrontCamera = saved.mirrorFrontCamera
             )
+            _choosingCameras.value = profileOf(saved.defaultFilmProfileId)?.camera != null
             _capabilityReport.value = report
             _capabilities.value = caps
 
@@ -272,6 +297,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onAppBackgrounded() {
+        cancelCountdown()
         orientationSensor.stop()
     }
 
@@ -321,7 +347,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (wasRationale) {
                 container.permissionManager.markRationaleDismissed(permission)
             }
+            recordIfWaitingFor(permission)
         }
+    }
+
+    private fun recordIfWaitingFor(permission: AppPermission) {
+        if (permission != AppPermission.MICROPHONE || !recordAfterMicrophone) return
+        recordAfterMicrophone = false
+        if (_cameraParams.value.captureMode == CaptureMode.VIDEO && !isRecordingVideo.value) toggleVideoRecording(null)
     }
 
     fun handleOsPermissionResult(permission: AppPermission, results: Map<String, Boolean>, activity: Activity?) {
@@ -336,6 +369,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ) {
                 container.preferencesRepository.setSyncNotificationsEnabled(true)
             }
+            recordIfWaitingFor(permission)
         }
     }
 
@@ -353,11 +387,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 captureMode = current.captureMode,
                 selectedLensId = current.selectedLensId,
                 captureFormat = current.captureFormat,
-                videoAspectRatio = current.videoAspectRatio
+                mirrorFrontCamera = current.mirrorFrontCamera,
+                videoAspectRatio = current.videoAspectRatio,
+                clipShapeBeforeCamera = current.clipShapeBeforeCamera
             )
         } else {
             requested
         }
+        if (next.captureMode != current.captureMode) cancelCountdown()
         _cameraParams.value = next
         // Resolve the lens from the *new* parameters instead of the derived StateFlow,
         // whose value can still be stale immediately after updating _cameraParams.
@@ -376,12 +413,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 aspectRatio = next.aspectRatio,
                 aspectRatioChosen = next.aspectRatioChosen,
                 videoAspectRatio = next.videoAspectRatio,
+                shapeBeforeCamera = next.shapeBeforeCamera,
+                clipShapeBeforeCamera = next.clipShapeBeforeCamera,
                 gridMode = next.gridOverlayMode.name,
                 levelEnabled = next.levelEnabled,
                 histogramEnabled = next.histogramEnabled,
                 zebraEnabled = next.zebraEnabled,
                 focusPeakingEnabled = next.focusPeakingEnabled,
                 dateStampEnabled = next.dateStampEnabled,
+                printFrame = next.printFrame,
                 mirrorFrontCamera = next.mirrorFrontCamera
             )
         }
@@ -407,34 +447,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         switchLens(target.id)
     }
 
+    private fun profileOf(id: String): FilmProfile? = filmProfiles.value.firstOrNull { it.id == id }
+
+    /** Puts in a film, or picks up a whole camera. */
     fun selectFilmProfile(profile: FilmProfile) {
-        val current = _cameraParams.value
-        val previousFormat = filmProfiles.value.firstOrNull { it.id == current.filmProfileId }?.format
-        updateCameraParameters {
-            it.copy(
-                filmProfileId = profile.id,
-                filmStrength = if (it.filmStrength > 0f) it.filmStrength else profile.defaultStrength,
-                aspectRatio = CameraFormats.aspectRatioForFilmChange(
-                    currentAspectRatio = current.aspectRatio,
-                    chosenByUser = current.aspectRatioChosen,
-                    previousFilmFormat = previousFormat,
-                    nextFilmFormat = profile.format
-                )
-            )
-        }
+        _choosingCameras.value = profile.camera != null
+        updateCameraParameters { it.withFilm(profileOf(it.filmProfileId), profile) }
     }
 
-    /** Takes plain photos, until another look is picked. */
-    fun clearLook() = updateCameraParameters { it.copy(filmStrength = 0f) }
+    /** Takes plain photos, until a look or a camera is picked. */
+    fun clearLook() = updateCameraParameters {
+        val plain = it.copy(filmStrength = 0f)
+        if (profileOf(it.filmProfileId)?.camera == null) plain
+        else plain.withoutCamera().copy(filmProfileId = looks.value.first().id)
+    }
 
-    /** Moves along the strip of looks, which starts with "no look". */
+    /** Moves along the strip of looks or cameras, which starts with a plain photo. */
     fun stepLook(delta: Int) {
-        val looks = looks.value
+        val strip = if (_choosingCameras.value) cameras.value else looks.value
         val params = _cameraParams.value
-        val current = if (params.filmStrength > 0f) looks.indexOfFirst { it.id == params.filmProfileId } else -1
-        when (val next = (current + 1 + delta).mod(looks.size + 1) - 1) {
+        val current = if (params.filmStrength > 0f) strip.indexOfFirst { it.id == params.filmProfileId } else -1
+        when (val next = (current + 1 + delta).mod(strip.size + 1) - 1) {
             -1 -> clearLook()
-            else -> selectFilmProfile(looks[next])
+            else -> selectFilmProfile(strip[next])
         }
     }
 
@@ -444,35 +479,61 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** What the shutter button does: it takes photos, starts or stops a clip, or ends the countdown. */
     fun triggerCapture(burstCount: Int = 1) {
+        if (countdownJob?.isActive == true) {
+            cancelCountdown()
+            return
+        }
+        if (isRecordingVideo.value) {
+            cameraController.stopVideoRecording()
+            return
+        }
+        if (_isCapturing.value) return
+        if (!cameraController.isBound.value) {
+            showBanner("The camera is still starting")
+            return
+        }
+        val seconds = _cameraParams.value.timerSeconds
+        if (seconds == 0 || burstCount > 1) {
+            capture(burstCount)
+            return
+        }
+        countdownJob = viewModelScope.launch {
+            try {
+                for (sec in seconds downTo 1) {
+                    _countdownRemainingSec.value = sec
+                    delay(1000L)
+                }
+            } finally {
+                _countdownRemainingSec.value = 0
+            }
+            capture(burstCount)
+        }
+    }
+
+    fun cancelCountdown() {
+        countdownJob?.cancel()
+    }
+
+    private fun capture(burstCount: Int) {
         if (_cameraParams.value.captureMode == CaptureMode.VIDEO) {
             toggleVideoRecording(null)
             return
         }
-        if (_isCapturing.value || !cameraController.isBound.value) return
-
         viewModelScope.launch {
             _isCapturing.value = true
             try {
-                val timerParams = _cameraParams.value
-                if (timerParams.timerSeconds > 0 && burstCount == 1) {
-                    for (sec in timerParams.timerSeconds downTo 1) {
-                        _countdownRemainingSec.value = sec
-                        delay(1000L)
-                    }
-                    _countdownRemainingSec.value = 0
-                }
-
-                // Re-read after the timer so a mode/lens/control change during the
-                // countdown cannot apply stale camera parameters or bind state.
                 val params = _cameraParams.value
-                if (params.captureMode == CaptureMode.VIDEO) {
-                    showBanner("No photo taken: you switched to video")
-                    return@launch
-                }
+                val lens = _capabilities.value.findLens(params.selectedLensId)
                 if (!cameraController.isBound.value) {
                     showBanner("The camera is still starting")
                     return@launch
+                }
+                if (needsScreenLight(params, lens)) {
+                    _screenFlash.value = true
+                    // The camera needs a moment to get used to the light.
+                    delay(SCREEN_LIGHT_SETTLE_MS)
                 }
 
                 _shutterFlashTick.value = System.currentTimeMillis()
@@ -483,27 +544,37 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 val frames = cameraController.capturePhotoSet(
                     params = params,
-                    lens = _capabilities.value.findLens(params.selectedLensId),
+                    lens = lens,
                     rotationDegrees = orientationSensor.deviceRotationDegrees.value,
                     burstCount = burstCount,
                     location = location
                 )
-                val saved = container.capturePipeline.processAndSaveCapture(frames, params)
+                _screenFlash.value = false
+                val saved = container.capturePipeline.saveCapture(frames, params)
                 val wantedRaw = params.captureFormat == CaptureFormat.RAW_PLUS_JPEG
                 // The thumbnail next to the shutter button already shows that a photo was saved.
-                if (wantedRaw && saved.dngPath == null) showBanner("Saved as JPEG only: this camera gave no RAW file")
+                if (wantedRaw && burstCount == 1 && saved.first().dngPath == null) showBanner("Saved as JPEG only: this camera gave no RAW file")
             } catch (t: Throwable) {
                 showBanner("That photo didn't save: ${t.message ?: "unknown error"}")
             } finally {
-                _countdownRemainingSec.value = 0
+                _screenFlash.value = false
                 _isCapturing.value = false
             }
         }
     }
 
+    private fun needsScreenLight(params: ActiveCameraParameters, lens: LensCapability?): Boolean =
+        lens?.supportsFlash == false && params.flashSetting in FlashSetting.choices(lens, params.captureMode) &&
+            (params.flashSetting == FlashSetting.ON ||
+                params.flashSetting == FlashSetting.AUTO && analysisMetrics.value.avgLuma < DARK_SCENE)
+
     fun toggleVideoRecording(activity: Activity?) {
         if (isRecordingVideo.value) {
             cameraController.stopVideoRecording()
+            return
+        }
+        if (!cameraController.isBound.value) {
+            showBanner("The camera is still starting")
             return
         }
         // MediaStore video output needs the legacy storage permission on Android 8-9.
@@ -517,6 +588,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!micGranted) {
             val rec = permissions.value.records[AppPermission.MICROPHONE]
             if (rec != null && !rec.hasPromptedBefore && !rec.rationaleDismissedByUser) {
+                recordAfterMicrophone = true
                 requestPermissionContextually(AppPermission.MICROPHONE, activity)
                 return
             }
@@ -552,6 +624,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun moveControl(controlId: ProControlId, delta: Int) {
         viewModelScope.launch {
             container.controlLayoutRepository.moveControl(container.deviceKey, controlId, delta)
+        }
+    }
+
+    fun movePinnedControl(controlId: ProControlId, delta: Int) {
+        viewModelScope.launch {
+            container.controlLayoutRepository.movePinned(container.deviceKey, controlId, delta)
         }
     }
 
@@ -710,6 +788,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _capabilityReport.value = withContext(Dispatchers.Default) {
                 container.capabilityInspector.generateReport(forceRefresh = false)
             }
+            showBanner("Checked again")
         }
     }
 
@@ -823,5 +902,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private companion object {
         const val PREFERENCE_PERSIST_DEBOUNCE_MS = 180L
+        const val SCREEN_LIGHT_SETTLE_MS = 650L
+        const val DARK_SCENE = 0.24f
     }
 }

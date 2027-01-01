@@ -85,27 +85,31 @@ import app.awwcam.nativecamera.camera.capabilities.LensCapability
 import app.awwcam.nativecamera.camera.capabilities.LensFacing
 import app.awwcam.nativecamera.camera.controller.CaptureFormat
 import app.awwcam.nativecamera.camera.controller.CaptureMode
+import app.awwcam.nativecamera.camera.controller.FlashSetting
 import app.awwcam.nativecamera.camera.controller.FocusModeSetting
 import app.awwcam.nativecamera.camera.controller.ViewfinderFrame
 import app.awwcam.nativecamera.camera.controller.ViewfinderGeometry
 import app.awwcam.nativecamera.camera.controller.WhiteBalancePreset
 import app.awwcam.nativecamera.imaging.EditRecipe
+import app.awwcam.nativecamera.imaging.PrintFrame
 import app.awwcam.nativecamera.imaging.gl.LiveFilmPreviewView
 import app.awwcam.nativecamera.permissions.AppPermission
 import app.awwcam.nativecamera.permissions.PermissionStatus
 import app.awwcam.nativecamera.procontrols.ProControlId
+import app.awwcam.nativecamera.procontrols.pinned
 import app.awwcam.nativecamera.ui.MainViewModel
 import app.awwcam.nativecamera.ui.PermissionUiPrompt
 import app.awwcam.nativecamera.ui.components.AwwcamSlider
 import app.awwcam.nativecamera.ui.components.PrimaryButton
 import app.awwcam.nativecamera.ui.components.displayName
+import app.awwcam.nativecamera.ui.components.note
 import app.awwcam.nativecamera.ui.theme.DesignTokens
 import app.awwcam.nativecamera.ui.theme.titleStyle
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
-private enum class OpenSheet { LOOKS, OPTIONS }
+private enum class OpenSheet { CAMERAS, LOOKS, SHAPES, OPTIONS }
 
 @Composable
 fun CameraScreen(
@@ -124,13 +128,17 @@ fun CameraScreen(
     val activeLens by viewModel.activeLens.collectAsState()
     val params by viewModel.cameraParams.collectAsState()
     val resolvedControls by viewModel.resolvedControls.collectAsState()
+    val controlLayout by viewModel.controlLayout.collectAsState()
     val looks by viewModel.looks.collectAsState()
+    val cameras by viewModel.cameras.collectAsState()
+    val choosingCameras by viewModel.choosingCameras.collectAsState()
     val favoriteIds by viewModel.favoriteFilmIds.collectAsState()
     val metrics by viewModel.analysisMetrics.collectAsState()
     val rollDegrees by viewModel.rollDegrees.collectAsState()
     val deviceRotation by viewModel.deviceRotationDegrees.collectAsState()
     val isCapturing by viewModel.isCapturing.collectAsState()
     val countdownSec by viewModel.countdownRemainingSec.collectAsState()
+    val screenFlash by viewModel.screenFlash.collectAsState()
     val shutterFlashTick by viewModel.shutterFlashTick.collectAsState()
     val isRecording by viewModel.isRecordingVideo.collectAsState()
     val recordingMs by viewModel.recordingDurationMs.collectAsState()
@@ -139,11 +147,12 @@ fun CameraScreen(
     val photos by viewModel.photos.collectAsState()
 
     val cameraPermissionGranted = permissions.records[AppPermission.CAMERA]?.status == PermissionStatus.GRANTED
-    val activeProfile = looks.firstOrNull { it.id == params.filmProfileId } ?: looks.firstOrNull()
+    val activeProfile = looks.firstOrNull { it.id == params.filmProfileId }
+        ?: cameras.firstOrNull { it.id == params.filmProfileId }
+        ?: looks.firstOrNull()
     val activeLookId = activeProfile?.id.takeIf { params.filmStrength > 0f }
 
     var openSheet by remember { mutableStateOf<OpenSheet?>(null) }
-    var optionsControl by remember { mutableStateOf<ProControlId?>(null) }
     var showRatioPicker by remember { mutableStateOf(false) }
     var showStrength by remember { mutableStateOf(false) }
     var proControl by remember { mutableStateOf<ProControlId?>(null) }
@@ -205,7 +214,10 @@ fun CameraScreen(
     }
     val pictureAspect = heldAspect[0]
     // Video is cut to shape by the camera session, photos after they are taken.
-    val sessionAspect = pictureAspect.takeIf { params.captureMode == CaptureMode.VIDEO }
+    val isVideo = params.captureMode == CaptureMode.VIDEO
+    val sessionAspect = pictureAspect.takeIf { isVideo }
+    val print = PrintFrame.of(activeProfile?.camera?.frame)
+        .takeIf { params.printFrame && activeLookId != null && !isVideo && cameraPermissionGranted }
 
     LaunchedEffect(
         cameraPermissionGranted,
@@ -213,7 +225,8 @@ fun CameraScreen(
         activeLens?.id,
         params.captureMode,
         params.captureFormat,
-        sessionAspect
+        sessionAspect,
+        params.mirrorFrontCamera || !isVideo
     ) {
         // Wait for the async Camera2 capability inspection to populate real lenses
         // so we don't bind once with a null placeholder lens and immediately rebind.
@@ -246,6 +259,7 @@ fun CameraScreen(
             // Leaving the camera screen (gallery/settings) must release the
             // camera hardware; otherwise it stays bound to the Activity and
             // blocks other apps while the preview is not visible.
+            viewModel.cancelCountdown()
             viewModel.cameraController.unbindCamera()
             previewView.releaseResources()
         }
@@ -262,10 +276,12 @@ fun CameraScreen(
             params.manualExposureTimeNs != null ||
             params.focusMode == FocusModeSetting.MANUAL ||
             params.wbPreset == WhiteBalancePreset.MANUAL_KELVIN ||
-            params.hdrEnabled ||
-            params.nightMultiFrameEnabled ||
-            params.dateStampEnabled ||
-            params.captureFormat != CaptureFormat.JPEG
+            !isVideo && (
+                params.hdrEnabled ||
+                    params.nightMultiFrameEnabled ||
+                    params.dateStampEnabled ||
+                    params.captureFormat != CaptureFormat.JPEG
+                )
 
     val pressShutter = {
         if (!cameraPermissionGranted) {
@@ -275,6 +291,24 @@ fun CameraScreen(
             viewModel.triggerCapture(burstCount = 1)
         }
     }
+    val takeBurst = {
+        if (cameraPermissionGranted && !isVideo) {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            viewModel.triggerCapture(burstCount = 4)
+        } else {
+            pressShutter()
+        }
+    }
+    val toolActions = ToolActions(
+        openLooks = { openSheet = OpenSheet.LOOKS },
+        openCameras = { openSheet = OpenSheet.CAMERAS },
+        openShapes = { openSheet = OpenSheet.SHAPES },
+        takeBurst = {
+            openSheet = null
+            proControl = null
+            takeBurst()
+        }
+    )
 
     BoxWithConstraints(
         modifier = Modifier
@@ -285,7 +319,19 @@ fun CameraScreen(
         val topBarHeight = WindowInsets.statusBars.getTop(density) + with(density) { TOP_BAR_HEIGHT.roundToPx() }
 
         // The viewfinder has the shape of the picture that will be saved.
-        val frame = if (cameraPermissionGranted) {
+        var paper: ViewfinderFrame? = null
+        val frame = if (print != null) {
+            val (around, picture) = ViewfinderGeometry.fitPrint(
+                screenWidth = constraints.maxWidth,
+                screenHeight = constraints.maxHeight,
+                topBar = topBarHeight,
+                bottomDeck = captureDeckHeight,
+                aspect = pictureAspect,
+                margins = print.margins.onScreen(deviceRotation)
+            )
+            paper = around
+            picture
+        } else if (cameraPermissionGranted) {
             ViewfinderGeometry.fit(
                 screenWidth = constraints.maxWidth,
                 screenHeight = constraints.maxHeight,
@@ -298,6 +344,7 @@ fun CameraScreen(
         }
 
         // ── Viewfinder ───────────────────────────────────────────────────────
+        if (print != null) paper?.let { PrintPaper(print, it) }
         Box(
             modifier = Modifier
                 .offset { IntOffset(frame.left, frame.top) }
@@ -314,6 +361,7 @@ fun CameraScreen(
                             val ny = (pos.y / viewfinderSize.height.coerceAtLeast(1)).coerceIn(0f, 1f)
                             focusTapNorm = Offset(nx, ny)
                             showStrength = false
+                            showRatioPicker = false
                             proControl = null
                             viewModel.updateCameraParameters { it.copy(aeLocked = false) }
                             viewModel.cameraController.triggerTapToFocus(
@@ -377,6 +425,9 @@ fun CameraScreen(
                 )
             }
 
+            if (params.dateStampEnabled && !isVideo && cameraPermissionGranted) {
+                LiveDateStamp(activeProfile?.camera?.stampColor, deviceRotation)
+            }
             GridOverlay(mode = params.gridOverlayMode)
 
             if (params.levelEnabled && cameraPermissionGranted) {
@@ -398,7 +449,7 @@ fun CameraScreen(
                 ) {
                     if (params.histogramEnabled) LiveHistogramHud(metrics = metrics)
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (params.captureFormat != CaptureFormat.JPEG) StatusBadge(params.captureFormat.label)
+                        if (params.captureFormat != CaptureFormat.JPEG && !isVideo) StatusBadge(params.captureFormat.label)
                         if (params.aeLocked) StatusBadge("Focus locked")
                         if (params.evIndex != 0 && focusTapNorm == null) {
                             StatusBadge(evLabel(params.evIndex * (activeLens?.evCompensationStep ?: 0.33f)))
@@ -409,8 +460,12 @@ fun CameraScreen(
                     }
                 }
                 LookName(
-                    name = if (activeLookId == null) "No look" else activeProfile?.displayName.orEmpty(),
-                    note = activeProfile?.description?.takeIf { activeLookId != null }
+                    name = when {
+                        activeLookId != null -> activeProfile?.displayName.orEmpty()
+                        choosingCameras -> "No camera"
+                        else -> "No look"
+                    },
+                    note = activeProfile?.note?.takeIf { activeLookId != null }
                 )
             }
 
@@ -427,13 +482,14 @@ fun CameraScreen(
                 )
             }
 
-            if (cameraPermissionGranted) RoundedPictureCorners()
+            if (cameraPermissionGranted && print == null) RoundedPictureCorners()
         }
 
         // ── Top bar ──────────────────────────────────────────────────────────
         Box(Modifier.fillMaxWidth().statusBarsPadding()) {
             when {
                 isRecording -> RecordingTime(recordingMs)
+                countdownSec > 0 -> CountdownHint()
                 showRatioPicker -> RatioPicker(
                     selected = params.activeAspectRatio,
                     onSelect = { ratio ->
@@ -442,21 +498,17 @@ fun CameraScreen(
                     },
                     onMore = {
                         showRatioPicker = false
-                        optionsControl = ProControlId.ASPECT_RATIO
-                        openSheet = OpenSheet.OPTIONS
+                        openSheet = OpenSheet.SHAPES
                     },
                     onClose = { showRatioPicker = false }
                 )
                 else -> CameraTopBar(
                     params = params,
-                    hasFlash = activeLens?.supportsFlash != false,
+                    flashChoices = FlashSetting.choices(activeLens, params.captureMode),
                     optionsActive = optionsActive,
                     onUpdateParams = viewModel::updateCameraParameters,
                     onPickRatio = { showRatioPicker = true },
-                    onOpenOptions = {
-                        optionsControl = null
-                        openSheet = OpenSheet.OPTIONS
-                    }
+                    onOpenOptions = { openSheet = OpenSheet.OPTIONS }
                 )
             }
         }
@@ -478,6 +530,7 @@ fun CameraScreen(
                         activeLens = activeLens,
                         allLenses = capabilities.lenses,
                         params = params,
+                        actions = toolActions,
                         onUpdateParams = viewModel::updateCameraParameters,
                         onSelectLens = viewModel::switchLens,
                         onClose = { proControl = null }
@@ -514,7 +567,7 @@ fun CameraScreen(
         ) {
             if (params.captureMode == CaptureMode.PRO) {
                 ProControlStrip(
-                    controls = resolvedControls.filter { it.isPinnedQuickAccess },
+                    controls = resolvedControls.pinned(controlLayout),
                     params = params,
                     activeLens = activeLens,
                     selectedId = proControl,
@@ -522,15 +575,14 @@ fun CameraScreen(
                         showStrength = false
                         proControl = if (proControl == id) null else id
                     },
-                    onOpenAll = {
-                        optionsControl = null
-                        openSheet = OpenSheet.OPTIONS
-                    },
+                    onOpenAll = { openSheet = OpenSheet.OPTIONS },
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
             }
             LookStrip(
-                looks = looks,
+                profiles = if (choosingCameras) cameras else looks,
+                showsCameras = choosingCameras,
+                cameraOnTile = activeProfile?.takeIf { it.camera != null } ?: cameras.firstOrNull(),
                 favoriteIds = favoriteIds,
                 selectedId = activeLookId,
                 onSelect = { look ->
@@ -541,7 +593,8 @@ fun CameraScreen(
                     proControl = null
                     showStrength = !showStrength
                 },
-                onOpenAll = { openSheet = OpenSheet.LOOKS }
+                onOpenCameras = { openSheet = OpenSheet.CAMERAS },
+                onOpenLooks = { openSheet = OpenSheet.LOOKS }
             )
             ModeRow(
                 selected = params.captureMode,
@@ -551,22 +604,18 @@ fun CameraScreen(
             ShutterRow(
                 mode = params.captureMode,
                 isRecording = isRecording,
-                isBusy = isCapturing && countdownSec == 0,
+                isBusy = isCapturing,
+                isCountingDown = countdownSec > 0,
                 photoCount = photos.size,
                 latestPhoto = photos.firstOrNull(),
                 onPress = pressShutter,
-                onHold = {
-                    if (cameraPermissionGranted && params.captureMode != CaptureMode.VIDEO) {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        viewModel.triggerCapture(burstCount = 4)
-                    } else {
-                        pressShutter()
-                    }
-                },
+                onHold = takeBurst,
                 onOpenPhotos = { photos.firstOrNull()?.let { onOpenPhoto(it.id) } ?: onNavigateToGallery() },
                 onFlip = viewModel::flipFrontBackCamera
             )
         }
+
+        if (screenFlash) ScreenLight(activity)
     }
 
     when (openSheet) {
@@ -575,7 +624,7 @@ fun CameraScreen(
             activeLens = activeLens,
             allLenses = capabilities.lenses,
             params = params,
-            initialControl = optionsControl,
+            actions = toolActions,
             onDismiss = { openSheet = null },
             onOpenSettings = {
                 openSheet = null
@@ -599,6 +648,31 @@ fun CameraScreen(
             },
             onToggleFavorite = viewModel::toggleFavoriteFilm,
             onStrengthChange = { strength -> viewModel.updateCameraParameters { it.copy(filmStrength = strength) } },
+            onDismiss = { openSheet = null }
+        )
+        OpenSheet.CAMERAS -> CameraPickerSheet(
+            cameras = cameras,
+            favoriteIds = favoriteIds,
+            selectedId = activeLookId,
+            strength = params.filmStrength,
+            printFrame = params.printFrame,
+            onSelect = { camera ->
+                viewModel.selectFilmProfile(camera)
+                openSheet = null
+            },
+            onToggleFavorite = viewModel::toggleFavoriteFilm,
+            onStrengthChange = { strength -> viewModel.updateCameraParameters { it.copy(filmStrength = strength) } },
+            onPrintFrameChange = { on -> viewModel.updateCameraParameters { it.copy(printFrame = on) } },
+            onDismiss = { openSheet = null }
+        )
+        OpenSheet.SHAPES -> ShapeSheet(
+            title = if (isVideo) "Video shape" else "Photo shape",
+            selected = params.activeAspectRatio,
+            deviceRotation = deviceRotation,
+            onSelect = { shape ->
+                viewModel.updateCameraParameters { it.withAspectRatio(shape) }
+                openSheet = null
+            },
             onDismiss = { openSheet = null }
         )
         null -> Unit

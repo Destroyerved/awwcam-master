@@ -79,33 +79,39 @@ import androidx.compose.ui.unit.sp
 import app.awwcam.nativecamera.camera.controller.CaptureMode
 import app.awwcam.nativecamera.data.db.PhotoEntity
 import app.awwcam.nativecamera.imaging.FilmProfile
+import app.awwcam.nativecamera.ui.components.CameraPicture
 import app.awwcam.nativecamera.ui.components.LookPicture
 import app.awwcam.nativecamera.ui.components.NO_LOOK_PICTURE
 import app.awwcam.nativecamera.ui.components.PhotoPicture
+import app.awwcam.nativecamera.ui.components.ProfilePicture
 import app.awwcam.nativecamera.ui.components.displayName
-import app.awwcam.nativecamera.ui.components.pictureId
 import app.awwcam.nativecamera.ui.theme.Chrome
 import app.awwcam.nativecamera.ui.theme.DesignTokens
 import app.awwcam.nativecamera.ui.theme.Gloss
 
 /**
- * Every look as a little picture. The first tile opens all looks, the second takes plain photos.
- * Tapping the look that is already on brings up its strength.
+ * The looks or the cameras as little pictures, whichever was picked from last. Two tiles that
+ * stay put open the full lists, the next one takes plain photos. Tapping the one that is
+ * already on brings up its strength.
  */
 @Composable
 internal fun LookStrip(
-    looks: List<FilmProfile>,
+    profiles: List<FilmProfile>,
+    showsCameras: Boolean,
+    /** Stands for all cameras on the first tile. */
+    cameraOnTile: FilmProfile?,
     favoriteIds: Set<String>,
     selectedId: String?,
     onSelect: (FilmProfile?) -> Unit,
     onAdjust: () -> Unit,
-    onOpenAll: () -> Unit,
+    onOpenCameras: () -> Unit,
+    onOpenLooks: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val list = rememberLazyListState()
-    LaunchedEffect(selectedId, looks) {
-        // Keep the current look in sight when it was changed by swiping. "No look" comes before the looks.
-        val index = looks.indexOfFirst { it.id == selectedId } + 1
+    LaunchedEffect(selectedId, profiles) {
+        // Keep the current one in sight when it was changed by swiping. "None" comes before the others.
+        val index = profiles.indexOfFirst { it.id == selectedId } + 1
         val shown = list.layoutInfo.visibleItemsInfo
         val isWhole = shown.any {
             it.index == index && it.offset >= 0 && it.offset + it.size <= list.layoutInfo.viewportEndOffset
@@ -113,9 +119,12 @@ internal fun LookStrip(
         if (!isWhole) list.animateScrollToItem(index, scrollOffset = -list.layoutInfo.viewportSize.width / 3)
     }
 
-    Row(modifier.fillMaxWidth().padding(start = 12.dp)) {
-        // Stays put while the looks scroll, so the full list is always one tap away.
-        StripTile(label = "All looks", description = "Browse all looks", selected = false, onClick = onOpenAll) {
+    Row(modifier.fillMaxWidth().padding(start = 8.dp)) {
+        // These two stay put while the others scroll, so both full lists are always one tap away.
+        StripTile(label = "Cameras", description = "Pick a camera", selected = false, onClick = onOpenCameras) {
+            if (cameraOnTile != null) CameraPicture(cameraOnTile, Modifier.fillMaxSize(), inset = 3.dp)
+        }
+        StripTile(label = "Looks", description = "Browse all looks", selected = false, onClick = onOpenLooks) {
             Box(Modifier.fillMaxSize().background(DesignTokens.Colors.BgSurfaceElevated), Alignment.Center) {
                 Icon(
                     Icons.Rounded.AutoAwesome,
@@ -125,6 +134,10 @@ internal fun LookStrip(
                 )
             }
         }
+        Box(
+            Modifier.padding(start = 4.dp, top = 9.dp).size(width = 1.5.dp, height = 40.dp)
+                .background(DesignTokens.Colors.BorderSubtle, CircleShape)
+        )
         LazyRow(
             state = list,
             modifier = Modifier.padding(start = 4.dp),
@@ -132,11 +145,15 @@ internal fun LookStrip(
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             item(key = NO_LOOK_PICTURE) {
-                StripTile(label = "No look", selected = selectedId == null, onClick = { onSelect(null) }) {
+                StripTile(
+                    label = if (showsCameras) "No camera" else "No look",
+                    selected = selectedId == null,
+                    onClick = { onSelect(null) }
+                ) {
                     LookPicture(NO_LOOK_PICTURE, Modifier.fillMaxSize())
                 }
             }
-            items(looks, key = { it.id }) { look ->
+            items(profiles, key = { it.id }) { look ->
                 val selected = look.id == selectedId
                 StripTile(
                     label = look.displayName,
@@ -144,7 +161,7 @@ internal fun LookStrip(
                     selected = selected,
                     onClick = { if (selected) onAdjust() else onSelect(look) }
                 ) {
-                    LookPicture(look.pictureId, Modifier.fillMaxSize())
+                    ProfilePicture(look, Modifier.fillMaxSize())
                     if (selected) {
                         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.34f)), Alignment.Center) {
                             Icon(Icons.Rounded.Tune, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
@@ -179,7 +196,8 @@ private fun StripTile(
     Column(
         modifier = Modifier
             .width(68.dp)
-            .clip(RoundedCornerShape(DesignTokens.Radius.Md))
+            // Square at the bottom, or the corners cut off the ends of the name
+            .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) {
                 contentDescription = description
@@ -206,7 +224,7 @@ private fun StripTile(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             // A long name glides past while its look is on
-            modifier = Modifier.padding(top = 4.dp, bottom = 2.dp).then(if (selected) Modifier.basicMarquee() else Modifier)
+            modifier = Modifier.padding(start = 2.dp, top = 4.dp, end = 2.dp, bottom = 2.dp).then(if (selected) Modifier.basicMarquee() else Modifier)
         )
     }
 }
@@ -256,6 +274,7 @@ internal fun ShutterRow(
     mode: CaptureMode,
     isRecording: Boolean,
     isBusy: Boolean,
+    isCountingDown: Boolean,
     photoCount: Int,
     latestPhoto: PhotoEntity?,
     onPress: () -> Unit,
@@ -270,7 +289,7 @@ internal fun ShutterRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         LatestPhoto(latestPhoto, photoCount, onOpenPhotos)
-        ShutterButton(mode == CaptureMode.VIDEO, isRecording, isBusy, onPress, onHold)
+        ShutterButton(mode, isRecording, isBusy, isCountingDown, onPress, onHold)
         FlipButton(enabled = !isRecording, onFlip)
     }
 }
@@ -322,12 +341,16 @@ private fun LatestPhoto(photo: PhotoEntity?, photoCount: Int, onClick: () -> Uni
 
 @Composable
 private fun ShutterButton(
-    isVideo: Boolean,
+    mode: CaptureMode,
     isRecording: Boolean,
     isBusy: Boolean,
+    isCountingDown: Boolean,
     onPress: () -> Unit,
     onHold: () -> Unit
 ) {
+    val isVideo = mode == CaptureMode.VIDEO
+    // Night joins its four photos into one, so there is no burst.
+    val canBurst = !isVideo && mode != CaptureMode.NIGHT
     var pressed by remember { mutableStateOf(false) }
     val currentOnPress by rememberUpdatedState(onPress)
     val currentOnHold by rememberUpdatedState(onHold)
@@ -341,6 +364,7 @@ private fun ShutterButton(
     )
     val corner by animateDpAsState(if (isRecording) 9.dp else 32.dp, label = "corner")
     val label = when {
+        isCountingDown -> "Cancel the countdown"
         !isVideo -> "Take photo"
         isRecording -> "Stop recording"
         else -> "Record video"
@@ -357,7 +381,7 @@ private fun ShutterButton(
                     currentOnPress()
                     true
                 }
-                if (!isVideo) {
+                if (canBurst) {
                     onLongClick("Take 4 photos in a row") {
                         currentOnHold()
                         true
