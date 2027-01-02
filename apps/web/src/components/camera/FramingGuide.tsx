@@ -1,6 +1,9 @@
 import { type FC, useMemo } from 'react';
 import { useCaptureStore } from '../../stores/captureStore';
 import { getFormatPreset } from '../../capture/formatPresets';
+import { useSettingsStore } from '../../stores/settingsStore';
+import { getCameraPaper } from '../../frames/cameraPaper';
+import { useFrameOfPhoto } from '../../frames/frameOfPhoto';
 import { useViewfinderLayout } from '../../hooks/useViewfinderLayout';
 import { LiveFrameOverlay } from './LiveFrameOverlay';
 import { ViewfinderGuidesOverlay } from './ViewfinderGuidesOverlay';
@@ -14,6 +17,9 @@ export interface FramingGuideProps {
 export const FramingGuide: FC<FramingGuideProps> = ({ className = '', videoElement }) => {
   const { aspectRatio, customDimensions } = useCaptureStore();
   const frameGeometry = useViewfinderLayout(videoElement)?.frame;
+  const frameId = useFrameOfPhoto().frameId;
+  const isPhoto = useSettingsStore((state) => state.captureMode === 'photo');
+  const isOnPaper = isPhoto && Boolean(getCameraPaper(frameId));
 
   // Format label badge text
   const preset = getFormatPreset(aspectRatio);
@@ -43,7 +49,9 @@ export const FramingGuide: FC<FramingGuideProps> = ({ className = '', videoEleme
     >
       {/* The picture, with soft corners; its huge shadow covers what will not be in the photo */}
       <div
-        className="absolute overflow-hidden rounded-[28px] shadow-[0_0_0_100vmax_theme(colors.background)] transition-all duration-200"
+        className={`absolute overflow-hidden shadow-[0_0_0_100vmax_theme(colors.background)] transition-all duration-200 ${
+          isOnPaper ? 'rounded-none' : 'rounded-[28px]'
+        }`}
         style={{ left, top, width, height }}
       >
         <span className="absolute left-3 top-3 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-semibold text-white max-sm:sr-only">
@@ -51,7 +59,7 @@ export const FramingGuide: FC<FramingGuideProps> = ({ className = '', videoEleme
         </span>
 
         {/* Date imprint preview, where it lands on the photo */}
-        <CameraDateStamp placement="frame" />
+        <CameraDateStamp width={width} height={height} />
       </div>
 
       {/* ── LIVE FRAME OVERLAY & VIEWFINDER COMPOSITION GUIDES ── */}

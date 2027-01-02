@@ -1,7 +1,8 @@
-import { type FC, useMemo } from 'react';
-import { useFrameStore } from '../../stores/frameStore';
+import type { FC } from 'react';
+import { getCameraPaper } from '../../frames/cameraPaper';
+import { useFrameOfPhoto } from '../../frames/frameOfPhoto';
 import { useDigicamStore } from '../../stores/digicamStore';
-import { DIGICAM_REGISTRY } from '../../digicams/registry';
+import { useSettingsStore } from '../../stores/settingsStore';
 
 export interface LiveFrameOverlayProps {
   frameBounds: {
@@ -17,13 +18,10 @@ export const LiveFrameOverlay: FC<LiveFrameOverlayProps> = ({
   frameBounds,
   className = '',
 }) => {
-  const { settings } = useFrameStore();
+  const settings = useFrameOfPhoto();
+  const isPhoto = useSettingsStore((state) => state.captureMode === 'photo');
   const { frameId, borderWidth, borderColor, innerPadding, cornerRadius, caption, showDate, showTime, showCameraLabel, cameraLabel, showMarkings, frameOpacity } = settings;
-  const { activeDigicamId } = useDigicamStore();
-
-  const activeDigicam = useMemo(() => {
-    return DIGICAM_REGISTRY.find((d) => d.id === activeDigicamId);
-  }, [activeDigicamId]);
+  const activeDigicam = useDigicamStore((state) => state.activeDigicam);
 
   const activeLabel = cameraLabel || activeDigicam?.name || 'AWWCAM CCD-03';
 
@@ -33,6 +31,31 @@ export const LiveFrameOverlay: FC<LiveFrameOverlayProps> = ({
 
   const { left, top, width, height } = frameBounds;
   if (width <= 0 || height <= 0) return null;
+
+  const paper = getCameraPaper(frameId);
+  if (paper) {
+    // Videos have no paper around them
+    if (!isPhoto) return null;
+    const side = (share: number) => Math.round(share * Math.min(width, height));
+    const { margins } = paper;
+    return (
+      <div
+        data-testid="live-frame-overlay"
+        data-frame-id={frameId}
+        aria-hidden="true"
+        className={`pointer-events-none absolute z-14 select-none border-solid transition-all duration-200 ${className}`}
+        style={{
+          left: left - side(margins.left),
+          top: top - side(margins.top),
+          width: width + side(margins.left) + side(margins.right),
+          height: height + side(margins.top) + side(margins.bottom),
+          borderWidth: [margins.top, margins.right, margins.bottom, margins.left].map((share) => `${side(share)}px`).join(' '),
+          borderImage: `linear-gradient(${paper.paperTop}, ${paper.paperBottom}) 1`,
+          clipPath: 'inset(0 round 6px)',
+        }}
+      />
+    );
+  }
 
   // Formatted date string for digicam stamp
   const now = new Date();

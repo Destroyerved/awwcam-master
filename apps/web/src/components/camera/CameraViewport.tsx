@@ -22,7 +22,7 @@ import { useDigicamStore } from '../../stores/digicamStore';
 import { useViewfinderStore } from '../../stores/viewfinderStore';
 import { favoritesFirst, lookName } from '../../digicams/looks';
 import { useUIStore } from '../../stores/uiStore';
-import { ALL_FILM_PROFILES } from '../../digicams/registry';
+import { ALL_FILM_PROFILES, CAMERAS, findDigicamById } from '../../digicams/registry';
 import {
   applyTrackConstraint,
   inspectTrackCapabilities,
@@ -87,8 +87,11 @@ export const CameraViewport = forwardRef<CameraViewHandle, CameraViewportProps>(
     };
 
     const cycleFilmProfile = (delta: 1 | -1) => {
-      // The same order as the strip of looks below the picture
-      const list = favoritesFirst([...ALL_FILM_PROFILES, ...customProfiles], favoriteIds);
+      // The same pictures in the same order as the strip below: cameras while one is in use, else looks
+      const list = favoritesFirst(
+        findDigicamById(activeDigicamId, customProfiles)?.camera ? CAMERAS : [...ALL_FILM_PROFILES, ...customProfiles],
+        favoriteIds
+      );
       if (list.length === 0) return;
       const idx = list.findIndex((p) => p.id === activeDigicamId);
       const nextIdx =
@@ -234,6 +237,7 @@ export const CameraViewport = forwardRef<CameraViewHandle, CameraViewportProps>(
           facingMode={facingMode}
           paused={false}
           feedBox={feed}
+          pictureBox={layout?.frame}
           className="w-full h-full"
         />
         <FramingGuide videoElement={videoElement} />
@@ -242,7 +246,9 @@ export const CameraViewport = forwardRef<CameraViewHandle, CameraViewportProps>(
             <LiveFrameOverlay frameBounds={feed} />
             <ViewfinderGuidesOverlay frameBounds={feed} />
             {/* Every other format shows the date imprint inside its frame */}
-            <CameraDateStamp />
+            <div className="pointer-events-none absolute z-20" style={{ left: feed.left, top: feed.top, width: feed.width, height: feed.height }}>
+              <CameraDateStamp width={feed.width} height={feed.height} />
+            </div>
           </>
         )}
         <CountdownOverlay />

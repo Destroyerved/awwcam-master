@@ -2,7 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { computeViewfinderLayout, type ViewfinderLayout } from '../capture/frameGeometry';
 import { useCameraStore } from '../stores/cameraStore';
 import { useCaptureStore } from '../stores/captureStore';
+import { useSettingsStore } from '../stores/settingsStore';
 import { useViewfinderStore } from '../stores/viewfinderStore';
+import { getCameraPaper } from '../frames/cameraPaper';
+import { useFrameOfPhoto } from '../frames/frameOfPhoto';
 
 function useWindowSize() {
   const read = () => ({
@@ -59,6 +62,9 @@ export function useViewfinderLayout(video?: HTMLVideoElement | null): Viewfinder
   const insets = useViewfinderStore((state) => state.insets);
   const viewport = useWindowSize();
   const videoSize = useVideoSize(video);
+  const frameId = useFrameOfPhoto().frameId;
+  const isPhoto = useSettingsStore((state) => state.captureMode === 'photo');
+  const paper = isPhoto ? getCameraPaper(frameId)?.margins : undefined;
 
   return useMemo(() => {
     const known = videoSize ?? (trackResolution?.width && trackResolution.height ? trackResolution : null);
@@ -67,7 +73,8 @@ export function useViewfinderLayout(video?: HTMLVideoElement | null): Viewfinder
       known ?? { width: 1920, height: 1080 },
       aspectRatio,
       customDimensions,
-      insets
+      insets,
+      paper
     );
-  }, [viewport, videoSize, trackResolution, aspectRatio, customDimensions, insets]);
+  }, [viewport, videoSize, trackResolution, aspectRatio, customDimensions, insets, paper]);
 }

@@ -2,7 +2,8 @@ import { useState, type FC } from 'react';
 import { useFrameStore } from '../../stores/frameStore';
 import { useDigicamStore } from '../../stores/digicamStore';
 import { FRAME_REGISTRY, GUIDES_REGISTRY, getFrameDefinition } from '../../frames/frameRegistry';
-import type { DateStampFormat } from '../../types/frame';
+import type { DateStampFormat, FrameId } from '../../types/frame';
+import { PaperSwitch } from '../digicams/PaperSwitch';
 
 const COLOR_PRESETS = [
   { name: 'Pure White', hex: '#FFFFFF' },
@@ -14,7 +15,12 @@ const COLOR_PRESETS = [
   { name: 'Kodak Gold', hex: '#D4A017' },
 ];
 
-export const FrameSelectorPanel: FC = () => {
+export interface FrameSelectorPanelProps {
+  /** Called with every frame that is picked, even if it is the one in use. Given for a photo that is already taken */
+  onPick?: (id: FrameId) => void;
+}
+
+export const FrameSelectorPanel: FC<FrameSelectorPanelProps> = ({ onPick }) => {
   const [activeTab, setActiveTab] = useState<'frames' | 'guides'>('frames');
   const { settings, setFrameId, updateSettings, setActiveGuideId, setBakeGuideIntoExport, resetSettings } = useFrameStore();
   const { activeDigicamId } = useDigicamStore();
@@ -72,6 +78,9 @@ export const FrameSelectorPanel: FC = () => {
             </button>
           </div>
 
+          {/* The paper of a camera lies under the photo until you pick another frame */}
+          {!onPick && settings.frameId === 'none' && <PaperSwitch />}
+
           {/* ── COMPACT DISTINCTIVE FRAME GRID ── */}
           <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Select photographic frame">
             {FRAME_REGISTRY.map((frame) => {
@@ -80,7 +89,10 @@ export const FrameSelectorPanel: FC = () => {
                 <button
                   key={frame.id}
                   type="button"
-                  onClick={() => setFrameId(frame.id)}
+                  onClick={() => {
+                    setFrameId(frame.id);
+                    onPick?.(frame.id);
+                  }}
                   data-testid={`frame-item-${frame.id}`}
                   aria-checked={isSelected}
                   role="radio"

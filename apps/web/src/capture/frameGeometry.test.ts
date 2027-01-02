@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { CAMERA_PAPERS } from '../frames/cameraPaper';
 import { computeFrameGeometry, computeViewfinderLayout } from './frameGeometry';
 import { computeCropRect } from './captureUtils';
 import { FORMAT_PRESETS } from './formatPresets';
@@ -54,6 +55,28 @@ describe('computeViewfinderLayout', () => {
       }
     });
   }
+
+  it('leaves room for the paper of a camera and puts the print in the middle', () => {
+    const paper = CAMERA_PAPERS.instant.margins;
+    for (const format of FORMATS) {
+      const { feed, frame } = computeViewfinderLayout(PHONE, PORTRAIT_FEED, format, undefined, undefined, paper)!;
+      const short = Math.min(frame!.width, frame!.height);
+      const print = {
+        left: frame!.left - paper.left * short,
+        top: frame!.top - paper.top * short,
+        right: frame!.left + frame!.width + paper.right * short,
+        bottom: frame!.top + frame!.height + paper.bottom * short,
+      };
+      expect(print.left, format).toBeGreaterThanOrEqual(-1);
+      expect(print.top, format).toBeGreaterThanOrEqual(-1);
+      expect(print.right, format).toBeLessThanOrEqual(PHONE.width + 1);
+      expect(print.bottom, format).toBeLessThanOrEqual(PHONE.height + 1);
+      expect(Math.abs(print.top - (PHONE.height - print.bottom)), format).toBeLessThanOrEqual(2);
+      // The feed stays under the picture
+      expect(Math.abs(feed.left + feed.width / 2 - (frame!.left + frame!.width / 2)), format).toBeLessThanOrEqual(1);
+      expect(Math.abs(feed.top + feed.height / 2 - (frame!.top + frame!.height / 2)), format).toBeLessThanOrEqual(1);
+    }
+  });
 
   it('draws a different frame for each format on an upright phone', () => {
     const heights = (['1:1', '4:3', '3:4', '16:9', '9:16'] as const).map(

@@ -10,6 +10,9 @@ export type FrameId =
   | 'viewfinder_corners'
   | 'minimal_white'
   | 'minimal_black'
+  /** Paper of an old camera. It comes with the camera, so the frame picker doesn't list it. */
+  | 'camera_instant'
+  | 'camera_border'
   | 'none';
 
 export type GuideId =

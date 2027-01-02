@@ -36,6 +36,9 @@ export interface Insets {
 
 export const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 
+/** Paper around the picture on each side, as part of the picture's short side */
+export type PaperMargins = Insets;
+
 interface Size {
   width: number;
   height: number;
@@ -57,27 +60,38 @@ function centeredBox(viewport: Size, width: number, height: number): Box {
  * the screen when the picture fits on it that way. Otherwise (a phone's screen is narrower than
  * its camera picture) the feed is made just small enough, because a frame cut off by the screen
  * edges looks the same in every format and hides part of what will be saved. The insets keep the
- * picture out from under the controls.
+ * picture out from under the controls, and a camera that prints on paper gets room for the paper.
  */
 export function computeViewfinderLayout(
   screen: Size,
   video: Size,
   aspectRatio: AspectRatio,
   customDimensions?: CustomDimensions,
-  insets: Insets = NO_INSETS
+  insets: Insets = NO_INSETS,
+  paper: PaperMargins = NO_INSETS
 ): ViewfinderLayout | null {
   const viewport = {
     width: screen.width - insets.left - insets.right,
     height: screen.height - insets.top - insets.bottom,
   };
-  const place = (box: Box): Box => ({ ...box, left: box.left + insets.left, top: box.top + insets.top });
   if (viewport.width <= 0 || viewport.height <= 0 || video.width <= 0 || video.height <= 0) return null;
 
   const crop = computeCropRect(video.width, video.height, aspectRatio, customDimensions);
   if (crop.sw <= 0 || crop.sh <= 0) return null;
 
   const fillScreen = Math.max(viewport.width / video.width, viewport.height / video.height);
-  const scale = Math.min(fillScreen, viewport.width / crop.sw, viewport.height / crop.sh);
+  const short = Math.min(crop.sw, crop.sh);
+  const scale = Math.min(
+    fillScreen,
+    viewport.width / (crop.sw + (paper.left + paper.right) * short),
+    viewport.height / (crop.sh + (paper.top + paper.bottom) * short)
+  );
+  // The print as a whole is in the middle, so the picture moves away from the wider side of the paper
+  const place = (box: Box): Box => ({
+    ...box,
+    left: Math.round(box.left + insets.left + ((paper.left - paper.right) / 2) * short * scale),
+    top: Math.round(box.top + insets.top + ((paper.top - paper.bottom) / 2) * short * scale),
+  });
 
   const feed = place(centeredBox(viewport, video.width * scale, video.height * scale));
   if (aspectRatio === 'original') return { feed, frame: null };

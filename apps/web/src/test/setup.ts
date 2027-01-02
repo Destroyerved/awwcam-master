@@ -235,6 +235,9 @@ class MockCanvasRenderingContext2D {
   transform() {}
   resetTransform() {}
   setLineDash() {}
+  createLinearGradient() {
+    return { addColorStop() {} };
+  }
 }
 
 if (typeof (globalThis as any).CanvasRenderingContext2D === 'undefined') {

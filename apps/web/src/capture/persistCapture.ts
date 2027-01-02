@@ -4,18 +4,19 @@ import { useFilterStore } from '../stores/filterStore';
 import { useGalleryStore } from '../stores/galleryStore';
 import { useDigicamStore } from '../stores/digicamStore';
 import { useColorTreatmentStore } from '../stores/colorTreatmentStore';
-import { useFrameStore } from '../stores/frameStore';
 import { useTextureStore } from '../stores/textureStore';
 import { photoRepository } from '../storage';
 import { syncEngine } from '../services/api/syncEngine';
 import { bakeGrainIntoBlob } from '../textures/grainCompositor';
 import { compositeFrameFromBlob } from '../frames/frameCompositor';
-import { getFrameDefinition } from '../frames/frameRegistry';
+import { getFrameOfPhoto } from '../frames/frameOfPhoto';
+import { frameName } from './redevelopPhoto';
 import { getGrainPreset } from '../textures/grainPresets';
 import { getFormatLabel } from './formatPresets';
 import { getDigicamById } from '../digicams/registry';
 import { getFilterById } from '../filters/registry';
 import { getPhotoModeById } from '../photoModes/registry';
+import { DATE_STAMP_AMBER } from '../utils/dateStamp';
 
 export interface PersistCaptureOptions {
   /** Put the current frame around the photo (when one is picked). Default true. */
@@ -45,7 +46,7 @@ export async function persistCapture(
     adjustmentOverrides,
   } = useFilterStore.getState();
   const { activeColorTreatment, monochromeSettings, duotoneSettings } = useColorTreatmentStore.getState();
-  const frameSettings = useFrameStore.getState().settings;
+  const frameSettings = getFrameOfPhoto();
   const grainSettings = useTextureStore.getState().grainSettings;
   const { activeDigicamId, digicamSettings, customProfiles } = useDigicamStore.getState();
   const activeDigicam = getDigicamById(activeDigicamId, customProfiles);
@@ -75,7 +76,6 @@ export async function persistCapture(
 
   const activeFilter = getFilterById(activeFilterId);
   const activeMode = getPhotoModeById(activePhotoModeId);
-  const frameDef = getFrameDefinition(isFramed ? frameSettings.frameId : 'none');
   const grainPresetDef = getGrainPreset(grainSettings.presetId);
 
   // Color treatment metadata: only the parameters that apply
@@ -108,7 +108,7 @@ export async function persistCapture(
     height,
     filename: result.filename,
     aspectRatioLabel: getFormatLabel(aspectRatio, customDimensions),
-    frameStyle: frameDef.name,
+    frameStyle: frameName(isFramed ? frameSettings.frameId : 'none'),
     grainPreset: grainPresetDef.name,
     grainDensity: grainSettings.density,
     digicamProfile: activeDigicam.name,
@@ -123,11 +123,14 @@ export async function persistCapture(
       photoMode: activePhotoModeId,
       paletteId: activePaletteId,
       aspectRatio,
-      frameStyle: frameSettings.frameId,
+      frameStyle: isFramed ? frameSettings.frameId : 'none',
       grainPreset: grainSettings.presetId,
       grainDensity: grainSettings.density,
       adjustments: { ...adjustmentOverrides },
       mirrorSelfie: false,
+      ...(result.stampedAt
+        ? { dateStamp: { enabled: true, format: 'date_only' as const, color: activeDigicam.camera?.stampColor ?? DATE_STAMP_AMBER } }
+        : {}),
     },
     ...treatmentMetadata,
   });

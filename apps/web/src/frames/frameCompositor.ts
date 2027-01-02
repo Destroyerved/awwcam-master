@@ -1,4 +1,5 @@
 import { FrameSettings } from '../types/frame';
+import { getCameraPaper, type CameraPaper } from './cameraPaper';
 
 export interface ComposeFrameOptions {
   sourceCanvas: HTMLCanvasElement;
@@ -54,6 +55,10 @@ export function compositeFrame(options: ComposeFrameOptions): HTMLCanvasElement 
     case 'minimal_black':
       resultCanvas = renderMinimalBorder(sourceCanvas, '#0A0A0A', settings.borderWidth || 3);
       break;
+    case 'camera_instant':
+    case 'camera_border':
+      resultCanvas = renderCameraPaper(sourceCanvas, getCameraPaper(frameId));
+      break;
     case 'none':
     default:
       resultCanvas = sourceCanvas;
@@ -66,6 +71,32 @@ export function compositeFrame(options: ComposeFrameOptions): HTMLCanvasElement 
   }
 
   return resultCanvas;
+}
+
+// ── PAPER OF AN OLD CAMERA ─────────────────────────────────────────────────
+function renderCameraPaper(source: HTMLCanvasElement, paper: CameraPaper | undefined): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  if (!paper || !ctx) return source;
+
+  const unit = Math.min(source.width, source.height);
+  const left = Math.round(paper.margins.left * unit);
+  const top = Math.round(paper.margins.top * unit);
+  canvas.width = source.width + left + Math.round(paper.margins.right * unit);
+  canvas.height = source.height + top + Math.round(paper.margins.bottom * unit);
+
+  const sheet = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  sheet.addColorStop(0, paper.paperTop);
+  sheet.addColorStop(1, paper.paperBottom);
+  ctx.fillStyle = sheet;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(source, left, top);
+
+  // The picture lies a little deeper than the paper
+  ctx.strokeStyle = 'rgba(60, 40, 40, 0.275)';
+  ctx.lineWidth = Math.max(1, unit * 0.003);
+  ctx.strokeRect(left, top, source.width, source.height);
+  return canvas;
 }
 
 // ── 01. CLEAN BORDER ────────────────────────────────────────────────────────
