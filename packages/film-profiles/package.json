@@ -11,6 +11,7 @@
       "import": "./dist/index.js"
     },
     "./data/profiles.json": "./data/profiles.json",
+    "./data/cameras.json": "./data/cameras.json",
     "./schema/film-profile.schema.json": "./schema/film-profile.schema.json"
   },
   "scripts": {

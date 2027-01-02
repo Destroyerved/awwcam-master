@@ -7,10 +7,13 @@ import {
   FILM_PROFILES,
   validateFilmProfileCatalog,
   type FilmProfile,
+  DETAILED_LOOKS,
+  CAMERAS as SHARED_CAMERAS,
 } from '@awwcam/film-profiles';
 import {
   ALL_FILM_PROFILES,
   DIGICAM_REGISTRY,
+  CAMERAS,
 } from '../apps/web/src/digicams/registry.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -100,6 +103,28 @@ describe('Cross-Platform Film Profile & Design Token Parity Suite', () => {
     expect(parsedAndroid).toEqual(parsedCanonical);
   });
 
+  it('gives the web app the same cameras and detailed looks as Android', () => {
+    expect(CAMERAS.map(({ id }) => id)).toEqual(SHARED_CAMERAS.map(({ id }) => id));
+    for (const shared of [...SHARED_CAMERAS, ...DETAILED_LOOKS]) {
+      const web = [...CAMERAS, ...ALL_FILM_PROFILES].find(({ id }) => id === shared.id)!;
+      expect(web, shared.id).toMatchObject({
+        name: shared.name,
+        format: shared.format,
+        detail: shared.detail,
+        digital: shared.digital,
+        colorMatrix: shared.colorMatrix,
+        whiteBalance: shared.whiteBalance,
+        contrast: shared.contrast,
+        noise: shared.noise,
+        sharpening: shared.sharpening,
+        flashProfile: shared.flashProfile,
+      });
+    }
+    for (const shared of SHARED_CAMERAS) {
+      expect(CAMERAS.find(({ id }) => id === shared.id)!.camera, shared.id).toEqual(shared.camera);
+    }
+  });
+
   it('verifies all 18 profiles, 8 categories, and 12 legacy IDs across @awwcam/film-profiles, Android JSON, and apps/web registry', () => {
     const androidCatalog = validateFilmProfileCatalog(
       JSON.parse(fs.readFileSync(ANDROID_PROFILES_PATH, 'utf8'))
@@ -107,7 +132,7 @@ describe('Cross-Platform Film Profile & Design Token Parity Suite', () => {
 
     expect(FILM_PROFILES).toHaveLength(18);
     expect(androidCatalog.profiles).toHaveLength(18);
-    expect(ALL_FILM_PROFILES).toHaveLength(18);
+    expect(ALL_FILM_PROFILES).toHaveLength(FILM_PROFILES.length + DETAILED_LOOKS.length);
     expect(DIGICAM_REGISTRY).toHaveLength(12);
 
     // All 8 categories covered

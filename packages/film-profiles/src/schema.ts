@@ -149,3 +149,62 @@ export type FilmProfileCatalog = z.infer<typeof FilmProfileCatalogSchema>;
 export function validateFilmProfileCatalog(raw: unknown): FilmProfileCatalog {
   return FilmProfileCatalogSchema.parse(raw);
 }
+
+/** What the sensor or the tape of an old camera did to a picture. */
+export const DigitalConfigSchema = z.object({
+  /** How far the lens spreads a point, in pixels of the camera. */
+  softness: z.number().min(0).max(4),
+  /** Blotches of false color. */
+  chromaNoise: z.number().min(0).max(0.5),
+  /** Color that runs to the side, as on tape. */
+  bleed: z.number().min(0).max(1),
+  /** The line that a bright lamp draws from top to bottom. */
+  smear: z.number().min(0).max(1),
+  scanlines: z.number().min(0).max(1),
+  /** Only moving pictures flicker. */
+  flicker: z.number().min(0).max(1),
+  /** The tone of a black and white picture. */
+  monoTint: Vec3Schema,
+});
+export type DigitalConfig = z.infer<typeof DigitalConfigSchema>;
+
+export const CAMERA_GROUPS = ['digicam', 'instant', 'dslr', 'film', 'vintage', 'video'] as const;
+export const CameraGroupSchema = z.enum(CAMERA_GROUPS);
+export type CameraGroup = z.infer<typeof CameraGroupSchema>;
+
+const HexColorSchema = z.string().regex(/^#[0-9a-f]{6}$/i);
+
+export const CameraInfoSchema = z.object({
+  year: z.number().int().min(1900).max(2030),
+  group: CameraGroupSchema,
+  kind: z.string().min(1).max(60),
+  /** The light behind the picture of the camera. */
+  glow: HexColorSchema,
+  /** The white paper that the photo comes on. */
+  frame: z.enum(['none', 'instant', 'border']),
+  stampColor: HexColorSchema,
+});
+export type CameraInfo = z.infer<typeof CameraInfoSchema>;
+
+/** A look that is developed with as many pixels as the camera had. */
+export const DetailedProfileSchema = FilmProfileSchema.extend({
+  format: z.enum(['4:3', '3:2', '1:1', '16:9', '3:4', '4:5', '1.43:1']),
+  /** Pixels along the short side of the picture. */
+  detail: z.number().int().positive(),
+  digital: DigitalConfigSchema,
+});
+export type DetailedProfile = z.infer<typeof DetailedProfileSchema>;
+
+export const CameraProfileSchema = DetailedProfileSchema.extend({ camera: CameraInfoSchema });
+export type CameraProfile = z.infer<typeof CameraProfileSchema>;
+
+export const CameraCatalogSchema = z.object({
+  schemaVersion: z.number().int().positive(),
+  looks: z.array(DetailedProfileSchema),
+  cameras: z.array(CameraProfileSchema).min(1),
+});
+export type CameraCatalog = z.infer<typeof CameraCatalogSchema>;
+
+export function validateCameraCatalog(raw: unknown): CameraCatalog {
+  return CameraCatalogSchema.parse(raw);
+}

@@ -1,4 +1,10 @@
-import { FILM_CATEGORIES, FILM_PROFILES, type FilmCategory } from '@awwcam/film-profiles';
+import {
+  CAMERAS as CAMERA_DATA,
+  DETAILED_LOOKS,
+  FILM_CATEGORIES,
+  FILM_PROFILES,
+  type FilmCategory,
+} from '@awwcam/film-profiles';
 import {
   ADDITIONAL_FILM_STOCKS,
   FILM_STOCKS,
@@ -36,11 +42,16 @@ const KNOWN_INSTANCES = new Map<string, DigicamProfile>(
 );
 
 /**
- * Complete 18-profile catalog across all 8 categories backed by `@awwcam/film-profiles`.
+ * Every look across all 8 categories, the same 26 as in the Android app: digicams first, then film.
  */
-export const ALL_FILM_PROFILES: DigicamProfile[] = FILM_PROFILES.map(
-  (p) => KNOWN_INSTANCES.get(p.id) ?? mapFilmProfileToDigicam(p)
+export const ALL_FILM_PROFILES: DigicamProfile[] = (['ccd', 'film'] as const).flatMap((group) =>
+  [...FILM_PROFILES, ...DETAILED_LOOKS]
+    .filter((p) => p.engineGroup === group)
+    .map((p) => KNOWN_INSTANCES.get(p.id) ?? mapFilmProfileToDigicam(p))
 );
+
+/** The old cameras. Each of them is a profile too, with a camera to show for it. */
+export const CAMERAS: DigicamProfile[] = CAMERA_DATA.map(mapFilmProfileToDigicam);
 
 export { FILM_CATEGORIES, FILM_CATEGORY_LABELS };
 export type { FilmCategory };
@@ -58,7 +69,7 @@ export function findDigicamById(
   return (
     customProfiles.find((c) => c.id === id) ??
     ALL_FILM_PROFILES.find((c) => c.id === id) ??
-    DIGICAM_REGISTRY.find((c) => c.id === id)
+    CAMERAS.find((c) => c.id === id)
   );
 }
 
@@ -134,6 +145,8 @@ export function createCustomProfileVariation(params: {
 
   return {
     ...baseProfile,
+    // Your version of a camera is a look: it keeps how the photos come out, without the camera
+    camera: undefined,
     id,
     code: 'CU',
     name: cleanName,

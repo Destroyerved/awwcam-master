@@ -1,10 +1,13 @@
 import type {
   BloomConfig,
+  CameraInfo,
+  DigitalConfig,
   FilmCategory,
   FilmProcessingStage,
   GrainConfig,
   HalationConfig,
   ToneCurveConfig,
+  VignetteConfig,
 } from '@awwcam/film-profiles';
 import type { StandardAspectRatio } from '../types/capture';
 
@@ -92,6 +95,13 @@ export interface DigicamProfile {
   bloom?: BloomConfig;
   halation?: HalationConfig;
   grain?: GrainConfig;
+  vignette?: VignetteConfig;
+  /** Pixels along the short side of a photo. Profiles that have it go through the film stage. */
+  detail?: number;
+  /** What the sensor or the tape did to the picture. */
+  digital?: DigitalConfig;
+  /** Only the cameras have this: what it was, and the paper its photos come on. */
+  camera?: CameraInfo;
   defaultStrength?: number;
   monochrome?: boolean;
   supportedStages?: FilmProcessingStage[];

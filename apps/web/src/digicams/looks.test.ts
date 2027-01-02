@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { favoritesFirst, lookName, lookPicture, lookTitle, requestedLook, scenePicture } from './looks';
-import { ALL_FILM_PROFILES } from './registry';
+import { cameraPicture, cameraShot, favoritesFirst, lookName, lookPicture, lookTitle, requestedLook, scenePicture } from './looks';
+import { ALL_FILM_PROFILES, CAMERAS, createCustomProfileVariation } from './registry';
 import type { DigicamProfile } from './types';
 
 const look = (id: string) => ALL_FILM_PROFILES.find((profile) => profile.id === id) as DigicamProfile;
@@ -18,6 +18,20 @@ describe('looks', () => {
     expect(lookPicture(mine)).toBe(lookPicture(look('film-07')));
   });
 
+  it('has a model and a photo of its own for every camera', () => {
+    for (const pictures of [CAMERAS.map(cameraPicture), CAMERAS.map(cameraShot)]) {
+      expect(pictures.every(Boolean)).toBe(true);
+      expect(new Set(pictures).size).toBe(CAMERAS.length);
+    }
+  });
+
+  it('turns your version of a camera into a look with the picture of its photo', () => {
+    const own = createCustomProfileVariation({ baseProfile: CAMERAS[0], name: 'Beach day' });
+    expect(own.camera).toBeUndefined();
+    expect(own.digital).toEqual(CAMERAS[0].digital);
+    expect(lookPicture(own)).toBe(cameraShot(CAMERAS[0]));
+  });
+
   it('writes names the way people read them', () => {
     expect(lookTitle('POCKET COLOR')).toBe('Pocket Color');
     expect(lookTitle('COOL CCD')).toBe('Cool CCD');
@@ -33,6 +47,7 @@ describe('looks', () => {
 
   it('opens with the look of a link, if there is such a look', () => {
     expect(requestedLook('?demo=1&look=film-08')).toBe('film-08');
+    expect(requestedLook('?look=cam-steel-shot')).toBe('cam-steel-shot');
     expect(requestedLook('?look=nonsense')).toBeNull();
     expect(requestedLook('')).toBeNull();
   });

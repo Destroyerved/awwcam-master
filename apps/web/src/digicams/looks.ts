@@ -1,26 +1,34 @@
-import { ALL_FILM_PROFILES } from './registry';
+import { findDigicamById } from './registry';
 import type { DigicamProfile } from './types';
 
-/** Pictures of the same scene in every look, shared with the Android app. It has more looks than the web app. */
-const PICTURES = import.meta.glob<string>(
-  [
-    '../../../../packages/film-profiles/pictures/looks/*.webp',
-    '!../../../../packages/film-profiles/pictures/looks/{ccd-19,ccd-2*,film-25,film-26}.webp',
-  ],
-  {
-    eager: true,
-    query: '?url',
-    import: 'default',
-  }
-);
+/**
+ * Shared with the Android app: the same scene in every look, a model of every camera, and the photo
+ * that camera takes of the scene.
+ */
+const PICTURES = import.meta.glob<string>('../../../../packages/film-profiles/pictures/*/*.webp', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
 
-function picture(id: string): string | undefined {
-  return Object.entries(PICTURES).find(([path]) => path.endsWith(`/${id}.webp`))?.[1];
+function picture(id: string, kind: 'looks' | 'cameras' | 'shots' = 'looks'): string | undefined {
+  return PICTURES[`../../../../packages/film-profiles/pictures/${kind}/${id}.webp`];
+}
+
+/** The model of a camera. */
+export function cameraPicture(camera: DigicamProfile): string | undefined {
+  return picture(camera.id, 'cameras');
+}
+
+/** A photo taken with the camera. */
+export function cameraShot(camera: DigicamProfile): string | undefined {
+  return picture(camera.id, 'shots');
 }
 
 /** A small picture that shows what the look does. A look you saved uses the one it is based on. */
 export function lookPicture(look: DigicamProfile): string | undefined {
-  return picture(look.id) ?? picture(look.baseProfileId ?? 'none') ?? picture('none');
+  const base = look.baseProfileId ?? 'none';
+  return picture(look.id) ?? picture(base) ?? picture(base, 'shots') ?? picture('none');
 }
 
 /** The scene without any look. */
@@ -50,8 +58,8 @@ export function favoritesFirst(looks: DigicamProfile[], favoriteIds: string[]): 
   return [...looks.filter(isFavorite), ...looks.filter((look) => !isFavorite(look))];
 }
 
-/** The look that a link asks for, such as `?look=film-08`. The website opens the app this way. */
+/** The look or camera that a link asks for, such as `?look=film-08`. The website opens the app this way. */
 export function requestedLook(search = typeof window === 'undefined' ? '' : window.location.search): string | null {
   const id = new URLSearchParams(search).get('look');
-  return ALL_FILM_PROFILES.some((look) => look.id === id) ? id : null;
+  return id && findDigicamById(id, []) ? id : null;
 }

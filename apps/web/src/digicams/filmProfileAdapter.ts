@@ -2,13 +2,17 @@ import {
   FILM_CATEGORIES,
   FILM_PROFILES,
   findFilmProfileById,
+  type CameraInfo,
+  type DetailedProfile,
   type FilmCategory,
   type FilmProfile,
 } from '@awwcam/film-profiles';
 import type { StandardAspectRatio } from '../types/capture';
 import type { DigicamProfile, FilmLook } from './types';
 
-function resolveExactAspectRatio(profile: FilmProfile): number {
+type AnyProfile = FilmProfile | (DetailedProfile & { camera?: CameraInfo });
+
+function resolveExactAspectRatio(profile: AnyProfile): number {
   switch (profile.format) {
     case '4:3':
       return 4 / 3;
@@ -27,10 +31,12 @@ function resolveExactAspectRatio(profile: FilmProfile): number {
   }
 }
 
-export function mapFilmProfileToDigicam(profile: FilmProfile): DigicamProfile {
+export function mapFilmProfileToDigicam(profile: AnyProfile): DigicamProfile {
   const isFilmGroup = profile.engineGroup === 'film';
+  const isDetailed = 'detail' in profile;
   const hasAnalogLook =
     isFilmGroup ||
+    isDetailed ||
     profile.bloom.strength > 0 ||
     profile.halation.strength > 0 ||
     profile.lightLeak.strength > 0 ||
@@ -66,7 +72,7 @@ export function mapFilmProfileToDigicam(profile: FilmProfile): DigicamProfile {
     mark: profile.mark,
     description: profile.description,
     icon: `${profile.engineGroup === 'ccd' ? 'CCD' : 'FILM'} ${profile.code}`,
-    preview: profile.engineGroup === 'ccd' ? `/previews/ccd${profile.code}.jpg` : '',
+    preview: profile.engineGroup === 'ccd' && !isDetailed ? `/previews/ccd${profile.code}.jpg` : '',
     aspectRatio: resolveExactAspectRatio(profile),
     format: profile.format as StandardAspectRatio,
     colorMatrix: [...profile.colorMatrix] as DigicamProfile['colorMatrix'],
@@ -86,6 +92,12 @@ export function mapFilmProfileToDigicam(profile: FilmProfile): DigicamProfile {
     bloom: { ...profile.bloom },
     halation: { ...profile.halation, color: [...profile.halation.color] as [number, number, number] },
     grain: { ...profile.grain },
+    ...(isDetailed && {
+      vignette: { ...profile.vignette },
+      detail: profile.detail,
+      digital: { ...profile.digital },
+      ...(profile.camera && { camera: { ...profile.camera } }),
+    }),
     defaultStrength: profile.defaultStrength,
     monochrome: profile.monochrome,
     supportedStages: [...profile.supportedStages],

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * The cameras and the newer looks of the Android app, written down short.
+ * The cameras and the newer looks, written down short.
  * Running this file fills in every value and writes ../data/cameras.json:
  *
  *   node packages/film-profiles/art/cameras.mjs && node scripts/sync-shared-assets.mjs

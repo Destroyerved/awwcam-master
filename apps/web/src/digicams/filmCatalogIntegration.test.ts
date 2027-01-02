@@ -18,8 +18,8 @@ describe('@awwcam/film-profiles Catalog Integration & WebGL2 Film Uniforms', () 
     });
   });
 
-  it('loads all 18 profiles across all 8 categories from @awwcam/film-profiles', () => {
-    expect(ALL_FILM_PROFILES).toHaveLength(18);
+  it('loads all 26 looks across all 8 categories from @awwcam/film-profiles', () => {
+    expect(ALL_FILM_PROFILES).toHaveLength(26);
     expect(FILM_CATEGORIES).toHaveLength(8);
 
     for (const cat of FILM_CATEGORIES) {
