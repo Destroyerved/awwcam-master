@@ -64,10 +64,10 @@ When running on desktop viewports (`viewportWidth >= 1024` and not iOS/iPadOS, r
 ## 5. Film Simulation Panel & Custom Variations
 
 `FilmSimulationPanel.tsx`:
-- Embeds the full **18-stock / 8-category** `DigicamCollectionList` catalog (`ccd-01..06`, `film-07..18`), favorites filter, and **Custom Film Stock Creator** (`createCustomProfileVariation()`).
+- Has two shelves: the **26 looks** in 8 categories (`DigicamCollectionList`) and the **30 cameras** (`CameraPicker`), each with a favorites filter, and **Custom Film Stock Creator** (`createCustomProfileVariation()`).
 - Provides real-time non-destructive sliders for:
   - **Look Overlay** (Mono/Classic/Noir/Soft/Faded/etc.), **Exposure (`-1.0..+1.0 EV`)**, **Contrast (`-50..+50`)**, **Highlights**, **Shadows**, **Blacks**, **Whites**, **Film Bloom (`0..100%`)**, **Vignette (`0..100%`)**, and **Color Treatment** (`none` / `monochrome` / `duotone`).
-- Clicking **SAVE RECIPE** re-renders from `rawBlob` (`reprocessFrame`), updates `EditRecipe` (including `crop`), and writes back to IndexedDB without overwriting the pristine original.
+- Clicking **SAVE RECIPE** re-renders from `rawBlob` (`redevelopPhoto`, which also puts the date and the paper or frame back), updates `EditRecipe` (including `crop`), and writes back to IndexedDB without overwriting the pristine original.
 
 ---
 

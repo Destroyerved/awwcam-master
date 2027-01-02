@@ -2,7 +2,7 @@
 
 # Awwcam
 
-Take photos that look like they came from a 2005 digicam or an old roll of film. You pick one of 18 looks, or a whole camera on Android, see it live, and shoot. It's free, for Android, iPhone and the web, and your photos never leave your device.
+Take photos that look like they came from a 2005 digicam or an old roll of film. You pick one of 26 looks or one of 30 old cameras, see it live, and shoot. It's free, for Android, iPhone and the web, and your photos never leave your device.
 
 **[Try the demo](https://destroyerved.github.io/awwcam-master/app/?demo=1)** · **[Download](https://github.com/Destroyerved/awwcam-master/releases/latest)** · [Website](https://destroyerved.github.io/awwcam-master/) · [3D website](https://awwcam.vercel.app) · [Guide](https://destroyerved.github.io/awwcam-master/guide.html)
 
@@ -12,8 +12,8 @@ The demo opens in your browser and doesn't ask for your camera. It has two scene
 
 ## What you can do with it
 
-- **Swipe for a look.** 18 digicams and films, each with its own color, grain, glow and flash. What you see is what you get.
-- **Pick your camera.** On Android there are 30 of them, from a box camera of 1925 to digicams, DSLRs, instant cameras, camcorders and a flip phone. Each one has its own colors, sharpness, noise, photo shape and paper, the way it was back then.
+- **Swipe for a look.** 26 digicams and films, each with its own color, grain, glow and flash. What you see is what you get.
+- **Pick your camera.** There are 30 of them, from a box camera of 1925 to digicams, DSLRs, instant cameras, camcorders and a flip phone. Each one has its own colors, sharpness, noise, photo shape and paper, the way it was back then.
 - **Record video** with the look on it, with sound.
 - **Change your mind later.** Another look, softer light, more grain, a date stamp. The original is always kept.
 - **Use all of your phone's camera.** Ultrawide, telephoto and front camera, zoom, flash, timer, Night, HDR and RAW, as far as your phone has them.
@@ -21,11 +21,11 @@ The demo opens in your browser and doesn't ask for your camera. It has two scene
 - **Pick any shape.** 4:3, square, 9:16 for stories, and movie formats up to very wide.
 - **Edit on a big screen.** On a computer, the web app has a studio for many photos at once.
 
-![All 18 looks, each on a picture: Cool CCD, Direct Flash, Pocket Color, Low Light, Sunny Compact, Snap JPEG, Sunday 200, Party Flash, Milky Instant, Neon Night 800, Vivid Slide, Lost Roll, Tri-Mono 400, Silver Nocturne, Daylight Natural, Golden 70s, Anamorphic Teal and Prism Shift](docs/images/looks.webp)
+![18 of the looks, each on a picture: Cool CCD, Direct Flash, Pocket Color, Low Light, Sunny Compact, Snap JPEG, Sunday 200, Party Flash, Milky Instant, Neon Night 800, Vivid Slide, Lost Roll, Tri-Mono 400, Silver Nocturne, Daylight Natural, Golden 70s, Anamorphic Teal and Prism Shift](docs/images/looks.webp)
 
-![The 30 cameras of the Android app, each as a small 3D model: Steel Shot, Bubblegum Slim, Weekend Zoom, Twist Cam, Disk Cam, Long Zoom, Splash Cam, Campus DSLR, Studio DSLR, Cream Mirrorless, Sunset Instant, Leather Fold, Mini Instant, Party Disposable, Night Compact, Classic SLR, Half Frame, Plastic Toy, Pocket 110, Box Camera, Bellows, Press Flash, Street Rangefinder, Twin Lens, Super 8, Tape Cam, Handy DV, Flip Phone, Desk Webcam and Big Screen 70](docs/images/cameras.webp)
+![The 30 cameras, each as a small 3D model: Steel Shot, Bubblegum Slim, Weekend Zoom, Twist Cam, Disk Cam, Long Zoom, Splash Cam, Campus DSLR, Studio DSLR, Cream Mirrorless, Sunset Instant, Leather Fold, Mini Instant, Party Disposable, Night Compact, Classic SLR, Half Frame, Plastic Toy, Pocket 110, Box Camera, Bellows, Press Flash, Street Rangefinder, Twin Lens, Super 8, Tape Cam, Handy DV, Flip Phone, Desk Webcam and Big Screen 70](docs/images/cameras.webp)
 
-The Android app also has eight looks of its own: Chrome Blue, Mall Flash, Purple Fringe, Blog 2005, Club Night, Summer 06, Photo Booth and Yearbook.
+Eight more looks are not in the picture: Chrome Blue, Mall Flash, Purple Fringe, Blog 2005, Club Night, Summer 06, Photo Booth and Yearbook.
 
 ## Download
 
@@ -47,7 +47,7 @@ Did you have version 2.2.0 or older? Those were test builds, and they stay on th
 - **Swipe the picture**, or tap a look in the row above the shutter.
 - **Tap the look you're using** to make it stronger or softer.
 - **Tap the picture** to focus there, and pinch to zoom.
-- **Tap the camera** in front of the looks, on Android, to shoot with another one.
+- **Tap the camera** in front of the looks to shoot with an old one.
 - **Hold the shutter** on Android to take four in a row.
 - **The heart** keeps your favorite looks in front.
 
@@ -83,7 +83,7 @@ If you'd like a backup, you can [run your own server](docs/SERVER.md) and connec
 
 ```mermaid
 flowchart LR
-  films["18 looks<br/>one JSON file"]
+  films["26 looks, 30 cameras<br/>two JSON files"]
   android["Android app<br/>Kotlin, CameraX, OpenGL"]
   web["Web app<br/>React, WebGL"]
   server["Your own server<br/>optional"]
@@ -93,14 +93,14 @@ flowchart LR
   web -. "backup" .-> server
 ```
 
-A look is a set of numbers: colors, a tone curve, grain, glow, vignette and a few flaws. Both apps read the same file and do the same steps on the graphics chip, for the live picture and for the saved photo. That's why a look is the same everywhere, and why the photo matches the viewfinder.
+A look is a set of numbers: colors, a tone curve, grain, glow, vignette and a few flaws. A camera adds its shape, its paper and the few pixels it had. Both apps read the same files and do the same steps on the graphics chip, for the live picture and for the saved photo. That's why a look is the same everywhere, and why the photo matches the viewfinder.
 
 ```text
 apps/android-native/    the Android app (Kotlin, Jetpack Compose, CameraX, OpenGL ES 3)
 apps/web/               the web app and the studio (React, WebGL 2)
 apps/backend/           the optional server (Express, SQLite)
 apps/showcase/          the interactive website, for Vercel (Next.js, three.js)
-packages/film-profiles/ the 18 looks, the cameras of the Android app, and their pictures
+packages/film-profiles/ the looks, the cameras, and their pictures
 packages/design-tokens/ colors, sizes and fonts for both apps
 packages/               types, the client for the server, and reference pictures for the tests
 website/                the website, with its pictures and its tests

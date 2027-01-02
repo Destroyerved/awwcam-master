@@ -32,7 +32,7 @@ Awwcam is a multiplatform creative photography ecosystem designed around one cor
 
 ### A. Shared Film Schema (`packages/film-profiles/`)
 - All 18 profiles (6 preserved CCD digicams `ccd-01..06`, 6 preserved Awwcam stocks `film-07..12`, 6 new stocks `film-13..18` across 8 categories) live in `packages/film-profiles/data/profiles.json`.
-- The 30 cameras and eight more looks of the Android app live next to them in `data/cameras.json`. `art/cameras.mjs` writes that file, and `art/render.mjs` draws the models of the cameras. The web app does not use them yet, because its shaders lack the steps in `digital` (running colors, streaks, scan lines, flicker).
+- The 30 cameras and eight more looks live next to them in `data/cameras.json`, and both apps read it. `art/cameras.mjs` writes that file, and `art/render.mjs` draws the models of the cameras. They need the steps in `digital` (few real pixels, running colors, streaks, scan lines, flicker). On Android those are in `FilmEglRenderer.kt`, in the web app in `rendering/filmStage.ts`. `tests/film-parity.test.ts` checks that both get the same numbers.
 - Validated by `film-profile.schema.json` (JSON Schema) and Zod (`packages/film-profiles/src/schema.ts`).
 - `scripts/sync-shared-assets.mjs` syncs `profiles.json` to `apps/android-native/app/src/main/assets/film_profiles.json` so WebGL2/WebGPU and Android OpenGL ES 3.0 read identical color matrices, white balance, tone curves, halation, bloom, grain, vignette, and light leaks.
 - `packages/image-reference-tests/` enforces deterministic cross-platform visual parity via synthetic chart tests.

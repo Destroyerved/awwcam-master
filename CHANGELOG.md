@@ -1,5 +1,18 @@
 # Changes
 
+## Next version
+
+- **New (iPhone, web):** the 30 cameras of the Android app, from a cardboard box camera of 1925 to digicams, DSLRs, instant cameras, camcorders and a flip phone. Tap the camera in front of the looks to pick one. Each has a picture of the model and a photo it took, and brings its own colors, sharpness, noise, photo shape and print.
+- **New (iPhone, web):** eight more looks: Chrome Blue, Mall Flash, Purple Fringe, Blog 2005, Club Night, Summer 06, Photo Booth and Yearbook.
+- **New (iPhone, web):** white prints for instant cameras and some old film cameras. You see the paper while you shoot, and can take a photo off it before you save.
+- **New (web):** the studio has the cameras too, and keeps the paper and the date of a photo when you change its look.
+- **Changed (iPhone, web):** the glowing date in the viewfinder is now on the photo and the video as well. Before, it was only in the viewfinder. If you switch it off in the settings, it stays off.
+- **Changed (iPhone, web):** on a phone held sideways, the photo you just took fills the height of the screen, with the buttons beside it.
+- **Fixed (iPhone, web):** when the phone took the graphics chip away from the app, for example because memory ran out, the picture stayed black, and so did every photo after that. The app now starts the picture again and develops the photo once more.
+- **Fixed (iPhone, web):** photo quality and the grid went back to their defaults every time the app opened.
+- **Fixed (iPhone, web):** the look disappeared while you edited a photo, and a frame you removed stayed on the screen.
+- **Fixed (web):** the studio stretched photos that have a frame, and lost the frame.
+
 ## 2.4.0, 1 January 2027
 
 - **New (Android):** pick a camera, not only a look. There are 30 of them, from a cardboard box camera of 1925 to digicams, DSLRs, instant cameras, camcorders and a flip phone. Each one has a picture of the model and a photo it took, and brings its own colors, sharpness, noise, photo shape and print.

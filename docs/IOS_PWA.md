@@ -35,7 +35,7 @@ Awwcam follows a strict **never fake unsupported hardware controls** rule (`apps
 
 `CameraViewport.tsx` and the camera shell provide one-handed mobile ergonomics:
 
-- **Horizontal Swipe**: Swipes left/right across the viewfinder (`|dx| > 52px`, `< 650ms`) cycle through all 18 film/CCD profiles + user custom profiles, displaying a crisp monospace badge toast.
+- **Horizontal Swipe**: Swipes left/right across the viewfinder (`|dx| > 52px`, `< 650ms`) cycle through the 26 looks and your own ones, or through the 30 cameras while you use one. The name shows on the picture.
 - **Pinch-to-Zoom**: Two-finger pinch adjusts `track.applyConstraints({ zoom })` when `caps.zoom.supported` is true, showing real-time zoom feedback (`1.0×`).
 - **Tap Viewfinder**: Places an animated amber focus reticle at the tap coordinate and applies `pointsOfInterest` when supported by the track.
 - **Idle-Fade Clean View (`App.tsx`)**: After `3.5s` of inactivity (when no sidebar/review/gallery modal is open), HUD controls gently fade out to leave an unobstructed live film viewfinder.
