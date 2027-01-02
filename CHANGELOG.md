@@ -1,6 +1,6 @@
 # Changes
 
-## Next version
+## 2.5.0, 2 January 2027
 
 - **New (iPhone, web):** the 30 cameras of the Android app, from a cardboard box camera of 1925 to digicams, DSLRs, instant cameras, camcorders and a flip phone. Tap the camera in front of the looks to pick one. Each has a picture of the model and a photo it took, and brings its own colors, sharpness, noise, photo shape and print.
 - **New (iPhone, web):** eight more looks: Chrome Blue, Mall Flash, Purple Fringe, Blog 2005, Club Night, Summer 06, Photo Booth and Yearbook.
