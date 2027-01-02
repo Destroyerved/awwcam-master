@@ -16,6 +16,7 @@ import { TrackedBlob } from '../photoModes/blobTracker';
 import { getDigicamById } from '../digicams/registry';
 import type { DigicamSettings } from '../stores/digicamStore';
 import type { DigicamProfile, FilmLook } from '../digicams/types';
+import { FilmStage, needsFilmStage, WHOLE_CANVAS, type PictureRect } from './filmStage';
 
 /** Light leak origins in texture space, indexed by FilmLook.leakCorner (the quad maps v = 0 to the top edge). */
 const FILM_LEAK_ORIGINS: ReadonlyArray<readonly [number, number]> = [
@@ -267,6 +268,13 @@ export function getRenderSourceDimensions(source: RenderSource): {
   return { width: 0, height: 0, ready: false };
 }
 
+/** The picture that goes into a pass, and which part of it fills the canvas. */
+interface PassInput {
+  texture: WebGLTexture | null;
+  uvScale: [number, number];
+  uvOffset: [number, number];
+}
+
 interface ProgramInfo {
   program: WebGLProgram;
   fragShader: WebGLShader;
@@ -324,6 +332,11 @@ export class WebGL2Renderer {
   private grainSeed = 1.0;
   /** Digital zoom factor (1 = none): samples a smaller centered part of the camera frame */
   private digitalZoom = 1;
+
+  // The old cameras: undefined until one is used, null when this device can't run their shaders
+  private filmStage: FilmStage | null | undefined = undefined;
+  private picture: PictureRect = WHOLE_CANVAS;
+  private mirrored = false;
   private lastGrainTime = 0;
   private readonly grainIntervalMs = 1000 / 14;
 
@@ -819,7 +832,8 @@ export class WebGL2Renderer {
     height: number,
     now: number,
     uvScale: [number, number] = [1.0, 1.0],
-    uvOffset: [number, number] = [0.0, 0.0]
+    uvOffset: [number, number] = [0.0, 0.0],
+    digicam: DigicamProfile | null = this.currentDigicam()
   ): void {
     const gl = this.gl;
     if (!info || !gl) return;
@@ -843,11 +857,7 @@ export class WebGL2Renderer {
     // Digicam Uniforms
     const uDigicamEnableLoc = this.getUniformLocation(info, 'u_digicamEnable');
     if (uDigicamEnableLoc) {
-      if (this.activeDigicamId && this.activeDigicamId !== 'none') {
-        const digicam =
-          this.activeDigicamOverride && this.activeDigicamOverride.id === this.activeDigicamId
-            ? this.activeDigicamOverride
-            : getDigicamById(this.activeDigicamId);
+      if (digicam) {
         gl.uniform1f(uDigicamEnableLoc, 1.0);
 
         const custom = this.digicamSettings;
@@ -1186,6 +1196,58 @@ export class WebGL2Renderer {
     return this.digitalZoom;
   }
 
+  /**
+   * Tells which part of the canvas becomes the photo, and whether the canvas is shown mirrored.
+   * The viewfinder draws more than that, and a vignette has to end at the edge of the photo.
+   */
+  public setPicture(picture: PictureRect | null, mirrored = false): void {
+    this.picture = picture ?? WHOLE_CANVAS;
+    this.mirrored = mirrored;
+    this.uniformsDirty = true;
+  }
+
+  private currentDigicam(): DigicamProfile | null {
+    if (!this.activeDigicamId || this.activeDigicamId === 'none') return null;
+    return this.activeDigicamOverride?.id === this.activeDigicamId
+      ? this.activeDigicamOverride
+      : getDigicamById(this.activeDigicamId);
+  }
+
+  /** Runs the film stage for a profile that needs it. Without one the base pass does what it can. */
+  private developScene(
+    input: PassInput,
+    width: number,
+    height: number,
+    digicam: DigicamProfile | null,
+    live: boolean
+  ): PassInput | null {
+    if (!needsFilmStage(digicam) || !input.texture || this.filmStage === null) return null;
+    if (!this.filmStage) {
+      try {
+        this.filmStage = new FilmStage(this.gl);
+      } catch (err) {
+        console.warn('[WebGL2Renderer] The cameras fall back to the simple look:', err);
+        this.filmStage = null;
+        return null;
+      }
+    }
+    const texture = this.filmStage.develop({
+      scene: input.texture,
+      sceneScale: input.uvScale,
+      sceneOffset: input.uvOffset,
+      width,
+      height,
+      picture: this.picture,
+      mirrored: this.mirrored,
+      profile: digicam,
+      settings: this.digicamSettings,
+      // A photo has to look the same each time it is developed
+      seed: live ? this.grainSeed : 0,
+    });
+    // A framebuffer stores the top of the picture at v=1; turn it the right way up again.
+    return { texture, uvScale: [1.0, -1.0], uvOffset: [0.0, 0.0] };
+  }
+
   public render(source: RenderSource, containerWidth?: number, containerHeight?: number): void {
     if (this.isDestroyed || !this.activeProgramInfo || !this.gl) return;
 
@@ -1338,9 +1400,24 @@ export class WebGL2Renderer {
       this.uniformsDirty = true;
     }
 
-    gl.viewport(0, 0, width, height);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.videoTexture);
+    if (srcWidth === this.lastTexWidth && srcHeight === this.lastTexHeight && !dimensionsChanged) {
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, source);
+    } else {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      this.lastTexWidth = srcWidth;
+      this.lastTexHeight = srcHeight;
+    }
 
-    // 4. Determine Multi-Pass Execution vs Single Pass
+    const uvScale: [number, number] = [this.cachedScaleX / this.digitalZoom, this.cachedScaleY / this.digitalZoom];
+    const uvOffset: [number, number] = [this.cachedOffsetX, this.cachedOffsetY];
+    this.drawPasses({ texture: this.videoTexture, uvScale, uvOffset }, width, height, now, true);
+  }
+
+  /** Camera frame -> film stage or digicam look -> filter, palette and tone -> photo mode -> canvas. */
+  private drawPasses(frame: PassInput, width: number, height: number, now: number, live: boolean): void {
+    const gl = this.gl;
     const currentMode = getPhotoModeById(this.activePhotoModeId);
     const requiresPrev = currentMode.requiresPreviousFrame === true;
     const isMultiPass =
@@ -1351,47 +1428,28 @@ export class WebGL2Renderer {
 
     const fboReady = isMultiPass ? this.ensureIntermediateFbo(width, height) : false;
 
-    // --- PASS 1: Base Pass (Camera Input -> Digicam Simulation -> LOOK -> PALETTE -> TONE) ---
-    const pass1Fbo = fboReady ? this.intermediateFbo : null;
+    const digicam = this.currentDigicam();
+    const developed = this.developScene(frame, width, height, digicam, live);
+    const input = developed ?? frame;
+
+    // --- PASS 1: Base Pass (Digicam Simulation -> LOOK -> PALETTE -> TONE) ---
     if (typeof gl.bindFramebuffer === 'function') {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, pass1Fbo);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fboReady ? this.intermediateFbo : null);
     }
     gl.viewport(0, 0, width, height);
 
     const pass1Program = (fboReady || !isMultiPass) ? this.baseProgramInfo! : this.activeProgramInfo!;
     gl.useProgram(pass1Program.program);
 
-    const pass1UvScale: [number, number] = [
-      this.cachedScaleX / this.digitalZoom,
-      this.cachedScaleY / this.digitalZoom,
-    ];
-    const pass1UvOffset: [number, number] = [this.cachedOffsetX, this.cachedOffsetY];
-
     if (fboReady || !isMultiPass) {
-      this.uploadBaseUniforms(
-        pass1Program,
-        width,
-        height,
-        now,
-        pass1UvScale,
-        pass1UvOffset
-      );
+      // What the film stage developed must not go through the digicam look a second time
+      this.uploadBaseUniforms(pass1Program, width, height, now, input.uvScale, input.uvOffset, developed ? null : digicam);
     } else {
-      this.uploadPhotoModeUniforms(pass1Program, width, height, now, pass1UvScale, pass1UvOffset);
+      this.uploadPhotoModeUniforms(pass1Program, width, height, now, input.uvScale, input.uvOffset);
     }
 
-    // Upload source frame to videoTexture (Texture Unit 0)
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.videoTexture);
-
-    if (srcWidth === this.lastTexWidth && srcHeight === this.lastTexHeight && !dimensionsChanged) {
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, source);
-    } else {
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
-      this.lastTexWidth = srcWidth;
-      this.lastTexHeight = srcHeight;
-    }
-
+    gl.bindTexture(gl.TEXTURE_2D, input.texture);
     const uVideoLoc = this.getUniformLocation(pass1Program, 'u_videoTexture');
     if (uVideoLoc) gl.uniform1i(uVideoLoc, 0);
 
@@ -1478,92 +1536,23 @@ export class WebGL2Renderer {
       this.canvas.height = height;
     }
 
-    const currentMode = getPhotoModeById(this.activePhotoModeId);
-    const requiresPrev = currentMode.requiresPreviousFrame === true;
-    const isMultiPass =
-      this.activePhotoModeId !== 'none' &&
-      this.activeProgramInfo !== null &&
-      this.activeProgramInfo !== this.baseProgramInfo &&
-      Boolean(currentMode.fragmentShader);
-
-    const fboReady = isMultiPass ? this.ensureIntermediateFbo(width, height) : false;
-
-    // --- PASS 1: Base Pass at Target Resolution ---
-    const pass1Fbo = fboReady ? this.intermediateFbo : null;
-    if (typeof gl.bindFramebuffer === 'function') {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, pass1Fbo);
-    }
-    gl.viewport(0, 0, width, height);
-
-    const pass1Program = (fboReady || !isMultiPass) ? this.baseProgramInfo! : this.activeProgramInfo!;
-    gl.useProgram(pass1Program.program);
-
-    const pass1UvScale: [number, number] = [1.0 / this.digitalZoom, 1.0 / this.digitalZoom];
-    const pass1UvOffset: [number, number] = [0.0, 0.0];
-
-    if (fboReady || !isMultiPass) {
-      this.uploadBaseUniforms(
-        pass1Program,
-        width,
-        height,
-        now,
-        pass1UvScale,
-        pass1UvOffset
-      );
-    } else {
-      this.uploadPhotoModeUniforms(pass1Program, width, height, now, pass1UvScale, pass1UvOffset);
-    }
-
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.videoTexture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
 
-    const uVideoLoc = this.getUniformLocation(pass1Program, 'u_videoTexture');
-    if (uVideoLoc) gl.uniform1i(uVideoLoc, 0);
+    const zoomed = 1.0 / this.digitalZoom;
+    this.drawPasses(
+      { texture: this.videoTexture, uvScale: [zoomed, zoomed], uvOffset: [0.0, 0.0] },
+      width,
+      height,
+      now,
+      false
+    );
+  }
 
-    gl.bindVertexArray(this.vao);
-    gl.drawArrays(gl.TRIANGLES, 0, 6);
-    gl.bindVertexArray(null);
-
-    // --- PASS 2: Photo Mode Pass at Target Resolution ---
-    if (fboReady && this.activeProgramInfo && this.activeProgramInfo !== this.baseProgramInfo) {
-      if (typeof gl.bindFramebuffer === 'function') {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      }
-      gl.viewport(0, 0, width, height);
-
-      gl.useProgram(this.activeProgramInfo.program);
-      // FBO textures and copyTexSubImage2D store image top at v=1.0; negate Y on the inverted quad to draw upright.
-      this.uploadPhotoModeUniforms(this.activeProgramInfo, width, height, now, [1.0, -1.0], [0.0, 0.0]);
-
-      if (requiresPrev) {
-        this.ensurePingPongTextures(width, height);
-        const prevTex = this.pingPongTextures[1 - this.pingPongIndex];
-        gl.activeTexture(gl.TEXTURE1);
-        gl.bindTexture(gl.TEXTURE_2D, prevTex);
-        const uPrevLoc = this.getUniformLocation(this.activeProgramInfo, 'u_previousFrameTexture');
-        if (uPrevLoc) gl.uniform1i(uPrevLoc, 1);
-      }
-
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, this.intermediateTexture);
-      const uPass2VideoLoc = this.getUniformLocation(this.activeProgramInfo, 'u_videoTexture');
-      if (uPass2VideoLoc) gl.uniform1i(uPass2VideoLoc, 0);
-
-      gl.bindVertexArray(this.vao);
-      gl.drawArrays(gl.TRIANGLES, 0, 6);
-      gl.bindVertexArray(null);
-
-      if (requiresPrev) {
-        const writeTex = this.pingPongTextures[this.pingPongIndex];
-        gl.bindTexture(gl.TEXTURE_2D, writeTex);
-        if (typeof gl.copyTexSubImage2D === 'function') {
-          gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
-        }
-        gl.bindTexture(gl.TEXTURE_2D, null);
-        this.pingPongIndex = 1 - this.pingPongIndex;
-      }
-    }
+  /** The browser took the graphics chip away: everything drawn since then is black. */
+  public get isLost(): boolean {
+    return this.gl.isContextLost?.() ?? false;
   }
 
   public invalidateDimensions(): void {
@@ -1588,6 +1577,8 @@ export class WebGL2Renderer {
 
     const gl = this.gl;
     if (gl) {
+      this.filmStage?.destroy();
+      this.filmStage = null;
       if (this.intermediateFbo && typeof gl.deleteFramebuffer === 'function') {
         gl.deleteFramebuffer(this.intermediateFbo);
         this.intermediateFbo = null;
