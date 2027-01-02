@@ -180,6 +180,21 @@ describe('preferencesRepository', () => {
     });
   });
 
+  it('remembers photo quality, grid, date and paper', async () => {
+    await preferencesRepository.savePreferences({
+      outputResolution: 'high',
+      guide: 'rule_of_thirds',
+      dateStamp: false,
+      cameraPaper: false,
+    });
+    expect(await preferencesRepository.getPreferences()).toMatchObject({
+      outputResolution: 'high',
+      guide: 'rule_of_thirds',
+      dateStamp: false,
+      cameraPaper: false,
+    });
+  });
+
   it('remembers every format you can pick', async () => {
     for (const { id } of FORMAT_PRESETS.filter((preset) => preset.id !== 'custom')) {
       await preferencesRepository.savePreference('aspectRatio', id);

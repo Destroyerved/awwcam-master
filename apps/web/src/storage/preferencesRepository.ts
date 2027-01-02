@@ -4,6 +4,7 @@ import type { GuideId } from '../types/frame';
 import { CustomPaletteValues } from '../types/filter';
 import { getFormatPreset } from '../capture/formatPresets';
 import { DEFAULT_FILTER_ID } from '../filters/registry';
+import { GUIDES_REGISTRY } from '../frames/frameRegistry';
 import {
   DEFAULT_TINT_ID,
   CustomTintValues,
@@ -39,6 +40,10 @@ export interface UserPreferences {
   outputResolution?: OutputResolution;
   /** Viewfinder composition guide (the settings Grid switch uses 'rule_of_thirds') */
   guide?: GuideId;
+  /** Date on photos and videos, once switched on or off by hand */
+  dateStamp?: boolean | null;
+  /** Whether cameras that print on paper do so */
+  cameraPaper?: boolean;
 }
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
@@ -157,6 +162,17 @@ export const preferencesRepository = {
         ) {
           result.terminalTheme = rec.value;
           result.terminalAccent = rec.value === 'orange' ? 'amber' : rec.value;
+        } else if (
+          rec.key === 'outputResolution' &&
+          (rec.value === 'standard' || rec.value === 'high' || rec.value === 'maximum')
+        ) {
+          result.outputResolution = rec.value;
+        } else if (rec.key === 'guide' && GUIDES_REGISTRY.some((guide) => guide.id === rec.value)) {
+          result.guide = rec.value as GuideId;
+        } else if (rec.key === 'dateStamp' && typeof rec.value === 'boolean') {
+          result.dateStamp = rec.value;
+        } else if (rec.key === 'cameraPaper' && typeof rec.value === 'boolean') {
+          result.cameraPaper = rec.value;
         }
       }
 

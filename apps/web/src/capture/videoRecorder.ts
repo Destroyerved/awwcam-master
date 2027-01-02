@@ -1,4 +1,5 @@
 import type { VideoQuality } from '../stores/settingsStore';
+import { drawDateStamp } from '../utils/dateStamp';
 
 /** Longest clip, like the cap on a phone's quick video: keeps files a sensible size */
 export const MAX_RECORDING_MS = 3 * 60 * 1000;
@@ -152,6 +153,8 @@ export interface FilteredVideoRecorderOptions {
   audio: MediaStream | null;
   /** Burn this text into the corner, like the on-screen date imprint */
   dateStamp?: string | null;
+  /** Color of the date, which depends on the camera */
+  dateStampColor?: string;
 }
 
 /**
@@ -215,7 +218,7 @@ export class FilteredVideoRecorder {
     this.lastFrameAt = now;
 
     const { ctx, canvas } = this;
-    const { crop, mirror, dateStamp } = this.options;
+    const { crop, mirror, dateStamp, dateStampColor } = this.options;
     ctx.save();
     if (mirror) {
       ctx.translate(canvas.width, 0);
@@ -224,18 +227,7 @@ export class FilteredVideoRecorder {
     ctx.drawImage(source, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, canvas.width, canvas.height);
     ctx.restore();
 
-    if (dateStamp) {
-      const fontSize = Math.round(canvas.height * 0.045);
-      ctx.save();
-      ctx.font = `bold ${fontSize}px ui-monospace, Menlo, monospace`;
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'bottom';
-      ctx.fillStyle = '#FF8500';
-      ctx.shadowColor = 'rgba(255,133,0,0.8)';
-      ctx.shadowBlur = fontSize * 0.3;
-      ctx.fillText(dateStamp, canvas.width - fontSize, canvas.height - fontSize * 0.8);
-      ctx.restore();
-    }
+    if (dateStamp) drawDateStamp(ctx, canvas.width, canvas.height, dateStamp, dateStampColor);
 
     if (this.recorder.state === 'inactive') {
       // Hand over data every second so a crash loses at most a moment

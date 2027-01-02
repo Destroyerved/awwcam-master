@@ -75,6 +75,12 @@ export interface DigicamState {
   activeDigicamId: string;
   activeDigicam: DigicamProfile;
   digicamSettings: DigicamSettings;
+  /** The look in use before a camera was picked up, for putting the camera away again */
+  lastLookId: string;
+  /** Your choice for the date on photos and videos; null leaves it to the camera */
+  dateStampChoice: boolean | null;
+  /** Whether cameras that print on paper do so */
+  cameraPaper: boolean;
   isDigicamSidebarOpen: boolean;
   favoriteProfileIds: string[];
   customProfiles: DigicamProfile[];
@@ -84,6 +90,10 @@ export interface DigicamState {
   setActiveDigicam: (profile: DigicamProfile) => void;
   /** Restores a saved camera without the format/filter side effects of picking one by hand. */
   hydrateDigicamId: (id: string) => void;
+  /** Goes back from a camera to the look from before. */
+  putCameraAway: () => void;
+  setDateStampChoice: (choice: boolean | null) => void;
+  setCameraPaper: (on: boolean) => void;
   setDigicamSidebarOpen: (isOpen: boolean) => void;
   toggleDigicamSidebar: () => void;
   setDigicamSetting: <K extends keyof DigicamSettings>(key: K, value: DigicamSettings[K]) => void;
@@ -98,10 +108,24 @@ export interface DigicamState {
 
 export const useDigicamStore = create<DigicamState>((set, get) => {
   const defaultProfile = CCD_03_POCKET;
+  /** Everything that changes with another look or camera. The date stays the way you chose it. */
+  const use = (profile: DigicamProfile) => {
+    const { activeDigicam, lastLookId, dateStampChoice } = get();
+    const settings = getInitialSettingsForProfile(profile);
+    return {
+      activeDigicamId: profile.id,
+      activeDigicam: profile,
+      digicamSettings: { ...settings, dateStamp: dateStampChoice ?? settings.dateStamp },
+      lastLookId: profile.camera && !activeDigicam.camera ? activeDigicam.id : lastLookId,
+    };
+  };
   return {
     activeDigicamId: defaultProfile.id,
     activeDigicam: defaultProfile,
     digicamSettings: getInitialSettingsForProfile(defaultProfile),
+    lastLookId: defaultProfile.id,
+    dateStampChoice: null,
+    cameraPaper: true,
     isDigicamSidebarOpen: false,
     favoriteProfileIds: [],
     customProfiles: [],
@@ -109,33 +133,28 @@ export const useDigicamStore = create<DigicamState>((set, get) => {
 
     setActiveDigicamId: (id: string) => {
       const profile = getDigicamById(id, get().customProfiles);
-      set({
-        activeDigicamId: profile.id,
-        activeDigicam: profile,
-        digicamSettings: getInitialSettingsForProfile(profile),
-      });
-
+      set(use(profile));
       applyProfileDefaults(profile);
     },
 
-    hydrateDigicamId: (id: string) => {
-      const profile = getDigicamById(id, get().customProfiles);
-      set({
-        activeDigicamId: profile.id,
-        activeDigicam: profile,
-        digicamSettings: getInitialSettingsForProfile(profile),
-      });
-    },
+    hydrateDigicamId: (id: string) => set(use(getDigicamById(id, get().customProfiles))),
 
     setActiveDigicam: (profile: DigicamProfile) => {
-      set({
-        activeDigicamId: profile.id,
-        activeDigicam: profile,
-        digicamSettings: getInitialSettingsForProfile(profile),
-      });
-
+      set(use(profile));
       applyProfileDefaults(profile);
     },
+
+    putCameraAway: () => {
+      if (get().activeDigicam.camera) get().setActiveDigicamId(get().lastLookId);
+    },
+
+    setDateStampChoice: (dateStampChoice) => {
+      const { activeDigicam, digicamSettings } = get();
+      const dateStamp = dateStampChoice ?? getInitialSettingsForProfile(activeDigicam).dateStamp;
+      set({ dateStampChoice, digicamSettings: { ...digicamSettings, dateStamp } });
+    },
+
+    setCameraPaper: (cameraPaper) => set({ cameraPaper }),
 
     setDigicamSidebarOpen: (isOpen: boolean) => set({ isDigicamSidebarOpen: isOpen }),
     toggleDigicamSidebar: () => set((state) => ({ isDigicamSidebarOpen: !state.isDigicamSidebarOpen })),
@@ -146,14 +165,13 @@ export const useDigicamStore = create<DigicamState>((set, get) => {
           ...state.digicamSettings,
           [key]: value,
         },
+        // The next look or camera keeps the date on or off as well
+        ...(key === 'dateStamp' ? { dateStampChoice: value as boolean } : {}),
       }));
     },
 
     resetDigicamSettings: () => {
-      const active = get().activeDigicam;
-      set({
-        digicamSettings: getInitialSettingsForProfile(active),
-      });
+      set(use(get().activeDigicam));
     },
 
     setFavoriteProfileIds: (favoriteProfileIds) => set({ favoriteProfileIds }),
@@ -184,11 +202,7 @@ export const useDigicamStore = create<DigicamState>((set, get) => {
       set((state) => ({
         customProfiles: state.customProfiles.filter((p) => p.id !== id),
         ...(state.activeDigicamId === id
-          ? {
-              activeDigicamId: CCD_03_POCKET.id,
-              activeDigicam: CCD_03_POCKET,
-              digicamSettings: getInitialSettingsForProfile(CCD_03_POCKET),
-            }
+          ? use(CCD_03_POCKET)
           : {}),
       }));
     },

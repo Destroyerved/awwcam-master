@@ -91,6 +91,7 @@ export async function startRecording(handle: CameraViewHandle | null): Promise<b
       mirror: camera.facingMode === 'user' && camera.mirrorSelfies,
       audio,
       dateStamp: useDigicamStore.getState().digicamSettings?.dateStamp ? formatDateStamp() : null,
+      dateStampColor: useDigicamStore.getState().activeDigicam.camera?.stampColor,
     });
     handle.setFrameListener?.((frame) => recorder.drawFrame(frame));
     recorder.start();

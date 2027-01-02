@@ -32,6 +32,8 @@ export function usePreferencesSync() {
   const mirrorSelfies = useCameraStore((state) => state.mirrorSelfies);
   const outputResolution = useCaptureStore((state) => state.outputResolution);
   const guide = useFrameStore((state) => state.settings.activeGuideId);
+  const dateStampChoice = useDigicamStore((state) => state.dateStampChoice);
+  const cameraPaper = useDigicamStore((state) => state.cameraPaper);
 
   // 1. Load preferences, custom profiles, and favorite profiles on start and hydrate Zustand stores
   useEffect(() => {
@@ -53,6 +55,8 @@ export function usePreferencesSync() {
           useDigicamStore.getState().setFavoriteProfileIds(favoriteIds);
         }
 
+        useDigicamStore.getState().setDateStampChoice(prefs.dateStamp ?? null);
+        useDigicamStore.getState().setCameraPaper(prefs.cameraPaper ?? true);
         useFilterStore.getState().setActiveFilterId(prefs.filter);
         useDigicamStore.getState().hydrateDigicamId(prefs.digicam);
         if (prefs.tint) {
@@ -205,6 +209,17 @@ export function usePreferencesSync() {
     if (!isInitializedRef.current) return;
     preferencesRepository.savePreference('guide', guide);
   }, [guide]);
+
+  // 7c. Save on change: the date and the paper that cameras print
+  useEffect(() => {
+    if (!isInitializedRef.current) return;
+    preferencesRepository.savePreference('dateStamp', dateStampChoice);
+  }, [dateStampChoice]);
+
+  useEffect(() => {
+    if (!isInitializedRef.current) return;
+    preferencesRepository.savePreference('cameraPaper', cameraPaper);
+  }, [cameraPaper]);
 
   // 8. Save on change: Skip Landing
   useEffect(() => {
