@@ -6,7 +6,9 @@ import type { CaptureResult } from '../../capture/capturePipeline';
 
 import { photoRepository, StorageQuotaExceededError } from '../../storage';
 import { useGalleryStore } from '../../stores/galleryStore';
+import { useDigicamStore } from '../../stores/digicamStore';
 import { useFilterStore } from '../../stores/filterStore';
+import { useFrameStore } from '../../stores/frameStore';
 import { getDB, closeDB } from '../../storage/db';
 
 describe('ReviewScreen Component', () => {
@@ -486,6 +488,32 @@ describe('ReviewScreen Component', () => {
       const toggleBtn = screen.getByTestId('review-frame-toggle-btn');
       fireEvent.click(toggleBtn);
       expect(toggleBtn).toHaveTextContent('Frame: off');
+    });
+
+    it('shows the photo without the frame again once you remove it', async () => {
+      render(<ReviewScreen />);
+      const plain = screen.getByTestId('review-image').getAttribute('src');
+
+      act(() => useFrameStore.getState().setFrameId('gallery_print'));
+      await waitFor(() => expect(screen.getByTestId('review-frame-toggle-btn')).toHaveTextContent('Frame: on'));
+      expect(screen.getByTestId('review-image').getAttribute('src')).not.toBe(plain);
+
+      fireEvent.click(screen.getByTestId('review-reset-frame-btn'));
+      expect(screen.getByTestId('review-image').getAttribute('src')).toBe(plain);
+      expect(screen.queryByTestId('review-frame-toggle-btn')).toBeNull();
+    });
+
+    it('puts photos of an instant camera on its paper and takes them off again', async () => {
+      useDigicamStore.getState().setActiveDigicamId('cam-sunset');
+      render(<ReviewScreen />);
+      await waitFor(() => expect(screen.getByTestId('review-frame-toggle-btn')).toHaveTextContent('Frame: on'));
+
+      fireEvent.click(screen.getByTestId('review-reset-frame-btn'));
+      expect(screen.getByTestId('review-frame-toggle-btn')).toHaveTextContent('Frame: off');
+      fireEvent.click(screen.getByTestId('review-frame-toggle-btn'));
+      expect(screen.getByTestId('review-frame-toggle-btn')).toHaveTextContent('Frame: on');
+
+      act(() => useDigicamStore.getState().setActiveDigicamId('ccd-03'));
     });
 
     it('downloads framedBlob when clicking Export With Frame and clean blob when clicking Export Without Frame', async () => {

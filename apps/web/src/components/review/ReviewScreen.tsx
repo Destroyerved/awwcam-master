@@ -11,6 +11,7 @@ import { applyAdjustments } from '../../filters/applyAdjustments';
 import { useColorTreatmentStore } from '../../stores/colorTreatmentStore';
 import { reprocessFrame, type CaptureResult } from '../../capture/capturePipeline';
 import { isQuotaExceededError } from '../../storage';
+import { useCanvasRevival } from '../../hooks/useCanvasRevival';
 import { WebGL2Renderer } from '../../rendering/WebGL2Renderer';
 import { Canvas2DFallback } from '../../rendering/Canvas2DFallback';
 import { AdjustmentPanel } from '../controls/AdjustmentPanel';
@@ -25,7 +26,9 @@ import { applyGrainTexture, bakeGrainIntoBlob } from '../../textures/grainCompos
 import { useFrameStore } from '../../stores/frameStore';
 import { FrameSelectorPanel } from '../frames/FrameSelectorPanel';
 import { compositeFrameFromBlob } from '../../frames/frameCompositor';
-import { getFrameDefinition } from '../../frames/frameRegistry';
+import { frameName } from '../../capture/redevelopPhoto';
+import { paperOfCamera } from '../../frames/cameraPaper';
+import { getFrameOfPhoto, useFrameOfPhoto } from '../../frames/frameOfPhoto';
 import { getGrainPreset } from '../../textures/grainPresets';
 import { getDigicamById } from '../../digicams/registry';
 import { persistCapture } from '../../capture/persistCapture';
@@ -82,12 +85,15 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
 
   const result = propResult ?? lastCapturedResult;
 
-  const frameSettings = useFrameStore((state) => state.settings);
+  const frameSettings = useFrameOfPhoto();
+  const pickedFrameId = useFrameStore((state) => state.settings.frameId);
   const { setFrameId } = useFrameStore();
   const { resetTexture } = useTextureStore();
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [framedUrl, setFramedUrl] = useState<string | null>(null);
+  /** The framed picture that was made here, not by the camera */
+  const composedUrlRef = useRef<string | null>(null);
   const [showFramedPreview, setShowFramedPreview] = useState(true);
   const [rawUrl, setRawUrl] = useState<string | null>(null);
   const [rawImage, setRawImage] = useState<HTMLImageElement | null>(null);
@@ -127,6 +133,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
 
   const dialogRef = useRef<HTMLDivElement>(null);
   const editCanvasRef = useRef<HTMLCanvasElement>(null);
+  const generation = useCanvasRevival(editCanvasRef, isEditing);
   const editRendererRef = useRef<WebGL2Renderer | Canvas2DFallback | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -182,10 +189,10 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
 
   // Sync showFramedPreview when frame style changes
   useEffect(() => {
-    if (frameSettings.frameId !== 'none') {
+    if (pickedFrameId !== 'none') {
       setShowFramedPreview(true);
     }
-  }, [frameSettings.frameId]);
+  }, [pickedFrameId]);
 
   // Dynamic Photographic Frame Re-Compositing in Review (updates when user selects/modifies frame)
   useEffect(() => {
@@ -196,6 +203,8 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
 
     if (frameSettings.frameId === 'none') {
       setDynamicFramedBlob(null);
+      // The frame was taken off, so stop showing it
+      setFramedUrl((url) => (url === composedUrlRef.current ? null : url));
       return;
     }
 
@@ -207,6 +216,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
         if (isCancelled) return;
         setDynamicFramedBlob({ blob: res.blob, width: res.width, height: res.height });
         const newUrl = URL.createObjectURL(res.blob);
+        composedUrlRef.current = newUrl;
         setFramedUrl((prev) => {
           if (prev) URL.revokeObjectURL(prev);
           return newUrl;
@@ -329,7 +339,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
         editRendererRef.current = null;
       }
     };
-  }, [isEditing]);
+  }, [isEditing, generation]);
 
   // Re-render the shader on each adjustment change in edit mode
   const renderEditPreview = useCallback(() => {
@@ -354,11 +364,17 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
       }
     );
     renderer.setToneParameters(targetParams, 0); // immediate render
+    if ('setDigicamProfile' in renderer) {
+      const { activeDigicamId, activeDigicam, digicamSettings } = useDigicamStore.getState();
+      renderer.setDigicamProfile(activeDigicamId, digicamSettings, activeDigicam);
+      renderer.setPhotoMode(activePhotoModeId);
+    }
 
     const source = rawImage || canvas;
     renderer.render(source);
   }, [
     rawImage,
+    activePhotoModeId,
     activeFilterId,
     activeTintId,
     activePaletteId,
@@ -376,7 +392,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     if (isEditing) {
       renderEditPreview();
     }
-  }, [isEditing, renderEditPreview]);
+  }, [isEditing, renderEditPreview, generation]);
 
   const showFeedback = useCallback((msg: string) => {
     if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
@@ -412,11 +428,17 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     }
   }, [result]);
 
+  /** Without a frame of your own the photo would end up on the camera's paper again, so take it off there too. */
+  const removeFrame = useCallback(() => {
+    setFrameId('none');
+    if (paperOfCamera(useDigicamStore.getState().activeDigicam)) setShowFramedPreview(false);
+  }, [setFrameId]);
+
   // Reset Frame: removes active frame style
   const handleResetFrame = useCallback(() => {
-    setFrameId('none');
+    removeFrame();
     showFeedback('Frame reset');
-  }, [setFrameId, showFeedback]);
+  }, [removeFrame, showFeedback]);
 
   // Reset Texture: resets grain back to Clean (density 0)
   const handleResetTexture = useCallback(() => {
@@ -426,11 +448,11 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
 
   // Restore Original: resets frame, texture, color treatment and reverts to clean captured photo
   const handleRestoreOriginal = useCallback(() => {
-    setFrameId('none');
+    removeFrame();
     resetTexture();
     useColorTreatmentStore.getState().resetColorTreatment();
     showFeedback('Original restored');
-  }, [setFrameId, resetTexture, showFeedback]);
+  }, [removeFrame, resetTexture, showFeedback]);
 
   // 4 Explicit Export Options: Original, With Frame, With Grain, Frame + Grain
   const handleExportOption = useCallback(async (option: 'original' | 'frame' | 'grain' | 'frame_grain') => {
@@ -513,7 +535,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     setIsExporting(true);
 
     try {
-      const currentFrameSettings = useFrameStore.getState().settings;
+      const currentFrameSettings = getFrameOfPhoto();
       const currentGrainSettings = useTextureStore.getState().grainSettings;
       const isFramed = forcedFrameChoice !== undefined
         ? forcedFrameChoice
@@ -591,7 +613,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
 
     setIsSaving(true);
     try {
-      const currentFrameSettings = useFrameStore.getState().settings;
+      const currentFrameSettings = getFrameOfPhoto();
       const isFramed = showFramedPreview && currentFrameSettings.frameId !== 'none';
       // Reuse the framed version already built for the preview when it matches the current frame
       const framedOverride =
@@ -729,7 +751,10 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
         },
         activeDigicamId,
         digicamSettings,
-        activeDigicam?.id === activeDigicamId ? activeDigicam : undefined
+        activeDigicam?.id === activeDigicamId ? activeDigicam : undefined,
+        'image/jpeg',
+        0.92,
+        result.stampedAt
       );
 
       const updatedResult: CaptureResult = {
@@ -791,7 +816,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
 
   const pictureUrl = grainedPreviewUrl || (showFramedPreview && framedUrl ? framedUrl : previewUrl) || '';
   const feedback = feedbackMessage || initialFeedback;
-  const hasFrame = frameSettings.frameId !== 'none';
+  const hasFrame = frameSettings.frameId !== 'none' && (showFramedPreview || pickedFrameId !== 'none');
   const hasTexture = grainSettings.density > 0;
   const hasTreatment = activeColorTreatment !== 'none';
   const hasFramedCopy = Boolean(result.framedBlob || dynamicFramedBlob);
@@ -802,6 +827,9 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
     setIsExportMenuOpen((open) => panel === 'export' && !open);
   };
 
+  const isSheetOpen = isFrameOpen || isTextureOpen || isExportMenuOpen;
+
+  // On a phone held sideways the photo gets the full height, with the controls beside it
   return (
     <div
       ref={dialogRef}
@@ -810,9 +838,9 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
       aria-modal="true"
       aria-label="Photo review"
       tabIndex={-1}
-      className={`fixed inset-0 z-40 flex h-dvh-screen min-h-dvh-screen select-none flex-col overflow-hidden bg-background text-foreground outline-none ${className}`}
+      className={`fixed inset-0 z-40 flex h-dvh-screen min-h-dvh-screen select-none flex-col overflow-hidden bg-background text-foreground outline-none short:grid short:grid-cols-[minmax(0,1fr)_21rem] short:grid-rows-[auto_minmax(0,1fr)_auto] short:pl-[env(safe-area-inset-left)] short:pr-[env(safe-area-inset-right)] ${className}`}
     >
-      <header className="z-10 flex shrink-0 items-center justify-between gap-2 px-3 pb-2 pt-[calc(env(safe-area-inset-top)+0.625rem)]">
+      <header className="z-10 short:col-start-2 short:row-start-1 flex shrink-0 items-center justify-between gap-2 px-3 pb-2 pt-[calc(env(safe-area-inset-top)+0.625rem)]">
         <button
           type="button"
           onClick={isEditing ? handleCancelEdit : handleRetake}
@@ -845,14 +873,15 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
             <span>{result.width}×{result.height}</span>
             <span aria-hidden="true"> · </span>
             <span>{aspectRatio}</span>
-            <span className="hidden md:inline"> · {result.filename}</span>
+            <span className="hidden md:inline short:!hidden"> · {result.filename}</span>
           </p>
         </div>
       </header>
 
-      <main className="relative flex min-h-0 flex-1 items-center justify-center px-2">
+      <main className="relative flex min-h-0 flex-1 items-center justify-center px-2 short:col-start-1 short:row-span-full short:row-start-1 short:p-3">
         {isEditing ? (
           <canvas
+            key={generation}
             ref={editCanvasRef}
             data-testid="review-edit-canvas"
             className="pointer-events-none h-full w-full select-none object-contain"
@@ -895,7 +924,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
       {isFrameOpen && !isEditing && (
         <div className={SHEET} data-testid="review-frame-container">
           <SheetTitle title="Frames & guides" onClose={() => setIsFrameOpen(false)} />
-          <FrameSelectorPanel />
+          <FrameSelectorPanel onPick={(id) => setShowFramedPreview(id !== 'none')} />
         </div>
       )}
 
@@ -912,7 +941,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
             {(
               [
                 ['original', 'export-opt-original', 'Original', 'No frame, no grain'],
-                ['frame', 'export-opt-frame', 'With frame', getFrameDefinition(frameSettings.frameId).name],
+                ['frame', 'export-opt-frame', 'With frame', frameName(frameSettings.frameId)],
                 ['grain', 'export-opt-grain', 'With grain', `${getGrainPreset(grainSettings.presetId).name}, ${grainSettings.density}%`],
                 ['frame_grain', 'export-opt-frame-grain', 'Frame + grain', 'Both together'],
               ] as const
@@ -935,8 +964,8 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
         </div>
       )}
 
-      <footer className="z-10 shrink-0 px-3 pb-[calc(env(safe-area-inset-bottom)+0.875rem)] pt-2">
-        <nav aria-label="Review Actions" className="mx-auto flex w-full max-w-xl flex-col gap-3">
+      <footer className="z-10 short:col-start-2 short:row-start-3 shrink-0 px-3 pb-[calc(env(safe-area-inset-bottom)+0.875rem)] pt-2">
+        <nav aria-label="Review Actions" className="mx-auto flex w-full max-w-xl flex-col gap-3 short:gap-2">
           {isEditing ? (
             <div className="flex gap-2">
               <button
@@ -962,7 +991,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
             </div>
           ) : (
             <>
-              <div className="flex justify-around sm:justify-center sm:gap-4">
+              <div className="flex justify-around sm:justify-center sm:gap-4 short:!justify-between short:!gap-0">
                 {rawUrl && (
                   <Tool
                     testId="review-compare-btn"
@@ -1003,7 +1032,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
               </div>
 
               {(hasFrame || hasTexture || hasTreatment || hasFramedCopy) && (
-                <div className="hide-scrollbar flex gap-2 overflow-x-auto sm:justify-center">
+                <div className={`hide-scrollbar flex gap-2 overflow-x-auto sm:justify-center short:!justify-start ${isSheetOpen ? 'short:hidden' : ''}`}>
                   {hasFramedCopy && (
                     <>
                       <button
@@ -1066,7 +1095,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
                 </div>
               )}
 
-              <div className="flex gap-2">
+              <div className={`flex gap-2 ${isSheetOpen ? 'short:hidden' : ''}`}>
                 <button
                   type="button"
                   onClick={handleSave}
@@ -1098,7 +1127,7 @@ export const ReviewScreen: FC<ReviewScreenProps> = ({
 
 /** Sits between the picture and the buttons on a phone, beside the picture on wider screens */
 const SHEET =
-  'z-30 max-h-[44dvh] shrink-0 overflow-y-auto rounded-t-3xl bg-surface sm:absolute sm:right-4 sm:top-16 sm:max-h-[calc(100dvh-14rem)] sm:w-96 sm:rounded-3xl sm:shadow-scrim-lg';
+  'z-30 max-h-[44dvh] shrink-0 overflow-y-auto rounded-t-3xl bg-surface sm:absolute sm:right-4 sm:top-16 sm:max-h-[calc(100dvh-14rem)] sm:w-96 sm:rounded-3xl sm:shadow-scrim-lg short:!static short:col-start-2 short:row-start-2 short:!max-h-none short:!w-auto short:mx-3 short:min-h-0';
 
 const SheetTitle: FC<{ title: string; onClose: () => void }> = ({ title, onClose }) => (
   <div className="flex items-center justify-between py-2 pl-5 pr-2">
