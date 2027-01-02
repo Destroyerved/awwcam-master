@@ -1,6 +1,7 @@
 import { useEffect, useRef, type FC } from 'react';
 import { SidebarSection } from './CameraNavigationRail';
 import { useFilterStore } from '../../stores/filterStore';
+import { CameraPicker } from '../digicams/CameraPicker';
 import { DigicamCollectionList } from '../digicams/DigicamCollectionList';
 import { PhotoModeList, PhotoModeControls } from '../photoModes';
 import { getPhotoModeById } from '../../photoModes';
@@ -50,7 +51,10 @@ export const CameraSidebarContainer: FC<CameraSidebarContainerProps> = ({
 
   let title = 'Camera controls';
   let badge = '';
-  if (activeSidebar === 'digicam') {
+  if (activeSidebar === 'cameras') {
+    title = 'Pick your camera';
+    badge = 'Each one takes photos its own way';
+  } else if (activeSidebar === 'digicam') {
     title = 'Looks';
     badge = 'Digicams and film';
   } else if (activeSidebar === 'filters') {
@@ -77,7 +81,9 @@ export const CameraSidebarContainer: FC<CameraSidebarContainerProps> = ({
       aria-modal="true"
       aria-label={title}
       data-testid={
-        activeSidebar === 'digicam'
+        activeSidebar === 'cameras'
+          ? 'cameras-sidebar'
+          : activeSidebar === 'digicam'
           ? 'digicam-sidebar'
           : activeSidebar === 'filters'
           ? 'filters-sidebar'
@@ -91,7 +97,10 @@ export const CameraSidebarContainer: FC<CameraSidebarContainerProps> = ({
           ? 'gallery-sidebar'
           : 'camera-sidebar-container'
       }
-      className={`fixed z-40 bg-surface text-foreground flex flex-col shadow-2xl pointer-events-auto select-none max-sm:bottom-0 max-sm:inset-x-0 max-sm:top-auto max-sm:w-full max-sm:max-w-none max-sm:max-h-[58vh] max-sm:rounded-t-3xl max-sm:animate-in max-sm:slide-in-from-bottom max-sm:landscape:top-0 max-sm:landscape:bottom-0 max-sm:landscape:right-0 max-sm:landscape:left-auto max-sm:landscape:w-[280px] max-sm:landscape:max-h-none max-sm:landscape: max-sm:landscape:slide-in-from-right sm:top-0 sm:bottom-0 sm:right-0 sm:left-auto sm:w-[320px] md:w-[340px] lg:w-[360px] sm:max-h-none sm: sm:animate-in sm:slide-in-from-right duration-250 ${className}`}
+      className={`fixed z-40 bg-surface text-foreground flex flex-col shadow-2xl pointer-events-auto select-none max-sm:bottom-0 max-sm:inset-x-0 max-sm:top-auto max-sm:w-full max-sm:max-w-none max-sm:max-h-[58vh] max-sm:rounded-t-3xl max-sm:animate-in max-sm:slide-in-from-bottom max-sm:landscape:top-0 max-sm:landscape:bottom-0 max-sm:landscape:right-0 max-sm:landscape:left-auto max-sm:landscape:w-[280px] max-sm:landscape:max-h-none max-sm:landscape: max-sm:landscape:slide-in-from-right ${
+        // Keeps its size when a shelf has only a few cameras
+        activeSidebar === 'cameras' ? 'max-sm:portrait:h-[58vh]' : ''
+      } sm:top-0 sm:bottom-0 sm:right-0 sm:left-auto sm:w-[320px] md:w-[340px] lg:w-[360px] sm:max-h-none sm: sm:animate-in sm:slide-in-from-right duration-250 ${className}`}
     >
       {/* Mobile Sheet Grab Handle */}
       <div className="sm:hidden landscape:hidden w-10 h-1 bg-white/25 rounded-full mx-auto mt-2 -mb-1 shrink-0" aria-hidden="true" />
@@ -107,7 +116,9 @@ export const CameraSidebarContainer: FC<CameraSidebarContainerProps> = ({
           type="button"
           onClick={onClose}
           data-testid={
-            activeSidebar === 'digicam'
+            activeSidebar === 'cameras'
+              ? 'close-cameras-sidebar-btn'
+              : activeSidebar === 'digicam'
               ? 'close-digicam-sidebar-btn'
               : activeSidebar === 'filters'
               ? 'close-filters-sidebar-btn'
@@ -126,6 +137,9 @@ export const CameraSidebarContainer: FC<CameraSidebarContainerProps> = ({
 
       {/* ── SIDEBAR CONTENT CONTAINER ── */}
       <div className="flex-1 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-4 hide-scrollbar">
+        {/* ── SECTION: OLD CAMERAS ── */}
+        {activeSidebar === 'cameras' && <CameraPicker />}
+
         {/* ── SECTION 1: DIGICAM PROFILES ── */}
         {activeSidebar === 'digicam' && (
           <div data-testid="sidebar-digicam-view" className="space-y-3">

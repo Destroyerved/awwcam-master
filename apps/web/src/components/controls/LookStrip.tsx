@@ -1,25 +1,33 @@
-import { useEffect, useMemo, useRef, type FC } from 'react';
-import { ALL_FILM_PROFILES } from '../../digicams/registry';
+import { useEffect, useMemo, useRef, type FC, type ReactNode } from 'react';
+import { ALL_FILM_PROFILES, CAMERAS } from '../../digicams/registry';
 import { favoritesFirst, lookName, lookPicture } from '../../digicams/looks';
 import { useDigicamStore } from '../../stores/digicamStore';
 import { useUIStore } from '../../stores/uiStore';
+import { CameraModel } from '../digicams/CameraPicker';
 
 const TILE = 'relative block h-14 w-14 overflow-hidden rounded-2xl transition-transform duration-150 group-active:scale-95';
 const NAME = 'mt-1 block w-[4.25rem] truncate text-center text-[11px] leading-tight';
+const BUTTON =
+  'group flex shrink-0 cursor-pointer flex-col items-center rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-accent';
 
-/** Every look as a small picture. Tap one to use it, tap it again to fine-tune it. */
+/**
+ * Quick change for the look: old cameras while you use one, all looks otherwise. Tap a picture to use
+ * it, tap it again to fine-tune it. The two tiles in front open everything there is.
+ */
 export const LookStrip: FC<{ className?: string }> = ({ className = '' }) => {
   const activeId = useDigicamStore((state) => state.activeDigicamId);
+  const hasCamera = useDigicamStore((state) => Boolean(state.activeDigicam.camera));
   const setActiveId = useDigicamStore((state) => state.setActiveDigicamId);
   const favoriteIds = useDigicamStore((state) => state.favoriteProfileIds);
   const customLooks = useDigicamStore((state) => state.customProfiles);
   const setActiveSidebar = useUIStore((state) => state.setActiveSidebar);
   const activeTile = useRef<HTMLButtonElement>(null);
 
-  const looks = useMemo(
-    () => favoritesFirst([...ALL_FILM_PROFILES, ...customLooks], favoriteIds),
-    [customLooks, favoriteIds]
+  const choices = useMemo(
+    () => favoritesFirst(hasCamera ? CAMERAS : [...ALL_FILM_PROFILES, ...customLooks], favoriteIds),
+    [hasCamera, customLooks, favoriteIds]
   );
+  const openSettings = () => setActiveSidebar(hasCamera ? 'cameras' : 'digicam');
 
   // Swiping the picture changes the look too, so the strip follows along
   useEffect(() => {
@@ -27,28 +35,33 @@ export const LookStrip: FC<{ className?: string }> = ({ className = '' }) => {
   }, [activeId]);
 
   return (
-    <div data-testid="look-strip" role="group" aria-label="Looks" className={`flex w-full items-start ${className}`}>
-      <button
-        type="button"
-        data-testid="look-strip-all"
-        onClick={() => setActiveSidebar('digicam')}
-        className="group flex shrink-0 cursor-pointer flex-col items-center rounded-2xl pl-2 pr-1 outline-none focus-visible:ring-2 focus-visible:ring-accent"
-      >
-        <span className={`${TILE} flex items-center justify-center bg-gray-800 text-blush`}>
-          <svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor" aria-hidden="true">
-            <rect x="4" y="4" width="7" height="7" rx="2" />
-            <rect x="13" y="4" width="7" height="7" rx="2" />
-            <rect x="4" y="13" width="7" height="7" rx="2" />
-            <rect x="13" y="13" width="7" height="7" rx="2" />
-          </svg>
-        </span>
-        <span className={`${NAME} text-gray-300`}>All looks</span>
-      </button>
+    <div
+      data-testid="look-strip"
+      role="group"
+      aria-label={hasCamera ? 'Cameras' : 'Looks'}
+      className={`flex w-full items-start ${className}`}
+    >
+      <div className="flex shrink-0 border-r border-white/10 pl-1.5 pr-1">
+        <OpenTile label="Cameras" testId="look-strip-cameras" isOn={hasCamera} onClick={() => setActiveSidebar('cameras')}>
+          <CameraModel camera={CAMERAS[0]} className="h-full w-full p-1" />
+        </OpenTile>
+        <OpenTile label="Looks" testId="look-strip-all" isOn={!hasCamera} onClick={() => setActiveSidebar('digicam')}>
+          <span className="flex h-full w-full items-center justify-center text-blush">
+            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor" aria-hidden="true">
+              <rect x="4" y="4" width="7" height="7" rx="2" />
+              <rect x="13" y="4" width="7" height="7" rx="2" />
+              <rect x="4" y="13" width="7" height="7" rx="2" />
+              <rect x="13" y="13" width="7" height="7" rx="2" />
+            </svg>
+          </span>
+        </OpenTile>
+      </div>
 
       <div className="hide-scrollbar flex min-w-0 gap-1 overflow-x-auto px-1">
-        {looks.map((look) => {
+        {choices.map((look) => {
           const isActive = look.id === activeId;
           const name = lookName(look);
+          const dimmed = isActive ? 'scale-[0.86] brightness-75' : '';
           return (
             <button
               key={look.id}
@@ -57,20 +70,24 @@ export const LookStrip: FC<{ className?: string }> = ({ className = '' }) => {
               data-testid={`look-tile-${look.id}`}
               aria-label={isActive ? `${name}, in use. Open its settings` : name}
               aria-pressed={isActive}
-              onClick={() => (isActive ? setActiveSidebar('digicam') : setActiveId(look.id))}
-              className="group flex shrink-0 cursor-pointer flex-col items-center rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              onClick={() => (isActive ? openSettings() : setActiveId(look.id))}
+              className={BUTTON}
             >
-              <span className={`${TILE} ${isActive ? 'ring-[3px] ring-inset ring-accent' : ''}`}>
-                <img
-                  src={lookPicture(look)}
-                  alt=""
-                  draggable={false}
-                  className={`h-full w-full object-cover ${isActive ? 'scale-[0.86] rounded-xl brightness-75' : ''}`}
-                />
+              <span className={`${TILE} ${look.camera ? 'bg-gray-800' : ''} ${isActive ? 'ring-[3px] ring-inset ring-accent' : ''}`}>
+                {look.camera ? (
+                  <CameraModel camera={look} className={`h-full w-full p-1 ${dimmed}`} />
+                ) : (
+                  <img
+                    src={lookPicture(look)}
+                    alt=""
+                    draggable={false}
+                    className={`h-full w-full object-cover ${dimmed} ${isActive ? 'rounded-xl' : ''}`}
+                  />
+                )}
                 {isActive && (
                   <svg
                     viewBox="0 0 24 24"
-                    className="absolute inset-0 m-auto h-5 w-5 text-white"
+                    className="absolute inset-0 m-auto h-5 w-5 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]"
                     fill="none"
                     stroke="currentColor"
                     strokeWidth="2.2"
@@ -91,3 +108,19 @@ export const LookStrip: FC<{ className?: string }> = ({ className = '' }) => {
     </div>
   );
 };
+
+interface OpenTileProps {
+  label: string;
+  testId: string;
+  /** What you are shooting with belongs to this tile */
+  isOn: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}
+
+const OpenTile: FC<OpenTileProps> = ({ label, testId, isOn, onClick, children }) => (
+  <button type="button" data-testid={testId} aria-label={`All ${label.toLowerCase()}`} onClick={onClick} className={BUTTON}>
+    <span className={`${TILE} bg-gray-800`}>{children}</span>
+    <span className={`${NAME} !w-[3.9rem] ${isOn ? 'font-bold text-blush' : 'text-gray-300'}`}>{label}</span>
+  </button>
+);

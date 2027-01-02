@@ -1,14 +1,15 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { LookStrip } from './LookStrip';
-import { ALL_FILM_PROFILES } from '../../digicams/registry';
+import { ALL_FILM_PROFILES, CAMERAS } from '../../digicams/registry';
 import { useDigicamStore } from '../../stores/digicamStore';
 import { useUIStore } from '../../stores/uiStore';
 
 describe('LookStrip', () => {
   beforeEach(() => {
     useUIStore.getState().resetUI();
-    useDigicamStore.setState({ activeDigicamId: 'ccd-03', favoriteProfileIds: [], customProfiles: [] });
+    useDigicamStore.setState({ favoriteProfileIds: [], customProfiles: [] });
+    useDigicamStore.getState().setActiveDigicamId('ccd-03');
     render(<LookStrip />);
   });
 
@@ -26,5 +27,21 @@ describe('LookStrip', () => {
   it('opens the settings of the look in use with a second tap', () => {
     fireEvent.click(screen.getByTestId('look-tile-ccd-03'));
     expect(useUIStore.getState().activeSidebar).toBe('digicam');
+  });
+
+  it('opens the cameras and the looks from the tiles in front', () => {
+    fireEvent.click(screen.getByTestId('look-strip-cameras'));
+    expect(useUIStore.getState().activeSidebar).toBe('cameras');
+    fireEvent.click(screen.getByTestId('look-strip-all'));
+    expect(useUIStore.getState().activeSidebar).toBe('digicam');
+  });
+
+  it('shows the cameras while you use one', () => {
+    act(() => useDigicamStore.getState().setActiveDigicamId('cam-toy'));
+    CAMERAS.forEach((camera) => expect(screen.getByTestId(`look-tile-${camera.id}`)).toBeInTheDocument());
+    expect(screen.queryByTestId('look-tile-ccd-03')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('look-tile-cam-toy'));
+    expect(useUIStore.getState().activeSidebar).toBe('cameras');
   });
 });

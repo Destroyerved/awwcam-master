@@ -73,7 +73,7 @@ export const DigicamSidebar: FC<DigicamSidebarProps> = ({ className = '', onClos
       {/* ── 2. VERTICALLY ORGANIZED PROFILE LIST ── */}
       <div className="flex-1 overflow-y-auto p-3 space-y-2 hide-scrollbar">
         <p className="text-[13px] text-gray-400 px-1 pb-1 border-b border-white/5">
-          Early-2000s CCD color science &amp; 18 analog/cinema film stocks with halation, bloom, fade and light leaks.
+          Digicams of the 2000s and old film, with their glow, grain, fade and light leaks.
         </p>
 
         <DigicamCollectionList compact />

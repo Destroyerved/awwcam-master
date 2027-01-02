@@ -1,22 +1,25 @@
 import { useState, type FC } from 'react';
 import { useDigicamStore } from '../../stores/digicamStore';
 import { DigicamProfile } from '../../digicams/types';
+import { formatDateStamp } from '../../utils/dateStamp';
 
 export interface DigicamSettingsPanelProps {
   profile: DigicamProfile;
   className?: string;
+  /** Leave out the strength when it is already shown next to the panel */
+  withStrength?: boolean;
+  /** Leave out the date when a photo is edited that is already taken */
+  withDate?: boolean;
 }
 
-export const DigicamSettingsPanel: FC<DigicamSettingsPanelProps> = ({ profile, className = '' }) => {
+export const DigicamSettingsPanel: FC<DigicamSettingsPanelProps> = ({
+  profile,
+  className = '',
+  withStrength = true,
+  withDate = true,
+}) => {
   const { digicamSettings, setDigicamSetting, resetDigicamSettings } = useDigicamStore();
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
-
-  // Format today's date in vintage orange LCD style (e.g. '03 11 '26)
-  const today = new Date();
-  const yy = String(today.getFullYear()).slice(-2);
-  const mm = String(today.getMonth() + 1).padStart(2, '0');
-  const dd = String(today.getDate()).padStart(2, '0');
-  const dateFormatted = `'${yy} ${mm} ${dd}`;
 
   return (
     <div
@@ -37,25 +40,27 @@ export const DigicamSettingsPanel: FC<DigicamSettingsPanelProps> = ({ profile, c
 
       <div className="space-y-2.5">
         {/* 0. FILM STRENGTH */}
-        <div className="space-y-1">
-          <div className="flex items-center justify-between text-[13px]">
-            <span className="text-gray-400">Film Strength</span>
-            <span className="text-accent font-tabular">
-              {Math.round((digicamSettings.filmStrength ?? profile.defaultStrength ?? 1.0) * 100)}%
-            </span>
+        {withStrength && (
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-[13px]">
+              <span className="text-gray-400">Film Strength</span>
+              <span className="text-accent font-tabular">
+                {Math.round((digicamSettings.filmStrength ?? profile.defaultStrength ?? 1.0) * 100)}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={digicamSettings.filmStrength ?? profile.defaultStrength ?? 1.0}
+              onChange={(e) => setDigicamSetting('filmStrength', parseFloat(e.target.value))}
+              data-testid="digicam-setting-strength"
+              aria-label="Film Strength"
+              className="w-full cursor-pointer h-7"
+            />
           </div>
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={0.05}
-            value={digicamSettings.filmStrength ?? profile.defaultStrength ?? 1.0}
-            onChange={(e) => setDigicamSetting('filmStrength', parseFloat(e.target.value))}
-            data-testid="digicam-setting-strength"
-            aria-label="Film Strength"
-            className="w-full cursor-pointer h-7"
-          />
-        </div>
+        )}
 
         {/* 1. COLOR RESPONSE */}
         <div className="space-y-1">
@@ -85,7 +90,7 @@ export const DigicamSettingsPanel: FC<DigicamSettingsPanelProps> = ({ profile, c
           <input
             type="range"
             min={0}
-            max={1}
+            max={1.5}
             step={0.05}
             value={digicamSettings.sharpness}
             onChange={(e) => setDigicamSetting('sharpness', parseFloat(e.target.value))}
@@ -155,32 +160,34 @@ export const DigicamSettingsPanel: FC<DigicamSettingsPanelProps> = ({ profile, c
         </div>
 
         {/* 6. DATE STAMP TOGGLE */}
-        <div className="pt-1.5 flex items-center justify-between border-t border-white/5">
-          <div className="flex flex-col">
-            <span className="text-[13px] text-gray-400">
-              Date Stamp
-            </span>
-            <span className="text-xs text-blush font-bold">
-              {dateFormatted}
-            </span>
-          </div>
+        {withDate && (
+          <div className="pt-1.5 flex items-center justify-between border-t border-white/5">
+            <div className="flex flex-col">
+              <span className="text-[13px] text-gray-400">
+                Date Stamp
+              </span>
+              <span className="text-xs text-blush font-bold">
+                {formatDateStamp()}
+              </span>
+            </div>
 
-          <button
-            type="button"
-            onClick={() => setDigicamSetting('dateStamp', !digicamSettings.dateStamp)}
-            data-testid="digicam-setting-datestamp-toggle"
-            role="switch"
-            aria-checked={digicamSettings.dateStamp}
-            aria-label="Toggle Date Stamp"
-            className={`px-2.5 py-1 rounded text-[13px] font-bold transition-all border cursor-pointer ${
- digicamSettings.dateStamp
- ? 'bg-accent/20 text-accent border-accent/50 shadow-sm'
- : 'bg-neutral-900 text-gray-500 border-neutral-800 hover:text-gray-300'
- }`}
-          >
-            {digicamSettings.dateStamp ? 'On' : 'Off'}
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => setDigicamSetting('dateStamp', !digicamSettings.dateStamp)}
+              data-testid="digicam-setting-datestamp-toggle"
+              role="switch"
+              aria-checked={digicamSettings.dateStamp}
+              aria-label="Toggle Date Stamp"
+              className={`px-2.5 py-1 rounded text-[13px] font-bold transition-all border cursor-pointer ${
+   digicamSettings.dateStamp
+   ? 'bg-accent/20 text-accent border-accent/50 shadow-sm'
+   : 'bg-neutral-900 text-gray-500 border-neutral-800 hover:text-gray-300'
+   }`}
+            >
+              {digicamSettings.dateStamp ? 'On' : 'Off'}
+            </button>
+          </div>
+        )}
 
         {/* 7. ADVANCED ACCORDION DISCLOSURE */}
         <div className="pt-2 border-t border-white/5">
@@ -206,7 +213,7 @@ export const DigicamSettingsPanel: FC<DigicamSettingsPanelProps> = ({ profile, c
                 <input
                   type="range"
                   min={0}
-                  max={0.1}
+                  max={0.15}
                   step={0.01}
                   value={digicamSettings.lensDistortion || 0}
                   onChange={(e) => setDigicamSetting('lensDistortion', parseFloat(e.target.value))}

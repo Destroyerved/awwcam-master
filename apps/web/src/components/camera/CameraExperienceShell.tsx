@@ -80,7 +80,9 @@ export const CameraExperienceShell: FC<CameraExperienceShellProps> = ({
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const sb = params.get('sidebar');
-      if (sb === 'digicam') {
+      if (sb === 'cameras' || sb === 'camera') {
+        setActiveSidebar('cameras');
+      } else if (sb === 'digicam') {
         setActiveSidebar('digicam');
       } else if (sb === 'filters' || sb === 'filter' || sb === 'look') {
         setActiveSidebar('filters');

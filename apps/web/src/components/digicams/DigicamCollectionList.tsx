@@ -13,12 +13,14 @@ import { DigicamSettingsPanel } from './DigicamSettingsPanel';
 
 export interface DigicamCollectionListProps {
   compact?: boolean;
+  /** The looks are for a saved photo, which has its own date */
+  forSavedPhoto?: boolean;
 }
 
 const CHIP =
   'h-9 shrink-0 cursor-pointer whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent';
 
-export const DigicamCollectionList: FC<DigicamCollectionListProps> = ({ compact = false }) => {
+export const DigicamCollectionList: FC<DigicamCollectionListProps> = ({ compact = false, forSavedPhoto = false }) => {
   const {
     activeDigicamId,
     activeDigicam,
@@ -232,7 +234,7 @@ export const DigicamCollectionList: FC<DigicamCollectionListProps> = ({ compact 
                     </div>
                   </div>
 
-                  {isSelected && <DigicamSettingsPanel profile={profile} />}
+                  {isSelected && <DigicamSettingsPanel profile={profile} withDate={!forSavedPhoto} />}
                 </div>
               </Fragment>
             );
