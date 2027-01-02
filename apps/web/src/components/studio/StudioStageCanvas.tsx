@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FC } from 'react';
 import type { EditRecipe } from '@awwcam/shared-types';
+import { useCanvasRevival } from '../../hooks/useCanvasRevival';
 import { WebGL2Renderer } from '../../rendering/WebGL2Renderer';
 import { Canvas2DFallback } from '../../rendering/Canvas2DFallback';
 import { useDigicamStore } from '../../stores/digicamStore';
@@ -9,6 +10,7 @@ import { getFilterById } from '../../filters/registry';
 import { getTintById, getPaletteById } from '../../filters/tints';
 import { applyAdjustments } from '../../filters/applyAdjustments';
 import { computeHistogramFromCanvas, type HistogramData } from '../../utils/histogram';
+import { drawDateStamp, formatDateStamp } from '../../utils/dateStamp';
 import { BeforeAfterSlider } from '../review/BeforeAfterSlider';
 
 export type StudioZoomMode = 'fit' | '100' | '200';
@@ -16,6 +18,8 @@ export type StudioZoomMode = 'fit' | '100' | '200';
 export interface StudioStageCanvasProps {
   sourceBlob: Blob | null;
   rawBlob?: Blob | null;
+  /** When the photo was taken, if it has the date on it */
+  stampedAt?: number;
   liveStream?: MediaStream | null;
   isLivePreview?: boolean;
   showBeforeAfter: boolean;
@@ -29,6 +33,7 @@ export interface StudioStageCanvasProps {
 export const StudioStageCanvas: FC<StudioStageCanvasProps> = ({
   sourceBlob,
   rawBlob,
+  stampedAt,
   liveStream,
   isLivePreview = false,
   showBeforeAfter,
@@ -39,7 +44,9 @@ export const StudioStageCanvas: FC<StudioStageCanvasProps> = ({
   onRenderTick = 0,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const generation = useCanvasRevival(canvasRef);
   const zebraCanvasRef = useRef<HTMLCanvasElement>(null);
+  const dateCanvasRef = useRef<HTMLCanvasElement>(null);
   const hiddenVideoRef = useRef<HTMLVideoElement>(null);
   const rendererRef = useRef<WebGL2Renderer | Canvas2DFallback | null>(null);
   const loadedImageRef = useRef<HTMLImageElement | null>(null);
@@ -88,7 +95,7 @@ export const StudioStageCanvas: FC<StudioStageCanvasProps> = ({
       rendererRef.current?.destroy();
       rendererRef.current = null;
     };
-  }, []);
+  }, [generation]);
 
   // Load raw comparison URL when rawBlob changes
   useEffect(() => {
@@ -225,6 +232,18 @@ export const StudioStageCanvas: FC<StudioStageCanvasProps> = ({
       const scale = Math.min(1, 1600 / Math.max(w, h));
       renderer.renderAtResolution(img, Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)));
 
+      const dateCanvas = dateCanvasRef.current;
+      if (dateCanvas) {
+        // Setting the size clears what was there before
+        dateCanvas.width = canvas.width;
+        dateCanvas.height = canvas.height;
+        const ctx = stampedAt ? dateCanvas.getContext('2d') : null;
+        if (ctx) {
+          const day = formatDateStamp(new Date(stampedAt!));
+          drawDateStamp(ctx, canvas.width, canvas.height, day, activeDigicam.camera?.stampColor);
+        }
+      }
+
       updateTelemetryFromCanvas();
 
       if (showBeforeAfter && typeof canvas.toBlob === 'function') {
@@ -248,6 +267,8 @@ export const StudioStageCanvas: FC<StudioStageCanvasProps> = ({
     isLivePreview,
     sourceBlob,
     rawBlob,
+    stampedAt,
+    generation,
     activeDigicamId,
     activeDigicam,
     digicamSettings,
@@ -330,6 +351,7 @@ export const StudioStageCanvas: FC<StudioStageCanvasProps> = ({
   }, [
     isLivePreview,
     liveStream,
+    generation,
     activeDigicamId,
     activeDigicam,
     digicamSettings,
@@ -397,9 +419,16 @@ export const StudioStageCanvas: FC<StudioStageCanvasProps> = ({
         }}
       >
         <canvas
+          key={generation}
           ref={canvasRef}
           data-testid="studio-preview-canvas"
           className="max-h-[calc(100vh-10rem)] max-w-full rounded-lg object-contain shadow-2xl"
+        />
+
+        <canvas
+          ref={dateCanvasRef}
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 h-full w-full object-contain ${isLivePreview ? 'hidden' : ''}`}
         />
 
         <canvas

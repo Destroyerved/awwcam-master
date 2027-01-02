@@ -6,7 +6,7 @@ import { useGalleryStore, mapStoredRecordToPhotoMetadata } from '../../stores/ga
 import { getFilterById } from '../../filters/registry';
 import { getTintById, getPaletteById } from '../../filters/tints';
 import { applyAdjustments } from '../../filters/applyAdjustments';
-import { reprocessFrame } from '../../capture/capturePipeline';
+import { redevelopPhoto } from '../../capture/redevelopPhoto';
 import { lookTitle } from '../../digicams/looks';
 import { photoRepository } from '../../storage/photoRepository';
 
@@ -21,7 +21,7 @@ export const BatchEditPanel: FC<BatchEditPanelProps> = ({
   onClearSelection,
   onBatchComplete,
 }) => {
-  const { activeDigicamId, activeDigicam, digicamSettings } = useDigicamStore();
+  const { activeDigicamId, activeDigicam, digicamSettings, cameraPaper } = useDigicamStore();
   const {
     activeFilterId,
     activePhotoModeId,
@@ -118,20 +118,19 @@ export const BatchEditPanel: FC<BatchEditPanelProps> = ({
         }
 
         try {
-          const newBlob = await reprocessFrame(
-            source,
-            record.width || 1920,
-            record.height || 1080,
+          const developed = await redevelopPhoto(source, record, {
             toneParams,
-            activePhotoModeId,
-            undefined,
-            activeDigicamId,
-            digicamSettings,
-            activeDigicam?.id === activeDigicamId ? activeDigicam : undefined
-          );
+            photoModeId: activePhotoModeId,
+            profile: activeDigicam,
+            settings: digicamSettings,
+            cameraPaper,
+          });
 
           const updated = await photoRepository.updatePhotoRecipe(id, {
-            blob: newBlob,
+            blob: developed.blob,
+            width: developed.width,
+            height: developed.height,
+            frameStyle: developed.frameStyle,
             filterId: activeFilterId,
             filterName: activeFilter.label,
             digicamProfile: activeDigicam.name,
@@ -145,7 +144,8 @@ export const BatchEditPanel: FC<BatchEditPanelProps> = ({
               photoMode: activePhotoModeId,
               paletteId: activePaletteId,
               aspectRatio: record.aspectRatio,
-              frameStyle: record.frameStyle || 'none',
+              frameStyle: developed.frameId,
+              ...(record.editRecipe?.dateStamp ? { dateStamp: record.editRecipe.dateStamp } : {}),
               adjustments: { ...adjustmentOverrides },
               mirrorSelfie: false,
             },

@@ -9,7 +9,11 @@ import { photoRepository } from '../../storage/photoRepository';
 import { albumRepository } from '../../storage/albumRepository';
 import { useCameraStream } from '../../hooks/useCameraStream';
 import { useStudioShortcuts } from '../../hooks/useStudioShortcuts';
-import { captureFrame, reprocessFrame } from '../../capture/capturePipeline';
+import { captureFrame } from '../../capture/capturePipeline';
+import { frameName, redevelopPhoto, stampOfPhoto } from '../../capture/redevelopPhoto';
+import { withCameraPaper } from '../../frames/cameraPaper';
+import { DEFAULT_FRAME_SETTINGS } from '../../frames/frameRegistry';
+import { DATE_STAMP_AMBER } from '../../utils/dateStamp';
 import { getFilterById } from '../../filters/registry';
 import { getTintById, getPaletteById } from '../../filters/tints';
 import { applyAdjustments } from '../../filters/applyAdjustments';
@@ -72,7 +76,7 @@ export const DesktopStudioWorkspace: FC = () => {
     isAuthModalOpen,
     setAuthModalOpen,
   } = useUIStore();
-  const { activeDigicamId, activeDigicam, digicamSettings, setActiveDigicamId } =
+  const { activeDigicamId, activeDigicam, digicamSettings, setActiveDigicamId, cameraPaper } =
     useDigicamStore();
   const {
     activeFilterId,
@@ -272,24 +276,40 @@ export const DesktopStudioWorkspace: FC = () => {
       digicamSettings,
       undefined,
       'maximum',
-      undefined,
+      withCameraPaper(DEFAULT_FRAME_SETTINGS, activeDigicam, cameraPaper),
       activeDigicam.name,
       activeDigicam?.id === activeDigicamId ? activeDigicam : undefined
     );
 
     const saved = await photoRepository.savePhoto({
-      blob: captured.blob,
+      blob: captured.framedBlob ?? captured.blob,
       rawBlob: captured.rawBlob,
       filterId: activeFilterId,
       filterName: activeFilter.label,
       adjustments: { ...DEFAULT_ADJUSTMENT_VALUES, ...adjustmentOverrides },
       aspectRatio: '4:3',
-      width: captured.width,
-      height: captured.height,
+      width: captured.framedWidth ?? captured.width,
+      height: captured.framedHeight ?? captured.height,
       filename: captured.filename,
+      frameStyle: frameName(captured.frameId ?? 'none'),
       digicamProfile: activeDigicam.name,
       filmProfileId: activeDigicam.id,
       photoMode: activePhotoModeId,
+      editRecipe: {
+        schemaVersion: 1,
+        filmProfileId: activeDigicam.id,
+        filmStrength: digicamSettings.filmStrength ?? activeDigicam.defaultStrength ?? 1,
+        filterId: activeFilterId,
+        photoMode: activePhotoModeId,
+        paletteId: activePaletteId,
+        aspectRatio: '4:3',
+        frameStyle: captured.frameId ?? 'none',
+        adjustments: { ...adjustmentOverrides },
+        mirrorSelfie: false,
+        ...(captured.stampedAt
+          ? { dateStamp: { enabled: true, format: 'date_only' as const, color: activeDigicam.camera?.stampColor ?? DATE_STAMP_AMBER } }
+          : {}),
+      },
     });
 
     addPhoto(mapStoredRecordToPhotoMetadata(saved));
@@ -335,20 +355,19 @@ export const DesktopStudioWorkspace: FC = () => {
         i.onerror = reject;
         i.src = url;
       });
-      const newBlob = await reprocessFrame(
-        img,
-        activePhoto.width || img.naturalWidth || 1920,
-        activePhoto.height || img.naturalHeight || 1080,
+      const developed = await redevelopPhoto(img, activePhoto, {
         toneParams,
-        activePhotoModeId,
-        undefined,
-        activeDigicamId,
-        digicamSettings,
-        activeDigicam?.id === activeDigicamId ? activeDigicam : undefined
-      );
+        photoModeId: activePhotoModeId,
+        profile: activeDigicam,
+        settings: digicamSettings,
+        cameraPaper,
+      });
 
       const updated = await photoRepository.updatePhotoRecipe(activePhoto.id, {
-        blob: newBlob,
+        blob: developed.blob,
+        width: developed.width,
+        height: developed.height,
+        frameStyle: developed.frameStyle,
         filterId: activeFilterId,
         filterName: activeFilter.label,
         digicamProfile: activeDigicam.name,
@@ -362,7 +381,8 @@ export const DesktopStudioWorkspace: FC = () => {
           photoMode: activePhotoModeId,
           paletteId: activePaletteId,
           aspectRatio: activePhoto.aspectRatio,
-          frameStyle: activePhoto.frameStyle || 'none',
+          frameStyle: developed.frameId,
+          ...(activePhoto.editRecipe?.dateStamp ? { dateStamp: activePhoto.editRecipe.dateStamp } : {}),
           adjustments: { ...adjustmentOverrides },
           crop,
           mirrorSelfie: false,
@@ -874,6 +894,7 @@ export const DesktopStudioWorkspace: FC = () => {
             <StudioStageCanvas
               sourceBlob={activePhotoBlobs.blob}
               rawBlob={activePhotoBlobs.rawBlob}
+              stampedAt={activePhoto ? stampOfPhoto(activePhoto) : undefined}
               liveStream={webcamStream}
               isLivePreview={isLiveWebcamEnabled && webcamStatus === 'ready'}
               showBeforeAfter={showBeforeAfter}

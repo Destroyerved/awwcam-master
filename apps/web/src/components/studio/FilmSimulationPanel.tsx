@@ -1,4 +1,5 @@
-import type { FC } from 'react';
+import { useState, type FC } from 'react';
+import { CameraPicker } from '../digicams/CameraPicker';
 import { DigicamCollectionList } from '../digicams/DigicamCollectionList';
 import { useFilterStore } from '../../stores/filterStore';
 import { useDigicamStore } from '../../stores/digicamStore';
@@ -17,17 +18,32 @@ export const FilmSimulationPanel: FC<FilmSimulationPanelProps> = ({ onRecipeChan
     setAdjustmentOverride,
     resetAdjustments,
   } = useFilterStore();
-  const { digicamSettings, setDigicamSetting } = useDigicamStore();
+  const { activeDigicam, digicamSettings, setDigicamSetting } = useDigicamStore();
+  const [shelf, setShelf] = useState<'looks' | 'cameras'>(activeDigicam.camera ? 'cameras' : 'looks');
   const { activeColorTreatment, setActiveColorTreatment } = useColorTreatmentStore();
 
   return (
     <div data-testid="studio-film-simulation-panel" className="space-y-4">
-      {/* 1. Film & CCD Catalog (All 18 profiles, 8 categories, favorites, custom variations) */}
-      <div className="space-y-2">
-        <h4 className="text-xs font-bold text-gray-300 border-b border-white/10 pb-1.5">
-          Looks
-        </h4>
-        <DigicamCollectionList compact />
+      {/* 1. Looks (26 in 8 categories, favorites, own ones) and the 30 old cameras */}
+      <div className="space-y-3">
+        <div role="tablist" aria-label="Looks or cameras" className="flex gap-1 rounded-full bg-black/40 p-1">
+          {(['looks', 'cameras'] as const).map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={shelf === id}
+              data-testid={`studio-shelf-${id}`}
+              onClick={() => setShelf(id)}
+              className={`h-8 flex-1 cursor-pointer rounded-full text-xs font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent ${
+                shelf === id ? 'bg-blush text-ink' : 'text-gray-400 hover:text-white'
+              }`}
+            >
+              {id === 'looks' ? 'Looks' : 'Cameras'}
+            </button>
+          ))}
+        </div>
+        {shelf === 'looks' ? <DigicamCollectionList compact forSavedPhoto /> : <CameraPicker forSavedPhoto />}
       </div>
 
       {/* 2. Exposure & Color Grading Sliders */}

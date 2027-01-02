@@ -1,10 +1,12 @@
-import { useState, type FC } from 'react';
+import { useEffect, useState, type FC } from 'react';
 import type { EditRecipe } from '@awwcam/shared-types';
 import type { PhotoMetadata } from '../../types/gallery';
 import {
   exportStudioImage,
   type ExportImageFormat,
 } from '../../capture/capturePipeline';
+import { savedFrame } from '../../frames/cameraPaper';
+import { frameAfterEdit, stampOfPhoto } from '../../capture/redevelopPhoto';
 import { photoRepository } from '../../storage/photoRepository';
 import { useDigicamStore } from '../../stores/digicamStore';
 import { useFilterStore } from '../../stores/filterStore';
@@ -48,7 +50,12 @@ export const ExportControlsPanel: FC<ExportControlsPanelProps> = ({
   } = useFilterStore();
   const { activeColorTreatment, monochromeSettings, duotoneSettings } =
     useColorTreatmentStore();
-  const frameSettings = useFrameStore((state) => state.settings);
+  const pickedFrame = useFrameStore((state) => state.settings);
+  const cameraPaper = useDigicamStore((state) => state.cameraPaper);
+
+  // A photo that is on paper or in a frame keeps it, unless you switch it off
+  const isFramed = Boolean(photo) && savedFrame(photo?.frameStyle).frameId !== 'none';
+  useEffect(() => setIncludeFrame(isFramed), [photo?.id, isFramed]);
 
   if (!photo) {
     return (
@@ -88,6 +95,10 @@ export const ExportControlsPanel: FC<ExportControlsPanelProps> = ({
         }
       );
 
+      // Your own frame if you picked one, or else what belongs on this photo
+      const frameSettings =
+        pickedFrame.frameId !== 'none' ? pickedFrame : frameAfterEdit(photo, activeDigicam, cameraPaper);
+
       const exported = await exportStudioImage({
         sourceBlob,
         rawBlob: record?.rawBlob || photo.rawBlob,
@@ -108,6 +119,7 @@ export const ExportControlsPanel: FC<ExportControlsPanelProps> = ({
         frameSettings,
         activeDigicamName: activeDigicam.name,
         crop,
+        stampedAt: stampOfPhoto(photo),
       });
 
       const baseName = (record?.filename || `awwcam-${photo.id}`)
