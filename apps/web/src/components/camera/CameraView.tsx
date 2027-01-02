@@ -2,6 +2,7 @@ import { useEffect, useRef, useCallback, useState, forwardRef, useImperativeHand
 import type { ToneParameters } from '../../rendering/WebGL2Renderer';
 import { CameraFacingMode } from '../../types/camera';
 import type { Box } from '../../capture/frameGeometry';
+import { useCanvasRevival } from '../../hooks/useCanvasRevival';
 import { WebGL2Renderer } from '../../rendering/WebGL2Renderer';
 import { Canvas2DFallback } from '../../rendering/Canvas2DFallback';
 import { useFilterStore } from '../../stores/filterStore';
@@ -34,6 +35,8 @@ interface CameraViewProps {
   paused?: boolean;
   /** Where to draw the feed, in screen pixels. Without it the feed fills the screen */
   feedBox?: Box;
+  /** The part of the screen that ends up in the photo. Without it that is the whole feed */
+  pictureBox?: Box | null;
   onVideoReady?: (video: HTMLVideoElement) => void;
   onRendererType?: (type: 'webgl2' | 'canvas2d') => void;
 }
@@ -58,6 +61,7 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       className = '',
       paused = false,
       feedBox,
+      pictureBox,
       onVideoReady,
       onRendererType,
     },
@@ -65,6 +69,7 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
   ) => {
     const videoRef = useRef<HTMLVideoElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
+    const generation = useCanvasRevival(canvasRef);
     const containerRef = useRef<HTMLDivElement>(null);
     const rendererRef = useRef<WebGL2Renderer | Canvas2DFallback | null>(null);
     const animationFrameIdRef = useRef<number | null>(null);
@@ -202,25 +207,8 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       // ResizeObserver on the actual camera viewport container
       let observer: ResizeObserver | null = null;
       if (typeof ResizeObserver !== 'undefined') {
-        observer = new ResizeObserver((entries) => {
-          for (const entry of entries) {
-            const { width, height } = entry.contentRect;
-            if (width > 0 && height > 0) {
-              const newSize = {
-                width: Math.round(width),
-                height: Math.round(height),
-              };
-              if (
-                newSize.width !== containerSizeRef.current.width ||
-                newSize.height !== containerSizeRef.current.height
-              ) {
-                containerSizeRef.current = newSize;
-                setContainerSize(newSize);
-                rendererRef.current?.invalidateDimensions();
-              }
-            }
-          }
-        });
+        // Measures the camera box again. The page is watched too, but its own size is not the one to use.
+        observer = new ResizeObserver(updateContainerSize);
 
         if (containerRef.current) {
           observer.observe(containerRef.current);
@@ -273,7 +261,7 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
           rendererRef.current = null;
         }
       };
-    }, [onRendererType]);
+    }, [onRendererType, generation]);
 
     // 2a. Sync Photographic Filter + Tonal Adjustments with WebGL2 Renderer
     useEffect(() => {
@@ -309,6 +297,7 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       activeColorTreatment,
       monochromeSettings,
       duotoneSettings,
+      generation,
     ]);
 
     // 2b. Sync Active Photo Mode & Parameters with WebGL2 Renderer
@@ -393,6 +382,7 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
       nightVisionNoise,
       nightVisionBloom,
       nightVisionHexGrid,
+      generation,
     ]);
 
     // 2c. Sync Active Digicam Profile and Settings with WebGL2 Renderer
@@ -406,7 +396,23 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
           activeDigicam?.id === activeDigicamId ? activeDigicam : undefined
         );
       }
-    }, [activeDigicamId, activeDigicam, digicamSettings]);
+    }, [activeDigicamId, activeDigicam, digicamSettings, generation]);
+
+    // 2d. The effects of old lenses and film belong to the photo, not to the strips around it
+    useEffect(() => {
+      const renderer = rendererRef.current;
+      if (!renderer || !('setPicture' in renderer)) return;
+      const picture =
+        feedBox && pictureBox && feedBox.width > 0 && feedBox.height > 0
+          ? {
+              x: (pictureBox.left - feedBox.left) / feedBox.width,
+              y: (pictureBox.top - feedBox.top) / feedBox.height,
+              width: pictureBox.width / feedBox.width,
+              height: pictureBox.height / feedBox.height,
+            }
+          : null;
+      renderer.setPicture(picture, shouldMirror);
+    }, [feedBox, pictureBox, shouldMirror, generation]);
 
     // Helper functions to manage the requestAnimationFrame render loop
     const startRenderLoop = useCallback(() => {
@@ -476,7 +482,7 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
     useEffect(() => {
       const track = stream?.getVideoTracks?.()[0];
       void applyCameraZoom(track, capabilities, zoom, rendererRef.current);
-    }, [stream, zoom, capabilities]);
+    }, [stream, zoom, capabilities, generation]);
 
     // 3b-2. Steady light for video (flash button in video mode)
     const torchOn = useCameraStore((state) => state.torchOn);
@@ -572,6 +578,7 @@ export const CameraView = forwardRef<CameraViewHandle, CameraViewProps>(
           never stretched. The container is the whole screen unless the picture would not fit on it.
         */}
         <canvas
+          key={generation}
           ref={canvasRef}
           data-testid="camera-canvas"
           className={`absolute inset-0 w-full h-full block object-cover select-none pointer-events-none transition-transform duration-150 ${

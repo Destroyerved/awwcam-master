@@ -2,6 +2,7 @@ import type { EditRecipe } from '@awwcam/shared-types';
 import { AspectRatio, CustomDimensions, OutputResolution } from '../types/capture';
 import { ToneParameters, WebGL2Renderer, RenderSource, PhotoModeParameters } from '../rendering/WebGL2Renderer';
 import { Canvas2DFallback } from '../rendering/Canvas2DFallback';
+import type { PictureRect } from '../rendering/filmStage';
 import { getTrackDimensions, calculateCappedDimensions } from '../rendering/resolution';
 import { computeCropRect, calculateOutputDimensions, generateFilename } from './captureUtils';
 import { compositeReceiptImage } from '../photoModes/receiptPaper';
@@ -9,8 +10,10 @@ import { renderBlobOverlay } from '../photoModes/blobTracker';
 import { renderNightVisionHUD } from '../photoModes/nightVision';
 import type { DigicamSettings } from '../stores/digicamStore';
 import type { DigicamProfile } from '../digicams/types';
-import { compositeFrame } from '../frames/frameCompositor';
+import { compositeFrame, compositeFrameFromBlob } from '../frames/frameCompositor';
 import type { FrameSettings, FrameId } from '../types/frame';
+import { getDigicamById } from '../digicams/registry';
+import { drawDateStamp, formatDateStamp } from '../utils/dateStamp';
 import { stripApp1ExifFromJpegBlob } from '../utils/exifParser';
 
 export interface CaptureResult {
@@ -23,6 +26,8 @@ export interface CaptureResult {
   framedWidth?: number;
   framedHeight?: number;
   frameId?: FrameId;
+  /** When the photo was taken, if it has that date printed on it. Editing prints the same date again. */
+  stampedAt?: number;
   colorTreatmentType?: 'none' | 'monochrome' | 'duotone';
   monochromeColor?: string;
   monochromeStrength?: number;
@@ -192,6 +197,25 @@ function releaseCanvas(canvas: HTMLCanvasElement): void {
   canvas.height = 0;
 }
 
+/** Prints the day a photo was taken into its corner, in the color of the camera that took it. */
+function printDate(canvas: HTMLCanvasElement, takenAt: number, profile: DigicamProfile | null | undefined): void {
+  const ctx = canvas.getContext('2d');
+  if (ctx) drawDateStamp(ctx, canvas.width, canvas.height, formatDateStamp(new Date(takenAt)), profile?.camera?.stampColor);
+}
+
+/** What a photo needs besides its colors. The film effects follow the picture, not the whole camera frame. */
+function preparePhoto(
+  renderer: WebGL2Renderer | Canvas2DFallback,
+  digitalZoom = 1,
+  picture: PictureRect | null = null,
+  mirrored = false
+): void {
+  if (!(renderer instanceof WebGL2Renderer)) return;
+  // The pooled renderer keeps what the last photo needed, so always set both
+  renderer.setDigitalZoom(digitalZoom);
+  renderer.setPicture(picture, mirrored);
+}
+
 // ── Offscreen WebGL Context Pool ────────────────────────────────────────
 
 let pooledCanvas: HTMLCanvasElement | null = null;
@@ -209,6 +233,10 @@ function acquirePooledRenderer(
   digicamProfileOverride?: DigicamProfile | null
 ): { canvas: HTMLCanvasElement; renderer: WebGL2Renderer } | null {
   if (poolInUse) return null; // Already in use, caller must create a fresh one
+  if (pooledRenderer?.isLost) {
+    pooledRenderer = null;
+    pooledCanvas = null;
+  }
 
   try {
     if (!pooledCanvas) {
@@ -268,81 +296,100 @@ export async function reprocessFrame(
   digicamSettings?: Partial<DigicamSettings>,
   digicamProfileOverride?: DigicamProfile | null,
   format: ExportImageFormat = 'image/jpeg',
-  quality = 0.92
+  quality = 0.92,
+  /** Prints this date on the photo again */
+  stampedAt?: number
 ): Promise<Blob> {
-  // Try pooled renderer first
-  const pooled = acquirePooledRenderer(
-    toneParams,
-    width,
-    height,
-    photoModeId,
-    photoModeParams,
-    digicamId,
-    digicamSettings,
-    digicamProfileOverride
-  );
-
-  if (pooled) {
-    try {
-      pooled.renderer.renderAtResolution(source, width, height);
-      let renderCanvas: HTMLCanvasElement = pooled.canvas;
-      if (photoModeId === 'receipt' || photoModeId === 'receipt-paper') {
-        renderCanvas = compositeReceiptImage(renderCanvas);
-      }
-      const blob =
-        format === 'image/jpeg'
-          ? await encodeCanvasToBlob(renderCanvas, quality)
-          : await canvasToFormattedBlob(renderCanvas, format, quality);
-      return blob;
-    } finally {
-      releasePooledRenderer();
+  const withExtras = (rendered: HTMLCanvasElement): HTMLCanvasElement => {
+    let canvas = rendered;
+    if (stampedAt) {
+      canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      canvas.getContext('2d')?.drawImage(rendered, 0, 0);
+      printDate(canvas, stampedAt, digicamProfileOverride ?? getDigicamById(digicamId ?? ''));
     }
-  }
+    return photoModeId === 'receipt' || photoModeId === 'receipt-paper' ? compositeReceiptImage(canvas) : canvas;
+  };
 
-  // Fallback: create a fresh context (pool was busy or failed)
-  const offscreenCanvas = document.createElement('canvas');
-  offscreenCanvas.width = width;
-  offscreenCanvas.height = height;
+  const encode = (canvas: HTMLCanvasElement): Promise<Blob> =>
+    format === 'image/jpeg' ? encodeCanvasToBlob(canvas, quality) : canvasToFormattedBlob(canvas, format, quality);
 
-  let renderer: WebGL2Renderer | Canvas2DFallback | null = null;
-  try {
+  /**
+   * Nothing if the browser took the graphics chip away meanwhile, because the picture is black then.
+   * Without the chip only a simpler version of the look is possible, which `acceptSimple` allows.
+   */
+  const develop = async (acceptSimple: boolean): Promise<Blob | null> => {
+    // Try pooled renderer first
+    const pooled = acquirePooledRenderer(
+      toneParams,
+      width,
+      height,
+      photoModeId,
+      photoModeParams,
+      digicamId,
+      digicamSettings,
+      digicamProfileOverride
+    );
+
+    if (pooled) {
+      try {
+        preparePhoto(pooled.renderer);
+        pooled.renderer.renderAtResolution(source, width, height);
+        const blob = await encode(withExtras(pooled.canvas));
+        return pooled.renderer.isLost ? null : blob;
+      } finally {
+        releasePooledRenderer();
+      }
+    }
+
+    // Fallback: create a fresh context (pool was busy or failed)
+    const offscreenCanvas = document.createElement('canvas');
+    offscreenCanvas.width = width;
+    offscreenCanvas.height = height;
+
+    let renderer: WebGL2Renderer | Canvas2DFallback | null = null;
     try {
-      const glRenderer = new WebGL2Renderer(offscreenCanvas, toneParams, {
-        preserveDrawingBuffer: true,
-        maxEdge: Infinity,
-      });
-      glRenderer.setToneParameters(toneParams, 0);
-      glRenderer.setDigicamProfile(digicamId ?? null, digicamSettings, digicamProfileOverride);
-      if (photoModeId) {
-        glRenderer.setPhotoMode(photoModeId);
-        if (photoModeParams) {
-          glRenderer.setPhotoModeParameters(photoModeParams);
+      try {
+        const glRenderer = new WebGL2Renderer(offscreenCanvas, toneParams, {
+          preserveDrawingBuffer: true,
+          maxEdge: Infinity,
+        });
+        glRenderer.setToneParameters(toneParams, 0);
+        glRenderer.setDigicamProfile(digicamId ?? null, digicamSettings, digicamProfileOverride);
+        if (photoModeId) {
+          glRenderer.setPhotoMode(photoModeId);
+          if (photoModeParams) {
+            glRenderer.setPhotoModeParameters(photoModeParams);
+          }
         }
+        glRenderer.renderAtResolution(source, width, height);
+        renderer = glRenderer;
+      } catch {
+        if (!acceptSimple) return null;
+        // Fallback to Canvas2D if WebGL2 is not available (e.g. headless / test / unsupported)
+        const fallback = new Canvas2DFallback(offscreenCanvas, toneParams);
+        fallback.setToneParameters(toneParams, 0);
+        fallback.render(source);
+        renderer = fallback;
       }
-      glRenderer.renderAtResolution(source, width, height);
-      renderer = glRenderer;
-    } catch {
-      // Fallback to Canvas2D if WebGL2 is not available (e.g. headless / test / unsupported)
-      const fallback = new Canvas2DFallback(offscreenCanvas, toneParams);
-      fallback.setToneParameters(toneParams, 0);
-      fallback.render(source);
-      renderer = fallback;
-    }
 
-    let outCanvas: HTMLCanvasElement = offscreenCanvas;
-    if (photoModeId === 'receipt' || photoModeId === 'receipt-paper') {
-      outCanvas = compositeReceiptImage(outCanvas);
+      const blob = await encode(withExtras(offscreenCanvas));
+      return renderer instanceof WebGL2Renderer && renderer.isLost ? null : blob;
+    } finally {
+      renderer?.destroy();
+      releaseCanvas(offscreenCanvas);
     }
+  };
 
-    const blob =
-      format === 'image/jpeg'
-        ? await encodeCanvasToBlob(outCanvas, quality)
-        : await canvasToFormattedBlob(outCanvas, format, quality);
-    return blob;
-  } finally {
-    renderer?.destroy();
-    releaseCanvas(offscreenCanvas);
+  let blob = await develop(true);
+  for (let attempt = 1; !blob && attempt <= 3; attempt++) {
+    // The chip needs a moment to come back
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    blob = await develop(attempt === 3);
   }
+  if (!blob) throw new CaptureError('WEBGL_FAILED', 'The phone ran out of memory for graphics. Please try again.');
+  return blob;
 }
 
 /**
@@ -409,6 +456,11 @@ export async function captureFrame(
   const streamDims = getTrackDimensions(video, video.videoWidth || 1920, video.videoHeight || 1080);
   const nativeWidth = streamDims.width;
   const nativeHeight = streamDims.height;
+  const crop = computeCropRect(nativeWidth, nativeHeight, aspectRatio, customDimensions);
+  const takenAt = Date.now();
+  const profile = digicamProfileOverride ?? (digicamId ? getDigicamById(digicamId) : null);
+  // The Digicam Date frame prints a date of its own
+  const stampsDate = Boolean(digicamSettings?.dateStamp) && frameSettings?.frameId !== 'digicam_date';
 
   // 2. Stage A: Render full-frame through WebGL2 shader at native resolution
   // Use pooled renderer when available to avoid context thrashing
@@ -457,10 +509,18 @@ export async function captureFrame(
       }
     }
 
-    // Match the preview's digital zoom (the pooled renderer keeps the last value, so always set it)
-    if ('setDigitalZoom' in offscreenRenderer) {
-      offscreenRenderer.setDigitalZoom(digitalZoom);
-    }
+    // Same zoom as the preview, and the film effects belong to the part that is cut out below
+    preparePhoto(
+      offscreenRenderer,
+      digitalZoom,
+      {
+        x: crop.sx / nativeWidth,
+        y: crop.sy / nativeHeight,
+        width: crop.sw / nativeWidth,
+        height: crop.sh / nativeHeight,
+      },
+      mirror
+    );
 
     // Render one frame at native resolution (Exact frame grab)
     offscreenRenderer.renderAtResolution(video, nativeWidth, nativeHeight);
@@ -489,7 +549,6 @@ export async function captureFrame(
   }
 
   // 3. Stage B: Center-crop the rendered output & raw video frame with outputResolution caps
-  const crop = computeCropRect(nativeWidth, nativeHeight, aspectRatio, customDimensions);
   const targetDims = calculateOutputDimensions(crop.sw, crop.sh, outputResolution);
   let finalWidth = targetDims.width;
   let finalHeight = targetDims.height;
@@ -530,6 +589,9 @@ export async function captureFrame(
     if (mirror) {
       cropCtx.restore();
     }
+
+    // The date goes on the picture, so the paper of a camera ends up around it
+    if (stampsDate) printDate(cropCanvas, takenAt, profile);
 
     // Draw the identical cropped region directly from the raw video (with matching horizontal mirroring)
     if (mirror) {
@@ -659,11 +721,34 @@ export async function captureFrame(
   }
 
   // 6. Encode processed, raw, and framed frames to JPEG blobs in parallel (off main thread when possible)
-  const [blob, rawBlob, framedBlob] = await Promise.all([
+  const encoded = await Promise.all([
     encodeCanvasToBlob(cropCanvas!, 0.92),
     encodeCanvasToBlob(rawCropCanvas!, 0.92),
     framedCanvas ? encodeCanvasToBlob(framedCanvas, 0.92) : Promise.resolve(undefined),
   ]);
+  const rawBlob = encoded[1];
+  let [blob, , framedBlob] = encoded;
+
+  if (offscreenRenderer instanceof WebGL2Renderer && offscreenRenderer.isLost) {
+    // The picture stayed black, but the camera frame is safe: develop the photo again from that
+    blob = await reprocessFrame(
+      rawCropCanvas!,
+      rawCropCanvas!.width,
+      rawCropCanvas!.height,
+      toneParams,
+      photoModeId,
+      photoModeParams,
+      digicamId,
+      digicamSettings,
+      digicamProfileOverride,
+      'image/jpeg',
+      0.92,
+      stampsDate ? takenAt : undefined
+    ).catch(() => rawBlob);
+    if (framedCanvas && frameSettings) {
+      framedBlob = (await compositeFrameFromBlob(blob, frameSettings, activeDigicamName)).blob;
+    }
+  }
 
   // 7. Release crop canvas backing stores
   releaseCanvas(cropCanvas!);
@@ -684,6 +769,7 @@ export async function captureFrame(
     framedWidth,
     framedHeight,
     frameId: frameSettings?.frameId,
+    ...(stampsDate ? { stampedAt: takenAt } : {}),
   };
 }
 
@@ -733,6 +819,8 @@ export interface StudioExportOptions {
   activeDigicamName?: string;
   crop?: EditRecipe['crop'];
   aspectRatio?: AspectRatio;
+  /** When the photo was taken, if it has the date on it */
+  stampedAt?: number;
 }
 
 async function decodeBlobToSource(blob: Blob): Promise<{
@@ -813,10 +901,9 @@ export async function exportStudioImage(options: StudioExportOptions): Promise<{
     };
   }
 
+  // An edit starts from the original. The saved photo already has its look, date and frame on it.
   const activeBlob =
-    options.sourceType === 'original' && options.rawBlob
-      ? options.rawBlob
-      : options.sourceBlob;
+    options.rawBlob && (options.sourceType === 'original' || options.toneParams) ? options.rawBlob : options.sourceBlob;
 
   const decoded = await decodeBlobToSource(activeBlob);
   try {
@@ -845,7 +932,8 @@ export async function exportStudioImage(options: StudioExportOptions): Promise<{
         options.digicamSettings,
         options.digicamProfileOverride,
         'image/png',
-        1.0
+        1.0,
+        options.stampedAt
       );
       const renderedDecoded = await decodeBlobToSource(renderedBlob);
       try {

@@ -3,6 +3,7 @@ import type { CameraDefinition } from '../common/cameraRegistry';
 import sceneUrl from '../../capture/demo/table.webp';
 import { applyAdjustments } from '../../filters/applyAdjustments';
 import { DEFAULT_FILTER_ID, getFilterById } from '../../filters/registry';
+import { useCanvasRevival } from '../../hooks/useCanvasRevival';
 import { WebGL2Renderer } from '../../rendering/WebGL2Renderer';
 
 const LONGEST_SIDE = 1080;
@@ -15,6 +16,7 @@ export interface CameraPreviewVisualProps {
 /** The demo scene with the chosen effect on it, drawn by the same renderer as the camera. */
 export const CameraPreviewVisual: FC<CameraPreviewVisualProps> = ({ camera, className = '' }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const generation = useCanvasRevival(canvasRef);
   const rendererRef = useRef<WebGL2Renderer | null>(null);
   const [scene, setScene] = useState<HTMLImageElement | null>(null);
   const [isDrawn, setDrawn] = useState(false);
@@ -38,7 +40,7 @@ export const CameraPreviewVisual: FC<CameraPreviewVisualProps> = ({ camera, clas
       rendererRef.current?.destroy();
       rendererRef.current = null;
     };
-  }, []);
+  }, [generation]);
 
   useEffect(() => {
     const renderer = rendererRef.current;
@@ -55,6 +57,7 @@ export const CameraPreviewVisual: FC<CameraPreviewVisualProps> = ({ camera, clas
     <div data-testid={`camera-visual-${camera.id}`} className={`relative overflow-hidden ${className}`}>
       <img src={sceneUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
       <canvas
+        key={generation}
         ref={canvasRef}
         aria-hidden="true"
         className={`absolute inset-0 h-full w-full object-cover ${isDrawn ? '' : 'invisible'}`}
